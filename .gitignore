@@ -31,6 +31,9 @@ public/visual/
 public/uploads/
 # 3D Studio generated/uploaded .glb models (large binaries, per-machine)
 public/models3d/
+# Console live-preview bundle (npm run build:player); generated, not committed
+scripts/console_static/player.js
+scripts/console_static/player.css
 
 # Hypothesis test cache
 .hypothesis/

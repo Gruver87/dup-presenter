@@ -79,7 +79,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 
 ---
 
-## 19 slide templates (`type`) + 2 specialized 3D radar templates
+## 20 slide templates (`type`) + 2 specialized 3D radar templates
 
 | Template | Description |
 |----------|-------------|
@@ -102,8 +102,11 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 | `terminal` | Animated terminal output |
 | `quote` | Quote in a 3D card (`title`, up to 220 characters) with attribution in `subtitle` |
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
+| `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) are also supported in `ALLOWED_TYPES` (21 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) are also supported in `ALLOWED_TYPES` (22 total).
+
+Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU, preflight only in this build). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
 ## New studio tools (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 

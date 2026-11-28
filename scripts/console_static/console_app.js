@@ -1,0 +1,1778 @@
+// DUP Presenter console UI (extracted from console_ui.html). Classic script: same globals and handler scope as before.
+// Served by console_server.py at /static/console_app.js (whitelisted in console_assets.py).
+
+const I18N = {
+  ru: {
+    brand_sub: "Студия видео по коду",
+    nav_new: "01 · Новый ролик",
+    nav_edit: "02 · Редактор и правки",
+    nav_merge: "03 · Склейка видео",
+    nav_logs: "04 · Лог и версии",
+    nav_3d: "05 · 3D Studio",
+    opt_cap_box: "Субтитры: рамка",
+    opt_cap_karaoke: "Караоке (подсветка слов)",
+    opt_cap_bold: "Крупные (bold)",
+    md_import_h: "Импорт деки из Markdown",
+    md_import_btn: "Импортировать",
+    md_import_hint: "Формат: examples/md-talk-demo.md. Колода создаётся без сборки; затем её можно пересобрать в редакторе.",
+    btn_theme: "Тема",
+    new_h2: "Собрать ролик из папки на ПК или ссылки GitHub",
+    new_source_lbl: "Источник проекта (папка на ПК, https://github.com/owner/repo или owner/repo)",
+    btn_pick: "Выбрать папку…",
+    lbl_slug: "Имя ролика (латиница)",
+    lbl_slides: "Слайдов (3–12)",
+    lbl_aspect: "Формат видео",
+    lbl_vlang: "Язык видео и озвучки",
+    lbl_voice: "Голос диктора",
+    lbl_vmode: "Режим озвучки",
+    opt_single: "1 диктор",
+    opt_podcast: "Подкаст — 2 голоса (муж. + жен.)",
+    lbl_vtheme: "Тема оформления видео",
+    lbl_provider: "Провайдер планировщика",
+    lbl_model: "Модель LLM",
+    chk_captions: "Вшивать субтитры прямо в видео (SRT и VTT сохраняются всегда + обложка PNG)",
+    btn_gen: "Анализ → План → Озвучка → MP4 + SRT + Обложка",
+    edit_h2: "Редактор колоды, видео и правки",
+    chk_burn: "Вшитые субтитры",
+    btn_save_only: "Только сохранить",
+    btn_save_render: "Сохранить правки и собрать черновик",
+    h3_video: "Готовое видео и файлы",
+    lbl_fb: "Правка через ИИ (напиши, что поменять — сохранит новую версию)",
+    fb_ph: "Например: добавь слайд со схемой архитектуры, упрости 3-й слайд, сделай короче",
+    btn_fb: "Отправить правку в ИИ и пересобрать",
+    h3_slides: "Редактор слайдов (правь текст руками без вызова ИИ)",
+    merge_h2: "Склейка нескольких видео в одно MP4",
+    merge_desc: "Добавь 2 или более готовых ролика в очередь, расставь порядок стрелками ↑ / ↓ и нажми «Склеить». Автоматически выравнивает формат, звук 48 кГц AAC 320K, обложку и объединяет субтитры SRT/VTT.",
+    merge_avail: "Доступные видео в папке out/",
+    merge_queue: "Очередь склейки (порядок воспроизведения)",
+    merge_out_lbl: "Имя итогового файла (латиница)",
+    btn_merge: "Склеить видео в одно MP4",
+    merge_preview: "Предпросмотр склеенного видео",
+  live_preview: "Живое превью (Remotion Player)",
+  live_preview_btn: "Открыть превью",
+    merge_empty: "Очередь пуста — нажми «+ Добавить» на нужных видео слева.",
+    merge_add: "+ Добавить",
+    logs_h2: "Живой лог сборки",
+    hist_h2: "История версий выбранной колоды",
+    dl_mp4: "Скачать MP4",
+    dl_thumb: "Обложка PNG",
+    voice_lbl: "Текст озвучки",
+    prov_lbl: "Провайдер",
+    stat_lbl: "Статус",
+    btn_bootstrap: "Авто-настройка / Ollama",
+    tt_title: "Отправка в TikTok (Official API)",
+    tt_inbox: "Черновик в TikTok (Inbox)",
+    tt_direct: "Прямая публикация (Direct)",
+    btn_tt_upload: "Отправить видео в TikTok",
+    btn_tt_refresh: "Обновить токен",
+    tt_cap_ph: "Подпись / #хэштеги (для Direct)",
+    tt_merged_btn: "Отправить склеенное в TikTok",
+    chk_bg: "Фон-видео (стоки)",
+    chk_music: "Фоновая музыка",
+    bgq_ph: "Фон: 2–4 английских слова (например: server room)",
+  },
+  en: {
+    brand_sub: "Code-to-Video Studio",
+    nav_new: "01 · New Video",
+    nav_edit: "02 · Editor & Edits",
+    nav_merge: "03 · Merge Videos",
+    nav_logs: "04 · Logs & Versions",
+    nav_3d: "05 · 3D Studio",
+    opt_cap_box: "Subtitles: box",
+    opt_cap_karaoke: "Karaoke (word highlight)",
+    opt_cap_bold: "Large (bold)",
+    md_import_h: "Import deck from Markdown",
+    md_import_btn: "Import",
+    md_import_hint: "Format: examples/md-talk-demo.md. The deck is created without rendering; rebuild it in the editor.",
+    btn_theme: "Theme",
+    new_h2: "Build a Video from a Local Folder or GitHub URL",
+    new_source_lbl: "Project source (local folder, https://github.com/owner/repo or owner/repo)",
+    btn_pick: "Browse folder…",
+    lbl_slug: "Video slug (Latin)",
+    lbl_slides: "Slides (3–12)",
+    lbl_aspect: "Aspect ratio",
+    lbl_vlang: "Video & voice language",
+    lbl_voice: "Speaker voice",
+    lbl_vmode: "Voice mode",
+    opt_single: "Single narrator",
+    opt_podcast: "Podcast — 2 voices (male + female)",
+    lbl_vtheme: "Visual theme",
+    lbl_provider: "Planner provider",
+    lbl_model: "LLM model",
+    chk_captions: "Burn captions into video (SRT & VTT always exported + PNG thumbnail)",
+    btn_gen: "Analyze → Plan → Voice → MP4 + SRT + Thumbnail",
+    edit_h2: "Deck Editor, Preview & Revisions",
+    chk_burn: "Burned-in captions",
+    btn_save_only: "Save Only",
+    btn_save_render: "Save Edits & Build Draft",
+    h3_video: "Rendered Video & Exports",
+    lbl_fb: "AI Revision (describe what to change — saves a new version)",
+    fb_ph: "e.g. add an architecture diagram slide, simplify slide 3, make it shorter",
+    btn_fb: "Send Feedback to AI & Re-Render",
+    h3_slides: "Slide Editor (edit text directly without calling the LLM)",
+    merge_h2: "Merge Multiple Videos into One MP4",
+    merge_desc: "Add 2 or more videos from out/ to the queue, reorder with ↑ / ↓, and click Merge. Automatically normalizes resolution, 48 kHz 320K AAC audio, thumbnail, and merges SRT/VTT subtitles.",
+    merge_avail: "Available videos in out/",
+    merge_queue: "Merge queue (playback order)",
+    merge_out_lbl: "Output filename slug (Latin)",
+    btn_merge: "Merge Videos into One MP4",
+    merge_preview: "Merged Video Preview",
+  live_preview: "Live preview (Remotion Player)",
+  live_preview_btn: "Open preview",
+    merge_empty: "Queue is empty — click '+ Add' on videos on the left.",
+    merge_add: "+ Add",
+    logs_h2: "Live Build Log",
+    hist_h2: "Version History of Selected Deck",
+    dl_mp4: "Download MP4",
+    dl_thumb: "Thumbnail PNG",
+    voice_lbl: "Voiceover text",
+    prov_lbl: "Provider",
+    stat_lbl: "Status",
+    btn_bootstrap: "Auto-setup / Ollama",
+    tt_title: "Upload to TikTok (Official API)",
+    tt_inbox: "TikTok Draft (Inbox)",
+    tt_direct: "Direct Publish (Direct)",
+    btn_tt_upload: "Upload Video to TikTok",
+    btn_tt_refresh: "Refresh Token",
+    tt_cap_ph: "Caption / #hashtags (for Direct)",
+    tt_merged_btn: "Upload Merged to TikTok",
+    chk_bg: "Stock background video",
+    chk_music: "Background music",
+    bgq_ph: "Background: 2-4 English words (e.g. server room)",
+  },
+};
+
+let UI_LANG = localStorage.getItem("dup_presenter_ui_lang") || "ru";
+let STATE = null;
+let CURRENT_SLUG = "";
+let CURRENT_LANG = "ru";
+let MERGE_QUEUE = [];
+
+const $ = (id) => document.getElementById(id);
+const T = (k) => (I18N[UI_LANG] && I18N[UI_LANG][k]) || I18N.ru[k] || k;
+
+function applyUiLang() {
+  document.documentElement.lang = UI_LANG;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.dataset.i18n;
+    if (T(k)) el.textContent = T(k);
+  });
+  $("feedbackInput").placeholder = T("fb_ph");
+  $("ttCaptionInput").placeholder = T("tt_cap_ph");
+  $("uiLangBtn").textContent = UI_LANG === "ru" ? "EN" : "RU";
+  renderMergeLists();
+}
+
+$("uiLangBtn").onclick = () => {
+  UI_LANG = UI_LANG === "ru" ? "en" : "ru";
+  localStorage.setItem("dup_presenter_ui_lang", UI_LANG);
+  applyUiLang();
+  if (CURRENT_SLUG) loadDeck(CURRENT_SLUG);
+};
+
+function syncVoices(selectEl, lang, preferred) {
+  const catalog = (STATE && STATE.provider && STATE.provider.voices) || {};
+  const list = catalog[lang] || [];
+  selectEl.innerHTML = list.map((v) => `<option value="${v.id}">${v.label}</option>`).join("");
+  if (preferred && list.some((v) => v.id === preferred)) selectEl.value = preferred;
+}
+
+function syncThemes(selectEl, preferred) {
+  const list = (STATE && STATE.provider && STATE.provider.themes) || [
+    { id: "neon_cyber", label: "Neon Cyber" },
+  ];
+  selectEl.innerHTML = list.map((t) => `<option value="${t.id}">${t.label}</option>`).join("");
+  if (preferred && list.some((t) => t.id === preferred)) selectEl.value = preferred;
+}
+
+function syncModels() {
+  const p = (STATE && STATE.provider) || {};
+  const prov = $("providerSelect").value;
+  const list = prov === "cloud" ? (p.cloud_models || ["deepseek-chat"]) : (p.ollama_models || ["qwen2.5:14b"]);
+  const cur = $("modelSelect").value;
+  $("modelSelect").innerHTML = list.map((m) => `<option value="${m}">${m}</option>`).join("");
+  if (cur && list.includes(cur)) $("modelSelect").value = cur;
+}
+
+$("langSelect").onchange = () => syncVoices($("newSpeakerSelect"), $("langSelect").value, "");
+$("providerSelect").onchange = () => syncModels();
+
+document.querySelectorAll(".nav button").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll(".nav button").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.add("hidden"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.remove("hidden");
+  };
+});
+
+$("themeBtn").onclick = () => {
+  const html = document.documentElement;
+  html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+};
+
+$("folderInput").oninput = () => {
+  const v = $("folderInput").value.trim().replace(/[\\/]+$/, "");
+  if (!v) return;
+  const tail = v.split(/[\\/]/).pop().replace(/\.git$/i, "");
+  if (tail && !$("slugInput").dataset.manual) {
+    $("slugInput").value = tail.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64);
+  }
+};
+$("slugInput").oninput = () => { $("slugInput").dataset.manual = $("slugInput").value.trim() ? "1" : ""; };
+
+$("pickBtn").onclick = async () => {
+  const r = await fetch("/api/pick-folder", { method: "POST", body: "{}" });
+  const d = await r.json();
+  if (d.ok && d.path) {
+    $("folderInput").value = d.path;
+    const base = d.path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "project";
+    if (!$("slugInput").dataset.manual) {
+      $("slugInput").value = base.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64);
+    }
+  }
+};
+
+$("genBtn").onclick = async () => {
+  $("genMsg").textContent = "...";
+  const r = await fetch("/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      folder: $("folderInput").value.trim(),
+      slug: $("slugInput").value.trim(),
+      slides: Number($("slidesInput").value || 6),
+      provider: $("providerSelect").value,
+      model: $("modelSelect").value,
+      lang: $("langSelect").value,
+      speaker: $("newSpeakerSelect").value,
+      theme: $("newThemeSelect").value,
+      aspect: $("newAspectSelect").value,
+      voice_mode: $("newVoiceModeSelect").value,
+      burn_captions: $("newCaptionsCheck").checked,
+    }),
+  });
+  const d = await r.json();
+  $("genMsg").textContent = d.ok ? `OK (${d.slug})` : `Error: ${d.error}`;
+  if (d.ok) { CURRENT_SLUG = d.slug; document.querySelector('[data-tab="logs"]').click(); }
+  poll();
+};
+
+$("feedbackBtn").onclick = async () => {
+  if (!requireSlug($("fbMsg"))) return;
+  $("fbMsg").textContent = "...";
+  const r = await fetch("/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      slug: CURRENT_SLUG,
+      feedback: $("feedbackInput").value.trim(),
+      provider: $("providerSelect").value,
+      model: $("modelSelect").value,
+      lang: CURRENT_LANG,
+      speaker: $("speakerSelect").value,
+      theme: $("editThemeSelect").value,
+      aspect: $("editAspectSelect").value,
+      voice_mode: $("editVoiceModeSelect").value,
+      burn_captions: $("editCaptionsCheck").checked,
+    }),
+  });
+  const d = await r.json();
+  $("fbMsg").textContent = d.ok ? "OK" : `Error: ${d.error}`;
+  if (d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+
+function collectSlideEdits() {
+  const cards = document.querySelectorAll(".slide-card[data-sid]");
+  const edits = [];
+  cards.forEach((c) => {
+    const sid = c.dataset.sid;
+    const bullets = [];
+    c.querySelectorAll(".bullet-edit").forEach((be) => {
+      bullets.push({ title: be.querySelector(".b-title").value, desc: be.querySelector(".b-desc").value });
+    });
+    const kpis = [];
+    c.querySelectorAll(".kpi-edit").forEach((ke) => {
+      kpis.push({ value: ke.querySelector(".k-value").value, label: ke.querySelector(".k-label").value });
+    });
+    edits.push({
+      id: sid,
+      title: c.querySelector(".s-title").value,
+      subtitle: c.querySelector(".s-sub").value,
+      background_query: c.querySelector(".s-bgq") ? c.querySelector(".s-bgq").value : undefined,
+      voice_text: c.querySelector(".s-voice").value,
+      bullets: bullets.length ? bullets : undefined,
+      kpis: kpis.length ? kpis : undefined,
+    });
+  });
+  return edits;
+}
+
+// Aspect of the deck as last loaded from disk. A save that changes it must be confirmed (it rewrites the master).
+let LOADED_ASPECT = "16:9";
+
+async function saveDeck(shouldRender) {
+  if (!requireSlug($("saveMsg"))) return;
+  const aspectNow = $("editAspectSelect").value;
+  let confirmAspect = false;
+  if (aspectNow !== LOADED_ASPECT) {
+    confirmAspect = window.confirm(`Сменить формат ${LOADED_ASPECT} → ${aspectNow}? Мастер и раскадровка будут пересобраны.`);
+    if (!confirmAspect) {
+      $("saveMsg").textContent = "Смена формата отменена";
+      $("editAspectSelect").value = LOADED_ASPECT;
+      return;
+    }
+  }
+  $("saveMsg").textContent = "...";
+  const r = await fetch("/api/save-deck", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      slug: CURRENT_SLUG,
+      theme: $("editThemeSelect").value,
+      aspect: aspectNow,
+      confirm_aspect_change: confirmAspect,
+      speaker: $("speakerSelect").value,
+      voice_mode: $("editVoiceModeSelect").value,
+      burn_captions: $("editCaptionsCheck").checked,
+      caption_style: $("editCaptionStyleSelect").value,
+      background_enabled: $("editBgCheck").checked,
+      background_provider: $("editBgProvider").value,
+      music_enabled: $("editMusicCheck").checked,
+      slides: collectSlideEdits(),
+      render: shouldRender,
+    }),
+  });
+  const d = await r.json();
+  $("saveMsg").textContent = d.ok ? (shouldRender ? "OK · черновик запущен" : "Сохранено") : `Error: ${d.error}`;
+  if (d.ok) {
+    LOADED_ASPECT = aspectNow;
+    if (shouldRender) document.querySelector('[data-tab="logs"]').click();
+    else loadStoryboard(CURRENT_SLUG);
+  }
+  poll();
+}
+
+$("saveOnlyBtn").onclick = () => saveDeck(false);
+$("saveRenderBtn").onclick = () => saveDeck(true);
+
+/* ---------- STORYBOARD APPROVAL GATE (Stage 4) ---------- */
+const jobBusy = () => !!(STATE && STATE.job && STATE.job.status === "running");
+
+function sbCreditHtml(v) {
+  if (!v) return `<span style="color:var(--muted);">без внешнего визуала (текст/графика)</span>`;
+  if (!v.source) return `<span style="color:var(--muted);">локальный файл: ${esc(v.file || "")}</span>`;
+  const lic = v.license ? esc(String(v.license).toUpperCase()) : "?";
+  const needsCredit = (v.license === "by" || v.license === "by-sa") ? " · <b>нужна атрибуция</b>" : "";
+  const link = v.page_url ? ` <a href="${esc(v.page_url)}" target="_blank" rel="noopener">источник</a>` : "";
+  return `${esc(v.source)} · ${esc(v.creator || "?")} · ${lic}${needsCredit}${link}`;
+}
+
+function sbRenderGrid(index, framesBase) {
+  const box = $("sbGrid");
+  if (!index) { box.innerHTML = ""; return; }
+  box.innerHTML = index.slides.map((s) => `
+    <div class="sb-card">
+      <img src="${esc(framesBase)}${encodeURIComponent(s.frame)}?t=${encodeURIComponent(index.built_at)}" alt="${esc(s.id)}"/>
+      <div style="margin-top:6px;"><b>${esc(s.id)}</b> · ${esc(s.type)} · ${Number(s.start_sec).toFixed(1)}–${(Number(s.start_sec) + Number(s.duration_sec)).toFixed(1)} с</div>
+      <div style="margin-top:3px;">${esc(s.title)}</div>
+      <div style="margin-top:4px;">${sbCreditHtml(s.visual)}</div>
+    </div>`).join("");
+}
+
+async function loadStoryboard(slug) {
+  if (!slug) return;
+  let d;
+  try {
+    const r = await fetch("/api/storyboard?slug=" + encodeURIComponent(slug));
+    d = await r.json();
+  } catch { return; }
+  if (!d.ok) {
+    $("sbStatus").className = "pill err";
+    $("sbStatus").textContent = `ошибка: ${d.error || ""}`;
+    return;
+  }
+  const st = d.status;
+  let label = "нет актуального черновика";
+  let cls = "err";
+  if (st.approved) { label = "одобрено · мастер разрешён"; cls = "ok"; }
+  else if (st.storyboard_ready) { label = "раскадровка ждёт одобрения"; cls = "run"; }
+  else if (st.draft_fresh) { label = "черновик актуален · раскадровка не собрана"; cls = "run"; }
+  $("sbStatus").className = `pill ${cls}`;
+  $("sbStatus").textContent = label;
+  const busy = jobBusy();
+  $("sbBuildBtn").disabled = busy || !st.draft_fresh;
+  $("sbApproveBtn").disabled = busy || !st.storyboard_ready || st.approved;
+  $("sbRevokeBtn").disabled = busy || !st.approved;
+  $("sbMasterBtn").disabled = busy || !st.can_master;
+  $("sbMsg").textContent = st.reason ? st.reason : (st.approved_at ? `одобрено: ${st.approved_at}` : "");
+  sbRenderGrid(d.index, d.frames_base);
+}
+
+async function sbPost(path, okMsg) {
+  if (!CURRENT_SLUG) return null;
+  $("sbMsg").textContent = "...";
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(path === "/api/render" ? { slug: CURRENT_SLUG, draft: false } : { slug: CURRENT_SLUG }),
+  });
+  const d = await r.json();
+  $("sbMsg").textContent = d.ok ? okMsg : `Ошибка: ${d.error}`;
+  return d;
+}
+
+$("sbBuildBtn").onclick = async () => {
+  const d = await sbPost("/api/storyboard/build", "Сборка раскадровки запущена");
+  if (d && d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+$("sbApproveBtn").onclick = async () => {
+  await sbPost("/api/storyboard/approve", "Раскадровка одобрена");
+  loadStoryboard(CURRENT_SLUG);
+};
+$("sbRevokeBtn").onclick = async () => {
+  await sbPost("/api/storyboard/revoke", "Одобрение отозвано");
+  loadStoryboard(CURRENT_SLUG);
+};
+$("sbMasterBtn").onclick = async () => {
+  const d = await sbPost("/api/render", "Мастер-сборка запущена");
+  if (d && d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+
+/* ---------- IDEA ENGINE ---------- */
+let LAST_IDEAS = [];
+/* Веб-поиск работает только с LLM-источником (ollama/cloud). В режиме шаблонов чекбокс отключён, чтобы не получить ошибку сервера. */
+function syncWebSearchToggle() {
+  const cb = $("ideaWebSearchCheck");
+  const label = cb.closest("label");
+  const isTemplate = $("ideaModeSelect").value === "template";
+  cb.disabled = isTemplate;
+  if (isTemplate) cb.checked = false;
+  label.style.opacity = isTemplate ? "0.6" : "";
+  label.title = isTemplate ? "Веб-поиск доступен только с LLM-источником: Local Ollama или Cloud LLM" : "";
+  // Visible explanation (a tooltip alone is not discoverable): show why the box is off and what to pick.
+  const hint = $("webSearchHint");
+  if (hint) {
+    hint.textContent = isTemplate
+      ? "Недоступно: в «Источник идей» выберите Local Ollama или Cloud LLM"
+      : (window.WS_HINT_BASE || "");
+  }
+}
+$("ideaModeSelect").addEventListener("change", syncWebSearchToggle);
+syncWebSearchToggle();
+$("ideaGenBtn").onclick = async () => {
+  const topic = ($("ideaTopicInput").value || "").trim();
+  if (topic.length < 2) { $("ideaMsg").textContent = "Введите тему (минимум 2 символа)."; return; }
+  $("ideaMsg").textContent = "Генерирую идеи...";
+  $("ideaWebSources").innerHTML = "";
+  $("ideaCards").innerHTML = "";
+  const r = await fetch("/api/ideas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      topic,
+      lang: $("ideaLangSelect").value,
+      genre: $("ideaGenreSelect").value,
+      mode: $("ideaModeSelect").value,
+      web_search: $("ideaWebSearchCheck").checked,
+      count: 5,
+    }),
+  });
+  const d = await r.json();
+  if (!d.ok) { $("ideaMsg").textContent = `Ошибка: ${d.error}`; return; }
+  LAST_IDEAS = d.ideas || [];
+  const assess = d.assessment ? ` | ${d.assessment.reasoning}` : "";
+  const wsInfo = d.web_search ? ` · веб-поиск: ${d.web_search.provider} (${(d.web_search.results || []).length} ист.)` : "";
+  $("ideaMsg").textContent = `Готово: ${LAST_IDEAS.length} идей (источник: ${d.source}${wsInfo})${assess}`;
+  if (d.web_search && (d.web_search.results || []).length) {
+    $("ideaWebSources").innerHTML =
+      "<b>Источники веб-поиска:</b> " +
+      d.web_search.results.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(" · ");
+  }
+  $("ideaCards").innerHTML = LAST_IDEAS.map((idea, idx) => `
+    <div class="slide-card">
+      <div class="head">
+        <span>${esc(idea.genre)} · ${esc(idea.aspect)} · ${esc(idea.theme)}</span>
+        <span>${esc(idea.complexity || "medium")} · ~${esc(String(idea.duration_hint_sec))}s</span>
+      </div>
+      <div style="font-weight:700;font-size:0.98rem;margin-bottom:4px;">${esc(idea.title)}</div>
+      <div style="font-size:0.84rem;color:var(--muted);margin-bottom:6px;">${esc(idea.hook)}</div>
+      <div style="font-size:0.74rem;color:var(--muted);margin-bottom:4px;">Пресет: <b>${esc(idea.recommended_preset || "cinema_cosmos")}</b> · Инструменты: ${(idea.recommended_tools || []).map((t) => esc(t)).join(", ")}</div>
+      <div style="font-size:0.76rem;color:var(--muted);margin-bottom:10px;">Слайды: ${(idea.slides || []).map((s) => esc(s.type)).join(" → ")}</div>
+      <button class="btn sm primary" onclick="createDeckFromIdea(${idx})">Создать черновик де́ка</button>
+    </div>
+  `).join("");
+};
+
+function showStudioOut(text) {
+  const el = $("studioToolOut");
+  const det = el.closest("details");
+  if (det) det.open = true;
+  el.style.display = "block";
+  el.textContent = text;
+}
+
+// Guard for every action that needs a loaded deck. Without a deck the click must say why, not do nothing.
+function requireSlug(msgEl) {
+  if (CURRENT_SLUG) return true;
+  const text = "Сначала выберите деку в списке «Колода» (или создайте её на вкладке «Новое»).";
+  if (msgEl) msgEl.textContent = text;
+  else showStudioOut(text);
+  return false;
+}
+$("applyPresetBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Применяю пресет...");
+  const r = await fetch("/api/apply-preset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, preset: $("presetSelect").value }),
+  });
+  const d = await r.json();
+  showStudioOut(d.ok ? `OK: пресет '${d.preset}' применён к ${d.slug}.json` : `Ошибка: ${d.error}`);
+  if (d.ok) loadDeck(CURRENT_SLUG);
+};
+$("critiqueDeckBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Анализирую дек...");
+  const r = await fetch("/api/critique", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG }),
+  });
+  const d = await r.json();
+  if (!d.ok) { showStudioOut(`Ошибка: ${d.error}`); return; }
+  const lines = [`Оценка режиссёра: ${d.score}/100 (слайдов: ${d.slide_count})`];
+  if (d.add.length) lines.push("\n+ ДОБАВИТЬ:\n- " + d.add.join("\n- "));
+  if (d.remove.length) lines.push("\n- УБРАТЬ / СОКРАТИТЬ:\n- " + d.remove.join("\n- "));
+  if (d.upgrade.length) lines.push("\n* УЛУЧШИТЬ:\n- " + d.upgrade.join("\n- "));
+  if (!d.add.length && !d.remove.length && !d.upgrade.length) lines.push("\nОтличный баланс — критических замечаний нет!");
+  showStudioOut(lines.join("\n"));
+};
+$("autoFixDeckBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Применяю безопасные авто-исправления...");
+  const r = await fetch("/api/critique/autofix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG }),
+  });
+  const d = await r.json();
+  if (!d.ok) { showStudioOut(`Ошибка: ${d.error}`); return; }
+  const msg = d.changes.length ? `Исправлено:\n- ${d.changes.join("\n- ")}\nНовая оценка: ${d.critique.score}/100` : `Дек уже в порядке (оценка: ${d.critique.score}/100)`;
+  showStudioOut(msg);
+  loadDeck(CURRENT_SLUG);
+};
+$("makeThumbBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Рендерю обложку 1280×720 (Thumbnail Studio)...");
+  const r = await fetch("/api/thumbnail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG }),
+  });
+  const d = await r.json();
+  showStudioOut(d.ok ? `OK: обложка сохранена -> ${d.out} (${Math.round((d.bytes || 0) / 1024)} KB)` : `Ошибка: ${d.error}`);
+  if (d.ok) loadDeck(CURRENT_SLUG);
+};
+$("makeShortBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Создаю вертикальную деку 9:16 (Short Cutdown)...");
+  const r = await fetch("/api/cutdown", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, max_slides: 4 }),
+  });
+  const d = await r.json();
+  showStudioOut(d.ok ? `OK: создана дека ${d.slug}.json (${d.slides} слайдов, ${d.aspect})` : `Ошибка: ${d.error}`);
+  if (d.ok) {
+    CURRENT_SLUG = d.slug;
+    await poll();
+    $("deckSelect").value = d.slug;
+    loadDeck(d.slug);
+  }
+};
+$("runQaBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Запускаю Media QA Gate (LUFS, True Peak, тишина)...");
+  const r = await fetch("/api/qa", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, expect_loudnorm: true }),
+  });
+  const d = await r.json();
+  if (d.error) { showStudioOut(`Ошибка: ${d.error}`); return; }
+  const status = d.ok ? "PASS" : "FAIL";
+  const fails = (d.hard_fails || []).length ? `\nHard fails:\n- ${d.hard_fails.join("\n- ")}` : "";
+  const au = d.audio || {};
+  showStudioOut(`Media QA: ${status} | LUFS=${au.integrated_lufs ?? "?"} | TP=${au.true_peak_dbtp ?? "?"} dBTP | max_silence=${au.max_interior_silence_sec ?? "?"}s${fails}`);
+  loadDeck(CURRENT_SLUG);
+};
+$("planPackBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Строю план мультиформатного Video Pack...");
+  const r = await fetch("/api/video-pack/plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, include_short: true, include_thumbnail: true }),
+  });
+  const d = await r.json();
+  showStudioOut(d.ok ? JSON.stringify(d, null, 2) : `Ошибка: ${d.error}`);
+};
+$("buildPackBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Запускаю фоновую сборку Video Pack (16:9 + 9:16 Short + обложка)...");
+  const r = await fetch("/api/video-pack/build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, include_short: true, include_thumbnail: true }),
+  });
+  const d = await r.json();
+  showStudioOut(d.ok ? `Сборка Video Pack запущена для ${d.slug} — следите в «Логах».` : `Ошибка: ${d.error}`);
+  if (d.ok) document.querySelector('[data-tab="logs"]').click();
+};
+
+window.createDeckFromIdea = async (idx) => {
+  const idea = LAST_IDEAS[idx];
+  if (!idea) return;
+  $("ideaMsg").textContent = "Создаю черновик де́ка...";
+  const r = await fetch("/api/ideas/to-deck", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idea, overwrite: false }),
+  });
+  const d = await r.json();
+  if (!d.ok) { $("ideaMsg").textContent = `Ошибка: ${d.error}`; return; }
+  $("ideaMsg").textContent = `Дек создан: ${d.slug}.json — открываю в редакторе.`;
+  CURRENT_SLUG = d.slug;
+  await poll();
+  $("deckSelect").value = d.slug;
+  loadDeck(d.slug);
+  document.querySelector('[data-tab="edit"]').click();
+};
+
+/* ---------- MARKDOWN IMPORT ---------- */
+$("mdImportBtn").onclick = async () => {
+  const text = $("mdImportInput").value;
+  if (!text.trim()) { $("mdImportMsg").textContent = "Error: empty"; return; }
+  $("mdImportMsg").textContent = "...";
+  const r = await fetch("/api/import-md", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ markdown: text }),
+  });
+  const d = await r.json();
+  $("mdImportMsg").textContent = d.ok ? `OK (${d.slug})` : `Error: ${d.error}`;
+  if (d.ok) {
+    CURRENT_SLUG = d.slug;
+    await poll();
+    $("deckSelect").value = d.slug;
+    loadDeck(d.slug);
+  }
+};
+
+/* ---------- VIDEO MERGER ---------- */
+function renderMergeLists() {
+  const videos = (STATE && STATE.videos) || [];
+  const av = $("availVideos");
+  av.innerHTML = videos.map((v) =>
+    `<div class="clip-row">
+       <div><b>${esc(v.slug)}</b> <span style="font-size:0.78rem;color:var(--muted);">(${v.mb} MB)</span></div>
+       <button class="btn sm" onclick="addClip('${esc(v.slug)}')">${esc(T("merge_add"))}</button>
+     </div>`
+  ).join("") || `<div style="color:var(--muted);font-size:0.84rem;">—</div>`;
+
+  const q = $("mergeQueue");
+  if (!MERGE_QUEUE.length) {
+    q.innerHTML = `<div style="color:var(--muted);font-size:0.84rem;padding:10px 0;">${esc(T("merge_empty"))}</div>`;
+  } else {
+    q.innerHTML = MERGE_QUEUE.map((slug, idx) =>
+      `<div class="clip-row">
+         <div><b>#${idx + 1}</b> · ${esc(slug)}.mp4</div>
+         <div class="row" style="gap:4px;">
+           <button class="btn sm" onclick="moveClip(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>↑</button>
+           <button class="btn sm" onclick="moveClip(${idx}, 1)" ${idx === MERGE_QUEUE.length - 1 ? "disabled" : ""}>↓</button>
+           <button class="btn sm" onclick="removeClip(${idx})">✕</button>
+         </div>
+       </div>`
+    ).join("");
+  }
+}
+
+window.addClip = (slug) => { MERGE_QUEUE.push(slug); renderMergeLists(); };
+window.removeClip = (idx) => { MERGE_QUEUE.splice(idx, 1); renderMergeLists(); };
+window.moveClip = (idx, dir) => {
+  const j = idx + dir;
+  if (j < 0 || j >= MERGE_QUEUE.length) return;
+  [MERGE_QUEUE[idx], MERGE_QUEUE[j]] = [MERGE_QUEUE[j], MERGE_QUEUE[idx]];
+  renderMergeLists();
+};
+
+$("mergeBtn").onclick = async () => {
+  const outSlug = $("mergeOutSlug").value.trim();
+  $("mergeMsg").textContent = "...";
+  const r = await fetch("/api/merge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ out_slug: outSlug, clips: MERGE_QUEUE }),
+  });
+  const d = await r.json();
+  $("mergeMsg").textContent = d.ok ? `OK (${d.slug}.mp4)` : `Error: ${d.error}`;
+  if (d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+
+function showMergedPreview(slug) {
+  const v = ((STATE && STATE.videos) || []).find((x) => x.slug === slug);
+  if (!v) return;
+  const player = $("mergedVideoPlayer");
+  player.src = `/video/${encodeURIComponent(slug)}.mp4?t=${v.mtime}`;
+  const links = [`<a class="btn" href="/video/${encodeURIComponent(slug)}.mp4" download="${slug}.mp4">${esc(T("dl_mp4"))}</a>`];
+  if (v.has_srt) links.push(`<a class="btn" href="/out/${encodeURIComponent(slug)}.srt" download="${slug}.srt">SRT</a>`);
+  if (v.has_vtt) links.push(`<a class="btn" href="/out/${encodeURIComponent(slug)}.vtt" download="${slug}.vtt">VTT</a>`);
+  if (v.has_thumb) links.push(`<a class="btn" href="/out/${encodeURIComponent(slug)}_thumb.png" download="${slug}_thumb.png">${esc(T("dl_thumb"))}</a>`);
+  links.push(`<button class="btn primary" onclick="uploadToTikTok('${esc(slug)}','inbox','')">${esc(T("tt_merged_btn"))}</button>`);
+  $("mergedLinks").innerHTML = links.join("");
+}
+
+// Live preview: the same DupPresenter component as the final render, mounted in @remotion/player.
+// The bundle (scripts/console_static/player.js) is generated by `npm run build:player` and loaded on demand.
+let livePlayerReady = null;
+function loadLivePlayer() {
+  if (livePlayerReady) return livePlayerReady;
+  livePlayerReady = new Promise((resolve, reject) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "/player/player.css";
+    document.head.appendChild(css);
+    const script = document.createElement("script");
+    script.src = "/player/player.js";
+    script.onload = () => (window.DupPlayer ? resolve() : reject(new Error("player bundle loaded without DupPlayer")));
+    script.onerror = () => {
+      livePlayerReady = null;
+      reject(new Error("player bundle missing: run npm run build:player"));
+    };
+    document.body.appendChild(script);
+  });
+  return livePlayerReady;
+}
+
+window.openLivePreview = async () => {
+  const msg = $("livePreviewMsg");
+  msg.textContent = "...";
+  try {
+    const r = await fetch("/api/preview/resolved");
+    const d = await r.json();
+    if (!d.ok) {
+      msg.textContent = d.error;
+      return;
+    }
+    await loadLivePlayer();
+    window.DupPlayer.mount($("livePreviewHost"), d.deck);
+    msg.textContent = "";
+  } catch (e) {
+    msg.textContent = `Error: ${(e && e.message) || e}`;
+  }
+};
+
+window.uploadToTikTok = async (slug, mode, caption) => {
+  if (!slug) return;
+  $("ttMsg").textContent = "...";
+  $("mergeMsg").textContent = "...";
+  const r = await fetch("/api/tiktok/upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, mode: mode || "inbox", caption: caption || "" }),
+  });
+  const d = await r.json();
+  const text = d.ok ? `OK → TikTok (${d.mode})` : `Error: ${d.error}`;
+  $("ttMsg").textContent = text;
+  $("mergeMsg").textContent = text;
+  if (d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+
+$("ttUploadBtn").onclick = () => {
+  uploadToTikTok(CURRENT_SLUG, $("ttModeSelect").value, $("ttCaptionInput").value.trim());
+};
+
+$("ttRecheckBtn").onclick = async () => {
+  $("ttMsg").textContent = "...";
+  const r = await fetch("/api/tiktok/recheck", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const d = await r.json();
+  $("ttMsg").textContent = d.ok ? "Проверка ожидающих запущена (см. лог)" : `Error: ${d.error || "recheck failed"}`;
+  if (d.ok) document.querySelector('[data-tab="logs"]').click();
+  poll();
+};
+
+$("ttRefreshBtn").onclick = async () => {
+  $("ttMsg").textContent = "...";
+  const r = await fetch("/api/tiktok/refresh", { method: "POST", body: "{}" });
+  const d = await r.json();
+  $("ttMsg").textContent = d.ok
+    ? `Token OK (expires_in=${d.expires_in || "?"}s)`
+    : `Error: ${d.error || "refresh failed"}`;
+  poll();
+};
+
+$("deckSelect").onchange = () => loadDeck($("deckSelect").value);
+
+function esc(s) {
+  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function loadDeck(slug) {
+  if (!slug) return;
+  CURRENT_SLUG = slug;
+  loadStoryboard(slug);
+  const r = await fetch("/api/deck?slug=" + encodeURIComponent(slug));
+  const d = await r.json();
+  if (!d.ok) return;
+  const deck = d.deck;
+  const spk = String((deck.voice && deck.voice.speaker) || "");
+  const enSpeaker = /^(en_|af_|am_|bf_|bm_)/.test(spk);
+  CURRENT_LANG = deck.lang || (deck.voice && deck.voice.lang) || (enSpeaker ? "en" : "ru");
+  syncVoices($("speakerSelect"), CURRENT_LANG, deck.voice && deck.voice.speaker);
+  syncThemes($("editThemeSelect"), deck.theme || "neon_cyber");
+  $("editAspectSelect").value = deck.aspect || "16:9";
+  LOADED_ASPECT = deck.aspect || "16:9";
+  $("editVoiceModeSelect").value = (deck.voice && deck.voice.mode) || "single";
+  $("editCaptionsCheck").checked = deck.burn_captions !== false;
+  $("editCaptionStyleSelect").value = ["box", "karaoke", "bold"].includes(deck.caption_style) ? deck.caption_style : "box";
+  $("editBgCheck").checked = !!(deck.background && deck.background.enabled);
+  $("editBgProvider").value = (deck.background && deck.background.provider) || "pixabay";
+  $("editMusicCheck").checked = !!(deck.music && deck.music.enabled);
+  $("ttCaptionInput").value = [deck.brand, (deck.slides && deck.slides[0] && deck.slides[0].title) || ""].filter(Boolean).join(" — ").slice(0, 150);
+
+  const video = $("videoPlayer");
+  video.innerHTML = "";
+  if (d.has_mp4) {
+    video.src = `/video/${encodeURIComponent(slug)}.mp4?t=${d.mp4_mtime}`;
+    if (d.has_vtt) {
+      const tr = document.createElement("track");
+      tr.kind = "subtitles"; tr.label = CURRENT_LANG.toUpperCase(); tr.srclang = CURRENT_LANG;
+      tr.src = `/out/${encodeURIComponent(slug)}.vtt?t=${d.mp4_mtime}`; tr.default = true;
+      video.appendChild(tr);
+    }
+  } else if (d.has_draft) {
+    video.src = `/video/${encodeURIComponent(slug)}_draft.mp4?t=${Date.now()}`;
+  } else {
+    video.removeAttribute("src"); video.load();
+  }
+
+  const links = [];
+  if (d.has_mp4) links.push(`<a class="btn sm" href="/video/${encodeURIComponent(slug)}.mp4" download="${slug}.mp4">${esc(T("dl_mp4"))}</a>`);
+  if (d.has_draft) links.push(`<a class="btn sm" href="/video/${encodeURIComponent(slug)}_draft.mp4" download="${slug}_draft.mp4">Черновик MP4</a>`);
+  if (d.has_srt) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}.srt" download="${slug}.srt">SRT</a>`);
+  if (d.has_vtt) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}.vtt" download="${slug}.vtt">VTT</a>`);
+  if (d.has_thumb) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_thumb.png" download="${slug}_thumb.png">${esc(T("dl_thumb"))}</a>`);
+  if (d.has_cover) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_cover.png" download="${slug}_cover.png">Cover 1280×720</a>`);
+  if (d.has_post_copy) {
+    links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_post_copy.md" download="${slug}_post_copy.md">Пост + атрибуция</a>`);
+    links.push(`<button class="btn sm" onclick="copyPostCopy('${esc(slug)}')">Копировать пост</button>`);
+  }
+  if (d.has_chapters) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_chapters.txt" download="${slug}_chapters.txt">Главы</a>`);
+  if (d.has_credits) links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_visual_credits.txt" download="${slug}_visual_credits.txt">Атрибуция</a>`);
+  if (d.has_qa) {
+    const q = d.qa_summary || {};
+    const qLbl = q.ok ? `QA PASS (${q.lufs ?? "?"} LUFS)` : "QA FAIL";
+    links.push(`<a class="btn sm" href="/out/${encodeURIComponent(slug)}_qa.json" download="${slug}_qa.json">${esc(qLbl)}</a>`);
+  }
+  $("assetLinks").innerHTML = links.join("");
+
+  const thumb = $("thumbImg");
+  if (d.has_thumb) { thumb.src = `/out/${encodeURIComponent(slug)}_thumb.png?t=${d.thumb_mtime}`; thumb.classList.remove("hidden"); }
+  else { thumb.classList.add("hidden"); }
+
+  renderTimeline(d.timeline || []);
+
+  const box = $("slidesList");
+  box.innerHTML = "";
+  (deck.slides || []).forEach((s, i) => {
+    const div = document.createElement("div");
+    div.className = "slide-card";
+    div.dataset.sid = s.id;
+    const voicePlain = s.voice_text || String(s.voice_ssml || "").replace(/<[^>]+>/g, " ").replace(/\+/g, "").replace(/\s+/g, " ").trim();
+    const bulletsHtml = (s.bullets || []).map((b) =>
+      `<div class="bullet-edit">
+         <input type="text" class="b-title" value="${esc(b.title)}"/>
+         <input type="text" class="b-desc" value="${esc(b.desc)}"/>
+       </div>`
+    ).join("");
+    const kpisHtml = (s.kpis || []).map((k) =>
+      `<div class="kpi-edit" style="display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-top:6px;">
+         <input type="text" class="k-value" value="${esc(k.value)}" placeholder="1339"/>
+         <input type="text" class="k-label" value="${esc(k.label)}" placeholder="Label"/>
+       </div>`
+    ).join("");
+    const extraInfo = s.code ? `<code>${esc(s.code.filename)}</code>` : (s.arch ? `Arch: ${(s.arch.nodes || []).length} nodes` : "");
+    const mediaRel = slideMediaFile(s);
+    const acceptsMedia = ["cinema_clip", "broll_cinematic", "screenshot"].includes(s.type);
+    const mediaThumbHtml = mediaRel
+      ? (/\.(mp4|webm)$/i.test(mediaRel)
+          ? `<video class="drop-thumb" src="/public/${encodeURI(mediaRel)}?t=${Date.now()}" muted playsinline></video>`
+          : `<img class="drop-thumb" src="/public/${encodeURI(mediaRel)}?t=${Date.now()}" alt="${esc(s.id)}"/>`)
+      : "";
+    const dropHint = s.type === "cinema_clip"
+      ? "Перетащи сюда видео (MP4/WebM) или фото из Windows / архива"
+      : "Перетащи сюда картинку (JPG/PNG/WebP) из Windows / архива";
+    const dropZoneHtml = acceptsMedia
+      ? `<div class="drop-zone" data-drop-sid="${esc(s.id)}" data-media-file="${esc(mediaRel || "")}">
+           ${mediaThumbHtml}
+           <div style="flex:1;min-width:0;">
+             <div style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mediaRel ? esc(mediaRel) : esc(dropHint)}</div>
+             <div class="drop-status" style="font-size:0.72rem;margin-top:2px;">${mediaRel ? "Клик — открыть в Инспекторе · Drop — заменить медиа" : "HTML5 Drag & Drop (до 100 МБ, без системного окна)"}</div>
+           </div>
+         </div>`
+      : "";
+    div.innerHTML = `
+      <div class="head"><span>#${i + 1} · ${esc(s.type)} · ${esc(s.tag)}</span><span>${extraInfo}</span></div>
+      <input type="text" class="s-title" value="${esc(s.title)}"/>
+      <input type="text" class="s-sub" value="${esc(s.subtitle || s.tagline || "")}" style="margin-top:6px;"/>
+      <input type="text" class="s-bgq" value="${esc(s.background_query || "")}" placeholder="${esc(T("bgq_ph"))}" style="margin-top:6px;"/>
+      ${dropZoneHtml}
+      ${bulletsHtml}
+      ${kpisHtml}
+      <label>${esc(T("voice_lbl"))}</label>
+      <textarea class="s-voice">${esc(voicePlain)}</textarea>
+    `;
+    const dz = div.querySelector(".drop-zone");
+    if (dz) wireDropZone(dz, s.id, mediaRel);
+    box.appendChild(div);
+  });
+
+  const hbox = $("historyList");
+  if (!d.history || !d.history.length) {
+    hbox.textContent = "—";
+  } else {
+    hbox.innerHTML = d.history.slice().reverse().map((h) =>
+      `<div style="padding:6px 0;border-bottom:1px solid var(--line);"><b>v${h.version}</b> · <code>${esc(h.model || "")}</code> · <code>${esc(h.lang || "ru")}</code> — ${esc(h.feedback || "initial")}</div>`
+    ).join("");
+  }
+}
+
+let INSPECTED_FILE = "";
+let LAST_ARCHIVE_RESULTS = [];
+
+function slideMediaFile(s) {
+  if (!s) return "";
+  if (s.type === "cinema_clip" && s.cinema) {
+    if (s.cinema.src) return String(s.cinema.src);
+    if (Array.isArray(s.cinema.shots) && s.cinema.shots.length && s.cinema.shots[0].src) {
+      return String(s.cinema.shots[0].src);
+    }
+  }
+  if (s.type === "broll_cinematic" && s.broll && s.broll.image) return String(s.broll.image);
+  if (s.type === "screenshot" && s.screenshot && s.screenshot.image) return String(s.screenshot.image);
+  return "";
+}
+
+function wireDropZone(dz, slideId, currentFile) {
+  dz.addEventListener("click", () => {
+    const f = dz.dataset.mediaFile || currentFile;
+    if (f) inspectSlideAsset(f);
+  });
+  dz.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dz.classList.add("dragover");
+  });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    dz.classList.remove("dragover");
+    const statusEl = dz.querySelector(".drop-status");
+    if (!requireSlug(statusEl)) return;
+    const setSt = (msg) => { if (statusEl) statusEl.textContent = msg; };
+
+    // 1) Dragged from built-in Archive Search
+    const arcRaw = e.dataTransfer.getData("application/x-dup-archive");
+    if (arcRaw) {
+      let cand;
+      try { cand = JSON.parse(arcRaw); } catch { setSt("Ошибка данных архива"); return; }
+      setSt(`Скачиваю из ${cand.source || "архива"}...`);
+      const r = await fetch("/api/assets/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: CURRENT_SLUG,
+          slide_id: slideId,
+          url: cand.asset_url,
+          meta: {
+            title: cand.title || "",
+            creator: cand.creator || "",
+            source: cand.source || "",
+            license: cand.license || "",
+            license_url: cand.license_url || "",
+            page_url: cand.page_url || "",
+          },
+        }),
+      });
+      const d = await r.json();
+      if (!d.ok) { setSt(`Ошибка: ${d.error}`); return; }
+      setSt(`Привязано: ${d.asset.file}`);
+      await loadDeck(CURRENT_SLUG);
+      inspectSlideAsset(d.asset.file);
+      return;
+    }
+
+    // 2) Local file dragged from Windows Explorer
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) {
+      if (file.size > 100 * 1024 * 1024) {
+        setSt("Ошибка: файл больше 100 МБ");
+        return;
+      }
+      setSt(`Загружаю ${file.name} (${(file.size / 1048576).toFixed(1)} МБ)...`);
+      const q = new URLSearchParams({ slug: CURRENT_SLUG, slide_id: slideId, filename: file.name });
+      const r = await fetch(`/api/assets/upload?${q.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      const d = await r.json();
+      if (!d.ok) { setSt(`Ошибка: ${d.error}`); return; }
+      setSt(`Привязано: ${d.asset.file}`);
+      await loadDeck(CURRENT_SLUG);
+      inspectSlideAsset(d.asset.file);
+      return;
+    }
+
+    // 3) https:// URL dragged from another browser tab
+    const uri = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").trim().split(/\r?\n/)[0];
+    if (uri && /^https:\/\//i.test(uri)) {
+      setSt("Скачиваю по https:// ссылке...");
+      const r = await fetch("/api/assets/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: CURRENT_SLUG, slide_id: slideId, url: uri }),
+      });
+      const d = await r.json();
+      if (!d.ok) { setSt(`Ошибка: ${d.error}`); return; }
+      setSt(`Привязано: ${d.asset.file}`);
+      await loadDeck(CURRENT_SLUG);
+      inspectSlideAsset(d.asset.file);
+      return;
+    }
+    setSt("Не удалось распознать файл или https:// ссылку");
+  });
+}
+
+async function inspectSlideAsset(relFile) {
+  if (!CURRENT_SLUG || !relFile) return;
+  INSPECTED_FILE = relFile;
+  $("inspMsg").textContent = "Загружаю...";
+  const q = new URLSearchParams({ slug: CURRENT_SLUG, file: relFile });
+  const r = await fetch(`/api/assets/inspect?${q.toString()}`);
+  const d = await r.json();
+  if (!d.ok) { $("inspMsg").textContent = `Ошибка: ${d.error}`; return; }
+  const a = d.asset;
+  const lic = (a.license || "unknown").toUpperCase();
+  const pill = $("inspLicPill");
+  pill.className = `pill ${a.needs_credit ? "run" : (["CC0", "PDM", "OWN", "NASA-MEDIA"].includes(lic) ? "ok" : "err")}`;
+  pill.textContent = a.needs_credit ? `${lic} · нужна атрибуция` : lic;
+
+  const sizeMb = a.bytes >= 1048576 ? `${(a.bytes / 1048576).toFixed(2)} MB` : `${Math.round((a.bytes || 0) / 1024)} KB`;
+  const dur = a.duration_sec ? ` · ${a.duration_sec}s` : "";
+  $("inspSpecs").textContent = `${a.file} | ${a.format || a.kind} · ${a.width || "?"}×${a.height || "?"}${dur} · ${sizeMb}`;
+  $("inspPreview").innerHTML = a.kind === "video"
+    ? `<video src="/public/${encodeURI(a.file)}?t=${Date.now()}" controls muted style="max-height:170px;width:100%;border-radius:8px;"></video>`
+    : `<img src="/public/${encodeURI(a.file)}?t=${Date.now()}" style="max-height:170px;width:100%;object-fit:contain;border-radius:8px;background:#000;border:1px solid var(--line);"/>`;
+
+  $("inspTitle").value = a.title || "";
+  $("inspCreator").value = a.creator || "";
+  $("inspLicense").value = ["own", "cc0", "pdm", "nasa-media", "by", "by-sa", "unknown"].includes(a.license) ? a.license : "unknown";
+  $("inspSource").value = a.source || "";
+  $("inspPageUrl").value = a.page_url || "";
+  $("inspLicUrl").value = a.license_url || "";
+  $("inspForm").classList.remove("hidden");
+  $("inspMsg").textContent = a.probe_error ? `Не удалось прочитать параметры файла: ${a.probe_error}` : "";
+}
+
+$("inspSaveBtn").onclick = async () => {
+  if (!CURRENT_SLUG || !INSPECTED_FILE) return;
+  $("inspMsg").textContent = "Сохраняю...";
+  const r = await fetch("/api/assets/meta", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      slug: CURRENT_SLUG,
+      file: INSPECTED_FILE,
+      meta: {
+        title: $("inspTitle").value.trim(),
+        creator: $("inspCreator").value.trim(),
+        license: $("inspLicense").value,
+        source: $("inspSource").value.trim(),
+        page_url: $("inspPageUrl").value.trim(),
+        license_url: $("inspLicUrl").value.trim(),
+      },
+    }),
+  });
+  const d = await r.json();
+  $("inspMsg").textContent = d.ok ? "Сохранено (учтётся в _post_copy.md)" : `Ошибка: ${d.error}`;
+  if (d.ok) inspectSlideAsset(INSPECTED_FILE);
+};
+
+async function runArchiveSearch() {
+  const q = ($("arcQuery").value || "").trim();
+  if (q.length < 2) { $("arcMsg").textContent = "Введите минимум 2 символа."; return; }
+  $("arcMsg").textContent = "Ищу в Wikimedia / NASA / Openverse...";
+  $("arcResults").innerHTML = "";
+  const qs = new URLSearchParams({ q, kind: $("arcKind").value, limit: "8" });
+  const r = await fetch(`/api/assets/search?${qs.toString()}`);
+  const d = await r.json();
+  if (!d.ok) { $("arcMsg").textContent = `Ошибка: ${d.error}`; return; }
+  LAST_ARCHIVE_RESULTS = d.results || [];
+  $("arcMsg").textContent = LAST_ARCHIVE_RESULTS.length
+    ? `Найдено: ${LAST_ARCHIVE_RESULTS.length}. Перетащи карточку на любой слайд справа.`
+    : "Ничего не найдено по этому запросу.";
+  $("arcResults").innerHTML = LAST_ARCHIVE_RESULTS.map((c, idx) => {
+    const lic = String(c.license || "?").toUpperCase();
+    const licCls = c.needs_credit ? "run" : "ok";
+    const dims = c.width && c.height ? `${c.width}×${c.height}` : c.kind;
+    return `
+      <div class="arc-card" draggable="true" data-arc-idx="${idx}" title="Перетащи на слайд справа">
+        <img src="${esc(c.thumb_url)}" alt="${esc(c.title)}" loading="lazy"/>
+        <div style="margin-top:4px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.title)}</div>
+        <div class="row" style="justify-content:space-between;margin-top:4px;gap:4px;">
+          <span class="pill ${licCls}" style="font-size:0.64rem;padding:1px 6px;">${esc(lic)}</span>
+          <span style="color:var(--muted);font-size:0.66rem;">${esc(c.source)} · ${esc(dims)}</span>
+        </div>
+      </div>`;
+  }).join("");
+  $("arcResults").querySelectorAll(".arc-card").forEach((el) => {
+    el.addEventListener("dragstart", (e) => {
+      const idx = Number(el.dataset.arcIdx);
+      const item = LAST_ARCHIVE_RESULTS[idx];
+      if (!item) return;
+      e.dataTransfer.setData("application/x-dup-archive", JSON.stringify(item));
+      e.dataTransfer.effectAllowed = "copy";
+    });
+  });
+}
+
+$("arcSearchBtn").onclick = runArchiveSearch;
+$("arcQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runArchiveSearch(); } });
+
+window.copyPostCopy = async (slug) => {
+  if (!slug) return;
+  try {
+    const r = await fetch(`/out/${encodeURIComponent(slug)}_post_copy.md`);
+    if (!r.ok) { $("ttMsg").textContent = "Файл поста не найден"; return; }
+    const text = await r.text();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      $("ttMsg").textContent = "Текст поста (с атрибуцией) скопирован в буфер";
+    } else {
+      showStudioOut(text);
+      $("ttMsg").textContent = "Текст поста открыт выше в блоке «Студийные инструменты»";
+    }
+  } catch (err) {
+    $("ttMsg").textContent = `Ошибка копирования: ${err}`;
+  }
+};
+
+let LAST_JOB_STATUS = "";
+async function poll() {
+  try {
+    const r = await fetch("/api/state");
+    STATE = await r.json();
+  } catch { return; }
+  const p = STATE.provider || {};
+  const sys = p.system || {};
+  $("providerBadge").textContent = p.cloud_configured
+    ? `${T("prov_lbl")}: cloud (${p.cloud_model || "API"})`
+    : `${T("prov_lbl")}: ollama (${p.ollama_model})`;
+  const badge = (label, ok, warn, tip) => `<span class="pill ${ok ? "ok" : warn ? "run" : "err"}" style="font-size:0.68rem;" title="${esc(tip || label)}">${esc(label)}</span>`;
+  const tt = sys.tiktok || {};
+  const ttLabel = tt.can_auto_refresh ? "TikTok:AUTO" : (tt.access_token_set ? "TikTok:OK" : "TikTok:OFF");
+  const ollamaModels = (sys.ollama_models || []).join(", ");
+  $("sysStatus").innerHTML = [
+    badge(
+      sys.ollama_online ? `Ollama:${(sys.ollama_models || []).length}` : "Ollama:OFF",
+      !!sys.ollama_online, false,
+      sys.ollama_online ? `Локальная Ollama онлайн. Модели: ${ollamaModels || "нет"}` : "Локальная Ollama не запущена (нажми «Авто-настройка / Ollama»)"
+    ),
+    badge(
+      sys.cloud_configured ? "Cloud:OK" : "Cloud:off",
+      !!sys.cloud_configured, true,
+      sys.cloud_configured ? `Облачный LLM настроен (${sys.cloud_model || "API"})` : "Облачный ключ LLM не задан в окружении"
+    ),
+    badge(
+      ttLabel, !!tt.ready, !!tt.access_token_set && !tt.can_auto_refresh,
+      tt.can_auto_refresh ? "TikTok API: токен и авто-обновление настроены" : (tt.access_token_set ? "TikTok API: токен есть, авто-обновление не настроено" : "TikTok API: не настроен")
+    ),
+    badge(
+      sys.silero_ru_ready ? "RU:OK" : "RU:auto",
+      !!sys.silero_ru_ready, true,
+      sys.silero_ru_ready ? "Офлайн-голос Silero RU готов на диске" : "Офлайн-голос Silero RU скачается автоматически при сборке"
+    ),
+    badge(
+      sys.silero_en_ready ? "EN:OK" : "EN:auto",
+      !!sys.silero_en_ready, true,
+      sys.silero_en_ready ? "Офлайн-голос EN готов на диске" : "Офлайн-голос EN скачается автоматически при сборке"
+    ),
+    badge(
+      sys.ffmpeg_ready && sys.remotion_ready ? "FFmpeg:OK" : "FFmpeg:ERR",
+      !!(sys.ffmpeg_ready && sys.remotion_ready), false,
+      sys.ffmpeg_ready && sys.remotion_ready ? "FFmpeg и Remotion готовы к рендеру" : "FFmpeg или Remotion не найдены"
+    ),
+  ].join("");
+  if ($("webSearchHint")) {
+    window.WS_HINT_BASE = sys.web_search_provider
+      ? `Ключ поиска настроен: ${sys.web_search_provider}`
+      : "Ключ SERPER_API_KEY / BRAVE_API_KEY не задан (при включении будет fail-closed)";
+    syncWebSearchToggle();
+  }
+  if ($("cinemaApiStatusPill")) {
+    const ca = sys.cinema_api || {};
+    $("cinemaApiStatusPill").innerHTML = ca.configured
+      ? `<span class="pill ok">Runway Dev API подключён</span>`
+      : `<span class="pill warn">Нет RUNWAYML_API_SECRET в переменных Windows (промпты работают офлайн)</span>`;
+    const b = ca.budget || {};
+    const sg = ca.secret_guard || {};
+    if ($("cinemaBudget")) {
+      const limText = b.ok
+        ? (b.unlimited ? `Без локального лимита (сегодня: ${b.spent_credits} кр.)` : `Лимит: осталось ${b.remaining_credits} из ${b.cap_credits} кр.`)
+        : `Учёт: ${b.error || "недоступен"}`;
+      const guardText = sg.installed ? " · Защита секретов: ВКЛ" : "";
+      $("cinemaBudget").textContent = limText + guardText;
+    }
+  }
+  if ($("cinemaBatchBtn") && !$("cinemaBatchBtn").dataset.bound) {
+    $("cinemaBatchBtn").dataset.bound = "1";
+    $("cinemaBatchBtn").onclick = async () => {
+      const topic = ($("cinemaTopicInput").value || "").trim();
+      const scenes = ($("cinemaScenesInput").value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!topic || !scenes.length) { $("cinemaMsg").textContent = "Укажите тему и сцены."; return; }
+      const withVideo = $("cinemaBatchVideoCheck").checked;
+      if (!confirm(`Запустить генерацию ${scenes.length} сцен${withVideo ? " с видео" : ""}?`)) return;
+      $("cinemaMsg").textContent = "Генерирую серию... это может занять несколько минут.";
+      const r = await fetch("/api/cinema/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, scenes, make_video: withVideo, slug: "cinema-batch" }),
+      });
+      const d = await r.json();
+      const done = (d.results || []).filter((x) => x.image).length;
+      $("cinemaMsg").textContent = d.ok
+        ? `Готово: ${done} из ${scenes.length} сцен. Файлы в public/cinema/generated/cinema-batch/`
+        : `Остановлено на сцене ${d.stopped_at || "?"}: ${d.error || (d.results && d.results.slice(-1)[0]?.error) || r.status}`;
+      if (d.budget && $("cinemaBudget")) {
+        $("cinemaBudget").textContent = d.budget.unlimited
+          ? `Без локального лимита (сегодня: ${d.budget.spent_credits} кр.) · Защита секретов: ВКЛ`
+          : `Лимит: осталось ${d.budget.remaining_credits} из ${d.budget.cap_credits} кр. · Защита секретов: ВКЛ`;
+      }
+    };
+  }
+
+  if ($("cinemaPromptsBtn") && !$("cinemaPromptsBtn").dataset.bound) {
+    $("cinemaPromptsBtn").dataset.bound = "1";
+    $("cinemaPromptsBtn").onclick = async () => {
+      $("cinemaMsg").textContent = "Готовлю промпты...";
+      const r = await fetch("/api/cinema/prompts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: $("cinemaTopicInput").value,
+          scenes: $("cinemaScenesInput").value,
+        }),
+      });
+      const d = await r.json();
+      if (!d.ok) { $("cinemaMsg").textContent = "Ошибка: " + (d.error || r.status); return; }
+      $("cinemaMsg").textContent = `Готово: ${d.prompts.length} сцен (можно вставлять в Runway / Krea / Dreamina).`;
+      $("cinemaPromptsOut").innerHTML = d.prompts.map((p) => (
+        `<div style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:0.8rem;">
+          <b>${escapeHtml(p.index)} · ${escapeHtml(p.scene)}</b>
+          <div style="margin-top:4px;color:var(--muted);">Кадр: <code>${escapeHtml(p.image_prompt)}</code></div>
+          <div style="margin-top:4px;color:var(--muted);">Видео: <code>${escapeHtml(p.video_prompt)}</code></div>
+        </div>`
+      )).join("");
+    };
+    $("cinemaGenImgBtn").onclick = async () => {
+      const firstScene = ($("cinemaScenesInput").value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || "";
+      const topic = ($("cinemaTopicInput").value || "").trim();
+      if (!topic || !firstScene) { $("cinemaMsg").textContent = "Укажите тему и хотя бы одну сцену."; return; }
+      $("cinemaMsg").textContent = "Отправляю запрос в Runway Dev API...";
+      const r = await fetch("/api/cinema/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "image",
+          slug: "cinema-gen",
+          name: "scene_00",
+          prompt: `${topic} — ${firstScene}. Style: cinematic, dark observatory hall, volumetric cyan light, floating dust, 35mm film look, shallow depth of field, 16:9, no text, no logos`,
+        }),
+      });
+      const d = await r.json();
+      if (!d.ok) { $("cinemaMsg").textContent = "Отказ (fail-closed): " + (d.error || r.status); return; }
+      $("cinemaMsg").textContent = `Сохранено: ${d.path} (${d.bytes} байт)`;
+    };
+  }
+  if ($("ttStatusPill")) {
+    $("ttStatusPill").innerHTML = tt.can_auto_refresh
+      ? `<span class="pill ok">token + auto-refresh OK</span>`
+      : tt.access_token_set
+        ? `<span class="pill run">token OK · add CLIENT_KEY/SECRET for auto-refresh</span>`
+        : `<span class="pill err">no token</span>`;
+  }
+  if (!$("providerSelect").dataset.init) {
+    $("providerSelect").value = p.default_provider || "ollama";
+    $("providerSelect").dataset.init = "1";
+    syncModels();
+    syncVoices($("newSpeakerSelect"), $("langSelect").value, "");
+    syncThemes($("newThemeSelect"), "neon_cyber");
+  }
+
+  const job = STATE.job || {};
+  const cls = job.status === "running" ? "run" : job.status === "ok" ? "ok" : job.status === "error" ? "err" : job.status === "pending" ? "run" : "";
+  $("jobBadge").innerHTML = `${T("stat_lbl")}: <span class="pill ${cls}">${job.status || "idle"}${job.slug ? " · " + job.slug : ""}</span>`;
+  if (job.log) {
+    $("liveLog").textContent = job.log;
+    $("liveLog").scrollTop = $("liveLog").scrollHeight;
+  }
+  const busy = job.status === "running";
+  $("genBtn").disabled = busy;
+  $("feedbackBtn").disabled = busy;
+  $("saveOnlyBtn").disabled = busy;
+  $("saveRenderBtn").disabled = busy;
+  $("mergeBtn").disabled = busy;
+  $("ttUploadBtn").disabled = busy;
+
+  if (LAST_JOB_STATUS === "running" && job.status === "ok" && job.slug) {
+    if (job.step === "merge") showMergedPreview(job.slug);
+    else loadDeck(job.slug);
+  }
+  if (busy) {
+    ["sbBuildBtn", "sbApproveBtn", "sbRevokeBtn", "sbMasterBtn"].forEach((id) => { $(id).disabled = true; });
+  }
+  if (LAST_JOB_STATUS === "running" && job.status === "error" && CURRENT_SLUG) loadStoryboard(CURRENT_SLUG);
+  LAST_JOB_STATUS = job.status || "";
+  renderMergeLists();
+
+  const sel = $("deckSelect");
+  const prev = sel.value;
+  const slugs = (STATE.decks || []).map((x) => x.slug);
+  if (sel.options.length !== slugs.length) {
+    sel.innerHTML = slugs.map((s) => `<option value="${s}">${s}</option>`).join("");
+    const pick = slugs.includes(CURRENT_SLUG) ? CURRENT_SLUG : (slugs.includes(prev) ? prev : slugs[0]);
+    if (pick) { sel.value = pick; loadDeck(pick); }
+  }
+}
+
+$("bootstrapBtn").onclick = async () => {
+  const btn = $("bootstrapBtn");
+  btn.disabled = true;
+  btn.textContent = "...";
+  try {
+    await fetch("/api/bootstrap", { method: "POST", body: "{}" });
+    await poll();
+    syncModels();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = T("btn_bootstrap");
+  }
+};
+
+/* ---------- TIMELINE (Stage: Iteration 2, Priority 4) ---------- */
+let CURRENT_TIMELINE = [];
+let TL_AUDIO = null;
+let TL_PLAYING_ID = "";
+
+function stopTimelineAudio() {
+  if (TL_AUDIO) { TL_AUDIO.pause(); TL_AUDIO = null; }
+  TL_PLAYING_ID = "";
+  document.querySelectorAll(".tl-play-btn").forEach((b) => { b.textContent = "▶"; });
+}
+
+window.toggleSlideAudio = (sid, url, btn) => {
+  if (!url) return;
+  if (TL_PLAYING_ID === sid && TL_AUDIO) {
+    stopTimelineAudio();
+    return;
+  }
+  stopTimelineAudio();
+  TL_AUDIO = new Audio(url);
+  TL_PLAYING_ID = sid;
+  if (btn) btn.textContent = "■";
+  TL_AUDIO.onended = () => stopTimelineAudio();
+  TL_AUDIO.onerror = () => { $("tlMsg").textContent = "Не удалось воспроизвести WAV озвучки"; stopTimelineAudio(); };
+  TL_AUDIO.play().catch(() => stopTimelineAudio());
+};
+
+function renderTimeline(items) {
+  CURRENT_TIMELINE = items || [];
+  const strip = $("timelineStrip");
+  if (!strip) return;
+  if (!CURRENT_TIMELINE.length) {
+    strip.innerHTML = `<div style="color:var(--muted);font-size:0.8rem;">Нет слайдов</div>`;
+    $("tlMeta").textContent = "0 с";
+    return;
+  }
+  const totalSec = CURRENT_TIMELINE.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+  const voicedCount = CURRENT_TIMELINE.filter((x) => x.has_audio).length;
+  $("tlMeta").textContent = `${CURRENT_TIMELINE.length} сл. · ~${totalSec.toFixed(1)} с · WAV: ${voicedCount}/${CURRENT_TIMELINE.length}`;
+
+  strip.innerHTML = CURRENT_TIMELINE.map((item, idx) => {
+    const w = Math.max(150, Math.min(270, Math.round(120 + Number(item.duration_sec || 4) * 10)));
+    const waveHtml = item.has_audio && (item.peaks || []).length
+      ? `<div class="tl-wave" title="Реальная аудиодорожка озвучки (${item.duration_sec} с)">` +
+        item.peaks.map((p) => `<span class="tl-bar" style="height:${Math.max(12, Math.round(p * 100))}%;"></span>`).join("") +
+        `</div>`
+      : `<div class="tl-wave est" title="Озвучка ещё не собрана — показана оценка длительности">~${Number(item.duration_sec).toFixed(1)}с (нет WAV)</div>`;
+    const playBtn = item.has_audio
+      ? `<button class="btn sm tl-play-btn" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation();toggleSlideAudio('${esc(item.id)}','${esc(item.audio_url)}',this)">▶</button>`
+      : "";
+    return `
+      <div class="tl-block" draggable="true" data-tl-sid="${esc(item.id)}" style="width:${w}px;">
+        <div class="row" style="justify-content:space-between;gap:4px;">
+          <span style="font-size:0.7rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">#${idx + 1} · ${esc(item.type)}</span>
+          <span style="font-size:0.7rem;color:var(--accent);font-family:'IBM Plex Mono',monospace;">${Number(item.duration_sec).toFixed(1)}s</span>
+        </div>
+        <div style="font-size:0.78rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(item.title)}">${esc(item.title)}</div>
+        <div class="row" style="gap:6px;align-items:center;">
+          <div style="flex:1;">${waveHtml}</div>
+          ${playBtn}
+        </div>
+      </div>`;
+  }).join("");
+
+  let dragSid = "";
+  strip.querySelectorAll(".tl-block").forEach((el) => {
+    el.addEventListener("click", () => {
+      const card = document.querySelector(`.slide-card[data-sid="${CSS.escape(el.dataset.tlSid)}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.style.borderColor = "var(--accent)";
+        setTimeout(() => { card.style.borderColor = ""; }, 1200);
+      }
+    });
+    el.addEventListener("dragstart", (e) => {
+      dragSid = el.dataset.tlSid;
+      e.dataTransfer.setData("text/plain", dragSid);
+      e.dataTransfer.effectAllowed = "move";
+    });
+    el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("dragover"); });
+    el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+    el.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      el.classList.remove("dragover");
+      const targetSid = el.dataset.tlSid;
+      if (!dragSid || !targetSid || dragSid === targetSid || !CURRENT_SLUG) return;
+      const order = CURRENT_TIMELINE.map((x) => x.id);
+      const fromIdx = order.indexOf(dragSid);
+      const toIdx = order.indexOf(targetSid);
+      if (fromIdx < 0 || toIdx < 0) return;
+      order.splice(fromIdx, 1);
+      order.splice(toIdx, 0, dragSid);
+      $("tlMsg").textContent = "Сохраняю новый порядок слайдов...";
+      const r = await fetch("/api/slides/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: CURRENT_SLUG, order }),
+      });
+      const d = await r.json();
+      if (!d.ok) { $("tlMsg").textContent = `Ошибка: ${d.error}`; return; }
+      $("tlMsg").textContent = "Порядок слайдов обновлён (одобрение раскадровки сброшено — пересобери черновик).";
+      loadDeck(CURRENT_SLUG);
+    });
+  });
+}
+
+/* ---------- 3D STUDIO (Stage: Iteration 2, Priority 2) ---------- */
+let S3D_PENDING_IMG = null;
+let S3D_CTX = null;
+let S3D_AUTO_ROTATE = true;
+let S3D_SHOW_GRID = true;
+
+async function load3dModels() {
+  try {
+    const r = await fetch("/api/3d/models");
+    const d = await r.json();
+    if (!d.ok) return;
+    const pill = $("s3dProviderPill");
+    if (d.provider) {
+      pill.className = "pill ok";
+      pill.textContent = `3D API: ${d.provider}`;
+    } else {
+      pill.className = "pill run";
+      pill.textContent = "3D API: нет ключа (fail-closed)";
+    }
+    const list = $("s3dModelsList");
+    const items = d.models || [];
+    if (!items.length) {
+      list.textContent = "Пока нет .glb моделей. Сгенерируй из фото или перетащи .glb выше.";
+      return;
+    }
+    list.innerHTML = items.map((m) => `
+      <div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${esc(m.name)}</b> <span style="color:var(--muted);font-size:0.74rem;">(${(m.bytes / 1048576).toFixed(2)} MB)</span></div>
+        <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(m.file)}','${esc(m.name)}')">Открыть</button>
+      </div>`).join("");
+  } catch { /* ignore */ }
+}
+
+function wire3dDropZones() {
+  const imgDz = $("s3dImgDrop");
+  imgDz.addEventListener("dragover", (e) => { e.preventDefault(); imgDz.classList.add("dragover"); });
+  imgDz.addEventListener("dragleave", () => imgDz.classList.remove("dragover"));
+  imgDz.addEventListener("drop", (e) => {
+    e.preventDefault();
+    imgDz.classList.remove("dragover");
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    S3D_PENDING_IMG = file;
+    $("s3dImgName").textContent = `${file.name} (${(file.size / 1048576).toFixed(2)} МБ)`;
+    if (!$("s3dNameInput").value.trim()) {
+      $("s3dNameInput").value = file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 40);
+    }
+    $("s3dGenBtn").disabled = false;
+    $("s3dMsg").textContent = "Картинка готова. Нажми «Сгенерировать 3D (.glb)».";
+  });
+
+  $("s3dGenBtn").onclick = async () => {
+    if (!S3D_PENDING_IMG) return;
+    $("s3dGenBtn").disabled = true;
+    $("s3dMsg").textContent = "Отправляю в 3D API (Tripo3D / Fal.ai)...";
+    try {
+      const q = new URLSearchParams({ name: $("s3dNameInput").value.trim() || "model" });
+      const r = await fetch(`/api/3d/generate?${q.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": S3D_PENDING_IMG.type || "application/octet-stream" },
+        body: S3D_PENDING_IMG,
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        $("s3dMsg").textContent = `Ошибка (fail-closed): ${d.error}`;
+      } else {
+        $("s3dMsg").textContent = `Готово: ${d.model.name}`;
+        await load3dModels();
+        window.loadGlbInViewport(`/public/${encodeURI(d.model.file)}`, d.model.name);
+      }
+    } catch (err) {
+      $("s3dMsg").textContent = `Ошибка сети: ${err}`;
+    } finally {
+      $("s3dGenBtn").disabled = !S3D_PENDING_IMG;
+    }
+  };
+
+  const glbDz = $("s3dGlbDrop");
+  glbDz.addEventListener("dragover", (e) => { e.preventDefault(); glbDz.classList.add("dragover"); });
+  glbDz.addEventListener("dragleave", () => glbDz.classList.remove("dragover"));
+  glbDz.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    glbDz.classList.remove("dragover");
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    $("s3dGlbMsg").textContent = `Загружаю ${file.name}...`;
+    const q = new URLSearchParams({ filename: file.name });
+    const r = await fetch(`/api/3d/upload-glb?${q.toString()}`, {
+      method: "POST",
+      headers: { "Content-Type": "model/gltf-binary" },
+      body: file,
+    });
+    const d = await r.json();
+    if (!d.ok) { $("s3dGlbMsg").textContent = `Ошибка: ${d.error}`; return; }
+    $("s3dGlbMsg").textContent = `Загружено: ${d.model.name}`;
+    await load3dModels();
+    window.loadGlbInViewport(`/public/${encodeURI(d.model.file)}`, d.model.name);
+  });
+
+  $("s3dResetCamBtn").onclick = () => {
+    if (!S3D_CTX) { $("vpStatus").textContent = "Сначала загрузи или сгенерируй .glb модель слева."; return; }
+    S3D_CTX.camera.position.set(2.4, 1.8, 3.2);
+    S3D_CTX.controls.target.set(0, 0, 0);
+    S3D_CTX.controls.update();
+    $("vpStatus").textContent = "Камера сброшена.";
+  };
+  $("s3dAutoRotBtn").onclick = () => {
+    S3D_AUTO_ROTATE = !S3D_AUTO_ROTATE;
+    if (S3D_CTX) S3D_CTX.controls.autoRotate = S3D_AUTO_ROTATE;
+    $("s3dAutoRotBtn").textContent = `Авто-вращение: ${S3D_AUTO_ROTATE ? "ВКЛ" : "ВЫКЛ"}`;
+  };
+  $("s3dGridBtn").onclick = () => {
+    S3D_SHOW_GRID = !S3D_SHOW_GRID;
+    if (S3D_CTX) S3D_CTX.grid.visible = S3D_SHOW_GRID;
+    $("s3dGridBtn").textContent = `Сетка: ${S3D_SHOW_GRID ? "ВКЛ" : "ВЫКЛ"}`;
+  };
+}
+
+async function ensureThreeViewport() {
+  if (S3D_CTX) return S3D_CTX;
+  const box = $("viewport3d");
+  $("vpStatus").textContent = "Загружаю Three.js + OrbitControls...";
+  let THREE, OrbitControls, GLTFLoader;
+  try {
+    THREE = await import("three");
+    ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+    ({ GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js"));
+  } catch (err) {
+    $("vpStatus").textContent = `Fail-closed: локальный Three.js недоступен (проверьте npm ci): ${err}`;
+    return null;
+  }
+  const w = box.clientWidth || 640;
+  const h = box.clientHeight || 460;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (err) {
+    $("vpStatus").textContent = `Fail-closed: WebGL недоступен в браузере: ${err}`;
+    return null;
+  }
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  box.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, w / h, 0.05, 200);
+  camera.position.set(2.4, 1.8, 3.2);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.autoRotate = S3D_AUTO_ROTATE;
+  controls.autoRotateSpeed = 1.6;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 1.3);
+  key.position.set(4, 6, 5);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x38bdf8, 0.7);
+  rim.position.set(-4, 3, -5);
+  scene.add(rim);
+
+  const grid = new THREE.GridHelper(6, 12, 0x00d4b8, 0x243247);
+  grid.visible = S3D_SHOW_GRID;
+  scene.add(grid);
+
+  S3D_CTX = { THREE, GLTFLoader, scene, camera, renderer, controls, grid, currentModel: null };
+
+  const tick = () => {
+    requestAnimationFrame(tick);
+    controls.update();
+    renderer.render(scene, camera);
+  };
+  tick();
+
+  window.addEventListener("resize", () => {
+    if (!S3D_CTX) return;
+    const nw = box.clientWidth || 640;
+    const nh = box.clientHeight || 460;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+  return S3D_CTX;
+}
+
+window.loadGlbInViewport = async (url, label) => {
+  const ctx = await ensureThreeViewport();
+  if (!ctx) return;
+  $("vpOverlay").style.display = "none";
+  $("vpStatus").textContent = `Загружаю ${label || url}...`;
+  const loader = new ctx.GLTFLoader();
+  loader.load(
+    url,
+    (gltf) => {
+      if (ctx.currentModel) ctx.scene.remove(ctx.currentModel);
+      const root = gltf.scene;
+      const box = new ctx.THREE.Box3().setFromObject(root);
+      const size = box.getSize(new ctx.THREE.Vector3());
+      const center = box.getCenter(new ctx.THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      root.scale.setScalar(2.0 / maxDim);
+      root.position.sub(center.multiplyScalar(2.0 / maxDim));
+      ctx.scene.add(root);
+      ctx.currentModel = root;
+      ctx.camera.position.set(2.4, 1.8, 3.2);
+      ctx.controls.target.set(0, 0, 0);
+      ctx.controls.update();
+      $("vpStatus").textContent = `Модель загружена: ${label || url} (ЛКМ — вращать, колесо — зум, ПКМ — панорама)`;
+    },
+    undefined,
+    (err) => {
+      $("vpStatus").textContent = `Ошибка загрузки .glb: ${err}`;
+    }
+  );
+};
+
+wire3dDropZones();
+document.querySelector('[data-tab="3d"]').addEventListener("click", () => load3dModels());
+
+
+// ==================== INTERNET ON/OFF TOGGLE ====================
+let INTERNET_STATE = { enabled: true, online: false, effective_mode: "offline_no_net", cloud_model: null };
+
+function renderInternetButton() {
+  const btn = $("internetToggleBtn");
+  if (!btn) return;
+  const s = INTERNET_STATE;
+  if (!s.enabled) {
+    btn.textContent = "Интернет: OFF (локально)";
+    btn.style.borderColor = "rgba(248,113,113,0.55)";
+    btn.style.color = "#f87171";
+    btn.style.background = "rgba(248,113,113,0.08)";
+  } else if (s.effective_mode === "online") {
+    btn.textContent = `Интернет: ON · ${s.cloud_model || "онлайн"}`;
+    btn.style.borderColor = "rgba(0,212,184,0.65)";
+    btn.style.color = "#00d4b8";
+    btn.style.background = "rgba(0,212,184,0.12)";
+  } else if (s.online) {
+    btn.textContent = "Интернет: ON (онлайн)";
+    btn.style.borderColor = "rgba(0,212,184,0.55)";
+    btn.style.color = "#00d4b8";
+    btn.style.background = "rgba(0,212,184,0.08)";
+  } else {
+    btn.textContent = "Интернет: ON (нет сети → офлайн)";
+    btn.style.borderColor = "rgba(251,191,36,0.6)";
+    btn.style.color = "#fbbf24";
+    btn.style.background = "rgba(251,191,36,0.1)";
+  }
+  const badge = $("aiStudioModelBadge");
+  if (badge) {
+    if (s.enabled && s.effective_mode === "online") {
+      badge.textContent = `Онлайн · ${s.cloud_model || "cloud"}`;
+    } else {
+      const loc = ($("aiStudioModelSel") && $("aiStudioModelSel").value) || "qwen2.5:7b";
+      badge.textContent = s.enabled && !s.online ? `Офлайн (нет сети) · ${loc}` : `Офлайн · ${loc}`;
+    }
+  }
+}
+
+async function refreshInternetState(force) {
+  try {
+    const r = await fetch(force ? "/api/internet?force=1" : "/api/internet");
+    const d = await r.json();
+    if (d && d.ok) {
+      INTERNET_STATE = d;
+      renderInternetButton();
+    }
+  } catch (_) {}
+}
+
+$("internetToggleBtn").onclick = async () => {
+  const next = !INTERNET_STATE.enabled;
+  $("internetToggleBtn").disabled = true;
+  try {
+    const r = await fetch("/api/internet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: next }),
+    });
+    const d = await r.json();
+    if (d && d.ok) {
+      INTERNET_STATE = d;
+      renderInternetButton();
+    }
+  } finally {
+    $("internetToggleBtn").disabled = false;
+  }
+};
+
+refreshInternetState(true);
+setInterval(() => refreshInternetState(false), 15000);
+
+applyUiLang();
+poll();
+setInterval(poll, 2500);

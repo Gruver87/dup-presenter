@@ -27,6 +27,8 @@ import {
   deriveDeckRuntime,
 } from "./composition/deckContext";
 import { SlideChrome } from "./composition/primitives";
+import { Model3DSlide } from "./composition/model3d";
+import { VoiceBars } from "./composition/voiceBars";
 import { ArchFlowSlide, CodeSplitSlide, Hero3DSlide, KpiSlide, Outro3DSlide, QuoteSlide, ScreenSplitSlide, TerminalSlide, TimelineSlide, UiRecordingSlide } from "./composition/slides3d";
 import { StockBackdrop } from "./composition/stockBackdrop";
 
@@ -144,6 +146,9 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "radar_heart_3d") {
       return <RadarHeart3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
     }
+    if (slide.type === "model_3d") {
+      return <Model3DSlide slide={slide} />;
+    }
     return null;
   };
 
@@ -156,7 +161,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     const slideSfxCues = slide.sfx ?? [];
     return (
       <>
-        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" ? (
+        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" ? (
           renderSlideBody(slide, durationInFrames)
         ) : (
           <>
@@ -175,6 +180,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
         {showCaptions && <CaptionOverlay captions={slide.captions} style={DECK.caption_style ?? "box"} />}
         <Sequence from={voiceDelayFrames}>
           <Audio src={staticFile(slide.voice_file)} startFrom={0} />
+          {slide.audio_viz === "bars" && <VoiceBars voiceFile={slide.voice_file} />}
         </Sequence>
         {wantsPop && DECK.sfx_pop_file && (
           <Sequence from={Math.min(8, Math.max(0, durationInFrames - 6))} durationInFrames={15}>

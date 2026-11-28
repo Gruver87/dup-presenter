@@ -61,6 +61,7 @@ ALLOWED_TYPES = {
     "cinema_clip",
     "radar_arena",
     "radar_heart_3d",
+    "model_3d",
 }
 ALLOWED_RADAR_ARENA_MODES = frozenset({"core_army", "live_candles", "trap_gauntlet", "integer_vault"})
 ALLOWED_RADAR_HEART_SCENES = frozenset({
@@ -83,6 +84,7 @@ ALLOWED_CINEMA_VIDEO_EXTS = frozenset({".mp4", ".webm", ".mov"})
 ALLOWED_CINEMA_IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 ALLOWED_SFX_EXTS = frozenset({".wav", ".mp3", ".ogg", ".m4a", ".flac"})
 ALLOWED_CINEMA_GRADES = frozenset({"none", "cinema_warm", "cinema_cold", "noir", "vivid"})
+ALLOWED_AUDIO_VIZ = frozenset({"off", "bars"})
 DEFAULT_RENDER_CRF = 20
 DRAFT_RENDER_CRF = 26
 DRAFT_RENDER_SCALE = 0.5
@@ -204,6 +206,13 @@ def _validate_cinema_media_params(
                 )
 from theme_catalog import THEME_IDS  # noqa: E402
 from edge_engine import EDGE_RU_VOICES, EdgeEngineError, edge_allowed, edge_available, synth_edge_with_timings  # noqa: E402
+from tts_adapters import (  # noqa: E402
+    TTSAdapterError,
+    is_adapter_speaker,
+    is_cloud_speaker,
+    parse_speaker,
+    synth_adapter_speaker,
+)
 from audio_fx import (  # noqa: E402
     WordTimingUnavailable,
     build_word_captions,
@@ -275,6 +284,19 @@ class DeckValidationError(RuntimeError):
 def deck_lang(deck: dict) -> str:
     voice = deck.get("voice") or {}
     return voice.get("lang") or deck.get("lang") or speaker_lang(voice.get("speaker", ""))
+
+
+def _speaker_allowed(speaker: str, lang: str) -> bool:
+    """Built-in offline/Edge voice for the deck language, or a well-formed adapter id (openai:/elevenlabs:/qwen3:)."""
+    if speaker in ALLOWED_SPEAKERS_BY_LANG.get(lang, set()):
+        return True
+    if not is_adapter_speaker(speaker):
+        return False
+    try:
+        parse_speaker(speaker)
+    except TTSAdapterError:
+        return False
+    return True
 
 
 def validate_deck(deck: dict, *, check_assets: bool = True) -> None:
@@ -375,18 +397,19 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
         raise DeckValidationError(f"Unsupported language {lang!r}; allowed: {sorted(ALLOWED_SPEAKERS_BY_LANG)}")
     default_speaker = DEFAULT_SPEAKER_BY_LANG[lang]
     speaker = voice.get("speaker", default_speaker)
-    if speaker not in ALLOWED_SPEAKERS_BY_LANG[lang]:
+    if not _speaker_allowed(speaker, lang):
         raise DeckValidationError(
-            f"Unsupported speaker {speaker!r} for lang={lang!r}; allowed: {sorted(ALLOWED_SPEAKERS_BY_LANG[lang])}"
+            f"Unsupported speaker {speaker!r} for lang={lang!r}; allowed: {sorted(ALLOWED_SPEAKERS_BY_LANG[lang])} "
+            "or an adapter id (openai:<voice>, elevenlabs:<voice_id>, qwen3:<name>)"
         )
     if voice.get("mode") == "podcast":
         sp_b = voice.get("speaker_b") or DEFAULT_PARTNER.get(speaker, default_speaker)
-        if sp_b not in ALLOWED_SPEAKERS_BY_LANG[lang]:
+        if not _speaker_allowed(sp_b, lang):
             raise DeckValidationError(f"Unsupported podcast speaker_b {sp_b!r} for lang={lang!r}")
     fallback = voice.get("fallback_speaker")
     if fallback is not None:
         # The fallback must be an offline voice: otherwise "offline" would still need the network.
-        if fallback not in ALLOWED_SPEAKERS_BY_LANG[lang] or fallback in EDGE_RU_VOICES:
+        if fallback not in ALLOWED_SPEAKERS_BY_LANG[lang] or fallback in EDGE_RU_VOICES or is_adapter_speaker(fallback):
             raise DeckValidationError(
                 f"fallback_speaker {fallback!r} must be an offline {lang!r} voice (e.g. eugene)"
             )
@@ -753,6 +776,37 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 if not isinstance(chips, list) or len(chips) > 4 or not all(isinstance(c, str) and c.strip() for c in chips):
                     raise DeckValidationError(f"Slide {sid}: heart3d.chips must be 0..4 non-empty strings")
 
+        if stype == "model_3d":
+            m3 = slide.get("model3d")
+            if not isinstance(m3, dict):
+                raise DeckValidationError(f"Slide {sid}: model_3d requires a model3d object")
+            model_rel = _validate_safe_public_rel(m3.get("model"), "model3d.model", sid)
+            if Path(model_rel).suffix.lower() != ".glb":
+                raise DeckValidationError(f"Slide {sid}: model3d.model must be a .glb file")
+            if check_assets:
+                model_path = PUBLIC_DIR / model_rel
+                if not model_path.is_file():
+                    raise DeckValidationError(f"Slide {sid}: model3d.model asset not found: {model_path}")
+                with model_path.open("rb") as fh:
+                    if fh.read(4) != b"glTF":
+                        raise DeckValidationError(f"Slide {sid}: model3d.model is not a valid GLB (missing glTF magic)")
+            scale = m3.get("scale", 1.0)
+            if not _is_number(scale) or not (0.1 <= float(scale) <= 5.0):
+                raise DeckValidationError(f"Slide {sid}: model3d.scale must be a number between 0.1 and 5.0")
+            spin = m3.get("rotate_deg_per_sec", 20.0)
+            if not _is_number(spin) or not (-360.0 <= float(spin) <= 360.0):
+                raise DeckValidationError(f"Slide {sid}: model3d.rotate_deg_per_sec must be between -360 and 360")
+            for opt_key in ("headline", "caption"):
+                val = m3.get(opt_key)
+                if val is not None and (not isinstance(val, str) or not val.strip()):
+                    raise DeckValidationError(f"Slide {sid}: model3d.{opt_key} must be a non-empty string")
+
+        # Audio-reactive overlay driven by the slide's own narration WAV (see src/composition/voiceBars.tsx).
+        if slide.get("audio_viz") is not None and slide.get("audio_viz") not in ALLOWED_AUDIO_VIZ:
+            raise DeckValidationError(
+                f"Slide {sid}: audio_viz must be one of {sorted(ALLOWED_AUDIO_VIZ)}, got {slide.get('audio_viz')!r}"
+            )
+
         if slide.get("sfx") is not None:
             slide_sfx = slide["sfx"]
             if not isinstance(slide_sfx, list) or len(slide_sfx) > 8:
@@ -999,6 +1053,12 @@ class VoiceSynth:
         self, speaker: str, plain: str, ssml: str | None = None
     ) -> tuple[np.ndarray, list[dict]]:
         """Return (mono float32 audio at SR, word timing events) for one utterance. Events are empty when the engine gives none."""
+        if is_adapter_speaker(speaker):
+            # Optional OpenAI / ElevenLabs / Qwen3 adapters. They take plain text only: an SSML prosody
+            # request is refused rather than silently ignored.
+            if ssml:
+                raise TTSAdapterError(f"voice_ssml is not supported by adapter voice {speaker!r}")
+            return synth_adapter_speaker(speaker, plain, SR, rate=self.rate), []
         if speaker in EDGE_RU_VOICES:
             # Edge reads plain text; apply the same Latin->Cyrillic respelling as Silero so brand names are voiced.
             audio, boundaries = synth_edge_with_timings(speaker, normalize_ru_ssml(plain), SR, rate=self.rate)
@@ -1144,6 +1204,11 @@ def synthesize_deck(
     speaker_b = voice.get("speaker_b") or DEFAULT_PARTNER.get(speaker_a, default_speaker)
     fallback = voice.get("fallback_speaker") or OFFLINE_FALLBACK_BY_LANG.get(lang, speaker_a)
     online = speaker_a in EDGE_RU_VOICES or speaker_b in EDGE_RU_VOICES
+    if offline_only and (is_cloud_speaker(speaker_a) or is_cloud_speaker(speaker_b)):
+        # Privacy Lock: cloud voices send narration text to a third party, so they are refused outright.
+        raise DeckValidationError(
+            "--offline-only (Privacy Lock) forbids cloud TTS voices (openai:, elevenlabs:); use a local voice"
+        )
     if offline_only:
         if (deck.get("background") or {}).get("enabled"):
             raise DeckValidationError("--offline-only forbids online stock background downloads (background.enabled=true)")

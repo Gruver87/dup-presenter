@@ -40,7 +40,6 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = Path(__file__).resolve().parent
-UI_HTML = SCRIPTS / "console_ui.html"
 DECKS_DIR = ROOT / "decks"
 OUT_DIR = ROOT / "out"
 WORK_DIR = ROOT / "work"
@@ -87,6 +86,7 @@ from cinema_api import (  # noqa: E402
 )
 from research_agent import ResearchAgentError, analyze_topic, solve_problem  # noqa: E402
 from edge_engine import EDGE_HOST  # noqa: E402
+from console_assets import StaticAsset, resolve_static_asset  # noqa: E402
 from credstore import PROVIDER_KEY_NAMES, get_secret  # noqa: E402
 from secret_guard import (  # noqa: E402
     SecretLeakError,
@@ -688,6 +688,19 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _send_asset(self, asset: StaticAsset) -> None:
+        """Serve a resolved static asset (see console_assets.py) or answer its error as JSON."""
+        if asset.path is None:
+            self._json(asset.status, {"ok": False, "error": asset.error})
+            return
+        data = asset.path.read_bytes()
+        self.send_response(asset.status)
+        self.send_header("Content-Type", asset.content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", asset.cache_control)
+        self.end_headers()
+        self.wfile.write(data)
+
     def _refuse(self, code: int, payload: dict[str, Any]) -> None:
         """Refuse a request after draining its body.
 
@@ -783,44 +796,30 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
 
-        if path in {"/", "/index.html"}:
-            if not UI_HTML.is_file():
-                self._json(500, {"ok": False, "error": "console_ui.html missing"})
-                return
-            data = UI_HTML.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+        asset = resolve_static_asset(path)
+        if asset is not None:
+            self._send_asset(asset)
             return
 
         if path == "/api/live":
             self._json(200, {"ok": True, "live": True, "product": "DUP Presenter Console"})
             return
 
-        if path.startswith("/vendor/three/"):
-            rel = path[len("/vendor/three/"):].lstrip("/")
-            three_root = (ROOT / "node_modules" / "three").resolve()
-            if not rel or not rel.endswith(".js") or ".." in rel.split("/"):
-                self._json(400, {"ok": False, "error": "invalid vendor path"})
+        if path == "/api/preview/resolved":
+            # Live preview source: the last resolved deck written by build_deck. Fail-closed when absent.
+            resolved = ROOT / "src" / "generated" / "deck_resolved.json"
+            if not resolved.is_file():
+                self._json(404, {
+                    "ok": False,
+                    "error": "no resolved deck yet: run python scripts/build_deck.py <deck> --skip-tts first",
+                })
                 return
-            target = (three_root / rel).resolve()
             try:
-                target.relative_to(three_root)
-            except ValueError:
-                self._json(403, {"ok": False, "error": "forbidden vendor path"})
+                resolved_deck = json.loads(resolved.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                self._json(500, {"ok": False, "error": f"resolved deck unreadable: {type(exc).__name__}"})
                 return
-            if not target.is_file():
-                self._json(404, {"ok": False, "error": f"three asset not found: {rel} (run npm ci)"})
-                return
-            data = target.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/javascript; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "public, max-age=86400")
-            self.end_headers()
-            self.wfile.write(data)
+            self._json(200, {"ok": True, "deck": resolved_deck})
             return
 
         if path == "/api/state":

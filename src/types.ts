@@ -255,6 +255,15 @@ export interface RadarHeartData {
   world_title?: string;
 }
 
+/** `model_3d` slide data. `model` is a .glb path relative to public/ (validated in build_deck.py). */
+export interface Model3DData {
+  model: string;
+  scale?: number;
+  rotate_deg_per_sec?: number;
+  headline?: string;
+  caption?: string;
+}
+
 export interface ResolvedSlide {
   id: string;
   num: string;
@@ -280,7 +289,8 @@ export interface ResolvedSlide {
     | "broll_cinematic"
     | "cinema_clip"
     | "radar_arena"
-    | "radar_heart_3d";
+    | "radar_heart_3d"
+  | "model_3d";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -320,6 +330,9 @@ export interface ResolvedSlide {
   cinema?: CinemaClipData;
   arena?: RadarArenaData;
   heart3d?: RadarHeartData;
+  model3d?: Model3DData;
+  /** Audio-reactive overlay driven by the slide's narration (default "off"). */
+  audio_viz?: "off" | "bars";
   sfx?: SlideSfxCue[];
   captions?: CaptionCue[];
 }

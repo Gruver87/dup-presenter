@@ -69,6 +69,7 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "SERPER_API_KEY": frozenset({"google.serper.dev"}),
     "BRAVE_API_KEY": frozenset({"api.search.brave.com"}),
     "OPENAI_API_KEY": frozenset({"api.openai.com"}),
+    "ELEVENLABS_API_KEY": frozenset({"api.elevenlabs.io"}),
     "DEEPSEEK_API_KEY": frozenset({"api.deepseek.com"}),
     "GITHUB_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
     "GH_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
@@ -89,7 +90,7 @@ BODY_BINDABLE_SECRETS: frozenset[str] = frozenset(
 # leave the machine: it is refused in any header, body, or URL. This is fail-closed by default.
 
 _AUTH_HEADER_NAMES: frozenset[str] = frozenset(
-    {"authorization", "x-api-key", "x-subscription-token", "api-key"}
+    {"authorization", "x-api-key", "xi-api-key", "x-subscription-token", "api-key"}
 )
 
 _LOCAL_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})

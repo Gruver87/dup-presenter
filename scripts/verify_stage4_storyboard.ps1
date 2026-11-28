@@ -65,11 +65,11 @@ Step "regression: director script (Stage 2)" {
 Step "regression: cinema_clip v2 (Stage 1)" {
     python -m unittest discover -s tests -p "test_cinema_clip.py" -q
 }
-Step "extract inline JS of console_ui.html" {
-    python -c "import re,pathlib; h=pathlib.Path('scripts/console_ui.html').read_text(encoding='utf-8'); pathlib.Path('work').mkdir(exist_ok=True); pathlib.Path('work/console_inline_check.js').write_text(';\n'.join(re.findall(r'<script>([\s\S]*?)</script>', h)), encoding='utf-8')"
+Step "console UI assets: console_ui.html uses external console_app.js (tests/test_console_assets.py)" {
+    python -m unittest discover -s tests -p "test_console_assets.py" -q
 }
-Step "JS syntax: console_ui.html inline script (node --check)" {
-    node --check work\console_inline_check.js
+Step "JS syntax: scripts/console_static/console_app.js (node --check)" {
+    node --check scripts\console_static\console_app.js
 }
 
 if ($Live) {

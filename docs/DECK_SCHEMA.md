@@ -52,6 +52,7 @@ Every slide requires `id`, `type`, `title`, and `voice_text` (or explicit timing
 | `stat_burst` | High-impact hook slide (giant floating headline + energy ring), for the first 3–5 seconds | `stat_burst: { headline (1..24 chars), kicker?, caption, chips? (<= 3) }` |
 | `broll_cinematic` | Full-bleed cinematic Ken Burns slide with vignette and thesis callouts | `broll: { image? (safe relative path, no ".."), badge?, caption?, callouts? (0..3) }` |
 | `cinema_clip` | Full-screen cinematic scene (single clip or multi-shot sequence of videos & Ken Burns stills, no chrome) | `cinema: { src? \| shots?[1..8], badge?, loop? (default true), crossfade_frames? (0..30, default 12), zoom? (1.0..1.5), start_sec?, end_sec?, playback_rate? (0.25..2.0), audio_volume? (0..1, auto-ducked; clip must have audio stream), letterbox?, grade? ("none" \| "cinema_warm" \| "cinema_cold" \| "noir" \| "vivid") }`; each shot supports `{ src, kind?, duration_sec?, start_sec?, end_sec?, playback_rate?, zoom?, pan_x?, pan_y?, audio_volume? }`; without `src`/`shots` a `background_query` is required |
+| `model_3d` | Full-bleed 3D model turntable from a local `.glb` (Three.js + GLTFLoader, deterministic rotation per frame) | `model3d: { model: "models3d/x.glb" (safe relative path under public/, must start with the GLB `glTF` magic), scale? (0.1..5.0, default 1.0), rotate_deg_per_sec? (-360..360, default 20), headline?, caption? }`. The `.glb` must exist at validation time. |
 
 ### Per-Slide SFX Cues (any slide type)
 
@@ -60,6 +61,24 @@ Any slide may declare `sfx: [{ src | name, at_sec, volume?, duration_sec? }]` (0
 - `name`: an effect from the named SFX library (`scripts/sfx_library.py`): `whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`. Library files are synthesized locally and deterministically into `public/sfx/library/` (gitignored, with `manifest.json` sha256s); `build_deck` resolves `name` to `src` before validation. Unknown names are refused.
 
 Playback is automatically ducked under speech.
+
+## Audio-Reactive Bars (`audio_viz`, any slide)
+
+`audio_viz: "off" | "bars"` (default `off`). `"bars"` draws a 32-bar spectrum in the top-right corner, computed from the slide's own narration WAV (`@remotion/media-utils`, frame-deterministic). Any other value is refused by `validate_deck`.
+
+## Voice Adapters (optional, fail-closed)
+
+`voice.speaker` (and `speaker_b`, podcast) may also be an adapter id. Adapter voices speak plain text only: a per-slide `voice_ssml` on an adapter voice is refused, not ignored.
+
+| Speaker id | Engine | Requirements | Notes |
+|---|---|---|---|
+| `openai:<voice>` | OpenAI `/v1/audio/speech` | `OPENAI_API_KEY`; optional `DUP_OPENAI_TTS_MODEL` (default `gpt-4o-mini-tts`); voice in `alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse` | Sends narration text to `api.openai.com`. Needs a per-host egress approval (`python scripts/egress_approve.py --host api.openai.com`). |
+| `elevenlabs:<voice_id>` | ElevenLabs text-to-speech | `ELEVENLABS_API_KEY`; optional `DUP_ELEVENLABS_MODEL` (default `eleven_multilingual_v2`) | Sends text to `api.elevenlabs.io`. Egress approval required. Deck rate must be within 70%..120% (provider speed range). |
+| `qwen3:<name>` | Qwen3-TTS, local GPU | `DUP_QWEN3_MODEL_DIR` (weights dir), `torch` with CUDA | **Preflight only in this build.** Missing dir, torch or GPU refuses with the exact reason. Synthesis is refused as not verified; it never falls back to another voice. |
+
+Rules: `--offline-only` (Privacy Lock) refuses any `openai:` / `elevenlabs:` voice before a request is made. A failed cloud call fails the build; it does not switch voices silently. Keys live only in environment variables and are bound to their provider host in `scripts/secret_guard.py`.
+
+Language: adapter voices are language-neutral. Set `voice.lang` explicitly; without it the deck language falls back to `ru`.
 
 ## Cinema Video Engine (`media_engine`)
 
