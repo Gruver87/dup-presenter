@@ -1,0 +1,11 @@
+# Core Python runtime dependencies for DUP Presenter (studio CLI, web console, MCP server, Media QA).
+# Install: python -m pip install -r requirements.txt
+# Optional extras (install as needed):
+#   TTS: edge-tts, kokoro-onnx, torch (Silero v5)
+#   ASR captions: faster-whisper
+#   Live UI recording: playwright (then `python -m playwright install chromium`)
+numpy==2.2.6
+scipy==1.17.1
+httpx==0.28.1
+pillow==11.3.0
+imageio-ffmpeg==0.6.0

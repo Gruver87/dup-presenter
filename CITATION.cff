@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "1.3.0"
-date-released: "2026-11-26"
+version: "1.4.0"
+date-released: "2026-11-28"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v1.4.0"
+    description: "Release v1.4.0 — Interactive Studio (DnD, Timeline, 3D Studio), broadcast encode & video Media QA gates, publish gate with SHA-256 binding, 16-tool stdio MCP server + Dockerfile, TikTok Credential Manager"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v1.3.0"
     description: "Release v1.3.0 — Universal Studio (Idea Engine, 4 universal slide types, director presets, thumbnail studio, video pack, auto-fix critique), 18 slide types, 157 unit tests"
@@ -53,4 +56,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "1.3.0"
+  version: "1.4.0"

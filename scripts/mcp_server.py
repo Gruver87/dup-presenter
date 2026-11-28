@@ -34,26 +34,40 @@ from video_pack import plan_video_pack  # noqa: E402
 
 PREVIEW_TIMEOUT_SEC = 900
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "1.0.0"}
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "1.4.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [
     {
         "name": "list_decks",
         "description": "List available presentation deck JSON files in dup-presenter/decks with slide count, language, and aspect.",
+        "annotations": {
+            "title": "List Decks",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "generate_ideas",
         "description": "Generate 1..7 diverse video concepts (hook, genre, aspect, theme, slide blueprint) using offline templates or LLM (fail-closed).",
+        "annotations": {
+            "title": "Generate Video Ideas",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "topic": {"type": "string", "description": "Topic, product name, or short brief"},
-                "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru"},
-                "genre": {"type": "string", "default": "all"},
-                "count": {"type": "integer", "default": 5},
-                "mode": {"type": "string", "enum": ["template", "ollama", "cloud"], "default": "template"},
+                "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Target language for hooks and slide copy (ru or en)"},
+                "genre": {"type": "string", "default": "all", "description": "Idea genre filter (e.g. all, versus_battle, deep_dive, product_launch)"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 7, "default": 5, "description": "Number of video concepts to generate (1..7)"},
+                "mode": {"type": "string", "enum": ["template", "ollama", "cloud"], "default": "template", "description": "Generation backend: offline template, local Ollama, or cloud LLM (fail-closed)"},
             },
             "required": ["topic"],
             "additionalProperties": False,
@@ -62,12 +76,19 @@ TOOLS = [
     {
         "name": "idea_to_deck",
         "description": "Convert a generated idea object into a validated DUP Presenter deck JSON in decks/<slug>.json.",
+        "annotations": {
+            "title": "Convert Idea to Deck",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "idea": {"type": "object", "description": "Idea object returned by generate_ideas"},
-                "slug": {"type": "string", "default": ""},
-                "overwrite": {"type": "boolean", "default": False},
+                "slug": {"type": "string", "default": "", "description": "Optional target deck slug (defaults to slug derived from idea title)"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow overwriting an existing decks/<slug>.json file when true"},
             },
             "required": ["idea"],
             "additionalProperties": False,
@@ -76,11 +97,18 @@ TOOLS = [
     {
         "name": "critique_deck",
         "description": "Run the built-in Director Advisor on a deck JSON and return score (0..100) plus concrete add/remove/upgrade suggestions.",
+        "annotations": {
+            "title": "Critique Deck",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Deck path (e.g. decks/dup-protocol-cosmos.json)"},
-                "lang": {"type": "string", "default": ""},
+                "lang": {"type": "string", "default": "", "description": "Optional language override for feedback text (ru or en; defaults to deck language)"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -89,11 +117,18 @@ TOOLS = [
     {
         "name": "auto_fix_deck",
         "description": "Apply safe deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck.",
+        "annotations": {
+            "title": "Auto-Fix Deck",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deck": {"type": "string", "description": "Deck path"},
-                "write": {"type": "boolean", "default": False, "description": "Save fixed deck back to disk when true"},
+                "deck": {"type": "string", "description": "Path to the deck JSON file to inspect or fix"},
+                "write": {"type": "boolean", "default": False, "description": "Save fixed deck back to disk when true (dry-run preview when false)"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -102,14 +137,21 @@ TOOLS = [
     {
         "name": "plan_video_pack",
         "description": "Validate a deck and return a multi-format Video Pack build plan (16:9 + 9:16 Short + optional translation + 1280x720 thumbnail).",
+        "annotations": {
+            "title": "Plan Video Pack",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deck": {"type": "string", "description": "Source deck path"},
-                "include_short": {"type": "boolean", "default": True},
-                "include_thumbnail": {"type": "boolean", "default": True},
-                "translate_to": {"type": "string", "enum": ["", "ru", "en"], "default": ""},
-                "preset": {"type": "string", "default": ""},
+                "deck": {"type": "string", "description": "Source deck path (e.g. decks/radar-pro.json)"},
+                "include_short": {"type": "boolean", "default": True, "description": "Include a 9:16 vertical Short cutdown in the build plan"},
+                "include_thumbnail": {"type": "boolean", "default": True, "description": "Include a 1280x720 PNG cover thumbnail step in the build plan"},
+                "translate_to": {"type": "string", "enum": ["", "ru", "en"], "default": "", "description": "Optional secondary language translation (ru or en; empty to skip)"},
+                "preset": {"type": "string", "default": "", "description": "Optional director preset name (e.g. cinema_cosmos, fast_shorts, tech_pitch)"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -118,15 +160,22 @@ TOOLS = [
     {
         "name": "render_thumbnail",
         "description": "Render a 1280x720 clickable cover PNG via Remotion DupThumbnail composition.",
+        "annotations": {
+            "title": "Render Thumbnail",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deck": {"type": "string", "default": ""},
-                "title": {"type": "string", "default": ""},
-                "subtitle": {"type": "string", "default": ""},
-                "accent_badge": {"type": "string", "default": ""},
-                "theme": {"type": "string", "default": ""},
-                "out": {"type": "string", "description": "Output PNG path under out/"},
+                "deck": {"type": "string", "default": "", "description": "Optional source deck JSON to derive default title, subtitle, and theme"},
+                "title": {"type": "string", "default": "", "description": "Headline text displayed on the thumbnail (overrides deck title)"},
+                "subtitle": {"type": "string", "default": "", "description": "Secondary line below the headline"},
+                "accent_badge": {"type": "string", "default": "", "description": "Short corner badge text (e.g. '1080p · 60 FPS')"},
+                "theme": {"type": "string", "default": "", "description": "Visual theme name (e.g. quantum_ledger, neon_cyber)"},
+                "out": {"type": "string", "description": "Output PNG path under out/ (e.g. out/cover.png)"},
             },
             "required": ["out"],
             "additionalProperties": False,
@@ -135,6 +184,13 @@ TOOLS = [
     {
         "name": "audit_deck_claims",
         "description": "Verify deck numeric claims, code symbols, file:line citations, and safety invariants against a source repository.",
+        "annotations": {
+            "title": "Audit Deck Claims",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -148,11 +204,18 @@ TOOLS = [
     {
         "name": "make_short_cutdown",
         "description": "Generate a validated 9:16 ~60s vertical Short deck from a 16:9 deck without inventing new claims.",
+        "annotations": {
+            "title": "Make Short Cutdown",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Source deck path (e.g. decks/radar-pro.json)"},
-                "max_slides": {"type": "integer", "default": 4},
+                "max_slides": {"type": "integer", "minimum": 1, "maximum": 12, "default": 4, "description": "Maximum number of slides to include in the vertical Short (1..12)"},
                 "write": {"type": "boolean", "default": False, "description": "When true, save to decks/<slug>-short.json"},
             },
             "required": ["deck"],
@@ -161,12 +224,19 @@ TOOLS = [
     },
     {
         "name": "run_media_qa",
-        "description": "Run fail-closed Media QA Gate (ffprobe + LUFS/TP + dead-air check) on a rendered MP4.",
+        "description": "Run fail-closed Media QA Gate (ffprobe + LUFS/TP + dead-air + black/freeze check) on a rendered MP4.",
+        "annotations": {
+            "title": "Run Media QA Gate",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "mp4": {"type": "string", "description": "Path to MP4 file (e.g. out/radar-pro.mp4)"},
-                "expect_loudnorm": {"type": "boolean", "default": True},
+                "expect_loudnorm": {"type": "boolean", "default": True, "description": "Enforce broadcast loudness (-16 LUFS +/- 2.5) and True Peak ceiling when true"},
             },
             "required": ["mp4"],
             "additionalProperties": False,
@@ -175,6 +245,13 @@ TOOLS = [
     {
         "name": "pronunciation_dictionary",
         "description": "Get or update Russian TTS pronunciation overrides in config/pronunciation.json.",
+        "annotations": {
+            "title": "Pronunciation Dictionary",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -189,11 +266,18 @@ TOOLS = [
     },
     {
         "name": "build_publish_pack",
-        "description": "Generate YouTube chapters, social post copy, and metadata.json from deck_resolved.json.",
+        "description": "Generate YouTube chapters, social post copy, LinkedIn copy, and metadata.json from deck_resolved.json.",
+        "annotations": {
+            "title": "Build Publish Pack",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "resolved": {"type": "string", "default": "src/generated/deck_resolved.json"},
+                "resolved": {"type": "string", "default": "src/generated/deck_resolved.json", "description": "Path to resolved deck JSON produced by build_deck.py"},
             },
             "additionalProperties": False,
         },
@@ -201,11 +285,18 @@ TOOLS = [
     {
         "name": "deck_doctor",
         "description": "Pre-render diagnostics (no rendering): schema, Cyrillic in EN decks, missing screenshots/music, overwrite risk, length and render-time estimates.",
+        "annotations": {
+            "title": "Deck Doctor",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Deck path (e.g. decks/radar-cosmic-v4-en.json)"},
-                "overwrite": {"type": "boolean", "default": False},
+                "overwrite": {"type": "boolean", "default": False, "description": "Treat an existing out/<slug>.mp4 as allowed instead of flagging an overwrite error"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -214,12 +305,19 @@ TOOLS = [
     {
         "name": "render_deck",
         "description": "Start a full MP4 render in the background. Refuses if deck_doctor finds errors or if out/<slug>.mp4 exists and overwrite is false. Returns a log path; poll with render_status.",
+        "annotations": {
+            "title": "Render Deck",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deck": {"type": "string"},
-                "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing WAV files"},
-                "overwrite": {"type": "boolean", "default": False},
+                "deck": {"type": "string", "description": "Path to the deck JSON file to render (e.g. decks/radar-pro.json)"},
+                "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing WAV files instead of regenerating TTS"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow overwriting an existing out/<slug>.mp4 file when true"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -228,9 +326,16 @@ TOOLS = [
     {
         "name": "render_status",
         "description": "Report progress of a background render for a slug: running/finished, exit code, MP4 presence, and the last log lines.",
+        "annotations": {
+            "title": "Render Status",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
-            "properties": {"slug": {"type": "string"}},
+            "properties": {"slug": {"type": "string", "description": "Deck slug previously passed to render_deck"}},
             "required": ["slug"],
             "additionalProperties": False,
         },
@@ -238,12 +343,19 @@ TOOLS = [
     {
         "name": "preview_stills",
         "description": "Render one PNG frame per slide to out/<slug>_stills/ (synchronous, up to 15 minutes). Use only_slide to isolate one slide.",
+        "annotations": {
+            "title": "Preview Stills",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deck": {"type": "string"},
-                "only_slide": {"type": "string", "default": ""},
-                "skip_tts": {"type": "boolean", "default": False},
+                "deck": {"type": "string", "description": "Path to the deck JSON file to preview"},
+                "only_slide": {"type": "string", "default": "", "description": "Optional single slide ID (e.g. s5) to render instead of all slides"},
+                "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing WAV files instead of regenerating TTS"},
             },
             "required": ["deck"],
             "additionalProperties": False,
