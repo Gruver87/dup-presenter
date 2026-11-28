@@ -53,6 +53,7 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 [![Смотреть демо: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
 
 - Дека: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Релиз: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
+- Пример презентации о продукте **DUP Market Radar** (отдельный репозиторий [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), собранный DUP Presenter.
 
 ---
 

@@ -53,6 +53,7 @@ The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP 
 [![Watch the demo: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
 
 - Deck: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Release: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
+- Sample deck about the **DUP Market Radar** product (separate repository [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), rendered by DUP Presenter.
 
 ---
 
