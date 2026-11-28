@@ -29,6 +29,8 @@ from typing import Any
 
 import httpx
 
+import credstore
+
 ROOT = Path(__file__).resolve().parent.parent
 SECRETS_ENV = ROOT / "secrets" / "tiktok_keys.env"
 LOCAL_ENV = ROOT / ".env"
@@ -89,6 +91,65 @@ def _upsert_env(path: Path, key: str, value: str) -> None:
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
+def _load_credstore_tiktok_env() -> dict[str, str]:
+    """TIKTOK_* values from Windows Credential Manager. Empty when the store is unavailable.
+
+    A read error is raised, not swallowed: a broken store must not silently fall back to an older file copy.
+    """
+    found: dict[str, str] = {}
+    if not credstore.available():
+        return found
+    for name in TIKTOK_KEYS:
+        value = credstore.get_secret(name)
+        if value and value.strip():
+            found[name] = value.strip()
+    return found
+
+
+def _persist_tiktok_tokens(values: dict[str, str]) -> list[str]:
+    """Save rotated OAuth tokens. Credential Manager when available, otherwise the legacy env files.
+
+    Returns the list of places the values were written to (names only, never values).
+    """
+    if credstore.available():
+        for name, value in values.items():
+            credstore.set_secret(name, value)
+            os.environ[name] = value
+        return ["credential_manager"]
+    targets = [SECRETS_ENV if SECRETS_ENV.is_file() else LOCAL_ENV]
+    if SIBLING_ENV.is_file():
+        targets.append(SIBLING_ENV)
+    for dest in targets:
+        for name, value in values.items():
+            _upsert_env(dest, name, value)
+    for name, value in values.items():
+        os.environ[name] = value
+    return [str(t) for t in targets]
+
+
+def migrate_secrets_file_to_credstore(*, remove_file: bool = False) -> dict[str, Any]:
+    """One-time move of TIKTOK_* from secrets/tiktok_keys.env into Credential Manager.
+
+    Every value is written, read back and compared before anything is removed. The file is deleted only
+    when all values verified and remove_file is True. Returns names only.
+    """
+    if not credstore.available():
+        raise RuntimeError("Credential Manager is not available on this system; nothing migrated.")
+    values = _parse_dotenv(SECRETS_ENV)
+    if not values:
+        return {"ok": True, "migrated": [], "file_removed": False, "note": "no TIKTOK_* values in the file"}
+    for name, value in values.items():
+        credstore.set_secret(name, value)
+    mismatched = [name for name, value in values.items() if credstore.get_secret(name) != value]
+    if mismatched:
+        return {"ok": False, "migrated": [], "mismatched": mismatched, "file_removed": False}
+    file_removed = False
+    if remove_file:
+        SECRETS_ENV.unlink()
+        file_removed = True
+    return {"ok": True, "migrated": sorted(values), "file_removed": file_removed}
+
+
 def _load_windows_user_tiktok_env() -> dict[str, str]:
     found: dict[str, str] = {}
     if os.name != "nt":
@@ -134,7 +195,13 @@ def load_tiktok_env() -> dict[str, Any]:
         merged.update(reg)
         sources.append("windows_user_env")
 
-    # Apply fresh values from disk/registry so editing secrets/tiktok_keys.env takes effect without restart
+    # Credential Manager is the authoritative store when available, so it wins over every file copy.
+    cred = _load_credstore_tiktok_env()
+    if cred:
+        merged.update(cred)
+        sources.append("credential_manager")
+
+    # Apply fresh values from disk/registry/store so edits take effect without restart
     for k, v in merged.items():
         if v:
             os.environ[k] = v
@@ -144,6 +211,7 @@ def load_tiktok_env() -> dict[str, Any]:
         "secrets_env": SECRETS_ENV.is_file(),
         "local_env": LOCAL_ENV.is_file(),
         "sibling_env": SIBLING_ENV.is_file(),
+        "credential_manager": bool(cred),
     }
 
 
@@ -225,15 +293,7 @@ def refresh_access_token(persist: bool = True) -> dict[str, Any]:
 
     persisted_paths: list[str] = []
     if persist:
-        targets = [SECRETS_ENV if SECRETS_ENV.is_file() else LOCAL_ENV]
-        if SIBLING_ENV.is_file():
-            targets.append(SIBLING_ENV)
-        for dest in targets:
-            _upsert_env(dest, "TIKTOK_ACCESS_TOKEN", str(token))
-            _upsert_env(dest, "TIKTOK_REFRESH_TOKEN", new_refresh)
-            persisted_paths.append(str(dest))
-        os.environ["TIKTOK_ACCESS_TOKEN"] = str(token)
-        os.environ["TIKTOK_REFRESH_TOKEN"] = new_refresh
+        persisted_paths = _persist_tiktok_tokens({"TIKTOK_ACCESS_TOKEN": str(token), "TIKTOK_REFRESH_TOKEN": new_refresh})
 
     return {
         "ok": True,
@@ -728,19 +788,16 @@ def interactive_oauth(redirect_uri: str = "https://github.com", scopes: str = "u
             "http_status": r.status_code,
         }
 
-    targets = [SECRETS_ENV if SECRETS_ENV.is_file() else LOCAL_ENV]
-    if SIBLING_ENV.is_file():
-        targets.append(SIBLING_ENV)
-    for dest in targets:
-        _upsert_env(dest, "TIKTOK_ACCESS_TOKEN", str(token))
-        if refresh:
-            _upsert_env(dest, "TIKTOK_REFRESH_TOKEN", str(refresh))
+    tokens = {"TIKTOK_ACCESS_TOKEN": str(token)}
+    if refresh:
+        tokens["TIKTOK_REFRESH_TOKEN"] = str(refresh)
+    persisted = _persist_tiktok_tokens(tokens)
 
     return {
         "ok": True,
         "expires_in": body.get("expires_in"),
         "refresh_saved": bool(refresh),
-        "persisted_to": [str(t) for t in targets],
+        "persisted_to": persisted,
     }
 
 
@@ -761,7 +818,16 @@ def main() -> int:
                         help="Re-query every accepted upload that is still not confirmed (audit log)")
     parser.add_argument("--list-pending", action="store_true",
                         help="List accepted uploads that are still not confirmed (audit log)")
+    parser.add_argument("--migrate-secrets-file", action="store_true",
+                        help="Move TIKTOK_* from secrets/tiktok_keys.env into Windows Credential Manager (verified)")
+    parser.add_argument("--remove-secrets-file", action="store_true",
+                        help="With --migrate-secrets-file: delete the file after every value verified")
     args = parser.parse_args()
+
+    if args.migrate_secrets_file:
+        res = migrate_secrets_file_to_credstore(remove_file=args.remove_secrets_file)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res.get("ok") else 1
 
     if args.status:
         print(json.dumps(tiktok_status(), ensure_ascii=False, indent=2))

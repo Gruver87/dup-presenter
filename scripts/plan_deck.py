@@ -168,6 +168,18 @@ def unsupported_slide_types(deck: dict) -> list[str]:
     return sorted({str(s.get("type")) for s in deck.get("slides") or [] if s.get("type") not in SLIDE_TYPES})
 
 
+FACTS_BOUND_SLIDE_TYPES = frozenset({"code_split", "terminal", "arch_flow", "kpi", "quote", "screen_split"})
+
+
+def facts_bound_slide_types(deck: dict) -> list[str]:
+    """Slide types whose content must be checked against repository facts (code, numbers, quotes, screenshots).
+
+    A deck with these types cannot be revised from its own text: the facts rebuilt from the deck would only
+    confirm the deck against itself.
+    """
+    return sorted({str(s.get("type")) for s in deck.get("slides") or [] if s.get("type") in FACTS_BOUND_SLIDE_TYPES})
+
+
 def facts_from_deck(deck: dict, slug: str) -> dict:
     """Facts in the regular facts.json schema, built from an existing deck (feedback without facts.json).
 
@@ -851,6 +863,13 @@ def main() -> int:
     if facts_path.is_file():
         facts = json.loads(facts_path.read_text(encoding="utf-8"))
     elif args.feedback and deck_path.is_file():
+        bound = facts_bound_slide_types(json.loads(deck_path.read_text(encoding="utf-8")))
+        if bound:
+            raise PlanError(
+                f"Нет файла {facts_path}, а в колоде есть слайды, которые должны сверяться с репозиторием: "
+                f"{', '.join(bound)}. Без facts.json ревизия не сможет проверить код, цифры и цитаты, "
+                "поэтому не запускаю её. Сначала создайте facts.json (analyze_project.py --out) и повторите."
+            )
         facts = facts_from_deck(json.loads(deck_path.read_text(encoding="utf-8")), args.slug)
         print(f"[plan] facts.json missing for {args.slug}; using existing deck {deck_path.name}")
     else:

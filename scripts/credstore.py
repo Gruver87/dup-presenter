@@ -23,6 +23,10 @@ PROVIDER_KEY_NAMES: tuple[str, ...] = (
     "RUNWAYML_API_SECRET",
 )
 MEDIA_KEY_NAMES: tuple[str, ...] = ("PEXELS_API_KEY", "PIXABAY_API_KEY")
+# TikTok publishing credentials (client key/secret and rotating OAuth tokens), read by tiktok_uploader.py.
+TIKTOK_KEY_NAMES: tuple[str, ...] = (
+    "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_ACCESS_TOKEN", "TIKTOK_REFRESH_TOKEN", "TIKTOK_PRIVACY_LEVEL",
+)
 
 _CRED_TYPE_GENERIC = 1
 _CRED_PERSIST_LOCAL_MACHINE = 2
