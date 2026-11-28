@@ -3,16 +3,8 @@ import {
   AbsoluteFill,
   useCurrentFrame,
 } from "remotion";
-import { BLUE, CYAN, HEIGHT, IS_PORTRAIT, VIOLET, WIDTH } from "./deckContext";
-
-export const COSMIC_STARS = Array.from({ length: 92 }, (_, i) => ({
-  x: ((i * 223 + 47) % Math.max(200, WIDTH)),
-  y: ((i * 157 + 31) % Math.max(200, HEIGHT)),
-  r: (i % 4 === 0 ? 2.4 : i % 3 === 0 ? 1.7 : 1.1),
-  phase: i * 0.7,
-  speed: 0.05 + (i % 5) * 0.025,
-  color: i % 9 === 0 ? "#fde68a" : i % 5 === 0 ? "#bae6fd" : "#ffffff",
-}));
+import { FONT_MONO } from "../fonts";
+import { useDeck } from "./deckContext";
 
 // Selected top-100 coins orbiting the radar planet (balanced count, no clutter)
 
@@ -70,7 +62,9 @@ export const CryptoMiniChart: React.FC<{
   width?: number;
   height?: number;
   bars?: number;
-}> = ({ seed = 1, accent = CYAN, width = 260, height = 64, bars = 18 }) => {
+}> = ({ seed = 1, accent: accentProp, width = 260, height = 64, bars = 18 }) => {
+  const { CYAN } = useDeck();
+  const accent = accentProp ?? CYAN;
   const frame = useCurrentFrame();
   const phase = frame * 0.06 + seed * 1.7;
   const candles = Array.from({ length: bars }, (_, i) => {
@@ -134,6 +128,7 @@ export const EXCHANGE_NODES: { name: string; x: number; y: number; color: string
 ];
 
 export const ExchangeFlowLayer: React.FC<{ cx: number; cy: number }> = ({ cx, cy }) => {
+  const { HEIGHT, WIDTH } = useDeck();
   const frame = useCurrentFrame();
   const paths = EXCHANGE_NODES.map((node, idx) => {
     const ax = node.x * WIDTH;
@@ -187,7 +182,7 @@ export const ExchangeFlowLayer: React.FC<{ cx: number; cy: number }> = ({ cx, cy
               textAnchor="middle"
               fill={node.color}
               fillOpacity={0.95}
-              fontFamily="Consolas, monospace"
+              fontFamily={FONT_MONO}
               fontSize={15}
               fontWeight={800}
               letterSpacing={1.4}
@@ -204,7 +199,20 @@ export const ExchangeFlowLayer: React.FC<{ cx: number; cy: number }> = ({ cx, cy
 // KPI values like "4 488", "~150 мс", "0 float" count up from zero. Values with decimals or ranges stay static.
 
 export const CosmicEarthRadarLayer: React.FC = () => {
+  const { BLUE, CYAN, HEIGHT, IS_PORTRAIT, VIOLET, WIDTH } = useDeck();
   const frame = useCurrentFrame();
+  const cosmicStars = React.useMemo(
+    () =>
+      Array.from({ length: 92 }, (_, i) => ({
+        x: ((i * 223 + 47) % Math.max(200, WIDTH)),
+        y: ((i * 157 + 31) % Math.max(200, HEIGHT)),
+        r: (i % 4 === 0 ? 2.4 : i % 3 === 0 ? 1.7 : 1.1),
+        phase: i * 0.7,
+        speed: 0.05 + (i % 5) * 0.025,
+        color: i % 9 === 0 ? "#fde68a" : i % 5 === 0 ? "#bae6fd" : "#ffffff",
+      })),
+    [WIDTH, HEIGHT],
+  );
   const cx = IS_PORTRAIT ? WIDTH * 0.5 : WIDTH * 0.52;
   const cy = IS_PORTRAIT ? HEIGHT * 0.50 : HEIGHT * 0.52;
   const R = IS_PORTRAIT ? 215 : 270;
@@ -313,7 +321,7 @@ export const CosmicEarthRadarLayer: React.FC = () => {
       </div>
       <span
         style={{
-          fontFamily: "Consolas, 'Cascadia Code', monospace",
+          fontFamily: FONT_MONO,
           fontSize: 13,
           fontWeight: 800,
           letterSpacing: 1,
@@ -330,7 +338,7 @@ export const CosmicEarthRadarLayer: React.FC = () => {
     <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
       {/* Deep-space starfield with twinkling */}
       <svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }}>
-        {COSMIC_STARS.map((st, idx) => {
+        {cosmicStars.map((st, idx) => {
           const tw = 0.35 + 0.65 * Math.abs(Math.sin(frame * st.speed + st.phase));
           const sx = (st.x + frame * 0.08 * (idx % 3 === 0 ? 1.4 : 0.6)) % WIDTH;
           return (

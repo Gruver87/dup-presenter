@@ -4,30 +4,40 @@ import {
   useCurrentFrame,
 } from "remotion";
 import { CosmicEarthRadarLayer } from "./cosmicBackdrop";
-import { BG, BLUE, CYAN, DECK, HEIGHT, IS_COSMIC, IS_PORTRAIT, PINK, TEXT, THEME, VIOLET, WIDTH } from "./deckContext";
-
-export const PARTICLES = Array.from({ length: 28 }, (_, i) => ({
-  x: ((i * 197 + 83) % Math.max(200, WIDTH - 80)) + 40,
-  y: ((i * 131 + 59) % Math.max(200, HEIGHT - 100)) + 50,
-  r: (i % 3) * 2.2 + 2.5,
-  speed: 0.35 + (i % 5) * 0.22,
-  color: [CYAN, BLUE, VIOLET, PINK][i % 4],
-}));
-
-export const HEX_SHARDS = Array.from({ length: 8 }, (_, i) => ({
-  x: ((i * 271 + 140) % Math.max(300, WIDTH - 200)) + 100,
-  y: ((i * 173 + 110) % Math.max(300, HEIGHT - 200)) + 100,
-  size: 44 + (i % 4) * 18,
-  speed: 0.5 + (i % 3) * 0.3,
-  color: [CYAN, BLUE, VIOLET, PINK][i % 4],
-}));
+import { FONT_MONO } from "../fonts";
+import { useDeck } from "./deckContext";
 
 export const Aurora3DBackdrop: React.FC = () => {
+  const { BG, BLUE, CYAN, DECK, HEIGHT, IS_COSMIC, IS_PORTRAIT, PINK, THEME, VIOLET, WIDTH } = useDeck();
   const frame = useCurrentFrame();
   const gridShift = (frame * 2.6) % 80;
   const radarAngle = (frame * 1.35) % 360;
 
-  const liveParticles = PARTICLES.map((p, idx) => {
+  const particles = React.useMemo(
+    () =>
+      Array.from({ length: 28 }, (_, i) => ({
+        x: ((i * 197 + 83) % Math.max(200, WIDTH - 80)) + 40,
+        y: ((i * 131 + 59) % Math.max(200, HEIGHT - 100)) + 50,
+        r: (i % 3) * 2.2 + 2.5,
+        speed: 0.35 + (i % 5) * 0.22,
+        color: [CYAN, BLUE, VIOLET, PINK][i % 4],
+      })),
+    [WIDTH, HEIGHT, CYAN, BLUE, VIOLET, PINK],
+  );
+
+  const hexShards = React.useMemo(
+    () =>
+      Array.from({ length: 8 }, (_, i) => ({
+        x: ((i * 271 + 140) % Math.max(300, WIDTH - 200)) + 100,
+        y: ((i * 173 + 110) % Math.max(300, HEIGHT - 200)) + 100,
+        size: 44 + (i % 4) * 18,
+        speed: 0.5 + (i % 3) * 0.3,
+        color: [CYAN, BLUE, VIOLET, PINK][i % 4],
+      })),
+    [WIDTH, HEIGHT, CYAN, BLUE, VIOLET, PINK],
+  );
+
+  const liveParticles = particles.map((p, idx) => {
     const span = HEIGHT + 120;
     const py = ((p.y - frame * p.speed + span * 2) % span) - 20;
     const px = p.x + Math.sin((frame + idx * 20) / 45) * 22;
@@ -196,7 +206,7 @@ export const Aurora3DBackdrop: React.FC = () => {
       )}
 
       {/* Floating 3D wireframe shards with parallax */}
-      {HEX_SHARDS.map((h, idx) => {
+      {hexShards.map((h, idx) => {
         const rot = frame * h.speed * (idx % 2 === 0 ? 1 : -1);
         const yOff = Math.sin((frame + idx * 35) / 40) * 16;
         return (
@@ -255,7 +265,7 @@ export const Aurora3DBackdrop: React.FC = () => {
               style={{
                 transform: `rotateY(${isLeft ? 22 : -22}deg) rotateX(6deg) translateY(${-scrollY}px)`,
                 transformOrigin: isLeft ? "left center" : "right center",
-                fontFamily: "Consolas, 'Cascadia Code', monospace",
+                fontFamily: FONT_MONO,
                 fontSize: 15,
                 lineHeight: `${lineH}px`,
                 color: isLeft ? CYAN : BLUE,
@@ -319,6 +329,7 @@ export const Cube3D: React.FC<{ size?: number; faces?: string[] }> = ({
   size = 210,
   faces = ["DUP", "L1", "RUST", "SPOT", "MESH", "EVM"],
 }) => {
+  const { BLUE, CYAN, PINK, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const half = size / 2;
   const rx = 22 + Math.sin(frame / 38) * 16;

@@ -17,26 +17,36 @@ import { LedgerLayersSlide, MeshNetworkSlide, ProtocolCosmosSlide, TxJourneySlid
 import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
 import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, VersusSplitSlide, computeSlideLocalDuck } from "./UniversalSlides";
-import { ResolvedSlide } from "./types";
+import { ResolvedDeck, ResolvedSlide } from "./types";
 import { Aurora3DBackdrop } from "./composition/aurora3d";
 import { CaptionOverlay, ProgressBar } from "./composition/captions";
-import { BG, DECK, DURATION, FPS, HEIGHT, IS_PORTRAIT, IS_QUANTUM, THEME, TRANSITION_FRAMES, TRANSITION_STYLE, WIDTH, computeDuckFactor } from "./composition/deckContext";
+import {
+  DEFAULT_DECK,
+  DEFAULT_RUNTIME,
+  DeckProvider,
+  deriveDeckRuntime,
+} from "./composition/deckContext";
 import { SlideChrome } from "./composition/primitives";
 import { ArchFlowSlide, CodeSplitSlide, Hero3DSlide, KpiSlide, Outro3DSlide, QuoteSlide, ScreenSplitSlide, TerminalSlide, TimelineSlide, UiRecordingSlide } from "./composition/slides3d";
 import { StockBackdrop } from "./composition/stockBackdrop";
 
-type Props = Record<string, unknown>;
+export type DupPresenterProps = {
+  deck?: ResolvedDeck;
+};
 
-const calculateMetadata: CalculateMetadataFunction<Props> = () => ({
-  durationInFrames: DURATION,
-  fps: FPS,
-  width: WIDTH,
-  height: HEIGHT,
-});
+const calculateMetadata: CalculateMetadataFunction<DupPresenterProps> = ({ props }) => {
+  const rt = deriveDeckRuntime(props.deck ?? DEFAULT_DECK);
+  return {
+    durationInFrames: rt.DURATION,
+    fps: rt.FPS,
+    width: rt.WIDTH,
+    height: rt.HEIGHT,
+  };
+};
 
-const renderSlideTransition = (idx: number, key: string) => {
-  const timing = linearTiming({ durationInFrames: TRANSITION_FRAMES });
-  if (TRANSITION_STYLE === "slide") {
+const renderSlideTransition = (idx: number, key: string, transitionStyle: string, transitionFrames: number) => {
+  const timing = linearTiming({ durationInFrames: transitionFrames });
+  if (transitionStyle === "slide") {
     return (
       <TransitionSeries.Transition
         key={key}
@@ -45,13 +55,28 @@ const renderSlideTransition = (idx: number, key: string) => {
       />
     );
   }
-  if (TRANSITION_STYLE === "wipe") {
+  if (transitionStyle === "wipe") {
     return <TransitionSeries.Transition key={key} presentation={wipe({ direction: "from-left" })} timing={timing} />;
   }
   return <TransitionSeries.Transition key={key} presentation={fade()} timing={timing} />;
 };
 
-export const DupPresenter: React.FC<Props> = () => {
+export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
+  const rt = React.useMemo(() => deriveDeckRuntime(deck ?? DEFAULT_DECK), [deck]);
+  const {
+    BG,
+    DECK,
+    DURATION,
+    FPS,
+    HEIGHT,
+    IS_PORTRAIT,
+    IS_QUANTUM,
+    THEME,
+    TRANSITION_FRAMES,
+    TRANSITION_STYLE,
+    WIDTH,
+    computeDuckFactor,
+  } = rt;
   const showCaptions = DECK.burn_captions !== false;
   const sfxEnabled = DECK.sfx_enabled !== false;
   const sfxVolume = DECK.sfx_volume ?? 0.22;
@@ -179,65 +204,68 @@ export const DupPresenter: React.FC<Props> = () => {
   };
 
   return (
-    <AbsoluteFill style={{ backgroundColor: BG }}>
-      {IS_QUANTUM ? <QuantumWarpBackdrop width={WIDTH} height={HEIGHT} /> : <Aurora3DBackdrop />}
-      <Audio
-        src={staticFile(DECK.ambient_file)}
-        volume={(f) => (DECK.voice?.ambient_volume ?? 0.16) * computeDuckFactor(f, Math.max(0.55, duckRatio))}
-      />
-      {DECK.music_file && (
+    <DeckProvider value={rt}>
+      <AbsoluteFill style={{ backgroundColor: BG }}>
+        {IS_QUANTUM ? <QuantumWarpBackdrop width={WIDTH} height={HEIGHT} /> : <Aurora3DBackdrop />}
         <Audio
-          src={staticFile(DECK.music_file)}
-          volume={(f) => {
-            const v = DECK.music_volume ?? 0.12;
-            const fadeLen = Math.min(2 * FPS, Math.floor(DURATION / 3));
-            const env =
-              fadeLen > 0
-                ? interpolate(f, [0, fadeLen, DURATION - fadeLen, DURATION], [0, v, v, 0], {
-                    extrapolateLeft: "clamp",
-                    extrapolateRight: "clamp",
-                  })
-                : v;
-            return env * computeDuckFactor(f, duckRatio);
-          }}
+          src={staticFile(DECK.ambient_file)}
+          volume={(f) => (DECK.voice?.ambient_volume ?? 0.16) * computeDuckFactor(f, Math.max(0.55, duckRatio))}
         />
-      )}
-      {transitionSoundFrames.map((tf, idx) => (
-        <Sequence key={`sfx-tr-${idx}`} from={tf} durationInFrames={Math.max(12, TRANSITION_FRAMES + 6)}>
-          <Audio src={staticFile(DECK.sfx_transition_file!)} volume={sfxVolume} />
-        </Sequence>
-      ))}
-      {TRANSITION_FRAMES > 0 ? (
-        <TransitionSeries>
-          {DECK.slides.map((slide, idx) => {
-            const durationInFrames = Math.max(TRANSITION_FRAMES * 2 + 1, Math.round(slide.duration_sec * FPS));
-            return (
-              <React.Fragment key={slide.id}>
-                <TransitionSeries.Sequence durationInFrames={durationInFrames}>
-                  {renderSlideContent(slide, durationInFrames, true)}
-                </TransitionSeries.Sequence>
-                {idx < DECK.slides.length - 1 && renderSlideTransition(idx, `tr-${slide.id}`)}
-              </React.Fragment>
-            );
-          })}
-        </TransitionSeries>
-      ) : (
-        (() => {
-          let offset = 0;
-          return DECK.slides.map((slide) => {
-            const from = offset;
-            const durationInFrames = Math.max(1, Math.round(slide.duration_sec * FPS));
-            offset += durationInFrames;
-            return (
-              <Sequence key={slide.id} from={from} durationInFrames={durationInFrames}>
-                {renderSlideContent(slide, durationInFrames, false)}
-              </Sequence>
-            );
-          });
-        })()
-      )}
-      <ProgressBar />
-    </AbsoluteFill>
+        {DECK.music_file && (
+          <Audio
+            src={staticFile(DECK.music_file)}
+            volume={(f) => {
+              const v = DECK.music_volume ?? 0.12;
+              const fadeLen = Math.min(2 * FPS, Math.floor(DURATION / 3));
+              const env =
+                fadeLen > 0
+                  ? interpolate(f, [0, fadeLen, DURATION - fadeLen, DURATION], [0, v, v, 0], {
+                      extrapolateLeft: "clamp",
+                      extrapolateRight: "clamp",
+                    })
+                  : v;
+              return env * computeDuckFactor(f, duckRatio);
+            }}
+          />
+        )}
+        {transitionSoundFrames.map((tf, idx) => (
+          <Sequence key={`sfx-tr-${idx}`} from={tf} durationInFrames={Math.max(12, TRANSITION_FRAMES + 6)}>
+            <Audio src={staticFile(DECK.sfx_transition_file!)} volume={sfxVolume} />
+          </Sequence>
+        ))}
+        {TRANSITION_FRAMES > 0 ? (
+          <TransitionSeries>
+            {DECK.slides.map((slide, idx) => {
+              const durationInFrames = Math.max(TRANSITION_FRAMES * 2 + 1, Math.round(slide.duration_sec * FPS));
+              return (
+                <React.Fragment key={slide.id}>
+                  <TransitionSeries.Sequence durationInFrames={durationInFrames}>
+                    {renderSlideContent(slide, durationInFrames, true)}
+                  </TransitionSeries.Sequence>
+                  {idx < DECK.slides.length - 1 &&
+                    renderSlideTransition(idx, `tr-${slide.id}`, TRANSITION_STYLE, TRANSITION_FRAMES)}
+                </React.Fragment>
+              );
+            })}
+          </TransitionSeries>
+        ) : (
+          (() => {
+            let offset = 0;
+            return DECK.slides.map((slide) => {
+              const from = offset;
+              const durationInFrames = Math.max(1, Math.round(slide.duration_sec * FPS));
+              offset += durationInFrames;
+              return (
+                <Sequence key={slide.id} from={from} durationInFrames={durationInFrames}>
+                  {renderSlideContent(slide, durationInFrames, false)}
+                </Sequence>
+              );
+            });
+          })()
+        )}
+        <ProgressBar />
+      </AbsoluteFill>
+    </DeckProvider>
   );
 };
 
@@ -245,10 +273,11 @@ export const DupPresenterComposition = () => (
   <Composition
     id="DupPresenter"
     component={DupPresenter}
-    durationInFrames={DURATION}
-    fps={FPS}
-    width={WIDTH}
-    height={HEIGHT}
+    durationInFrames={DEFAULT_RUNTIME.DURATION}
+    fps={DEFAULT_RUNTIME.FPS}
+    width={DEFAULT_RUNTIME.WIDTH}
+    height={DEFAULT_RUNTIME.HEIGHT}
+    defaultProps={{}}
     calculateMetadata={calculateMetadata}
   />
 );

@@ -4,6 +4,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>DUP Presenter — Console</title>
+<script type="importmap">
+{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -2217,11 +2220,11 @@ async function ensureThreeViewport() {
   $("vpStatus").textContent = "Загружаю Three.js + OrbitControls...";
   let THREE, OrbitControls, GLTFLoader;
   try {
-    THREE = await import("https://esm.sh/three@0.170.0");
-    ({ OrbitControls } = await import("https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js"));
-    ({ GLTFLoader } = await import("https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js"));
+    THREE = await import("three");
+    ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+    ({ GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js"));
   } catch (err) {
-    $("vpStatus").textContent = `Fail-closed: Three.js недоступен (нужен доступ к esm.sh): ${err}`;
+    $("vpStatus").textContent = `Fail-closed: локальный Three.js недоступен (проверьте npm ci): ${err}`;
     return null;
   }
   const w = box.clientWidth || 640;

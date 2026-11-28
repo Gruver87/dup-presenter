@@ -55,3 +55,6 @@ jobs:
 
       - name: Run presenter gate tests
         run: python -m unittest discover -s tests -v
+
+      - name: Remotion 1-frame render smoke (inputProps + bundled fonts)
+        run: python scripts/ci_render_smoke.py

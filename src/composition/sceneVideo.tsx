@@ -1,7 +1,7 @@
 import React from "react";
 import { OffthreadVideo, VolumeProp } from "remotion";
 import { Video as MediaVideo, VideoObjectFit } from "@remotion/media";
-import { DECK } from "./deckContext";
+import { useDeck } from "./deckContext";
 
 /**
  * Video element for cinema clip shots. The engine is chosen per deck by `media_engine`:
@@ -29,6 +29,7 @@ export const SceneVideo: React.FC<SceneVideoProps> = ({
   volume,
   style,
 }) => {
+  const { DECK } = useDeck();
   if (DECK.media_engine === "media") {
     // @remotion/media takes objectFit as a prop (style.objectFit logs a warning per tab).
     const { objectFit, ...restStyle } = style ?? {};

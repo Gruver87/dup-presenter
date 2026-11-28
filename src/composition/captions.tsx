@@ -3,22 +3,24 @@ import {
   useCurrentFrame,
 } from "remotion";
 import { CaptionCue } from "../types";
-import { BLUE, CYAN, DURATION, FPS, IS_PORTRAIT, PINK, THEME, VIOLET } from "./deckContext";
+import { FONT_MONO, FONT_SANS } from "../fonts";
+import { useDeck } from "./deckContext";
 
-export const captionWrapStyle = (): React.CSSProperties => ({
+export const captionWrapStyle = (isPortrait: boolean): React.CSSProperties => ({
   position: "absolute",
-  left: IS_PORTRAIT ? 40 : 120,
-  right: IS_PORTRAIT ? 40 : 120,
-  bottom: IS_PORTRAIT ? 48 : 26,
+  left: isPortrait ? 40 : 120,
+  right: isPortrait ? 40 : 120,
+  bottom: isPortrait ? 48 : 26,
   display: "flex",
   justifyContent: "center",
   pointerEvents: "none",
 });
 
 export const CaptionKaraokeLayer: React.FC<{ cue: CaptionCue; sec: number }> = ({ cue, sec }) => {
+  const { CYAN, IS_PORTRAIT, PINK, THEME } = useDeck();
   const words = cue.words ?? [];
   return (
-    <div style={captionWrapStyle()}>
+    <div style={captionWrapStyle(IS_PORTRAIT)}>
       <div
         style={{
           background: THEME.captionBg,
@@ -26,7 +28,7 @@ export const CaptionKaraokeLayer: React.FC<{ cue: CaptionCue; sec: number }> = (
           padding: IS_PORTRAIT ? "14px 22px" : "10px 22px",
           borderRadius: 14,
           border: `1px solid ${THEME.cardBorder}`,
-          fontFamily: "Segoe UI, Inter, Arial, sans-serif",
+          fontFamily: FONT_SANS,
           fontSize: IS_PORTRAIT ? 28 : 24,
           fontWeight: 700,
           lineHeight: 1.32,
@@ -47,7 +49,7 @@ export const CaptionKaraokeLayer: React.FC<{ cue: CaptionCue; sec: number }> = (
               background: cue.speaker === "B" ? `${PINK}28` : `${CYAN}24`,
               border: `1px solid ${cue.speaker === "B" ? PINK : CYAN}`,
               color: cue.speaker === "B" ? PINK : CYAN,
-              fontFamily: "Consolas, monospace",
+              fontFamily: FONT_MONO,
               fontSize: IS_PORTRAIT ? 20 : 17,
               fontWeight: 900,
               verticalAlign: "middle",
@@ -87,6 +89,7 @@ export const CaptionKaraokeLayer: React.FC<{ cue: CaptionCue; sec: number }> = (
 };
 
 export const DuoSpeakerChip: React.FC<{ speaker: string; large?: boolean }> = ({ speaker, large = false }) => {
+  const { CYAN, IS_PORTRAIT, PINK } = useDeck();
   const col = speaker === "B" ? PINK : CYAN;
   const label = speaker === "A" ? "HOST" : speaker === "B" ? "EXPERT" : speaker;
   return (
@@ -101,7 +104,7 @@ export const DuoSpeakerChip: React.FC<{ speaker: string; large?: boolean }> = ({
         background: `${col}26`,
         border: `1.5px solid ${col}`,
         color: col,
-        fontFamily: "Consolas, monospace",
+        fontFamily: FONT_MONO,
         fontSize: large ? (IS_PORTRAIT ? 26 : 22) : IS_PORTRAIT ? 20 : 17,
         fontWeight: 900,
         verticalAlign: "middle",
@@ -121,30 +124,34 @@ export const DuoSpeakerChip: React.FC<{ speaker: string; large?: boolean }> = ({
   );
 };
 
-export const CaptionBoldLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => (
-  <div style={captionWrapStyle()}>
-    <div
-      style={{
-        color: "#ffffff",
-        fontFamily: "Segoe UI Black, Segoe UI, Inter, Arial, sans-serif",
-        fontSize: IS_PORTRAIT ? 58 : 46,
-        fontWeight: 900,
-        lineHeight: 1.12,
-        textAlign: "center",
-        maxWidth: "100%",
-        textShadow: "0 0 4px #000, 0 0 10px #000, 0 4px 18px rgba(0,0,0,0.9)",
-      }}
-    >
-      {cue.speaker && <DuoSpeakerChip speaker={cue.speaker} large />}
-      {cue.text}
+export const CaptionBoldLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
+  const { IS_PORTRAIT } = useDeck();
+  return (
+    <div style={captionWrapStyle(IS_PORTRAIT)}>
+      <div
+        style={{
+          color: "#ffffff",
+          fontFamily: FONT_SANS,
+          fontSize: IS_PORTRAIT ? 58 : 46,
+          fontWeight: 900,
+          lineHeight: 1.12,
+          textAlign: "center",
+          maxWidth: "100%",
+          textShadow: "0 0 4px #000, 0 0 10px #000, 0 4px 18px rgba(0,0,0,0.9)",
+        }}
+      >
+        {cue.speaker && <DuoSpeakerChip speaker={cue.speaker} large />}
+        {cue.text}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const CaptionOverlay: React.FC<{ captions?: CaptionCue[]; style?: "box" | "karaoke" | "bold" }> = ({
   captions,
   style = "box",
 }) => {
+  const { FPS } = useDeck();
   const frame = useCurrentFrame();
   if (!captions || captions.length === 0) return null;
   const sec = frame / FPS;
@@ -157,6 +164,7 @@ export const CaptionOverlay: React.FC<{ captions?: CaptionCue[]; style?: "box" |
 };
 
 export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ captions }) => {
+  const { FPS, IS_PORTRAIT, THEME } = useDeck();
   const frame = useCurrentFrame();
   if (!captions || captions.length === 0) return null;
   const sec = frame / FPS;
@@ -182,7 +190,7 @@ export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ capti
           padding: IS_PORTRAIT ? "14px 22px" : "10px 22px",
           borderRadius: 14,
           border: `1px solid ${THEME.cardBorder}`,
-          fontFamily: "Segoe UI, Inter, Arial, sans-serif",
+          fontFamily: FONT_SANS,
           fontSize: IS_PORTRAIT ? 28 : 24,
           fontWeight: 600,
           lineHeight: 1.32,
@@ -199,6 +207,7 @@ export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ capti
 };
 
 export const ProgressBar: React.FC = () => {
+  const { BLUE, CYAN, DURATION, PINK, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const pct = (frame / Math.max(1, DURATION)) * 100;
   return (

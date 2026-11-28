@@ -266,8 +266,11 @@ python -m unittest discover -s tests -v
 python scripts/console_server.py --port 8790 --no-auto-ollama
 python scripts/console_ui_check.py --url http://127.0.0.1:8790/
 
-# Живая проверка 3D-вьюпорта: загрузка реального .glb (нужен доступ к esm.sh для Three.js)
+# Живая проверка 3D-вьюпорта: загрузка реального .glb (Three.js раздаётся локально через /vendor/three/, полностью офлайн)
 python scripts/glb_viewer_check.py --url http://127.0.0.1:8790/
+
+# 1-кадровый smoke-рендер Remotion (проверяет бандл Rspack, офлайн-шрифты, inputProps и рендер в Chromium)
+python scripts/ci_render_smoke.py
 
 # Аудит кнопок консоли: каждая видимая кнопка/чекбокс каждой вкладки нажимается один раз.
 # POST/PUT/DELETE перехватываются и получают мок-ответ (ничего не публикуется и не пишется); отчёт: out/preview/click_audit.json
@@ -277,7 +280,7 @@ python scripts/console_click_audit.py --url http://127.0.0.1:8790/
 powershell -ExecutionPolicy Bypass -File scripts\backup_user_data.ps1 -Destination "D:\DUP_backup"
 ```
 
-Текущий статус CI: `npx tsc --noEmit`, `py_compile` и **Python unit/gate тестов: 548 локально на Windows** (включая живой Playwright-тест записи UI; тест записи в Credential Manager на Linux пропускается) запускаются на каждом push/PR в [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python-зависимости для тестов закреплены в [`requirements-dev.txt`](requirements-dev.txt).
+Текущий статус CI: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff`, **Python unit/gate тестов: 573 локально на Windows** (включая живой Playwright-тест записи UI; тест записи в Credential Manager на Linux пропускается) и **1-кадровый smoke-рендер Remotion** (`scripts/ci_render_smoke.py`) запускаются на каждом push/PR в [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python-зависимости для тестов закреплены в [`requirements-dev.txt`](requirements-dev.txt).
 
 ## Документация и экосистема DUP Labs
 

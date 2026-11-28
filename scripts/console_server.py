@@ -799,6 +799,30 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "live": True, "product": "DUP Presenter Console"})
             return
 
+        if path.startswith("/vendor/three/"):
+            rel = path[len("/vendor/three/"):].lstrip("/")
+            three_root = (ROOT / "node_modules" / "three").resolve()
+            if not rel or not rel.endswith(".js") or ".." in rel.split("/"):
+                self._json(400, {"ok": False, "error": "invalid vendor path"})
+                return
+            target = (three_root / rel).resolve()
+            try:
+                target.relative_to(three_root)
+            except ValueError:
+                self._json(403, {"ok": False, "error": "forbidden vendor path"})
+                return
+            if not target.is_file():
+                self._json(404, {"ok": False, "error": f"three asset not found: {rel} (run npm ci)"})
+                return
+            data = target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if path == "/api/state":
             self._json(200, {
                 "ok": True,

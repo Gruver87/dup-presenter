@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+/**
+ * Unified Remotion 4 runner for DUP Presenter (single bundle + single browser session + inputProps).
+ *
+ * Usage:
+ *   node scripts/remotion_runner.mjs --job <path-to-job.json>
+ *
+ * Job schema:
+ *   {
+ *     "mode": "stills" | "render",
+ *     "compositionId": "DupPresenter",
+ *     "propsFile": "/abs/path/to/deck_resolved.json", // wrapped as { deck } unless rawProps=true
+ *     "rawProps": false,
+ *     "stills": [{ "frame": 30, "output": "/abs/path/s1.png" }],   // mode="stills"
+ *     "output": "/abs/path/out.mp4",                              // mode="render"
+ *     "crf": 20,
+ *     "scale": 1.0,
+ *     "broadcastProfile": true,
+ *     "hardwareAcceleration": "disable",
+ *     "thumb": { "frame": 45, "output": "/abs/path/thumb.png" }   // optional, mode="render"
+ *   }
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { bundle } from "@remotion/bundler";
+import { openBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, "..");
+
+function parseArgs(argv) {
+  let jobPath = "";
+  for (let i = 2; i < argv.length; i += 1) {
+    if (argv[i] === "--job" && i + 1 < argv.length) {
+      jobPath = argv[i + 1];
+      i += 1;
+    }
+  }
+  if (!jobPath) {
+    throw new Error("Missing required --job <path.json>");
+  }
+  return path.resolve(jobPath);
+}
+
+function buildInputProps(job) {
+  if (!job.propsFile) {
+    return {};
+  }
+  const absProps = path.resolve(job.propsFile);
+  const parsed = JSON.parse(fs.readFileSync(absProps, "utf8"));
+  return job.rawProps ? parsed : { deck: parsed };
+}
+
+function resolveGlRenderer(job) {
+  const envGl = (process.env.DUP_REMOTION_GL || "").trim();
+  if (envGl) {
+    return envGl;
+  }
+  return job.gl || "angle";
+}
+
+function makeBroadcastFfmpegOverride() {
+  return ({ type, args }) => {
+    if (type !== "stitcher") {
+      return args;
+    }
+    // Only inject H.264 High@4.1 flags when libx264 is actively encoding (not -c:v copy).
+    const cvIdx = args.indexOf("-c:v");
+    const encoder = cvIdx >= 0 && cvIdx + 1 < args.length ? args[cvIdx + 1] : "";
+    if (encoder !== "libx264") {
+      return args;
+    }
+    const out = [...args];
+    const outFile = out.pop();
+    if (!out.includes("-profile:v")) {
+      out.push("-profile:v", "high");
+    }
+    if (!out.includes("-level:v")) {
+      out.push("-level:v", "4.1");
+    }
+    if (!out.includes("-movflags")) {
+      out.push("-movflags", "+faststart");
+    }
+    out.push(outFile);
+    return out;
+  };
+}
+
+async function main() {
+  const jobPath = parseArgs(process.argv);
+  const job = JSON.parse(fs.readFileSync(jobPath, "utf8"));
+  const mode = job.mode;
+  if (mode !== "stills" && mode !== "render") {
+    throw new Error(`Unsupported runner mode: ${String(mode)}`);
+  }
+
+  const compositionId = job.compositionId || "DupPresenter";
+  const inputProps = buildInputProps(job);
+  const gl = resolveGlRenderer(job);
+  const chromiumOptions = { gl };
+
+  const t0 = Date.now();
+  const serveUrl = await bundle({
+    entryPoint: path.join(ROOT, "src", "index.ts"),
+    rspack: true,
+    enableCaching: true,
+  });
+  console.log(`[remotion] bundled in ${((Date.now() - t0) / 1000).toFixed(2)}s (rspack, gl=${gl})`);
+
+  const browser = await openBrowser("chrome-headless-shell", {
+    chromiumOptions,
+  });
+
+  try {
+    const composition = await selectComposition({
+      serveUrl,
+      id: compositionId,
+      inputProps,
+      puppeteerInstance: browser,
+      chromiumOptions,
+    });
+
+    if (mode === "stills") {
+      const stills = Array.isArray(job.stills) ? job.stills : [];
+      if (stills.length === 0) {
+        throw new Error("mode='stills' requires a non-empty stills array");
+      }
+      for (const item of stills) {
+        const outPath = path.resolve(item.output);
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        const frame = Math.max(0, Math.min(composition.durationInFrames - 1, Math.round(Number(item.frame) || 0)));
+        await renderStill({
+          composition,
+          serveUrl,
+          output: outPath,
+          frame,
+          inputProps,
+          puppeteerInstance: browser,
+          chromiumOptions,
+          imageFormat: "png",
+          overwrite: true,
+          licenseKey: "free-license",
+        });
+        console.log(`[remotion:still] frame=${frame} -> ${path.basename(outPath)}`);
+      }
+      return;
+    }
+
+    const outMp4 = path.resolve(job.output);
+    fs.mkdirSync(path.dirname(outMp4), { recursive: true });
+    const broadcastProfile = job.broadcastProfile !== false;
+    const hwaccel = job.hardwareAcceleration || "disable";
+    const scale = typeof job.scale === "number" && job.scale > 0 ? job.scale : 1;
+    const crf = typeof job.crf === "number" ? job.crf : 20;
+
+    let lastPct = -10;
+    const renderOpts = {
+      composition,
+      serveUrl,
+      codec: "h264",
+      outputLocation: outMp4,
+      inputProps,
+      puppeteerInstance: browser,
+      chromiumOptions,
+      imageFormat: "jpeg",
+      audioCodec: "aac",
+      audioBitrate: "320K",
+      scale,
+      overwrite: true,
+      hardwareAcceleration: hwaccel,
+      licenseKey: "free-license",
+      onProgress: ({ progress }) => {
+        const pct = Math.floor(progress * 100);
+        if (pct >= lastPct + 10 || pct === 100) {
+          lastPct = pct;
+          console.log(`[remotion:render] ${pct}%`);
+        }
+      },
+    };
+
+    if (broadcastProfile) {
+      renderOpts.pixelFormat = "yuv420p";
+      renderOpts.colorSpace = "bt709";
+      renderOpts.crf = crf;
+      renderOpts.x264Preset = "medium";
+      renderOpts.gopSize = 60;
+      renderOpts.encodingMaxRate = "12M";
+      renderOpts.encodingBufferSize = "24M";
+      renderOpts.ffmpegOverride = makeBroadcastFfmpegOverride();
+    } else {
+      renderOpts.crf = crf;
+    }
+
+    const tRender = Date.now();
+    await renderMedia(renderOpts);
+    console.log(`[remotion:render] done in ${((Date.now() - tRender) / 1000).toFixed(1)}s -> ${outMp4}`);
+
+    if (job.thumb && job.thumb.output) {
+      const thumbPath = path.resolve(job.thumb.output);
+      fs.mkdirSync(path.dirname(thumbPath), { recursive: true });
+      const thumbFrame = Math.max(
+        0,
+        Math.min(composition.durationInFrames - 1, Math.round(Number(job.thumb.frame) || 0)),
+      );
+      await renderStill({
+        composition,
+        serveUrl,
+        output: thumbPath,
+        frame: thumbFrame,
+        inputProps,
+        puppeteerInstance: browser,
+        chromiumOptions,
+        imageFormat: "png",
+        overwrite: true,
+        licenseKey: "free-license",
+      });
+      console.log(`[remotion:thumb] frame=${thumbFrame} -> ${path.basename(thumbPath)}`);
+    }
+  } finally {
+    await browser.close({ silent: true });
+  }
+}
+
+main().catch((err) => {
+  console.error(`[remotion_runner] FATAL: ${err && err.stack ? err.stack : String(err)}`);
+  process.exit(1);
+});

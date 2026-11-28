@@ -8,10 +8,12 @@ import {
 import { ResolvedSlide } from "../types";
 import { Cube3D } from "./aurora3d";
 import { CryptoMiniChart } from "./cosmicBackdrop";
-import { BLUE, CYAN, IS_COSMIC, IS_LIGHT, IS_PORTRAIT, IS_QUANTUM, MUTED, PINK, TEXT, THEME, VIOLET } from "./deckContext";
+import { FONT_MONO } from "../fonts";
+import { useDeck } from "./deckContext";
 import { AnimatedKpiValue, BulletItem, CodeWindow3D, EmbossedTitle, ScreenWindow3D, TerminalWindow } from "./primitives";
 
 export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { CYAN, IS_COSMIC, IS_LIGHT, IS_PORTRAIT, TEXT, THEME } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame, fps, config: { damping: 180 } });
@@ -66,7 +68,7 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
             }}
           >
             <div>
-              <div style={{ fontSize: 12, fontFamily: "Consolas, monospace", letterSpacing: 1.8, color: CYAN, fontWeight: 700 }}>
+              <div style={{ fontSize: 12, fontFamily: FONT_MONO, letterSpacing: 1.8, color: CYAN, fontWeight: 700 }}>
                 LIVE MARKET PULSE · SPOT SCANNER
               </div>
               <div style={{ fontSize: 20, fontWeight: 800, color: TEXT, marginTop: 4 }}>
@@ -84,24 +86,28 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   );
 };
 
-export const CodeSplitSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => (
-  <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
-    <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-      <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
-      {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
-      {(slide.bullets ?? []).map((b, idx) => (
-        <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
-      ))}
+export const CodeSplitSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  return (
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
+      <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
+        <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
+        {(slide.bullets ?? []).map((b, idx) => (
+          <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
+        ))}
+      </div>
+      <div style={{ flex: 1.15, width: "100%" }}>
+        {slide.code && <CodeWindow3D filename={slide.code.filename} lines={slide.code.lines} />}
+      </div>
     </div>
-    <div style={{ flex: 1.15, width: "100%" }}>
-      {slide.code && <CodeWindow3D filename={slide.code.filename} lines={slide.code.lines} />}
-    </div>
-  </div>
-);
+  );
+};
 
 /* Timeline: ordered steps from real facts (bullets), a line that draws itself and numbered nodes. */
 
 export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const steps = slide.bullets ?? [];
@@ -175,6 +181,7 @@ export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
 /* Quote: one statement on screen with an attribution line. title = quote text, subtitle = author. */
 
 export const QuoteSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { CYAN, IS_PORTRAIT, IS_QUANTUM, MUTED, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - 8, fps, config: { damping: 200 } });
@@ -213,6 +220,7 @@ export const QuoteSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
 };
 
 export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_LIGHT, IS_PORTRAIT, IS_QUANTUM, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const kpis = slide.kpis ?? [];
@@ -283,22 +291,26 @@ export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
 
 /* Terminal: the real code excerpt is typed out character by character, with a blinking cursor. */
 
-export const TerminalSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => (
-  <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
-    <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-      <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
-      {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
-      {(slide.bullets ?? []).map((b, idx) => (
-        <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
-      ))}
+export const TerminalSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  return (
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
+      <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
+        <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
+        {(slide.bullets ?? []).map((b, idx) => (
+          <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
+        ))}
+      </div>
+      <div style={{ flex: 1.15, width: "100%" }}>
+        {slide.code && <TerminalWindow filename={slide.code.filename} lines={slide.code.lines} />}
+      </div>
     </div>
-    <div style={{ flex: 1.15, width: "100%" }}>
-      {slide.code && <TerminalWindow filename={slide.code.filename} lines={slide.code.lines} />}
-    </div>
-  </div>
-);
+  );
+};
 
 export const ScreenSplitSlide: React.FC<{ slide: ResolvedSlide; dur: number }> = ({ slide, dur }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const screens = slide.screens ?? [];
   const sliceLen = Math.max(1, Math.floor(dur / Math.max(1, screens.length)));
@@ -322,6 +334,7 @@ export const ScreenSplitSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
 };
 
 export const UiRecordingSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
   const rec = slide.recording;
   if (!rec) return null;
   return (
@@ -348,6 +361,7 @@ export const UiRecordingSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
 };
 
 export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { BLUE, CYAN, IS_PORTRAIT, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const nodes = slide.arch?.nodes ?? [];
@@ -382,11 +396,11 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                   boxShadow: isActive ? `0 0 32px ${color}66` : `0 12px 30px rgba(0,0,0,0.32)`,
                 }}
               >
-                <div style={{ fontSize: 13, fontFamily: "Consolas, monospace", color, fontWeight: 700, letterSpacing: 1.5 }}>
+                <div style={{ fontSize: 13, fontFamily: FONT_MONO, color, fontWeight: 700, letterSpacing: 1.5 }}>
                   {String(idx + 1).padStart(2, "0")} · MODULE
                 </div>
                 <div style={{ fontSize: 25, fontWeight: 800, color: TEXT, marginTop: 4 }}>{node.label}</div>
-                {node.path && <div style={{ fontSize: 15, fontFamily: "Consolas, monospace", color: MUTED, marginTop: 6 }}>{node.path}</div>}
+                {node.path && <div style={{ fontSize: 15, fontFamily: FONT_MONO, color: MUTED, marginTop: 6 }}>{node.path}</div>}
               </div>
             );
           })}
@@ -432,7 +446,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
             borderRadius: 999,
             background: THEME.cardBg,
             border: `1px solid ${CYAN}77`,
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: 14,
             color: CYAN,
             letterSpacing: 1.5,
@@ -564,7 +578,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                         fill={TEXT}
                         fontSize={14}
                         fontWeight={700}
-                        fontFamily="Consolas, monospace"
+                        fontFamily={FONT_MONO}
                       >
                         {e.label}
                       </text>
@@ -631,7 +645,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontSize: 13, fontFamily: "Consolas, monospace", color, fontWeight: 800, letterSpacing: 1.8 }}>
+                    <div style={{ fontSize: 13, fontFamily: FONT_MONO, color, fontWeight: 800, letterSpacing: 1.8 }}>
                       {String(idx + 1).padStart(2, "0")} · LAYER
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -645,7 +659,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                           boxShadow: `0 0 ${isActive ? 16 : 8}px ${color}`,
                         }}
                       />
-                      <span style={{ fontSize: 11, fontFamily: "Consolas, monospace", color: isActive ? color : MUTED, letterSpacing: 1.2 }}>
+                      <span style={{ fontSize: 11, fontFamily: FONT_MONO, color: isActive ? color : MUTED, letterSpacing: 1.2 }}>
                         {isActive ? "ACTIVE" : "READY"}
                       </span>
                     </div>
@@ -657,7 +671,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                     <div
                       style={{
                         fontSize: 15,
-                        fontFamily: "Consolas, monospace",
+                        fontFamily: FONT_MONO,
                         color: MUTED,
                         padding: "6px 10px",
                         borderRadius: 8,
@@ -682,6 +696,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
 };
 
 export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
+  const { IS_PORTRAIT, MUTED, TEXT, THEME } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame, fps, config: { damping: 180 } });
@@ -692,7 +707,7 @@ export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
         {slide.url && <div style={{ fontSize: IS_PORTRAIT ? 34 : 46, fontWeight: 700, color: TEXT, wordBreak: "break-all" }}>{slide.url}</div>}
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 6 }}>
           {(slide.badges ?? []).map((repo) => (
-            <div key={repo.name} style={{ padding: "11px 20px", borderRadius: 12, background: THEME.cardBg, border: `1px solid ${repo.color}`, color: repo.color, fontSize: 22, fontFamily: "Consolas, monospace", fontWeight: 700 }}>
+            <div key={repo.name} style={{ padding: "11px 20px", borderRadius: 12, background: THEME.cardBg, border: `1px solid ${repo.color}`, color: repo.color, fontSize: 22, fontFamily: FONT_MONO, fontWeight: 700 }}>
               {repo.name}
             </div>
           ))}

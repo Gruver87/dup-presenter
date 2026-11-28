@@ -266,8 +266,11 @@ python -m unittest discover -s tests -v
 python scripts/console_server.py --port 8790 --no-auto-ollama
 python scripts/console_ui_check.py --url http://127.0.0.1:8790/
 
-# Live check of the 3D viewport: loading a real .glb (needs access to esm.sh for Three.js)
+# Live check of the 3D viewport: loading a real .glb (Three.js served locally via /vendor/three/, fully offline)
 python scripts/glb_viewer_check.py --url http://127.0.0.1:8790/
+
+# 1-frame Remotion render smoke (verifies Rspack bundle, offline fonts, inputProps and Chromium render)
+python scripts/ci_render_smoke.py
 
 # Click audit of the console: every visible button/checkbox on every tab is clicked once.
 # POST/PUT/DELETE are intercepted and get a mock response (nothing is published or written); report: out/preview/click_audit.json
@@ -277,7 +280,7 @@ python scripts/console_click_audit.py --url http://127.0.0.1:8790/
 powershell -ExecutionPolicy Bypass -File scripts\backup_user_data.ps1 -Destination "D:\DUP_backup"
 ```
 
-Current CI status: `npx tsc --noEmit`, `py_compile` and **Python unit/gate tests** (548 locally on Windows, including a live Playwright UI recording test; the Windows Credential Manager round-trip test is skipped on Linux) run on every push/PR in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python test dependencies are pinned in [`requirements-dev.txt`](requirements-dev.txt).
+Current CI status: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff`, **Python unit/gate tests** (573 locally on Windows, including a live Playwright UI recording test; the Windows Credential Manager round-trip test is skipped on Linux) and a **1-frame Remotion render smoke** (`scripts/ci_render_smoke.py`) run on every push/PR in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python test dependencies are pinned in [`requirements-dev.txt`](requirements-dev.txt).
 
 ## Documentation and the DUP Labs ecosystem
 

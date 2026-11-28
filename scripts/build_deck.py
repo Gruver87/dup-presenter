@@ -13,6 +13,7 @@ import copy
 import html
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -213,7 +214,15 @@ from audio_fx import (  # noqa: E402
 )
 from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES, SfxLibraryError, resolve_deck_sfx  # noqa: E402
 from voice_clean import deess  # noqa: E402
-from ru_speech import normalize_ru_ssml  # noqa: E402
+from ru_speech import get_latin_ru, normalize_ru_ssml  # noqa: E402
+from tts_cache import (  # noqa: E402
+    SlideTTSCache,
+    asr_state_tag,
+    build_cache_key,
+    pronunciation_digest,
+    shift_captions,
+    shift_speech_windows,
+)
 from speech_phrasing import assemble, split_phrases  # noqa: E402
 from pacing import (  # noqa: E402
     MAX_PASSES,
@@ -1108,13 +1117,26 @@ def bind_resolved_to_deck(resolved: dict, raw_deck_sha: str, *, only_slide: str)
         resolved["source_deck_sha256"] = raw_deck_sha
 
 
-def synthesize_deck(deck: dict, offline_only: bool = False) -> dict:
+def synthesize_deck(
+    deck: dict,
+    offline_only: bool = False,
+    *,
+    use_tts_cache: bool = True,
+    tts_cache_dir: Path | None = None,
+) -> dict:
     """Synthesize with the deck's online voice when Edge TTS is reachable; otherwise the offline fallback.
 
     The engine is chosen once for the WHOLE deck (never mixes voices). If Edge fails mid-deck, the deck is
     re-synthesized with the fallback. When offline_only=True, no network calls are made (Privacy Lock).
     The voice actually used is recorded as resolved["voice_used"].
     """
+    cache_enabled = bool(use_tts_cache) and os.environ.get("DUP_NO_TTS_CACHE", "").strip() not in ("1", "true", "yes")
+    extra_kw: dict[str, object] = {}
+    if not cache_enabled:
+        extra_kw["use_tts_cache"] = False
+    if tts_cache_dir is not None:
+        extra_kw["tts_cache_dir"] = tts_cache_dir
+
     voice = deck.get("voice") or {}
     lang = deck_lang(deck)
     default_speaker = DEFAULT_SPEAKER_BY_LANG[lang]
@@ -1127,30 +1149,38 @@ def synthesize_deck(deck: dict, offline_only: bool = False) -> dict:
             raise DeckValidationError("--offline-only forbids online stock background downloads (background.enabled=true)")
         if online:
             print(f"[offline-only] skipping online Edge TTS -> local offline voice '{fallback}'")
-            return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback)
-        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a)
+            return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
+        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     if not online:
-        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a)
+        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     if not edge_allowed():
         print(f"[voice] no egress grant for Edge TTS (internet off or not approved) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
     if not edge_available():
         print(f"[voice] no connection to Edge TTS -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
     try:
-        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a)
+        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
         # Edge is intermittently unavailable: give the online voice one more full pass before falling back.
         print(f"[voice] Edge TTS failed ({exc}); pausing {EDGE_DECK_RETRY_PAUSE_SEC}s, then one more full pass")
         time.sleep(EDGE_DECK_RETRY_PAUSE_SEC)
     try:
-        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a)
+        return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
         print(f"[voice] Edge TTS failed again ({exc}) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
 
 
-def _synthesize_deck_with(deck: dict, speaker_a: str, speaker_b: str, voice_used: str) -> dict:
+def _synthesize_deck_with(
+    deck: dict,
+    speaker_a: str,
+    speaker_b: str,
+    voice_used: str,
+    *,
+    use_tts_cache: bool = True,
+    tts_cache_dir: Path | None = None,
+) -> dict:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     RESOLVED_JSON.parent.mkdir(parents=True, exist_ok=True)
     lang = deck_lang(deck)  # the fallback voice always shares the deck language
@@ -1178,6 +1208,10 @@ def _synthesize_deck_with(deck: dict, speaker_a: str, speaker_b: str, voice_used
     sfx_files = ensure_sfx_files(SR) if sfx_enabled else {}
 
     synther = VoiceSynth(rate)
+    cache = SlideTTSCache(tts_cache_dir, enabled=use_tts_cache)
+    dsp_sig = f"hp={VOICE_HIGHPASS_HZ}:rms={VOICE_TARGET_RMS_DBFS}:pk={VOICE_PEAK_CEILING_DBFS}"
+    pron_sha = pronunciation_digest(get_latin_ru()) if lang == "ru" else "en"
+    asr_tag = asr_state_tag(lang)
 
     cursor_frames = 0
     resolved_slides = []
@@ -1188,70 +1222,126 @@ def _synthesize_deck_with(deck: dict, speaker_a: str, speaker_b: str, voice_used
         plain = _plain_spoken_text(slide)
         voice_delay_sec = round((tr_frames / float(fps)) * 0.55, 3) if (idx > 1 and tr_frames > 0) else 0.0
         slide_rate_used, slide_wpm = rate, None  # podcast slides keep the deck rate; single slides may be paced
+        wav_name = f"{deck['slug']}_{sid}.wav"
+        wav_path = VOICE_DIR / wav_name
 
+        podcast_turns: list[tuple[str, str]] | None = None
         if mode == "podcast":
-            turns = slide.get("dialogue") or [
+            raw_turns = slide.get("dialogue") or [
                 {"speaker": "A" if i % 2 == 0 else "B", "text": s}
                 for i, s in enumerate(_split_sentences(plain))
             ]
-            chunks: list[np.ndarray] = []
-            captions: list[dict] = []
-            cur_t = 0.0
-            for t_i, turn in enumerate(turns):
-                sp_tag = "B" if str(turn.get("speaker", "A")).upper() == "B" else "A"
-                sp_id = speaker_b if sp_tag == "B" else speaker_a
-                txt = " ".join(str(turn.get("text", "")).split())
-                if not txt:
-                    continue
-                raw_clip, bounds = synther.synth_with_timings(sp_id, txt)
-                clip = postprocess_voice(raw_clip)
-                seg_dur = len(clip) / float(SR)
-                if seg_dur < 0.4 and len(txt) > 30:
-                    raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
-                turn_events = _word_events_for_clip(clip, lang, f"{sid} turn {t_i + 1}", bounds)
-                captions.extend(
-                    build_word_captions(
-                        txt, seg_dur, boundaries=turn_events, offset_sec=voice_delay_sec + cur_t, speaker=sp_tag,
-                        spoken=normalize_ru_ssml(txt) if bounds else None,
-                    )
-                )
-                chunks.append(clip)
-                cur_t += seg_dur
-                if t_i + 1 < len(turns):
-                    chunks.append(gap)
-                    cur_t += len(gap) / float(SR)
-            audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
-            dur = len(audio) / float(SR)
-            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-            print(f"[tts] {sid} (podcast {speaker_a}+{speaker_b}): {dur:.2f}s -> slide {scene_s}s")
+            podcast_turns = [
+                ("B" if str(t.get("speaker", "A")).upper() == "B" else "A", " ".join(str(t.get("text", "")).split()))
+                for t in raw_turns
+                if " ".join(str(t.get("text", "")).split())
+            ]
+            cache_key = build_cache_key(
+                mode="podcast",
+                lang=lang,
+                speaker_a=speaker_a,
+                speaker_b=speaker_b,
+                base_rate=rate,
+                sample_rate=SR,
+                dsp_signature=dsp_sig,
+                pronunciation_sha=pron_sha,
+                asr_tag=asr_tag,
+                turns=podcast_turns,
+            )
         else:
-            raw_audio, bounds, slide_rate_used, slide_wpm = _paced_synth(
-                synther, speaker_a, plain, slide, pacing_spec, rate, sid
+            cache_key = build_cache_key(
+                mode="single",
+                lang=lang,
+                speaker_a=speaker_a,
+                speaker_b="",
+                base_rate=rate,
+                sample_rate=SR,
+                dsp_signature=dsp_sig,
+                pronunciation_sha=pron_sha,
+                asr_tag=asr_tag,
+                plain=plain,
+                voice_ssml=slide.get("voice_ssml") or None,
+                phrasing=bool(slide.get("phrasing")),
+                pacing_spec=pacing_spec,
             )
-            audio = postprocess_voice(raw_audio)
-            dur = len(audio) / float(SR)
-            if dur < 1.0 and len(plain) > 40:
-                raise DeckValidationError(
-                    f"Slide {sid}: TTS produced {dur:.2f}s for {len(plain)} chars; text is not voiceable by {speaker_a}"
-                )
-            events = _word_events_for_clip(audio, lang, sid, bounds)
-            captions = build_word_captions(
-                plain, dur, boundaries=events, offset_sec=voice_delay_sec,
-                spoken=normalize_ru_ssml(plain) if bounds else None,
-            )
-            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-            b_tag = f" ({len(bounds)} real bounds)" if bounds else ""
-            print(f"[tts] {sid} ({speaker_a}): {dur:.2f}s{b_tag} -> slide {scene_s}s")
 
-        speech_windows = detect_speech_windows(audio, SR, offset_sec=voice_delay_sec)
-        pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
-        wav_name = f"{deck['slug']}_{sid}.wav"
-        wav_path = VOICE_DIR / wav_name
-        with wave.open(str(wav_path), "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(SR)
-            wf.writeframes(pcm)
+        cached = cache.get(cache_key, expected_sr=SR)
+        if cached is not None:
+            cached_wav, meta = cached
+            shutil.copyfile(cached_wav, wav_path)
+            dur = float(meta["dur"])
+            slide_rate_used = str(meta["slide_rate_used"])
+            slide_wpm = float(meta["slide_wpm"]) if meta.get("slide_wpm") is not None else None
+            captions = shift_captions(meta["captions"], voice_delay_sec)
+            speech_windows = shift_speech_windows(meta["speech_windows"], voice_delay_sec)
+            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+            print(f"[tts:cache] {sid} ({speaker_a}{'+' + speaker_b if mode == 'podcast' else ''}): {dur:.2f}s -> slide {scene_s}s (hit {cache_key[:10]})")
+        else:
+            if mode == "podcast":
+                chunks: list[np.ndarray] = []
+                captions_zero: list[dict] = []
+                cur_t = 0.0
+                for t_i, (sp_tag, txt) in enumerate(podcast_turns or []):
+                    sp_id = speaker_b if sp_tag == "B" else speaker_a
+                    raw_clip, bounds = synther.synth_with_timings(sp_id, txt)
+                    clip = postprocess_voice(raw_clip)
+                    seg_dur = len(clip) / float(SR)
+                    if seg_dur < 0.4 and len(txt) > 30:
+                        raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
+                    turn_events = _word_events_for_clip(clip, lang, f"{sid} turn {t_i + 1}", bounds)
+                    captions_zero.extend(
+                        build_word_captions(
+                            txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=sp_tag,
+                            spoken=normalize_ru_ssml(txt) if bounds else None,
+                        )
+                    )
+                    chunks.append(clip)
+                    cur_t += seg_dur
+                    if t_i + 1 < len(podcast_turns or []):
+                        chunks.append(gap)
+                        cur_t += len(gap) / float(SR)
+                audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
+                dur = len(audio) / float(SR)
+                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+                print(f"[tts] {sid} (podcast {speaker_a}+{speaker_b}): {dur:.2f}s -> slide {scene_s}s")
+            else:
+                raw_audio, bounds, slide_rate_used, slide_wpm = _paced_synth(
+                    synther, speaker_a, plain, slide, pacing_spec, rate, sid
+                )
+                audio = postprocess_voice(raw_audio)
+                dur = len(audio) / float(SR)
+                if dur < 1.0 and len(plain) > 40:
+                    raise DeckValidationError(
+                        f"Slide {sid}: TTS produced {dur:.2f}s for {len(plain)} chars; text is not voiceable by {speaker_a}"
+                    )
+                events = _word_events_for_clip(audio, lang, sid, bounds)
+                captions_zero = build_word_captions(
+                    plain, dur, boundaries=events, offset_sec=0.0,
+                    spoken=normalize_ru_ssml(plain) if bounds else None,
+                )
+                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+                b_tag = f" ({len(bounds)} real bounds)" if bounds else ""
+                print(f"[tts] {sid} ({speaker_a}): {dur:.2f}s{b_tag} -> slide {scene_s}s")
+
+            speech_windows_zero = detect_speech_windows(audio, SR, offset_sec=0.0)
+            pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
+            with wave.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(SR)
+                wf.writeframes(pcm)
+            cache.put(
+                cache_key,
+                pcm_bytes=pcm,
+                sample_rate=SR,
+                dur=dur,
+                captions_zero_offset=captions_zero,
+                speech_windows_zero_offset=speech_windows_zero,
+                slide_rate_used=slide_rate_used,
+                slide_wpm=slide_wpm,
+            )
+            captions = shift_captions(captions_zero, voice_delay_sec)
+            speech_windows = shift_speech_windows(speech_windows_zero, voice_delay_sec)
 
         if slide.get("type") == "ui_recording":
             # The clip must fit in the slide: never cut the recording, extend the slide to its length (+1 s).
@@ -1335,6 +1425,7 @@ def _synthesize_deck_with(deck: dict, speaker_a: str, speaker_b: str, voice_used
     print(
         f"[voice] deck voiced by '{voice_used}' | transition={tr_style}({tr_frames}f) "
         f"| sfx={'on' if sfx_enabled else 'off'} | duck={duck_db:+.1f}dB"
+        f"{f' | tts_cache={cache.hits}hit/{cache.misses}miss' if cache.enabled else ' | tts_cache=off'}"
     )
     credits = attach_stock_media(deck, resolved_slides)
     attach_music(deck, resolved)
@@ -1380,6 +1471,7 @@ def main() -> int:
     parser.add_argument("deck", help="Path to deck JSON (e.g. decks/dup_labs.json)")
     parser.add_argument("--render", action="store_true", help="Also type-check, render MP4, QA & publish pack")
     parser.add_argument("--skip-tts", action="store_true", help="Reuse existing WAV files")
+    parser.add_argument("--no-tts-cache", action="store_true", help="Disable per-slide TTS cache and synthesize every slide fresh")
     parser.add_argument("--only-slide", default="", help="Fast preview: build/render only this slide id (e.g. s5)")
     parser.add_argument("--preview-stills", action="store_true", help="Render 1 PNG frame per slide to out/<slug>_stills/")
     parser.add_argument("--no-loudnorm", action="store_true", help="Skip -16 LUFS broadcast loudness normalization")
@@ -1394,6 +1486,17 @@ def main() -> int:
         "--require-storyboard",
         action="store_true",
         help="Master render (no --draft) only if the storyboard is approved for this exact deck + draft (fail-closed)",
+    )
+    parser.add_argument(
+        "--hwaccel",
+        choices=("disable", "if-possible", "required"),
+        default="disable",
+        help="Remotion hardware video encoding mode (default: disable for deterministic software x264)",
+    )
+    parser.add_argument(
+        "--legacy-reencode",
+        action="store_true",
+        help="Run the legacy second-pass broadcast_encode.py after Remotion instead of single-pass broadcast encoding",
     )
     args = parser.parse_args()
 
@@ -1496,7 +1599,7 @@ def main() -> int:
         print(f"[only-slide] isolated slide {only_sid!r} ({slide_copy['_override_num']}) -> slug={deck['slug']}")
 
     if not args.skip_tts:
-        resolved = synthesize_deck(deck, offline_only=args.offline_only)
+        resolved = synthesize_deck(deck, offline_only=args.offline_only, use_tts_cache=not args.no_tts_cache)
         bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
@@ -1541,17 +1644,38 @@ def main() -> int:
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
         write_subtitles(resolved)
 
+    def _run_remotion_job(job: dict) -> None:
+        jobs_dir = ROOT / "work" / "jobs"
+        jobs_dir.mkdir(parents=True, exist_ok=True)
+        pid = os.getpid()
+        props_path = jobs_dir / f"{resolved['slug']}_{pid}_resolved.json"
+        job_path = jobs_dir / f"{resolved['slug']}_{pid}_job.json"
+        props_path.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+        full_job = {**job, "propsFile": str(props_path)}
+        job_path.write_text(json.dumps(full_job, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            run_cmd(["node", str(ROOT / "scripts" / "remotion_runner.mjs"), "--job", str(job_path)])
+        finally:
+            job_path.unlink(missing_ok=True)
+            props_path.unlink(missing_ok=True)
+
     if args.preview_stills:
         stills_dir = ROOT / "out" / f"{resolved['slug']}_stills"
         stills_dir.mkdir(parents=True, exist_ok=True)
         run_cmd(["npx", "tsc", "--noEmit"])
         fps = int(resolved.get("fps", 30))
         total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * fps))
+        stills_spec = []
         for s in resolved["slides"]:
             mid_sec = float(s.get("start_sec", 0.0)) + min(2.5, float(s["duration_sec"]) * 0.4)
             frame = min(max(0, total_frames - 1), max(0, int(round(mid_sec * fps))))
             out_png = stills_dir / f"{s['id']}.png"
-            run_cmd(["npx", "remotion", "still", "DupPresenter", str(out_png), f"--frame={frame}"])
+            stills_spec.append({"frame": frame, "output": str(out_png)})
+        _run_remotion_job({
+            "mode": "stills",
+            "compositionId": "DupPresenter",
+            "stills": stills_spec,
+        })
         print(f"[OK] Rendered {len(resolved['slides'])} slide stills -> {stills_dir}")
 
     if args.render:
@@ -1560,21 +1684,29 @@ def main() -> int:
         out_thumb = ROOT / "out" / f"{resolved['slug']}_thumb.png"
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
         run_cmd(["npx", "tsc", "--noEmit"])
-        render_cmd = [
-            "npx", "remotion", "render", "DupPresenter", str(out_mp4),
-            "--audio-codec=aac", "--audio-bitrate=320K",
-            f"--crf={effective_crf}",
-        ]
-        if args.draft:
-            render_cmd.append(f"--scale={DRAFT_RENDER_SCALE}")
-        run_cmd(render_cmd)
-        # Item 3: every render gets the broadcast profile (yuv420p/bt709, maxrate, GOP, 30 fps) before
-        # loudness and QA. Media QA then enforces the hard limits on the encoded file.
-        from broadcast_encode import broadcast_encode  # noqa: E402
+        total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
+        thumb_frame = min(45, max(0, total_frames - 1))
+        render_job: dict = {
+            "mode": "render",
+            "compositionId": "DupPresenter",
+            "output": str(out_mp4),
+            "crf": effective_crf,
+            "scale": DRAFT_RENDER_SCALE if args.draft else 1.0,
+            "broadcastProfile": not args.legacy_reencode,
+            "hardwareAcceleration": args.hwaccel,
+        }
+        if not args.draft:
+            render_job["thumb"] = {"frame": thumb_frame, "output": str(out_thumb)}
+        _run_remotion_job(render_job)
 
-        bc = broadcast_encode(out_mp4)
-        print(f"[encode] broadcast profile: {bc['bytes_before'] / 1_048_576:.1f} MB -> "
-              f"{bc['bytes_after'] / 1_048_576:.1f} MB (maxrate {bc['maxrate']}, crf {bc['crf']})")
+        if args.legacy_reencode:
+            from broadcast_encode import broadcast_encode  # noqa: E402
+
+            bc = broadcast_encode(out_mp4)
+            print(f"[encode] legacy broadcast re-encode: {bc['bytes_before'] / 1_048_576:.1f} MB -> "
+                  f"{bc['bytes_after'] / 1_048_576:.1f} MB (maxrate {bc['maxrate']}, crf {bc['crf']})")
+        else:
+            print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/12M, crf={effective_crf})")
         loudnorm_applied = False
         if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):
             lufs = normalize_mp4_loudness(out_mp4, target_lufs=-16.0, true_peak=-1.5)
@@ -1615,10 +1747,6 @@ def main() -> int:
                 f"{out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) — master MP4 untouched"
             )
             return 0
-
-        total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
-        thumb_frame = min(45, max(0, total_frames - 1))
-        run_cmd(["npx", "remotion", "still", "DupPresenter", str(out_thumb), f"--frame={thumb_frame}"])
 
         from publish_pack import build_publish_pack  # noqa: E402
 

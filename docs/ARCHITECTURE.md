@@ -8,67 +8,80 @@ DUP Presenter separates **declarative deck authoring & fail-closed validation (P
 decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
    │
    ▼  1. Schema & Fact Gates (fail-closed)
-      scripts/build_deck.py · scripts/deck_doctor.py · scripts/claim_audit.py
+      scripts/build_deck.py · scripts/deck_doctor.py · scripts/claim_audit.py · scripts/storyboard_gate.py
       - Validates slide types, required fields, theme ID parity, local asset paths
       - Optional --audit-repo verifies deck claims against a target git repository
+      - Optional --require-storyboard enforces draft approval bound to exact deck SHA-256
    │
-   ▼  2. Voice Synthesis & Word Alignment
-      scripts/tts_engines.py · scripts/edge_engine.py · scripts/ru_speech.py · scripts/audio_fx.py
+   ▼  2. Voice Synthesis, Per-Slide Content Cache & Word Alignment
+      scripts/tts_engines.py · scripts/edge_engine.py · scripts/tts_cache.py · scripts/ru_speech.py · scripts/audio_fx.py
       - RU: Edge Neural TTS (dmitry / svetlana) with real WordBoundary events; offline Silero v5 fallback
       - EN: Kokoro-82M v1.0 ONNX (am_michael / af_bella / ...) + local faster-whisper (base.en) ASR word alignment
+      - Content-addressed per-slide cache (work/tts_cache/, SHA-256 verified, bypass with --no-tts-cache)
       - Audio conditioning: STFT de-esser, silence trimming, speech-activity envelope for dynamic music ducking
-      - Procedural SFX: transition whoosh + UI pop
+      - Procedural SFX: transition whoosh + UI pop + named SFX library (scripts/sfx_library.py)
    │
-   ▼  3. Resolved Build Manifest
-      src/generated/deck_resolved.json (gitignored, per-build)
+   ▼  3. Resolved Build Manifest & inputProps
+      work/jobs/<slug>_<pid>_resolved.json (per-job inputProps) + src/generated/deck_resolved.json (Studio fallback)
       - Exact frame counts, audio paths, aligned word timings, resolved theme palette, aspect ratio
    │
-   ▼  4. Deterministic 3D Video Render (Remotion 4)
-      src/Root.tsx · src/Composition.tsx · src/StorySlides.tsx · src/CosmosBackdrop.tsx · src/themes.ts
+   ▼  4. Deterministic 3D Video Render (Remotion 4 + Rspack)
+      scripts/remotion_runner.mjs · src/Root.tsx · src/Composition.tsx · src/fonts.ts · src/themes.ts
+      - Single-bundle, single-browser runner via @remotion/bundler (Rspack) + @remotion/renderer
+      - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
+      - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1, GOP 60, maxrate 12M, +faststart)
       - TransitionSeries (fade / slide / wipe), 16:9 (1920x1080) or 9:16 (1080x1920)
-      - 14 slide templates + 12 themes (including quantum_ledger concave warp & transaction light beams)
+      - 19 core slide templates + 2 specialized 3D radar templates (21 total) + 12 themes
       - Caption presets: box | karaoke (word-by-word highlight) | bold
    │
    ▼  5. Broadcast Audio Mastering (FFmpeg)
-      - Two-pass loudnorm to -16.0 LUFS / -1.5 dBTP (48 kHz AAC 320 kbps)
+      - Two-pass loudnorm to -16.0 LUFS / -1.5 dBTP (48 kHz AAC 320 kbps, video stream copied lossless)
    │
    ▼  6. Fail-Closed Media QA Gate
       scripts/media_qa.py -> out/<slug>_qa.json
-      - Checks H.264 video, AAC 48 kHz audio, exact resolution & duration, integrated LUFS (-16.0 ± 2.5),
-        True Peak (<= -0.2 dBTP), and interior dead-air silence (<= 4.5s)
+      - Checks H.264 video, yuv420p, bitrate ceiling (<= 16 Mbps), 30 fps, AAC 48 kHz audio,
+        exact resolution & duration, integrated LUFS (-16.0 ± 2.5), True Peak (<= -0.2 dBTP),
+        black/frozen frame detection, and interior dead-air silence (<= 4.5s)
       - Non-zero hard_fails fails the build
    │
    ▼  7. Publish Pack & Distribution
       scripts/publish_pack.py -> .srt, .vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
-      scripts/github_release_uploader.py · scripts/tiktok_uploader.py
+      scripts/thumbnail_studio.py · scripts/video_pack.py · scripts/github_release_uploader.py · scripts/tiktok_uploader.py
 ```
 
 ## Module Map
 
-### Renderer (`src/`)
+### Renderer (`src/` & `scripts/remotion_runner.mjs`)
 | File | Responsibility |
 |------|----------------|
-| `src/index.ts`, `src/Root.tsx` | Remotion entry point and composition registration (`DupPresenter`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 14 slide types, captions, and word timings |
+| `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
+| `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 21 slide types, captions, and word timings |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
-| `src/CosmosBackdrop.tsx` | `QuantumWarpBackdrop`: concave 3D tunnel, meridians, depth rings, nebulae, and 22 transaction light beams (with red fail-closed perimeter deflections) |
-| `src/StorySlides.tsx` | `LedgerLayersSlide`, `TxJourneySlide`, `MeshNetworkSlide`, `ProtocolCosmosSlide` (both 16:9 and 9:16 layouts, inflated 3D shelves & floating typography in `quantum_ledger`) |
-| `src/Composition.tsx` | Core slide renderers (`hero_3d`, `code_split`, `screen_split`, `ui_recording`, `arch_flow`, `kpi`, `timeline`, `terminal`, `quote`, `outro_3d`), 3D cube, transitions, captions, and audio tracks |
+| `src/composition/deckContext.ts` | React Context (`DeckProvider` / `useDeck` / `deriveDeckRuntime`) binding `inputProps.deck` dynamically with Studio fallback |
+| `src/CosmosBackdrop.tsx` | `QuantumWarpBackdrop`: concave 3D tunnel, meridians, depth rings, nebulae, and 22 transaction light beams |
+| `src/StorySlides.tsx` | `LedgerLayersSlide`, `TxJourneySlide`, `MeshNetworkSlide`, `ProtocolCosmosSlide` (16:9 and 9:16 layouts) |
+| `src/UniversalSlides.tsx` | `VersusSplitSlide`, `ChartStorySlide`, `StatBurstSlide`, `BRollCinematicSlide`, `CinemaClipSlide` |
+| `src/RadarArenaSlides.tsx`, `src/RadarHeart3D.tsx`, `src/RadarRaymarch.ts` | Specialized 3D Three.js & raymarch radar presentation templates (`radar_arena`, `radar_heart_3d`) |
+| `src/Composition.tsx`, `src/composition/*` | Composition wiring, core 3D slides, transitions, captions, stock/aurora/cosmic backdrops, and audio tracks |
+| `src/Thumbnail.tsx` | 1280x720 clickable cover composition (`DupThumbnail`) |
 
 ### Build, Audio, QA & Automation (`scripts/`)
 | Group | Scripts |
 |-------|---------|
-| **Core build & validation** | `build_deck.py`, `deck_doctor.py`, `claim_audit.py`, `theme_catalog.py`, `media_qa.py`, `publish_pack.py` |
-| **Speech & audio DSP** | `tts_engines.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py` |
-| **Authoring & planning** | `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
-| **UI capture & recording** | `capture_ui.py`, `record_ui.py` |
-| **Interactive interfaces** | `console_server.py` (local web studio), `console_ui_check.py` (Playwright smoke check), `mcp_server.py` (stdio JSON-RPC 2.0 MCP server) |
-| **Publishing** | `github_release_uploader.py`, `tiktok_uploader.py` |
+| **Core build & validation** | `build_deck.py`, `remotion_runner.mjs`, `ci_render_smoke.py`, `deck_doctor.py`, `claim_audit.py`, `storyboard_gate.py`, `theme_catalog.py`, `broadcast_encode.py`, `media_qa.py`, `publish_pack.py` |
+| **Speech, cache & audio DSP** | `tts_engines.py`, `tts_cache.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `sfx_library.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py`, `pacing.py`, `speech_phrasing.py` |
+| **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
+| **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
+| **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |
+| **Interactive interfaces** | `console_server.py` + `console_ui.html` (local 127.0.0.1 studio with local `/vendor/three/`), `mcp_server.py` (stdio JSON-RPC 2.0 MCP server) |
+| **Publishing** | `github_release_uploader.py`, `tiktok_uploader.py`, `linkedin_copy.py` |
 
 ## Fail-Closed Invariants
 
 1. **Theme parity:** `scripts/theme_catalog.py` (`THEME_IDS`) and `src/themes.ts` (`ThemeId`) must stay in lockstep.
-2. **No silent broken assets:** `build_deck.py` refuses missing screenshots or UI recordings before invoking Remotion.
+2. **No silent broken assets:** `build_deck.py` refuses missing screenshots, cinema clips, or UI recordings before invoking Remotion.
 3. **Honest caption timing:** Word alignment source (`WordBoundary` vs `faster-whisper` ASR vs `estimated`) and match percentage are always logged; estimated timing is never labeled as real word alignment.
-4. **Broadcast QA gate:** Every rendered MP4 is verified by `media_qa.py`; `hard_fails > 0` fails the pipeline.
-5. **Privacy Lock (`--offline-only`):** Blocks all outbound network TTS and stock media calls when local-only operation is required.
+4. **Verified TTS cache:** Every cached slide WAV is verified by SHA-256 digest, WAV header, and duration before reuse; any mismatch forces fresh synthesis.
+5. **Broadcast QA gate:** Every rendered MP4 is verified by `media_qa.py`; `hard_fails > 0` fails the pipeline.
+6. **Privacy Lock (`--offline-only`) & Egress Guard:** Blocks outbound network TTS, stock media, and unapproved egress when local-only operation is required.

@@ -1,7 +1,7 @@
 """Live browser check for the 3D Studio viewport: upload a real .glb and load it in Three.js.
 
-Requires a running console (`python scripts/console_server.py --port 8790`), Playwright with Chromium
-and internet access to esm.sh (Three.js 0.170.0 is loaded from there). The check uploads a tiny valid
+Requires a running console (`python scripts/console_server.py --port 8790`) and Playwright with Chromium
+(Three.js is served locally from `node_modules/three` via `/vendor/three/` — fully offline). The check uploads a tiny valid
 glTF 2.0 triangle, opens tab 05 · 3D Studio, loads it into the viewport and waits for the success
 status. The uploaded file is always removed afterwards. Exit code 0 only when every check passes.
 """

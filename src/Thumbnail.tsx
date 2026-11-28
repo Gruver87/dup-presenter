@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Composition, Img, staticFile } from "remotion";
+import { FONT_MONO, FONT_SANS } from "./fonts";
 import { THEMES, type ThemeId } from "./themes";
 
 export interface ThumbnailProps {
@@ -28,7 +29,7 @@ export const ThumbnailCanvas: React.FC<ThumbnailProps> = ({
     <AbsoluteFill
       style={{
         background: `radial-gradient(ellipse at 50% 50%, ${pal.accent1}22 0%, #050c24 55%, #020512 100%)`,
-        fontFamily: "Segoe UI, Inter, Arial, sans-serif",
+        fontFamily: FONT_SANS,
         overflow: "hidden",
         padding: "54px 64px",
         display: "flex",
@@ -84,7 +85,7 @@ export const ThumbnailCanvas: React.FC<ThumbnailProps> = ({
               border: `1.5px solid ${pal.accent1}`,
               background: "rgba(3,12,34,0.85)",
               color: pal.accent1,
-              fontFamily: "Consolas, monospace",
+              fontFamily: FONT_MONO,
               fontSize: 15,
               fontWeight: 900,
               letterSpacing: 1.4,
@@ -101,7 +102,7 @@ export const ThumbnailCanvas: React.FC<ThumbnailProps> = ({
             border: `2px solid ${pal.accent2}`,
             background: `${pal.accent2}24`,
             color: "#ffffff",
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: 16,
             fontWeight: 900,
             boxShadow: `0 0 24px ${pal.accent2}66`,

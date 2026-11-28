@@ -4,6 +4,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Added & Changed (Wave 1: Render Core Speed, Single-Pass Broadcast Encode, Offline Determinism & CI Smoke)
+- **Content-addressed per-slide TTS cache** (`scripts/tts_cache.py`, integrated in `scripts/build_deck.py`): hashes mode, language, speaker(s), base rate, pacing spec, SSML/phrasing, spoken text/turns, pronunciation table digest, DSP parameters, and ASR state; stores zero-offset captions/speech windows and SHA-256-verified WAVs in `work/tts_cache/` with atomic `os.replace` writes. Fail-closed on any corruption; bypass with `--no-tts-cache` or `DUP_NO_TTS_CACHE=1`.
+- **Dynamic `inputProps` + unified Remotion 4 Node runner** (`src/composition/deckContext.ts`, `src/Composition.tsx`, `scripts/remotion_runner.mjs`): converted static `deck_resolved.json` reads to React Context (`DeckProvider` / `useDeck`) with Studio fallback. `remotion_runner.mjs` bundles once via Rspack (`@remotion/bundler`) and reuses a single Chromium session (`openBrowser`) across all `--preview-stills` frames or `renderMedia` + thumbnail, passing per-job `propsFile` so parallel renders no longer collide on `src/generated/deck_resolved.json`.
+- **Single-pass broadcast H.264 encode** (`scripts/remotion_runner.mjs`, `scripts/build_deck.py`): renders directly to `yuv420p` / `bt709` / H.264 High@4.1 / GOP 60 / `maxrate 12M` / `bufsize 24M` / `+faststart`, eliminating the lossy second H.264 re-encode (opt-in `--legacy-reencode` and `--hwaccel` flags available; Media QA Gate still verifies every output).
+- **Offline bundled fonts** (`src/fonts.ts`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`): replaced hardcoded Windows fonts (`Segoe UI` / `Consolas`) across `src/` with locally bundled Cyrillic+Latin variable fonts gated via `delayRender()`, ensuring identical typography on Windows, Linux, and Docker.
+- **Offline local Three.js in web console** (`scripts/console_server.py`, `scripts/console_ui.html`): serves `/vendor/three/` safely from `node_modules/three` via `<script type="importmap">`, removing the external `esm.sh` CDN dependency.
+- **CI 1-frame render smoke** (`scripts/ci_render_smoke.py`, `.github/workflows/ci.yml`) and updated `docs/ARCHITECTURE.md` / `README.md` / `README.ru.md`.
+- Verified: `npx tsc --noEmit`, `npx eslint src`, `ruff --select F`, `unittest discover` (573/573 OK), `ci_render_smoke.py` PASS (1920x1080), and end-to-end single-pass render + Media QA Gate PASS.
+
 ### Changed (MCP tool descriptions, round 3: lowest-scored tools)
 - **`render_status`, `audit_deck_claims`, `build_publish_pack`, `run_media_qa`** (`scripts/mcp_server.py`): descriptions and parameter docs now list the exact return fields, read-only vs. write behavior, and call order. `run_media_qa` states that a missing `ffprobe`/`ffmpeg` returns an error (`isError`), not `ok: false`, matching the code path in `audio_fx.find_ffprobe`. These four were the lowest TDQS grades (4.1-4.2/5) in the 0.1.3 re-score.
 - Verified: `tests/test_mcp_schema_quality.py` 3/3 OK; full `unittest discover` 566/566 OK.

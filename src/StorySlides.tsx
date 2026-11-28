@@ -1,5 +1,6 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { FONT_MONO } from "./fonts";
 import type { ResolvedSlide } from "./types";
 import type { ThemePalette } from "./themes";
 
@@ -91,7 +92,7 @@ const StoryHeading: React.FC<{
               ? `radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.18), transparent 60%), rgba(8,18,46,0.92)`
               : theme.cardBg,
             border: `1.5px solid ${theme.accent1}99`,
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: 14,
             fontWeight: 800,
             color: theme.accent1,
@@ -169,7 +170,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                   >
                     {String(idx + 1).padStart(2, "0")} · {layer.name}
                   </span>
-                  <span style={{ fontSize: 13, fontFamily: "Consolas, monospace", color, fontWeight: 800 }}>
+                  <span style={{ fontSize: 13, fontFamily: FONT_MONO, color, fontWeight: 800 }}>
                     {layer.tech}
                   </span>
                 </div>
@@ -324,7 +325,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                       color: isActive ? "#020512" : "#ffffff",
                       fontWeight: 900,
                       fontSize: 22,
-                      fontFamily: "Consolas, monospace",
+                      fontFamily: FONT_MONO,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -352,7 +353,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                     <div
                       style={{
                         fontSize: 15,
-                        fontFamily: "Consolas, monospace",
+                        fontFamily: FONT_MONO,
                         color,
                         marginTop: 4,
                         fontWeight: 800,
@@ -369,7 +370,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                     borderRadius: 999,
                     background: isActive || isPassed ? `${color}30` : "rgba(255,255,255,0.06)",
                     border: `1.5px solid ${isActive || isPassed ? color : theme.cardBorder}`,
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 13,
                     fontWeight: 900,
                     color: isActive ? "#ffffff" : isPassed ? theme.accent2 : theme.muted,
@@ -418,7 +419,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                     <span
                       style={{
-                        fontFamily: "Consolas, monospace",
+                        fontFamily: FONT_MONO,
                         fontSize: isActive ? 18 : 15,
                         fontWeight: 900,
                         color,
@@ -441,7 +442,7 @@ export const LedgerLayersSlide: React.FC<StorySlideProps> = ({ slide, dur, theme
                   <span
                     style={{
                       fontSize: 13,
-                      fontFamily: "Consolas, monospace",
+                      fontFamily: FONT_MONO,
                       color,
                       fontWeight: 800,
                       whiteSpace: "nowrap",
@@ -541,7 +542,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                   <span style={{ fontSize: 21, fontWeight: 900, color: "#ffffff" }}>
                     {idx + 1}. {st.title}
                   </span>
-                  <span style={{ fontSize: 13, fontFamily: "Consolas, monospace", color, fontWeight: 800 }}>
+                  <span style={{ fontSize: 13, fontFamily: FONT_MONO, color, fontWeight: 800 }}>
                     {st.badge}
                   </span>
                 </div>
@@ -592,7 +593,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
             <span
               style={{
-                fontFamily: "Consolas, monospace",
+                fontFamily: FONT_MONO,
                 fontSize: 13.5,
                 fontWeight: 900,
                 color: goldCol,
@@ -602,7 +603,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
             >
               MERKLE &amp; STATE ROOT
             </span>
-            <span style={{ fontFamily: "Consolas, monospace", fontSize: 12, color: theme.muted }}>
+            <span style={{ fontFamily: FONT_MONO, fontSize: 12, color: theme.muted }}>
               SHA-256 · abs_native
             </span>
           </div>
@@ -661,10 +662,10 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                 stroke={goldCol}
                 strokeWidth={merkleRootVis > 0.5 ? 2.2 : 1.2}
               />
-              <text x={260} y={30} textAnchor="middle" fill={goldCol} fontSize={12.5} fontWeight={900} fontFamily="Consolas, monospace">
+              <text x={260} y={30} textAnchor="middle" fill={goldCol} fontSize={12.5} fontWeight={900} fontFamily={FONT_MONO}>
                 MERKLE + STATE ROOT
               </text>
-              <text x={260} y={46} textAnchor="middle" fill="#ffffff" fontSize={12} fontFamily="Consolas, monospace">
+              <text x={260} y={46} textAnchor="middle" fill="#ffffff" fontSize={12} fontFamily={FONT_MONO}>
                 0x9fd8a7...b62867e
               </text>
             </g>
@@ -685,10 +686,10 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                   stroke={h.c}
                   strokeWidth={1.6}
                 />
-                <text x={h.x + 76} y={121} textAnchor="middle" fill={h.c} fontSize={12} fontWeight={900} fontFamily="Consolas, monospace">
+                <text x={h.x + 76} y={121} textAnchor="middle" fill={h.c} fontSize={12} fontWeight={900} fontFamily={FONT_MONO}>
                   {h.label}
                 </text>
-                <text x={h.x + 76} y={136} textAnchor="middle" fill="#ffffff" fontSize={11} fontFamily="Consolas, monospace">
+                <text x={h.x + 76} y={136} textAnchor="middle" fill="#ffffff" fontSize={11} fontFamily={FONT_MONO}>
                   {h.val}
                 </text>
               </g>
@@ -718,7 +719,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                     fill={isOurs ? "#ffffff" : theme.text}
                     fontSize={12.5}
                     fontWeight={isOurs ? 900 : 700}
-                    fontFamily="Consolas, monospace"
+                    fontFamily={FONT_MONO}
                   >
                     {lf}
                   </text>
@@ -746,7 +747,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span
               style={{
-                fontFamily: "Consolas, monospace",
+                fontFamily: FONT_MONO,
                 fontSize: 13.5,
                 fontWeight: 900,
                 color: theme.accent1,
@@ -762,7 +763,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                 borderRadius: 999,
                 background: blockSealed ? `${greenCol}2e` : `${goldCol}22`,
                 border: `1.5px solid ${blockSealed ? greenCol : goldCol}`,
-                fontFamily: "Consolas, monospace",
+                fontFamily: FONT_MONO,
                 fontSize: 12.5,
                 fontWeight: 900,
                 color: blockSealed ? greenCol : goldCol,
@@ -814,7 +815,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span
                         style={{
-                          fontFamily: "Consolas, monospace",
+                          fontFamily: FONT_MONO,
                           fontSize: 21,
                           fontWeight: 900,
                           color: "#ffffff",
@@ -827,7 +828,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                       <span
                         style={{
                           fontSize: 11.5,
-                          fontFamily: "Consolas, monospace",
+                          fontFamily: FONT_MONO,
                           fontWeight: 900,
                           color: sealedNow ? greenCol : goldCol,
                         }}
@@ -842,7 +843,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                         borderRadius: 11,
                         background: "rgba(2,6,18,0.68)",
                         border: `1px solid ${borderColor}44`,
-                        fontFamily: "Consolas, monospace",
+                        fontFamily: FONT_MONO,
                         fontSize: 12.5,
                         color: "#ffffff",
                         boxShadow: "inset 0 2px 6px rgba(0,0,0,0.65)",
@@ -852,7 +853,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                       <div>{blk.hash}</div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontFamily: "Consolas, monospace", color: theme.muted }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontFamily: FONT_MONO, color: theme.muted }}>
                       <span>{blk.tx_count}</span>
                       <span style={{ color: borderColor, fontWeight: 800 }}>{isNew ? "TX* IN" : "LINKED"}</span>
                     </div>
@@ -872,7 +873,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                         />
                         <circle cx={4 + pulse * 36} cy={13} r={4.5} fill="#ffffff" />
                       </svg>
-                      <span style={{ fontSize: 10.5, fontFamily: "Consolas, monospace", color: theme.muted }}>prev</span>
+                      <span style={{ fontSize: 10.5, fontFamily: FONT_MONO, color: theme.muted }}>prev</span>
                     </div>
                   )}
                 </React.Fragment>
@@ -962,7 +963,7 @@ export const TxJourneySlide: React.FC<StorySlideProps> = ({ slide, dur, theme, i
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <span
                       style={{
-                        fontFamily: "Consolas, monospace",
+                        fontFamily: FONT_MONO,
                         fontSize: 13.5,
                         fontWeight: 900,
                         color,
@@ -1048,11 +1049,11 @@ export const MeshNetworkSlide: React.FC<StorySlideProps> = ({ slide, dur, theme,
             >
               <div>
                 <div style={{ fontSize: 21, fontWeight: 900, color: "#ffffff" }}>{n.id}</div>
-                <div style={{ fontSize: 15, color: theme.muted, fontFamily: "Consolas, monospace" }}>
+                <div style={{ fontSize: 15, color: theme.muted, fontFamily: FONT_MONO }}>
                   {n.role} · {n.endpoint}
                 </div>
               </div>
-              <span style={{ fontSize: 14, fontFamily: "Consolas, monospace", color: greenCol, fontWeight: 900 }}>
+              <span style={{ fontSize: 14, fontFamily: FONT_MONO, color: greenCol, fontWeight: 900 }}>
                 {n.status}
               </span>
             </div>
@@ -1201,12 +1202,12 @@ export const MeshNetworkSlide: React.FC<StorySlideProps> = ({ slide, dur, theme,
               textAlign: "center",
             }}
           >
-            <div style={{ fontFamily: "Consolas, monospace", fontSize: 12.5, fontWeight: 900, color: theme.accent1, letterSpacing: 1.4 }}>
+            <div style={{ fontFamily: FONT_MONO, fontSize: 12.5, fontWeight: 900, color: theme.accent1, letterSpacing: 1.4 }}>
               {m.protocol_label}
             </div>
             <div
               style={{
-                fontFamily: "Consolas, monospace",
+                fontFamily: FONT_MONO,
                 fontSize: 14.5,
                 fontWeight: 900,
                 color: greenCol,
@@ -1270,7 +1271,7 @@ export const MeshNetworkSlide: React.FC<StorySlideProps> = ({ slide, dur, theme,
                   </div>
                   <span
                     style={{
-                      fontFamily: "Consolas, monospace",
+                      fontFamily: FONT_MONO,
                       fontSize: 12,
                       fontWeight: 900,
                       color: greenCol,
@@ -1286,7 +1287,7 @@ export const MeshNetworkSlide: React.FC<StorySlideProps> = ({ slide, dur, theme,
 
                 <div style={{ fontSize: 16.5, color: theme.muted, fontWeight: 600 }}>{node.role}</div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "Consolas, monospace", fontSize: 13.5, color, fontWeight: 800 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: FONT_MONO, fontSize: 13.5, color, fontWeight: 800 }}>
                   <span>{node.endpoint}</span>
                   {node.height && (
                     <span style={{ color: "#ffffff", textShadow: isQuantum ? floatTextShadow(color) : undefined }}>
@@ -1328,7 +1329,7 @@ export const MeshNetworkSlide: React.FC<StorySlideProps> = ({ slide, dur, theme,
               >
                 <div
                   style={{
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 13.5,
                     fontWeight: 900,
                     color,
@@ -1398,7 +1399,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontSize: 19, fontWeight: 900, color: "#ffffff" }}>{st.title}</span>
-                  <span style={{ fontFamily: "Consolas, monospace", fontSize: 12, color: st.color, fontWeight: 800 }}>
+                  <span style={{ fontFamily: FONT_MONO, fontSize: 12, color: st.color, fontWeight: 800 }}>
                     {st.metric}
                   </span>
                 </div>
@@ -1625,7 +1626,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
         >
           <div
             style={{
-              fontFamily: "Consolas, monospace",
+              fontFamily: FONT_MONO,
               fontSize: 13,
               fontWeight: 900,
               color: "#ffb800",
@@ -1661,7 +1662,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
                     borderRadius: 999,
                     background: "rgba(3,9,26,0.94)",
                     border: `1.5px solid ${col}`,
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 11.5,
                     fontWeight: 900,
                     color: col,
@@ -1705,7 +1706,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span
                   style={{
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 13,
                     fontWeight: 900,
                     color: st.color,
@@ -1721,7 +1722,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
                     borderRadius: 999,
                     background: `${st.color}28`,
                     border: `1.5px solid ${st.color}`,
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 12.5,
                     fontWeight: 900,
                     color: "#ffffff",
@@ -1779,7 +1780,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span
                   style={{
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 13,
                     fontWeight: 900,
                     color: st.color,
@@ -1795,7 +1796,7 @@ export const ProtocolCosmosSlide: React.FC<StorySlideProps> = ({ slide, dur, the
                     borderRadius: 999,
                     background: `${st.color}28`,
                     border: `1.5px solid ${st.color}`,
-                    fontFamily: "Consolas, monospace",
+                    fontFamily: FONT_MONO,
                     fontSize: 12.5,
                     fontWeight: 900,
                     color: "#ffffff",

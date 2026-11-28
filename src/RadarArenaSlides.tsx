@@ -3,8 +3,9 @@ import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ThemePalette } from "./themes";
 import { ResolvedSlide } from "./types";
 
-const FONT_HEAD = "'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif";
-const FONT_MONO = "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace";
+import { FONT_MONO, FONT_SANS } from "./fonts";
+
+const FONT_HEAD = FONT_SANS;
 
 interface ArenaProps {
   slide: ResolvedSlide;

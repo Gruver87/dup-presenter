@@ -7,9 +7,11 @@ import {
   useCurrentFrame,
 } from "remotion";
 import { ResolvedSlide } from "../types";
-import { THEME } from "./deckContext";
+import { FONT_MONO } from "../fonts";
+import { useDeck } from "./deckContext";
 
 export const StockBackdrop: React.FC<{ slide: ResolvedSlide; dur: number }> = ({ slide, dur }) => {
+  const { THEME } = useDeck();
   const frame = useCurrentFrame();
   if (!slide.media) return null;
   const scale = interpolate(frame, [0, Math.max(1, dur)], [1.0, 1.07], { extrapolateRight: "clamp" });
@@ -31,7 +33,7 @@ export const StockBackdrop: React.FC<{ slide: ResolvedSlide; dur: number }> = ({
           fontSize: 16,
           color: THEME.muted,
           opacity: 0.75,
-          fontFamily: "Consolas, monospace",
+          fontFamily: FONT_MONO,
         }}
       >
         {slide.media.credit}

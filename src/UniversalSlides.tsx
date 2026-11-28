@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Img, Loop, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { SceneVideo } from "./composition/sceneVideo";
+import { FONT_MONO } from "./fonts";
 import type { CinemaGrade, CinemaShot, ResolvedSlide } from "./types";
 import type { ThemePalette } from "./themes";
 
@@ -91,7 +92,7 @@ const SlideHeader: React.FC<{
             border: `1.5px solid ${theme.accent1}`,
             background: isQuantum ? "rgba(4,16,42,0.88)" : `${theme.accent1}18`,
             color: theme.accent1,
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: 13.5,
             fontWeight: 800,
             letterSpacing: 1.4,
@@ -168,7 +169,7 @@ export const VersusSplitSlide: React.FC<UniversalSlideProps> = ({ slide, dur, th
               border: `1.5px solid ${color}`,
               background: `${color}28`,
               color,
-              fontFamily: "Consolas, monospace",
+              fontFamily: FONT_MONO,
               fontSize: 13,
               fontWeight: 900,
               letterSpacing: 1.2,
@@ -213,7 +214,7 @@ export const VersusSplitSlide: React.FC<UniversalSlideProps> = ({ slide, dur, th
             >
               <span
                 style={{
-                  fontFamily: "Consolas, monospace",
+                  fontFamily: FONT_MONO,
                   fontSize: 15,
                   fontWeight: 900,
                   color,
@@ -311,7 +312,7 @@ export const VersusSplitSlide: React.FC<UniversalSlideProps> = ({ slide, dur, th
               background: `${theme.accent1}2c`,
               border: `1px solid ${theme.accent1}`,
               color: theme.accent1,
-              fontFamily: "Consolas, monospace",
+              fontFamily: FONT_MONO,
               fontSize: 13.5,
               fontWeight: 900,
               letterSpacing: 1.2,
@@ -509,7 +510,7 @@ export const ChartStorySlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
                 }}
               >
                 <span style={{ fontSize: isPortrait ? 30 : 20, fontWeight: 700, color: "#ffffff" }}>{pt.label}</span>
-                <span style={{ fontFamily: "Consolas, monospace", fontSize: isPortrait ? 28 : 19, fontWeight: 900, color: c }}>
+                <span style={{ fontFamily: FONT_MONO, fontSize: isPortrait ? 28 : 19, fontWeight: 900, color: c }}>
                   {pt.display || `${pt.value}`} ({pct}%)
                 </span>
               </div>
@@ -543,7 +544,7 @@ export const ChartStorySlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
       >
         <div style={{ flex: 1, minHeight: 0 }}>{renderSvg()}</div>
         {ch.source_note && (
-          <div style={{ fontFamily: "Consolas, monospace", fontSize: 13.5, color: theme.muted, textAlign: "right", marginTop: 6 }}>
+          <div style={{ fontFamily: FONT_MONO, fontSize: 13.5, color: theme.muted, textAlign: "right", marginTop: 6 }}>
             {ch.source_note}
           </div>
         )}
@@ -620,7 +621,7 @@ export const StatBurstSlide: React.FC<UniversalSlideProps> = ({ slide, theme, is
             border: `1.5px solid ${theme.accent1}`,
             background: `${theme.accent1}22`,
             color: theme.accent1,
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: isPortrait ? 18 : 19,
             fontWeight: 900,
             letterSpacing: 2.2,
@@ -783,7 +784,7 @@ export const BRollCinematicSlide: React.FC<UniversalSlideProps> = ({ slide, dur,
             background: "rgba(3,10,28,0.84)",
             border: `1.5px solid ${theme.accent1}`,
             color: theme.accent1,
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: 14,
             fontWeight: 900,
             letterSpacing: 1.5,
@@ -1170,7 +1171,7 @@ export const CinemaClipSlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
             background: "rgba(3,8,20,0.62)",
             border: `1px solid ${theme.accent1}88`,
             color: "#e2e8f0",
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
             fontSize: isPortrait ? 15 : 14,
             fontWeight: 700,
             letterSpacing: 1.4,
@@ -1187,7 +1188,7 @@ export const CinemaClipSlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
             bottom: 18,
             fontSize: 13,
             color: "rgba(226,232,240,0.65)",
-            fontFamily: "Consolas, monospace",
+            fontFamily: FONT_MONO,
           }}
         >
           {slide.media.credit}
