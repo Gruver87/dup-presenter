@@ -28,7 +28,18 @@ It builds reproducible product 3D presentations (16:9 and 9:16) with live code, 
 
 MP4 files are not committed to git (100 MB limit). Ready renders with subtitles `.srt/.vtt`, chapters, and Media QA Gate reports are published in **GitHub Releases**:
 
-### 1. DUP Protocol Cosmos (`quantum_ledger` · RU & EN)
+### 1. DUP Labs Universe — Director's Cut (RU & EN, 1080p)
+
+The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP Presenter. Each language version has its own release with MP4, subtitles `.srt/.vtt` and chapters.
+
+| Russian version | English version |
+|---|---|
+| [![DUP Labs Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) | [![DUP Labs Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
+
+- Releases: [**`media-dup-labs-universe-director-cut`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) (RU) and [**`media-dup-labs-universe-director-cut-en`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) (EN).
+- This is a marketing showcase of the DUP Labs projects. Its statements are not a substitute for the evidence packs in the linked repositories.
+
+### 2. DUP Protocol Cosmos (`quantum_ledger` · RU & EN)
 
 | Russian version (`229.4 s`, `−16.0 LUFS`, Edge Neural `dmitry`) | English version (`245.5 s`, `−16.06 LUFS`, Kokoro `am_michael`) |
 |---|---|
@@ -37,7 +48,7 @@ MP4 files are not committed to git (100 MB limit). Ready renders with subtitles 
 - Decks: [`decks/dup-protocol-cosmos.json`](decks/dup-protocol-cosmos.json) (RU) and [`decks/dup-protocol-cosmos-en.json`](decks/dup-protocol-cosmos-en.json) (EN), theme `quantum_ledger`, 10 scenes, flagship slides `protocol_cosmos`, `ledger_layers`, `tx_journey`, `mesh_network`.
 - Release with MP4, `.srt/.vtt`, `_chapters.txt` and `_qa.json`: [**`media-dup-protocol-cosmos`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos).
 
-### 2. DUP Market Radar Showcase v2 (`142 s`, `−16 LUFS`, Media QA PASS)
+### 3. DUP Market Radar Showcase v2 (`142 s`, `−16 LUFS`, Media QA PASS)
 
 [![Watch the demo: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
 
