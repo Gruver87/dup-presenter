@@ -96,10 +96,10 @@ python scripts/idea_engine.py --topic "Python vs Rust в 2026" --genre versus_ba
 # Ключи только из переменных окружения; при ошибке провайдера шаблоны НЕ подставляются.
 python scripts/idea_engine.py --topic "Большой взрыв" --lang ru --mode deepseek --write-first
 
-# C) Генератор кликабельных обложек 1280x720 (Thumbnail Studio)
+# B) Генератор кликабельных обложек 1280x720 (Thumbnail Studio)
 python scripts/thumbnail_studio.py --deck decks/dup-protocol-cosmos.json --badge "0 FLOAT · 48H PASS" --out out/cover.png
 
-# D) Мультиформатная сборка Video Pack (16:9 + 9:16 Short + перевод + обложка + сводный QA-манифест)
+# C) Мультиформатная сборка Video Pack (16:9 + 9:16 Short + перевод + обложка + сводный QA-манифест)
 python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cinema_cosmos --plan-only
 ```
 

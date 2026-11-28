@@ -96,10 +96,10 @@ python scripts/idea_engine.py --topic "Python vs Rust in 2026" --genre versus_ba
 # Keys come only from environment variables; if the provider fails, templates are NOT substituted.
 python scripts/idea_engine.py --topic "The Big Bang" --lang en --mode deepseek --write-first
 
-# C) Clickable 1280x720 cover generator (Thumbnail Studio)
+# B) Clickable 1280x720 cover generator (Thumbnail Studio)
 python scripts/thumbnail_studio.py --deck decks/dup-protocol-cosmos.json --badge "0 FLOAT · 48H PASS" --out out/cover.png
 
-# D) Multi-format Video Pack (16:9 + 9:16 Short + translation + cover + combined QA manifest)
+# C) Multi-format Video Pack (16:9 + 9:16 Short + translation + cover + combined QA manifest)
 python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cinema_cosmos --plan-only
 ```
 
