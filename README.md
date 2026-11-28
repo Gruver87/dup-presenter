@@ -257,6 +257,7 @@ Current CI status: `npx tsc --noEmit`, `py_compile` and **Python unit/gate tests
   - [`Gruver87/dup-protocol`](https://github.com/Gruver87/dup-protocol) — industrial L1 audit-pin (Python + Rust)
   - [`Gruver87/dup-protocol-experimental`](https://github.com/Gruver87/dup-protocol-experimental) — R&D sandbox for DUP Protocol
   - [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar) — DUP Market Radar
+  - [`Gruver87`](https://github.com/Gruver87) — all DUP Labs projects (profile portfolio with CI status and honesty boundaries)
 
 ## Licenses of third-party components
 

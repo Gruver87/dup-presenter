@@ -257,6 +257,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup_user_data.ps1 -Destinati
   - [`Gruver87/dup-protocol`](https://github.com/Gruver87/dup-protocol) — промышленный L1 audit-pin (Python + Rust)
   - [`Gruver87/dup-protocol-experimental`](https://github.com/Gruver87/dup-protocol-experimental) — R&D-песочница DUP Protocol
   - [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar) — DUP Market Radar
+  - [`Gruver87`](https://github.com/Gruver87) — все проекты DUP Labs (портфолио в профиле со статусом CI и границами честности)
 
 ## Лицензии сторонних компонентов
 
