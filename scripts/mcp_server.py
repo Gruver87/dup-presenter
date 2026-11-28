@@ -40,7 +40,7 @@ PROTOCOL_VERSION = "2024-11-05"
 TOOLS = [
     {
         "name": "list_decks",
-        "description": "List available presentation deck JSON files in dup-presenter/decks with slide count, language, and aspect.",
+        "description": "Entry point for discovering deck files: lists decks/*.json with slug, file path, slide count, language and aspect ratio. Read-only and idempotent. Call it first to get the exact deck path that plan_video_pack, deck_doctor, critique_deck and render_deck expect. Returns a JSON array of deck summaries.",
         "annotations": {
             "title": "List Decks",
             "readOnlyHint": True,
@@ -52,7 +52,7 @@ TOOLS = [
     },
     {
         "name": "generate_ideas",
-        "description": "Generate 1..7 structured video concepts for a topic (hook, genre, aspect ratio, theme, slide blueprint). Mode 'template' is offline and deterministic. Modes 'ollama', 'cloud' and 'deepseek' call an LLM and return an error if the backend or API key is missing (no silent fallback to templates). Read-only: writes nothing to disk. Pass a returned idea object to idea_to_deck to create a deck.",
+        "description": "Generate 1..7 structured video concepts for a topic (hook, genre, aspect ratio, theme, slide blueprint). Mode 'template' is offline and deterministic. Modes 'ollama', 'cloud' and 'deepseek' call an LLM and return an error if the backend or API key is missing (no silent fallback to templates). Read-only: writes nothing to disk. Returns {ok, source, topic, lang, ideas}. Use it for brainstorming from a topic; for an existing deck use critique_deck. Pass a returned idea object to idea_to_deck to create a deck.",
         "annotations": {
             "title": "Generate Video Ideas",
             "readOnlyHint": True,
@@ -75,7 +75,7 @@ TOOLS = [
     },
     {
         "name": "idea_to_deck",
-        "description": "Convert a generated idea object into a validated DUP Presenter deck JSON in decks/<slug>.json.",
+        "description": "Save one idea object from generate_ideas as a validated deck JSON at decks/<slug>.json. Writes a file and refuses to overwrite an existing deck unless overwrite=true (IdeaDeckExistsError). Returns {ok, slug, path, slides}. Next steps: deck_doctor, then render_deck. Use this instead of hand-writing deck JSON.",
         "annotations": {
             "title": "Convert Idea to Deck",
             "readOnlyHint": False,
@@ -96,7 +96,7 @@ TOOLS = [
     },
     {
         "name": "critique_deck",
-        "description": "Run the built-in Director Advisor on a deck JSON and return score (0..100) plus concrete add/remove/upgrade suggestions.",
+        "description": "Run the Director Advisor on a deck JSON and return a score (0..100) plus concrete add, remove and upgrade suggestions for slides. Read-only; never modifies the deck. Use it for creative and structural quality. For technical render readiness use deck_doctor; to apply safe automatic fixes use auto_fix_deck.",
         "annotations": {
             "title": "Critique Deck",
             "readOnlyHint": True,
@@ -116,7 +116,7 @@ TOOLS = [
     },
     {
         "name": "auto_fix_deck",
-        "description": "Apply safe, deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck and return the list of changes plus a fresh critique. Dry-run by default: the file is not modified unless write=true. Only the fix types listed above are applied.",
+        "description": "Apply safe, deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck. Dry-run by default: returns {ok, changes, critique, written} and leaves the file untouched; write=true saves the fixed deck in place. Only the three fix types listed here are applied. Run critique_deck first to see the suggestions, and deck_doctor before rendering.",
         "annotations": {
             "title": "Auto-Fix Deck",
             "readOnlyHint": False,
@@ -136,7 +136,7 @@ TOOLS = [
     },
     {
         "name": "plan_video_pack",
-        "description": "Validate a deck and return a multi-format Video Pack build plan (16:9 + 9:16 Short + optional translation + 1280x720 thumbnail).",
+        "description": "Validate a deck and return a multi-format build plan: 16:9 main video, optional 9:16 Short, optional translation and a 1280x720 thumbnail. Read-only planning step: it renders nothing and writes nothing. Use it before render_deck or build_publish_pack to see what will be produced. For an actual render use render_deck.",
         "annotations": {
             "title": "Plan Video Pack",
             "readOnlyHint": True,
@@ -159,7 +159,7 @@ TOOLS = [
     },
     {
         "name": "render_thumbnail",
-        "description": "Render a 1280x720 clickable cover PNG with the Remotion DupThumbnail composition and write it to the `out` path. Title, subtitle, badge and theme come from the arguments; when `deck` is given, missing values default from that deck. Requires the local Remotion/Node toolchain. Use after deck creation, before publishing.",
+        "description": "Render a 1280x720 cover PNG with the Remotion DupThumbnail composition and write it to the out path. Returns {ok, out, bytes, props}; raises an error if Remotion fails or no file is produced. Title, subtitle, badge and theme come from the arguments; missing values default from deck when it is given. Requires the local Remotion/Node toolchain. Cover image only: use preview_stills for slide frames and render_deck for the video.",
         "annotations": {
             "title": "Render Thumbnail",
             "readOnlyHint": False,
@@ -183,7 +183,7 @@ TOOLS = [
     },
     {
         "name": "audit_deck_claims",
-        "description": "Verify deck numeric claims, code symbols, file:line citations, and safety invariants against a source repository.",
+        "description": "Verify factual claims in a deck against a source repository: numeric values, code symbols, file:line citations and safety invariants. Read-only. Pass deck (deck JSON path) and repo (absolute path to the repository). Use it before publishing a factual deck; critique_deck and deck_doctor do not check facts.",
         "annotations": {
             "title": "Audit Deck Claims",
             "readOnlyHint": True,
@@ -203,7 +203,7 @@ TOOLS = [
     },
     {
         "name": "make_short_cutdown",
-        "description": "Generate a validated 9:16 ~60s vertical Short deck from a 16:9 deck without inventing new claims.",
+        "description": "Build a validated 9:16 vertical Short (about 60 s) from a 16:9 deck: keeps at most max_slides slides, shortens text and adds no new claims. Dry-run by default: returns the Short deck; write=true saves it to decks/<slug>-short.json. Use it for Shorts only; the full video comes from render_deck.",
         "annotations": {
             "title": "Make Short Cutdown",
             "readOnlyHint": False,
@@ -224,7 +224,7 @@ TOOLS = [
     },
     {
         "name": "run_media_qa",
-        "description": "Run fail-closed Media QA Gate (ffprobe + LUFS/TP + dead-air + black/freeze check) on a rendered MP4.",
+        "description": "Run the fail-closed Media QA Gate on a rendered MP4: ffprobe checks, loudness (LUFS) and true peak, dead air, black and frozen frames. Read-only. Returns a pass/fail report; any failed check or missing tool fails the gate. Run it after render_deck finishes (poll render_status until finished).",
         "annotations": {
             "title": "Run Media QA Gate",
             "readOnlyHint": True,
@@ -244,7 +244,7 @@ TOOLS = [
     },
     {
         "name": "pronunciation_dictionary",
-        "description": "Read or update Russian TTS pronunciation overrides (lowercase Latin token -> Cyrillic phonetic spelling) stored in config/pronunciation.json. Call with no arguments to read the current overrides. Pass `add` to merge and save entries; an existing token is replaced. Returns the overrides and the total number of merged dictionary entries.",
+        "description": "Read or update the Russian TTS pronunciation dictionary (lowercase Latin token -> Cyrillic spelling, stored in config/pronunciation.json). Call with no arguments to read current overrides and total entries. Pass add to merge entries; existing tokens are replaced. Use it before render_deck to fix mispronounced terms.",
         "annotations": {
             "title": "Pronunciation Dictionary",
             "readOnlyHint": False,
@@ -266,7 +266,7 @@ TOOLS = [
     },
     {
         "name": "build_publish_pack",
-        "description": "Generate YouTube chapters, social post copy, LinkedIn copy, and metadata.json from deck_resolved.json.",
+        "description": "Generate YouTube chapters, social post copy, LinkedIn copy and metadata.json from deck_resolved.json, which build_deck.py creates during a render. Run it after a successful render. Writes four files and returns their paths (chapters, post_copy, linkedin, metadata).",
         "annotations": {
             "title": "Build Publish Pack",
             "readOnlyHint": False,
@@ -284,7 +284,7 @@ TOOLS = [
     },
     {
         "name": "deck_doctor",
-        "description": "Pre-render diagnostics (no rendering): schema, Cyrillic in EN decks, missing screenshots/music, overwrite risk, length and render-time estimates.",
+        "description": "Pre-render diagnostics without rendering: schema check, Cyrillic in EN decks, missing screenshots or music, overwrite risk, length and render-time estimates. Read-only. Returns {ok, errors, warnings, estimates}. Run it before render_deck; render_deck refuses when errors are present.",
         "annotations": {
             "title": "Deck Doctor",
             "readOnlyHint": True,
@@ -304,7 +304,7 @@ TOOLS = [
     },
     {
         "name": "render_deck",
-        "description": "Start a full MP4 render in the background. Refuses if deck_doctor finds errors or if out/<slug>.mp4 exists and overwrite is false. Returns a log path; poll with render_status.",
+        "description": "Start a full MP4 render in the background. Run deck_doctor first: this tool refuses when deck_doctor reports errors, or when out/<slug>.mp4 exists and overwrite is false. Returns {started, pid, log, mp4, warnings, estimates}. Poll progress with render_status, then run run_media_qa.",
         "annotations": {
             "title": "Render Deck",
             "readOnlyHint": False,
@@ -325,7 +325,7 @@ TOOLS = [
     },
     {
         "name": "render_status",
-        "description": "Report progress of a background render for a slug: running/finished, exit code, MP4 presence, and the last log lines.",
+        "description": "Poll a background render started by render_deck, identified by the same slug. Returns running or finished, the exit code, whether out/<slug>.mp4 exists, and the last log lines. Read-only; safe to call repeatedly until finished.",
         "annotations": {
             "title": "Render Status",
             "readOnlyHint": True,
@@ -342,7 +342,7 @@ TOOLS = [
     },
     {
         "name": "preview_stills",
-        "description": "Render one PNG frame per slide to out/<slug>_stills/ (synchronous, up to 15 minutes). Use only_slide to isolate one slide.",
+        "description": "Render one PNG per slide into out/<slug>_stills/ to check layout before a full render. Synchronous: can take up to 15 minutes. Use only_slide (e.g. s5) to render a single slide. Use render_deck for the video and render_thumbnail for the cover image only.",
         "annotations": {
             "title": "Preview Stills",
             "readOnlyHint": False,

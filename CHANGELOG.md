@@ -4,6 +4,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Changed (MCP tool descriptions, round 2: usage guidance for TDQS)
+- **All 16 MCP tool descriptions** (`scripts/mcp_server.py`): each now states the order of calls (e.g. `list_decks` -> `deck_doctor` -> `render_deck` -> `render_status` -> `run_media_qa`), which sibling tool to pick instead, side effects, and the return shape. Targets the lowest TDQS criterion ("Руководство по использованию", 2-4/5 on Glama).
+
 ### Changed (MCP tool descriptions for Glama TDQS)
 - **MCP tool descriptions** (`scripts/mcp_server.py`): rewrote descriptions and parameter docs for `generate_ideas`, `auto_fix_deck`, `render_thumbnail`, `pronunciation_dictionary` (the four tools rated B on Glama TDQS 0.1.1: 3.2–3.4/5). Descriptions now state side effects, LLM failure behavior, and dry-run defaults.
 - **`generate_ideas` schema**: added `deepseek` to the `mode` enum; the code already accepted it.
