@@ -6,6 +6,9 @@
   </a>
 </p>
 
+https://github.com/user-attachments/assets/d678db30-d5b6-45d5-a610-3ee616c30b0b
+
+
 # DUP Presenter
 
 [![CI](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml)
