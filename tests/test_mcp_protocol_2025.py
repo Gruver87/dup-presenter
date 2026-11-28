@@ -79,7 +79,7 @@ class ProtocolNegotiationTests(_SessionTestCase):
 
     def test_capabilities_declare_resources_and_prompts(self) -> None:
         caps = _rpc("initialize", {"protocolVersion": "2025-11-25"})["result"]["capabilities"]
-        self.assertEqual(set(caps), {"tools", "resources", "prompts"})
+        self.assertEqual(set(caps), {"tools", "resources", "prompts", "tasks"})
 
     def test_outputschema_only_sent_on_2025_protocol(self) -> None:
         mcp_server._SESSION["protocol"] = "2024-11-05"

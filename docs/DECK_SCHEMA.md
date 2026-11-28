@@ -74,7 +74,7 @@ Playback is automatically ducked under speech.
 |---|---|---|---|
 | `openai:<voice>` | OpenAI `/v1/audio/speech` | `OPENAI_API_KEY`; optional `DUP_OPENAI_TTS_MODEL` (default `gpt-4o-mini-tts`); voice in `alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse` | Sends narration text to `api.openai.com`. Needs a per-host egress approval (`python scripts/egress_approve.py --host api.openai.com`). |
 | `elevenlabs:<voice_id>` | ElevenLabs text-to-speech | `ELEVENLABS_API_KEY`; optional `DUP_ELEVENLABS_MODEL` (default `eleven_multilingual_v2`) | Sends text to `api.elevenlabs.io`. Egress approval required. Deck rate must be within 70%..120% (provider speed range). |
-| `qwen3:<name>` | Qwen3-TTS, local GPU | `DUP_QWEN3_MODEL_DIR` (weights dir), `torch` with CUDA | **Preflight only in this build.** Missing dir, torch or GPU refuses with the exact reason. Synthesis is refused as not verified; it never falls back to another voice. |
+| `qwen3:<name>` | Qwen3-TTS, local GPU | `DUP_QWEN3_MODEL_DIR` (weights dir), `torch` with CUDA, `qwen-tts` | Fail-closed preflight + `Qwen3TTSModel.from_pretrained(..., device_map="cuda:0", local_files_only=True)` and `generate_custom_voice`. Covered by mocked unit tests; **not verified on live GPU hardware in this environment** (no NVIDIA GPU/weights present). Never downloads or falls back silently. |
 
 Rules: `--offline-only` (Privacy Lock) refuses any `openai:` / `elevenlabs:` voice before a request is made. A failed cloud call fails the build; it does not switch voices silently. Keys live only in environment variables and are bound to their provider host in `scripts/secret_guard.py`.
 

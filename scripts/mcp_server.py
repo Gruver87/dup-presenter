@@ -24,11 +24,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from typing import Callable
+
 from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
 from idea_engine import auto_fix_deck, critique_deck, generate_ideas, write_idea_deck  # noqa: E402
 from make_cutdown import build_short_cutdown  # noqa: E402
+from mcp_tasks import (  # noqa: E402
+    TaskManager,
+    TaskNotFoundError,
+    TaskStateError,
+    make_progress_notification,
+    valid_progress_token,
+)
 from media_qa import run_media_qa  # noqa: E402
 from publish_pack import build_publish_pack  # noqa: E402
 from ru_speech import get_latin_ru, load_pronunciation_overrides, save_pronunciation_overrides  # noqa: E402
@@ -59,8 +68,21 @@ MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.6"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
-# Negotiated per session on `initialize`. outputSchema / structuredContent exist only in 2025-11-25.
+# Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
 _SESSION: dict[str, str] = {"protocol": PROTOCOL_VERSION}
+TASKS = TaskManager()
+_STDOUT_LOCK = threading.Lock()
+_NOTIFY_SINK: Callable[[dict], None] | None = None
+
+
+def _emit_notification(payload: dict) -> None:
+    """Emit a JSON-RPC 2.0 server notification (progress or task status)."""
+    if _NOTIFY_SINK is not None:
+        _NOTIFY_SINK(payload)
+        return
+    with _STDOUT_LOCK:
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
 
 RESOURCE_THEMES = "dup://catalog/themes"
 RESOURCE_TEMPLATES = "dup://catalog/templates"
@@ -1112,12 +1134,15 @@ def handle_rpc(req: dict) -> dict | None:
         # Negotiation: echo a version we support, otherwise offer our latest and let the client decide.
         negotiated = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else PROTOCOL_VERSION
         _SESSION["protocol"] = negotiated
+        caps: dict = {"tools": {}, "resources": {}, "prompts": {}}
+        if negotiated == PROTOCOL_VERSION:
+            caps["tasks"] = {"list": {}, "cancel": {}, "requests": {"tools": {"call": {}}}}
         return {
             "jsonrpc": "2.0",
             "id": req_id,
             "result": {
                 "protocolVersion": negotiated,
-                "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
+                "capabilities": caps,
                 "serverInfo": SERVER_INFO,
             },
         }
@@ -1152,27 +1177,80 @@ def handle_rpc(req: dict) -> dict | None:
                 "messages": [{"role": "user", "content": {"type": "text", "text": _prompt_text(pname, args)}}],
             },
         }
+    if method == "tasks/list":
+        if not _structured_enabled():
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "MCP Tasks require protocolVersion 2025-11-25")
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tasks": TASKS.list_tasks()}}
+    if method == "tasks/get":
+        if not _structured_enabled():
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "MCP Tasks require protocolVersion 2025-11-25")
+        tid = str(params.get("taskId") or "")
+        try:
+            return {"jsonrpc": "2.0", "id": req_id, "result": TASKS.get(tid)}
+        except TaskNotFoundError as exc:
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, str(exc))
+    if method == "tasks/result":
+        if not _structured_enabled():
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "MCP Tasks require protocolVersion 2025-11-25")
+        tid = str(params.get("taskId") or "")
+        try:
+            return {"jsonrpc": "2.0", "id": req_id, "result": TASKS.result(tid)}
+        except (TaskNotFoundError, TaskStateError) as exc:
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, str(exc))
+    if method == "tasks/cancel":
+        if not _structured_enabled():
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "MCP Tasks require protocolVersion 2025-11-25")
+        tid = str(params.get("taskId") or "")
+        try:
+            return {"jsonrpc": "2.0", "id": req_id, "result": TASKS.cancel(tid)}
+        except (TaskNotFoundError, TaskStateError) as exc:
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, str(exc))
     if method == "tools/call":
         name = str(params.get("name") or "")
         arguments = params.get("arguments") or {}
-        try:
-            data = handle_tool_call(name, arguments)
-            pngs = data.pop("_image_blobs", [])
-            content: list[dict] = [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}]
-            content.extend(_image_content(pngs))
-            result: dict = {"content": content, "isError": False}
-            if _structured_enabled() and name in OUTPUT_SCHEMAS:
-                result["structuredContent"] = data
-            return {"jsonrpc": "2.0", "id": req_id, "result": result}
-        except Exception as exc:
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {
+        progress_token = valid_progress_token(params.get("_meta"))
+        task_req = params.get("task")
+
+        def _execute_tool() -> dict:
+            try:
+                data = handle_tool_call(name, arguments)
+                pngs = data.pop("_image_blobs", [])
+                content: list[dict] = [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}]
+                content.extend(_image_content(pngs))
+                result: dict = {"content": content, "isError": False}
+                if _structured_enabled() and name in OUTPUT_SCHEMAS:
+                    result["structuredContent"] = data
+                return result
+            except Exception as exc:
+                return {
                     "content": [{"type": "text", "text": f"Error: {type(exc).__name__}: {exc}"}],
                     "isError": True,
-                },
-            }
+                }
+
+        if task_req is not None:
+            if not _structured_enabled():
+                return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "MCP Tasks require protocolVersion 2025-11-25")
+            if not isinstance(task_req, dict):
+                return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "params.task must be an object")
+            ttl = task_req.get("ttl")
+            if ttl is not None and (isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or ttl <= 0):
+                return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, "params.task.ttl must be a positive number (ms)")
+            created = TASKS.create(
+                name,
+                _execute_tool,
+                ttl_ms=int(ttl) if ttl is not None else None,
+                progress_token=progress_token,
+                emit=_emit_notification,
+            )
+            return {"jsonrpc": "2.0", "id": req_id, "result": created}
+
+        if progress_token is not None:
+            _emit_notification(make_progress_notification(progress_token, 0, total=100, message=f"Starting {name}"))
+        res_payload = _execute_tool()
+        if progress_token is not None:
+            done_msg = f"Failed {name}" if res_payload.get("isError") else f"Completed {name}"
+            _emit_notification(make_progress_notification(progress_token, 100, total=100, message=done_msg))
+        return {"jsonrpc": "2.0", "id": req_id, "result": res_payload}
     return _rpc_error(req_id, -32601, f"Method not found: {method}")
 
 
@@ -1194,8 +1272,9 @@ def main() -> int:
         else:
             resp = handle_rpc(req)
         if resp is not None:
-            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+            with _STDOUT_LOCK:
+                sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                sys.stdout.flush()
     return 0
 
 

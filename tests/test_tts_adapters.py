@@ -194,14 +194,50 @@ class Qwen3Tests(unittest.TestCase):
                 tts_adapters.synth_qwen3("default", "hi", 48000, "100%")
         self.assertIn("CUDA", str(ctx.exception))
 
-    def test_preflight_passes_but_synthesis_still_refuses(self) -> None:
+    def test_missing_qwen_tts_package_refused(self) -> None:
         fake_torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True))
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.dict(os.environ, {"DUP_QWEN3_MODEL_DIR": tmp}, clear=True), \
-                mock.patch.dict(sys.modules, {"torch": fake_torch}):
+                mock.patch.dict(sys.modules, {"torch": fake_torch, "qwen_tts": None}):
             with self.assertRaises(TTSAdapterError) as ctx:
                 tts_adapters.synth_qwen3("default", "hi", 48000, "100%")
-        self.assertIn("not verified", str(ctx.exception))
+        self.assertIn("qwen-tts", str(ctx.exception))
+
+    def test_mocked_gpu_synthesis_resamples_and_uses_local_files_only(self) -> None:
+        fake_torch = types.SimpleNamespace(
+            bfloat16="bf16",
+            cuda=types.SimpleNamespace(is_available=lambda: True),
+        )
+        load_calls: list[tuple[str, dict]] = []
+
+        class FakeModel:
+            def generate_custom_voice(self, *, text: str, speaker: str):
+                assert text == "Hello Qwen"
+                assert speaker == "ryan"
+                return [np.sin(np.linspace(0, 10, 2400)).astype(np.float32)], 24000
+
+        class FakeCls:
+            @staticmethod
+            def from_pretrained(path: str, **kwargs):
+                load_calls.append((path, kwargs))
+                return FakeModel()
+
+        fake_qwen = types.SimpleNamespace(Qwen3TTSModel=FakeCls)
+        tts_adapters._QWEN3_CACHE.clear()
+        try:
+            with tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.dict(os.environ, {"DUP_QWEN3_MODEL_DIR": tmp}, clear=True), \
+                    mock.patch.dict(sys.modules, {"torch": fake_torch, "qwen_tts": fake_qwen}):
+                audio = tts_adapters.synth_qwen3("ryan", "Hello   Qwen", 48000, "100%")
+                audio2 = tts_adapters.synth_qwen3("ryan", "Hello Qwen", 48000, "100%")
+            self.assertEqual(audio.dtype, np.float32)
+            self.assertAlmostEqual(audio.size / 48000, 0.1, delta=0.01)
+            self.assertEqual(audio2.size, audio.size)
+            self.assertEqual(len(load_calls), 1, "model should be cached per DUP_QWEN3_MODEL_DIR")
+            self.assertEqual(load_calls[0][1].get("device_map"), "cuda:0")
+            self.assertTrue(load_calls[0][1].get("local_files_only"))
+        finally:
+            tts_adapters._QWEN3_CACHE.clear()
 
 
 class DeckIntegrationTests(unittest.TestCase):

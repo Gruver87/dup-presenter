@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Gruver87/dup-presenter",
+  "title": "DUP Presenter",
+  "description": "Declarative 3D video presentation engine and MCP 2025-11-25 stdio server (DUP Labs).",
+  "version": "0.1.6",
+  "repository": {
+    "url": "https://github.com/Gruver87/dup-presenter",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "dup-presenter",
+      "version": "0.1.6",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "DUP_PRESENTER_HOME",
+          "description": "Path to the dup-presenter checkout containing decks/, scripts/, and public/.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "description": "Optional OpenAI key for openai:<voice> TTS adapter (requires per-host egress approval).",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "ELEVENLABS_API_KEY",
+          "description": "Optional ElevenLabs key for elevenlabs:<voice_id> TTS adapter (requires per-host egress approval).",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

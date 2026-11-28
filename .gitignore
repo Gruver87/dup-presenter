@@ -34,6 +34,9 @@ public/models3d/
 # Console live-preview bundle (npm run build:player); generated, not committed
 scripts/console_static/player.js
 scripts/console_static/player.css
+# Python build artifacts (pyproject.toml -> python -m build)
+dist/
+*.egg-info/
 
 # Hypothesis test cache
 .hypothesis/

@@ -217,12 +217,16 @@ def synth_elevenlabs(voice_id: str, text: str, sr: int, rate: str) -> np.ndarray
     return _finish(samples, ELEVEN_NATIVE_SR, sr, "ElevenLabs")
 
 
-def qwen3_preflight() -> None:
-    """Refuse Qwen3-TTS unless local weights, torch and a CUDA GPU are all present. Never downloads."""
+_QWEN3_CACHE: dict[str, object] = {}
+
+
+def qwen3_preflight() -> Path:
+    """Refuse Qwen3-TTS unless local weights, torch+CUDA and qwen_tts are all present. Never downloads."""
     model_dir = os.environ.get("DUP_QWEN3_MODEL_DIR", "").strip()
     if not model_dir:
         raise TTSAdapterError("qwen3: DUP_QWEN3_MODEL_DIR is not set (local Qwen3-TTS weights directory)")
-    if not Path(model_dir).is_dir():
+    mdir = Path(model_dir)
+    if not mdir.is_dir():
         raise TTSAdapterError(f"qwen3: DUP_QWEN3_MODEL_DIR is not a directory: {model_dir}")
     try:
         import torch
@@ -230,15 +234,50 @@ def qwen3_preflight() -> None:
         raise TTSAdapterError("qwen3: torch is not installed (GPU build required)") from exc
     if not torch.cuda.is_available():
         raise TTSAdapterError("qwen3: CUDA GPU is not available; the Qwen3-TTS adapter is GPU-only")
+    try:
+        import qwen_tts  # noqa: F401
+    except ImportError as exc:
+        raise TTSAdapterError("qwen3: qwen-tts package is not installed (pip install qwen-tts)") from exc
+    return mdir
+
+
+def _load_qwen3(model_dir: Path):
+    key = str(model_dir.resolve())
+    cached = _QWEN3_CACHE.get(key)
+    if cached is not None:
+        return cached
+    import torch
+    from qwen_tts import Qwen3TTSModel
+
+    dtype = getattr(torch, "bfloat16", None)
+    kwargs: dict[str, object] = {"device_map": "cuda:0", "local_files_only": True}
+    if dtype is not None:
+        kwargs["dtype"] = dtype
+    try:
+        model = Qwen3TTSModel.from_pretrained(str(model_dir), **kwargs)
+    except Exception as exc:
+        raise TTSAdapterError(f"qwen3: failed to load local weights from {model_dir}: {type(exc).__name__}: {exc}") from exc
+    _QWEN3_CACHE[key] = model
+    return model
 
 
 def synth_qwen3(name: str, text: str, sr: int, rate: str) -> np.ndarray:
-    """Qwen3-TTS local path. Preflight is real; synthesis is refused until it is verified on GPU hardware."""
-    qwen3_preflight()
-    raise TTSAdapterError(
-        "qwen3: GPU preflight passed, but the Qwen3-TTS synthesis runtime is not verified in this build; "
-        "refusing instead of falling back to another voice"
-    )
+    """Synthesize one utterance with local Qwen3-TTS on CUDA GPU. Fail-closed; never downloads or falls back."""
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        raise TTSAdapterError("qwen3: empty text")
+    _speed(rate)  # validate deck rate range
+    model_dir = qwen3_preflight()
+    model = _load_qwen3(model_dir)
+    try:
+        wavs, got_sr = model.generate_custom_voice(text=clean, speaker=name)
+    except Exception as exc:
+        raise TTSAdapterError(f"qwen3: synthesis failed for speaker {name!r}: {type(exc).__name__}: {exc}") from exc
+    if not wavs or int(got_sr) <= 0:
+        raise TTSAdapterError("qwen3: model returned empty audio or invalid sample rate")
+    first = wavs[0] if isinstance(wavs, (list, tuple)) else wavs
+    samples = np.asarray(first, dtype=np.float32).reshape(-1)
+    return _finish(samples, int(got_sr), sr, "Qwen3")
 
 
 def synth_adapter_speaker(speaker: str, text: str, sr: int, rate: str = "100%") -> np.ndarray:

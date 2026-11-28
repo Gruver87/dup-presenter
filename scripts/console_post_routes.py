@@ -1,0 +1,1128 @@
+"""POST API route dispatcher for the local DUP Presenter console (split from console_server.py)."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = Path(__file__).resolve().parent
+DECKS_DIR = ROOT / "decks"
+OUT_DIR = ROOT / "out"
+WORK_DIR = ROOT / "work"
+
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+from asset_store import (  # noqa: E402
+    AssetStoreError,
+    MAX_UPLOAD_BYTES,
+    bind_asset_to_slide,
+    save_from_url,
+    save_uploaded_bytes,
+    unlicensed_deck_assets,
+    update_asset_meta,
+)
+from build_deck import (  # noqa: E402
+    ALLOWED_CAPTION_STYLES,
+    ALLOWED_SPEAKERS,
+    ALLOWED_SPEAKERS_BY_LANG,
+    ALLOWED_THEMES,
+    ASPECT_DIMS,
+    DeckValidationError,
+    validate_deck,
+)
+from cinema_api import (  # noqa: E402
+    CinemaApiError,
+    build_cinema_prompts,
+    cinema_api_status,
+    generate_batch_runway,
+    generate_image_runway,
+    generate_video_runway,
+)
+from console_system import (  # noqa: E402
+    _load_user_env_into_os,
+    _valid_slug,
+    bootstrap_environment,
+    build_timeline,
+    provider_info,
+)
+from director_presets import DirectorPresetError, apply_director_preset  # noqa: E402
+from fetch_repo import RepoFetchError, looks_like_remote, normalize_git_url  # noqa: E402
+from idea_engine import (  # noqa: E402
+    IdeaDeckExistsError,
+    IdeaEngineError,
+    auto_fix_deck,
+    critique_deck,
+    generate_ideas,
+    write_idea_deck,
+)
+from md_deck import MarkdownDeckError, MarkdownDeckExists, MarkdownImportError, write_deck_from_markdown  # noqa: E402
+from plan_deck import voice_ssml  # noqa: E402
+from research_agent import ResearchAgentError, analyze_topic, solve_problem  # noqa: E402
+from secret_guard import SecretLeakError  # noqa: E402
+from storyboard_gate import StoryboardGateError, approve as sb_approve, gate_status, revoke as sb_revoke  # noqa: E402
+from studio_3d import (  # noqa: E402
+    MAX_GLB_BYTES,
+    MAX_IMG_BYTES,
+    Studio3DError,
+    generate_glb as studio_3d_generate,
+    save_glb_bytes as studio_3d_save_glb,
+)
+from thumbnail_studio import ThumbnailError, build_thumbnail_props, render_thumbnail  # noqa: E402
+from tiktok_uploader import refresh_access_token as tiktok_refresh, tiktok_status  # noqa: E402
+from tts_engines import KOKORO_DEFAULT  # noqa: E402
+from video_pack import VideoPackError, pack_cli_args, plan_video_pack  # noqa: E402
+from workspace_tools import WorkspaceGuardError, allowed_roots, create_dir, find_files, list_dir, read_text_file  # noqa: E402
+
+
+def dispatch_post(h: Any, srv: Any) -> None:
+    """Handle all POST API routes for ConsoleHandler."""
+    parsed = urlparse(h.path)
+    path = parsed.path
+
+    # Binary upload path for drag-and-drop files (up to MAX_UPLOAD_BYTES = 100 MB).
+    if path == "/api/assets/upload" and "application/json" not in (h.headers.get("Content-Type") or "").lower():
+        qs = parse_qs(parsed.query)
+        raw_slug = (qs.get("slug") or [""])[0]
+        slide_id = (qs.get("slide_id") or [""])[0].strip()
+        filename = (qs.get("filename") or [""])[0].strip()
+        try:
+            slug = _valid_slug(raw_slug)
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой запрос загрузки"})
+            return
+        if length > MAX_UPLOAD_BYTES:
+            h._json(413, {"ok": False, "error": f"Файл превышает лимит {MAX_UPLOAD_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            asset = save_uploaded_bytes(slug, raw, filename=filename)
+            if slide_id:
+                deck_path = DECKS_DIR / f"{slug}.json"
+                if not deck_path.is_file():
+                    h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+                    return
+                deck = json.loads(deck_path.read_text(encoding="utf-8"))
+                updated = bind_asset_to_slide(deck, slide_id, asset)
+                deck_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except AssetStoreError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "asset": asset, "bound_slide": slide_id or None})
+        return
+
+    # Binary upload of local .glb into 3D Studio (up to 50 MB).
+    if path == "/api/3d/upload-glb":
+        qs = parse_qs(parsed.query)
+        filename = (qs.get("filename") or ["model.glb"])[0].strip()
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой файл .glb"})
+            return
+        if length > MAX_GLB_BYTES:
+            h._json(413, {"ok": False, "error": f".glb превышает лимит {MAX_GLB_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            model = studio_3d_save_glb(raw, name=Path(filename).stem or "model", source="local-upload")
+        except Studio3DError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "model": model})
+        return
+
+    # Binary image upload -> external Image-to-3D API (Tripo3D / Fal.ai, fail-closed).
+    if path == "/api/3d/generate":
+        _load_user_env_into_os()
+        qs = parse_qs(parsed.query)
+        name = (qs.get("name") or ["model"])[0].strip()
+        provider = (qs.get("provider") or ["auto"])[0].strip()
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Загрузи картинку (вид спереди) для генерации 3D"})
+            return
+        if length > MAX_IMG_BYTES:
+            h._json(413, {"ok": False, "error": f"Картинка превышает лимит {MAX_IMG_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            model = studio_3d_generate(raw, name=name, provider=provider)
+        except Studio3DError as exc:
+            h._json(503 if "не настроен" in str(exc) else 502, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "model": model})
+        return
+
+    try:
+        body = h._read_json()
+    except json.JSONDecodeError as exc:
+        h._json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+        return
+
+    if path == "/api/slides/reorder":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        order = body.get("order")
+        if not isinstance(order, list) or not order:
+            h._json(400, {"ok": False, "error": "Передай непустой список id слайдов в поле 'order'"})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        deck = json.loads(deck_path.read_text(encoding="utf-8"))
+        slides = deck.get("slides") or []
+        by_id = {str(s.get("id")): s for s in slides}
+        req_ids = [str(x) for x in order]
+        if len(req_ids) != len(slides) or set(req_ids) != set(by_id.keys()):
+            h._json(400, {"ok": False, "error": "Список 'order' должен точно совпадать с текущими id слайдов"})
+            return
+        deck["slides"] = [by_id[sid] for sid in req_ids]
+        try:
+            validate_deck(deck)
+        except DeckValidationError as exc:
+            h._json(400, {"ok": False, "error": f"Валидация не прошла: {exc}"})
+            return
+        deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        h._json(200, {"ok": True, "slug": slug, "order": req_ids, "timeline": build_timeline(slug, deck)})
+        return
+
+    if path == "/api/assets/upload":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        slide_id = str(body.get("slide_id") or "").strip()
+        url = str(body.get("url") or "").strip()
+        meta = body.get("meta") if isinstance(body.get("meta"), dict) else {}
+        if not url:
+            h._json(400, {"ok": False, "error": "Укажи https:// ссылку (url) или отправь файл бинарно"})
+            return
+        try:
+            asset = save_from_url(slug, url, meta=meta)
+            if slide_id:
+                deck_path = DECKS_DIR / f"{slug}.json"
+                if not deck_path.is_file():
+                    h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+                    return
+                deck = json.loads(deck_path.read_text(encoding="utf-8"))
+                updated = bind_asset_to_slide(deck, slide_id, asset)
+                deck_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except AssetStoreError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "asset": asset, "bound_slide": slide_id or None})
+        return
+
+    if path == "/api/assets/meta":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        rel_file = str(body.get("file") or "").strip()
+        patch = body.get("meta") if isinstance(body.get("meta"), dict) else body
+        try:
+            updated = update_asset_meta(slug, rel_file, patch)
+        except AssetStoreError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "asset": updated})
+        return
+
+    if path == "/api/pick-folder":
+        picker = SCRIPTS / "pick_folder.ps1"
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(picker)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        chosen = (res.stdout or "").strip()
+        h._json(200, {"ok": bool(chosen), "path": chosen})
+        return
+
+    if path == "/api/generate":
+        source = str(body.get("folder") or "").strip()
+        if not source:
+            h._json(400, {"ok": False, "error": "Укажи локальную папку проекта или ссылку GitHub."})
+            return
+        suggested_slug = ""
+        if looks_like_remote(source):
+            try:
+                source, suggested_slug = normalize_git_url(source)
+            except RepoFetchError as exc:
+                h._json(400, {"ok": False, "error": str(exc)})
+                return
+        elif not Path(source).is_dir():
+            h._json(400, {"ok": False, "error": f"Папка проекта не найдена: {source!r}"})
+            return
+        else:
+            suggested_slug = Path(source).name
+        try:
+            slug = _valid_slug(str(body.get("slug") or suggested_slug))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        provider = "cloud" if body.get("provider") == "cloud" else "ollama"
+        lang = "en" if body.get("lang") == "en" else "ru"
+        speaker = str(body.get("speaker") or (KOKORO_DEFAULT if lang == "en" else "dmitry")).strip()
+        if speaker not in ALLOWED_SPEAKERS_BY_LANG[lang]:
+            h._json(400, {"ok": False, "error": f"Голос {speaker!r} не подходит для языка {lang!r}"})
+            return
+        theme = str(body.get("theme") or "neon_cyber").strip()
+        if theme not in ALLOWED_THEMES:
+            h._json(400, {"ok": False, "error": f"Неизвестная тема: {theme}"})
+            return
+        aspect = "9:16" if body.get("aspect") == "9:16" else "16:9"
+        voice_mode = "podcast" if body.get("voice_mode") == "podcast" else "single"
+        burn_captions = body.get("burn_captions", True) is not False
+        model = str(body.get("model") or "").strip()
+        slides = int(body.get("slides") or 6)
+        slides = max(3, min(12, slides))
+        cmd = [
+            sys.executable, str(SCRIPTS / "make_project_deck.py"),
+            source, "--slug", slug, "--provider", provider, "--slides", str(slides),
+            "--lang", lang, "--speaker", speaker, "--theme", theme,
+            "--aspect", aspect, "--voice-mode", voice_mode, "--render", "--draft",
+        ]
+        if not burn_captions:
+            cmd.append("--no-captions")
+        if model:
+            cmd += ["--model", model]
+        if not srv.JOBS.start("generate", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "generate"})
+        return
+
+    if path == "/api/feedback":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        feedback = str(body.get("feedback") or "").strip()
+        if not feedback:
+            h._json(400, {"ok": False, "error": "Напиши, что нужно поменять в ролике."})
+            return
+        provider = "cloud" if body.get("provider") == "cloud" else "ollama"
+        lang = "en" if body.get("lang") == "en" else "ru"
+        speaker = str(body.get("speaker") or "").strip()
+        theme = str(body.get("theme") or "neon_cyber").strip()
+        aspect = "9:16" if body.get("aspect") == "9:16" else "16:9"
+        voice_mode = "podcast" if body.get("voice_mode") == "podcast" else "single"
+        burn_captions = body.get("burn_captions", True) is not False
+        model = str(body.get("model") or "").strip()
+        cmd = [
+            sys.executable, str(SCRIPTS / "make_project_deck.py"),
+            "--slug", slug, "--feedback", feedback, "--provider", provider, "--lang", lang,
+            "--theme", theme, "--aspect", aspect, "--voice-mode", voice_mode, "--render", "--draft",
+        ]
+        if speaker:
+            cmd += ["--speaker", speaker]
+        if not burn_captions:
+            cmd.append("--no-captions")
+        if model:
+            cmd += ["--model", model]
+        if not srv.JOBS.start("feedback", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "feedback"})
+        return
+
+    if path == "/api/import-md":
+        markdown = str(body.get("markdown") or "")
+        if not markdown.strip():
+            h._json(400, {"ok": False, "error": "Вставь Markdown-текст с блоком front matter (slug, lang и слайды)."})
+            return
+        try:
+            deck = write_deck_from_markdown(markdown, DECKS_DIR)
+        except MarkdownDeckExists as exc:
+            h._json(409, {"ok": False, "error": str(exc)})
+            return
+        except MarkdownImportError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except MarkdownDeckError as exc:
+            h._json(400, {"ok": False, "error": f"Markdown не разобран: {exc}"})
+            return
+        h._json(200, {"ok": True, "slug": deck["slug"]})
+        return
+
+    if path == "/api/ideas":
+        _load_user_env_into_os()
+        topic = str(body.get("topic") or "").strip()
+        lang = str(body.get("lang") or "ru").strip().lower()
+        genre = str(body.get("genre") or "all").strip().lower()
+        mode = str(body.get("mode") or "template").strip().lower()
+        model = str(body.get("model") or "").strip()
+        try:
+            count = int(body.get("count") or 5)
+        except (TypeError, ValueError):
+            h._json(400, {"ok": False, "error": "count должен быть числом от 1 до 7"})
+            return
+        web_search = bool(body.get("web_search", False))
+        try:
+            res = generate_ideas(
+                topic, lang=lang, genre=genre, count=count, mode=mode, model=model, web_search=web_search
+            )
+        except IdeaEngineError as exc:
+            h._json(400 if (mode == "template" or web_search) else 502, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/ideas/to-deck":
+        idea = body.get("idea")
+        slug = str(body.get("slug") or "").strip()
+        overwrite = bool(body.get("overwrite", False))
+        try:
+            deck, deck_path = write_idea_deck(idea, DECKS_DIR, slug=slug, overwrite=overwrite)
+        except IdeaDeckExistsError as exc:
+            h._json(409, {"ok": False, "error": str(exc)})
+            return
+        except (IdeaEngineError, DeckValidationError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "slug": deck["slug"], "path": str(deck_path)})
+        return
+
+    if path == "/api/cinema/prompts":
+        topic = str(body.get("topic") or "").strip()
+        raw_scenes = body.get("scenes")
+        if isinstance(raw_scenes, str):
+            scenes = [line.strip() for line in raw_scenes.splitlines() if line.strip()]
+        elif isinstance(raw_scenes, list):
+            scenes = [str(x).strip() for x in raw_scenes if str(x).strip()]
+        else:
+            scenes = []
+        style = str(body.get("style") or "").strip()
+        try:
+            prompts = build_cinema_prompts(topic, scenes, style=style) if style else build_cinema_prompts(topic, scenes)
+        except CinemaApiError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "prompts": prompts, "cinema_api": cinema_api_status()})
+        return
+
+    if path == "/api/cinema/generate":
+        _load_user_env_into_os()
+        kind = str(body.get("kind") or "image").strip().lower()
+        prompt = str(body.get("prompt") or "").strip()
+        ratio = str(body.get("ratio") or "1280:720").strip()
+        try:
+            slug = _valid_slug(str(body.get("slug") or "cinema-gen"))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        name = re.sub(r"[^a-zA-Z0-9_-]", "_", str(body.get("name") or "scene_00"))[:48] or "scene_00"
+        out_dir = ROOT / "public" / "cinema" / "generated" / slug
+        try:
+            if kind == "image":
+                model = str(body.get("model") or "gen4_image").strip()
+                res = generate_image_runway(prompt, out_path=out_dir / f"{name}.png", ratio=ratio, model=model)
+            elif kind == "video":
+                model = str(body.get("model") or "gen4_turbo").strip()
+                duration = int(body.get("duration") or 5)
+                image_rel = str(body.get("image_path") or "").strip()
+                if not image_rel:
+                    raise CinemaApiError("image_path is required for image-to-video")
+                img_path = Path(image_rel).resolve()
+                allowed_root = (ROOT / "public" / "cinema").resolve()
+                if allowed_root not in img_path.parents:
+                    raise CinemaApiError("image_path must be inside public/cinema")
+                res = generate_video_runway(
+                    img_path, prompt, out_path=out_dir / f"{name}.mp4", duration=duration, ratio=ratio, model=model
+                )
+            else:
+                raise CinemaApiError("kind must be 'image' or 'video'")
+        except (CinemaApiError, SecretLeakError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/cinema/batch":
+        _load_user_env_into_os()
+        raw_scenes = body.get("scenes")
+        if isinstance(raw_scenes, str):
+            scenes = [line.strip() for line in raw_scenes.splitlines() if line.strip()]
+        elif isinstance(raw_scenes, list):
+            scenes = [str(x).strip() for x in raw_scenes if str(x).strip()]
+        else:
+            scenes = []
+        topic = str(body.get("topic") or "").strip()
+        make_video = bool(body.get("make_video", False))
+        try:
+            duration = int(body.get("duration") or 5)
+            slug = _valid_slug(str(body.get("slug") or "cinema-batch"))
+        except (TypeError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        out_dir = ROOT / "public" / "cinema" / "generated" / slug
+        try:
+            res = generate_batch_runway(
+                scenes, topic=topic, out_dir=out_dir, make_video=make_video, duration=duration
+            )
+        except (CinemaApiError, SecretLeakError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200 if res.get("ok") else 502, res)
+        return
+
+    if path == "/api/workspace/list":
+        try:
+            res = list_dir(str(body.get("path") or ""))
+            res["allowed_roots"] = [str(p) for p in allowed_roots()]
+        except WorkspaceGuardError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/workspace/find":
+        try:
+            res = find_files(str(body.get("pattern") or ""), str(body.get("root") or ""))
+        except WorkspaceGuardError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/workspace/read":
+        try:
+            res = read_text_file(str(body.get("path") or ""))
+        except WorkspaceGuardError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/workspace/mkdir":
+        try:
+            res = create_dir(str(body.get("path") or ""))
+        except WorkspaceGuardError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/internet":
+        enabled = bool(body.get("enabled", True))
+        srv.INTERNET_ENABLED = enabled
+        sync_errors = srv._sync_internet_approvals(enabled)
+        payload = srv._internet_status_payload(force_probe=True)
+        if sync_errors:
+            payload["sync_errors"] = sync_errors
+        h._json(200, payload)
+        return
+
+    if path == "/api/research/solve":
+        _load_user_env_into_os()
+        try:
+            res = solve_problem(
+                str(body.get("question") or ""),
+                num_results=int(body.get("num_results") or 6),
+                pages_to_read=int(body.get("pages_to_read") or 5),
+                save_report=bool(body.get("save_report", True)),
+            )
+        except (ResearchAgentError, SecretLeakError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/research/analyze":
+        _load_user_env_into_os()
+        try:
+            res = analyze_topic(
+                str(body.get("query") or ""),
+                num_results=int(body.get("num_results") or 6),
+                inspect_github=bool(body.get("inspect_github", True)),
+                save_report=bool(body.get("save_report", False)),
+            )
+        except (ResearchAgentError, SecretLeakError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/critique":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            report = critique_deck(deck, lang=str(body.get("lang") or ""))
+        except IdeaEngineError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, report)
+        return
+
+    if path == "/api/critique/autofix":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            fixed, changes = auto_fix_deck(deck)
+            deck_path.write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except (IdeaEngineError, DeckValidationError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "slug": slug, "changes": changes, "critique": critique_deck(fixed)})
+        return
+
+    if path == "/api/apply-preset":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        preset_id = str(body.get("preset") or "").strip()
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            updated = apply_director_preset(deck, preset_id, override_existing=True)
+            validate_deck(updated)
+            deck_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except (DirectorPresetError, DeckValidationError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "slug": slug, "preset": preset_id})
+        return
+
+    if path == "/api/thumbnail":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            props = build_thumbnail_props(
+                deck=deck,
+                accent_badge=str(body.get("badge") or ""),
+            )
+            out_png = OUT_DIR / f"{slug}_cover.png"
+            res = render_thumbnail(out_png, props, dry_run=False)
+        except ThumbnailError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/video-pack/plan":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            plan = plan_video_pack(
+                deck_path,
+                include_short=bool(body.get("include_short", True)),
+                include_thumbnail=bool(body.get("include_thumbnail", True)),
+                translate_to=str(body.get("translate_to") or ""),
+                preset=str(body.get("preset") or ""),
+            )
+        except (VideoPackError, DirectorPresetError, DeckValidationError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, plan)
+        return
+
+    if path == "/api/video-pack/build":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        # Fail-closed: video_pack renders master with --require-storyboard, so check the gate up front.
+        try:
+            sb_status = gate_status(slug)
+        except StoryboardGateError as exc:
+            h._json(409, {"ok": False, "error": str(exc)})
+            return
+        if not sb_status["can_master"]:
+            h._json(409, {"ok": False, "error": f"Video Pack заблокирован: {sb_status['reason']}", "storyboard": sb_status})
+            return
+        # Never replace existing MP4s implicitly: overwrite only on explicit opt-in.
+        cmd = [
+            sys.executable,
+            str(SCRIPTS / "video_pack.py"),
+            *pack_cli_args(
+                deck_path,
+                include_short=bool(body.get("include_short", True)),
+                include_thumbnail=bool(body.get("include_thumbnail", True)),
+                translate_to=str(body.get("translate_to") or "").strip(),
+                overwrite=body.get("overwrite") is True,
+            ),
+        ]
+        if not srv.JOBS.start("video_pack", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт сборка. Дождись окончания в «Логах»."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "video_pack"})
+        return
+
+    if path == "/api/save-deck":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        deck = json.loads(deck_path.read_text(encoding="utf-8"))
+        if "theme" in body and body["theme"] in ALLOWED_THEMES:
+            deck["theme"] = body["theme"]
+        if "aspect" in body and body["aspect"] in ASPECT_DIMS:
+            # A format change rewrites the master's dimensions. Refuse unless explicitly confirmed, and
+            # refuse before writing anything, so a stale console selector cannot silently re-aspect a deck.
+            old_aspect = str(deck.get("aspect") or "16:9")
+            if body["aspect"] != old_aspect and not bool(body.get("confirm_aspect_change")):
+                h._json(409, {
+                    "ok": False,
+                    "error": f"Смена формата {old_aspect} → {body['aspect']} не подтверждена. "
+                             "Сохранение отменено, файл не изменён.",
+                })
+                return
+            deck["aspect"] = body["aspect"]
+            deck["width"], deck["height"] = ASPECT_DIMS[body["aspect"]]
+        if "burn_captions" in body:
+            deck["burn_captions"] = bool(body["burn_captions"])
+        if "caption_style" in body:
+            style = str(body.get("caption_style") or "").strip()
+            if style not in ALLOWED_CAPTION_STYLES:
+                h._json(400, {"ok": False, "error": f"Стиль субтитров {style!r} не поддерживается; допустимо: {sorted(ALLOWED_CAPTION_STYLES)}"})
+                return
+            deck["caption_style"] = style
+        if "background_enabled" in body:
+            existing_bg = deck.get("background") if isinstance(deck.get("background"), dict) else {}
+            prov = str(body.get("background_provider") or existing_bg.get("provider") or "pixabay")
+            deck["background"] = {
+                **existing_bg,
+                "enabled": bool(body["background_enabled"]),
+                "provider": prov if prov in {"pexels", "pixabay"} else "pixabay",
+            }
+        if "music_enabled" in body:
+            existing_music = deck.get("music") if isinstance(deck.get("music"), dict) else {}
+            deck["music"] = {
+                **existing_music,
+                "enabled": bool(body["music_enabled"]),
+                "volume": existing_music.get("volume", 0.12),
+            }
+        voice = deck.setdefault("voice", {})
+        if body.get("speaker"):
+            voice["speaker"] = str(body["speaker"])
+        if body.get("voice_mode") in {"single", "podcast"}:
+            voice["mode"] = body["voice_mode"]
+
+        edits = body.get("slides")
+        if isinstance(edits, list):
+            by_id = {s.get("id"): s for s in deck.get("slides") or []}
+            for ed in edits:
+                target = by_id.get(ed.get("id"))
+                if not target:
+                    continue
+                if "title" in ed:
+                    target["title"] = str(ed["title"]).strip()
+                if "subtitle" in ed:
+                    target["subtitle"] = str(ed["subtitle"]).strip()
+                if "background_query" in ed:
+                    bq = str(ed["background_query"] or "").strip()
+                    if bq:
+                        target["background_query"] = bq
+                    else:
+                        target.pop("background_query", None)
+                if "voice_text" in ed:
+                    vt = str(ed["voice_text"]).strip()
+                    if vt:
+                        target["voice_text"] = vt
+                        target["voice_ssml"] = voice_ssml(vt, rate=voice.get("rate", "95%"))
+                if isinstance(ed.get("bullets"), list) and "bullets" in target:
+                    for i, b_ed in enumerate(ed["bullets"]):
+                        if i < len(target["bullets"]):
+                            target["bullets"][i]["title"] = str(b_ed.get("title", "")).strip()
+                            target["bullets"][i]["desc"] = str(b_ed.get("desc", "")).strip()
+                if isinstance(ed.get("kpis"), list) and target.get("type") == "kpi":
+                    kpis_new = []
+                    for k_ed in ed["kpis"]:
+                        value = str(k_ed.get("value", "")).strip()
+                        label = str(k_ed.get("label", "")).strip()
+                        if not (1 <= len(value) <= 12) or not label:
+                            h._json(400, {"ok": False, "error": f"Slide {target.get('id')}: kpi value must be 1..12 chars and label required"})
+                            return
+                        kpis_new.append({"value": value, "label": label})
+                    target["kpis"] = kpis_new
+
+        try:
+            validate_deck(deck)
+        except DeckValidationError as exc:
+            h._json(400, {"ok": False, "error": f"Валидация не прошла: {exc}"})
+            return
+        deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        if body.get("render", True):
+            # Saving edits changes the deck, which invalidates any storyboard approval:
+            # the save path builds a DRAFT only. Master MP4 needs a new approval (/api/render).
+            cmd = [sys.executable, str(SCRIPTS / "build_deck.py"), str(deck_path), "--render", "--draft"]
+            if not srv.JOBS.start("save-render", slug, cmd):
+                h._json(409, {"ok": False, "error": "Сохранено, но уже идёт другая сборка."})
+                return
+            h._json(202, {"ok": True, "slug": slug, "step": "save-render"})
+            return
+        h._json(200, {"ok": True, "slug": slug, "saved": True})
+        return
+
+    if path == "/api/render":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        speaker = str(body.get("speaker") or "").strip()
+        if speaker:
+            if speaker not in ALLOWED_SPEAKERS:
+                h._json(400, {"ok": False, "error": f"Неизвестный голос: {speaker}"})
+                return
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            deck.setdefault("voice", {})["speaker"] = speaker
+            try:
+                validate_deck(deck)
+            except DeckValidationError as exc:
+                h._json(400, {"ok": False, "error": str(exc)})
+                return
+            deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        is_draft = bool(body.get("draft"))
+        cmd = [sys.executable, str(SCRIPTS / "build_deck.py"), str(deck_path), "--render"]
+        if is_draft:
+            cmd.append("--draft")
+        elif str(body.get("only_slide") or "").strip():
+            h._json(400, {"ok": False, "error": "Мастер-сборка по одному слайду не допускается: для проверки собери черновик"})
+            return
+        else:
+            # Fail-closed: master MP4 only for a storyboard-approved deck + draft (build_deck re-checks).
+            try:
+                sb_status = gate_status(slug)
+            except StoryboardGateError as exc:
+                h._json(409, {"ok": False, "error": str(exc)})
+                return
+            if not sb_status["can_master"]:
+                h._json(409, {"ok": False, "error": f"Мастер заблокирован: {sb_status['reason']}", "storyboard": sb_status})
+                return
+            cmd.append("--require-storyboard")
+        only_slide = str(body.get("only_slide") or "").strip()
+        if only_slide:
+            if not re.match(r"^[A-Za-z0-9_-]+$", only_slide):
+                h._json(400, {"ok": False, "error": "Invalid only_slide id"})
+                return
+            cmd += ["--only-slide", only_slide]
+        if body.get("offline_only"):
+            cmd.append("--offline-only")
+        if body.get("crf") is not None:
+            try:
+                crf_val = int(body["crf"])
+            except (TypeError, ValueError):
+                h._json(400, {"ok": False, "error": "Invalid crf integer"})
+                return
+            if not (14 <= crf_val <= 32):
+                h._json(400, {"ok": False, "error": "crf must be in [14, 32]"})
+                return
+            cmd += ["--crf", str(crf_val)]
+        if not srv.JOBS.start("render", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "render", "only_slide": only_slide or None, "draft": is_draft})
+        return
+
+    if path == "/api/storyboard/build":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        try:
+            sb_status = gate_status(slug)
+        except StoryboardGateError as exc:
+            h._json(409, {"ok": False, "error": str(exc)})
+            return
+        if not sb_status["draft_fresh"]:
+            h._json(409, {"ok": False, "error": f"Нельзя собрать раскадровку: {sb_status['reason']}", "storyboard": sb_status})
+            return
+        cmd = [sys.executable, str(SCRIPTS / "storyboard_gate.py"), "build", slug]
+        if not srv.JOBS.start("storyboard", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "storyboard"})
+        return
+
+    if path in {"/api/storyboard/approve", "/api/storyboard/revoke"}:
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        try:
+            sb_status = sb_approve(slug) if path.endswith("/approve") else sb_revoke(slug)
+        except StoryboardGateError as exc:
+            h._json(409, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "status": sb_status})
+        return
+
+    if path == "/api/pronunciation":
+        from ru_speech import get_latin_ru, save_pronunciation_overrides  # noqa: E402
+
+        raw = body.get("overrides")
+        if not isinstance(raw, dict):
+            h._json(400, {"ok": False, "error": "Expected JSON object 'overrides'"})
+            return
+        save_pronunciation_overrides({str(k): str(v) for k, v in raw.items()})
+        h._json(200, {"ok": True, "overrides": raw, "total_entries": len(get_latin_ru())})
+        return
+
+    if path == "/api/cutdown":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        src_deck = DECKS_DIR / f"{slug}.json"
+        if not src_deck.is_file():
+            h._json(404, {"ok": False, "error": f"Deck not found: {slug}"})
+            return
+        from make_cutdown import build_short_cutdown  # noqa: E402
+
+        try:
+            deck_data = json.loads(src_deck.read_text(encoding="utf-8"))
+            short = build_short_cutdown(deck_data, max_slides=int(body.get("max_slides") or 4))
+            out_p = DECKS_DIR / f"{short['slug']}.json"
+            out_p.write_text(json.dumps(short, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except Exception as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "slug": short["slug"], "slides": len(short["slides"]), "aspect": short["aspect"]})
+        return
+
+    if path == "/api/qa":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        mp4 = OUT_DIR / f"{slug}.mp4"
+        if not mp4.is_file():
+            h._json(404, {"ok": False, "error": f"MP4 not found: out/{slug}.mp4"})
+            return
+        from media_qa import run_media_qa  # noqa: E402
+
+        try:
+            rep = run_media_qa(mp4, expect_loudnorm=bool(body.get("expect_loudnorm", True)))
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": str(exc)})
+            return
+        h._json(200 if rep["ok"] else 422, rep)
+        return
+
+    if path == "/api/github-release":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        mp4 = OUT_DIR / f"{slug}.mp4"
+        if not mp4.is_file():
+            h._json(404, {"ok": False, "error": f"MP4 not found: out/{slug}.mp4"})
+            return
+        cmd = [sys.executable, str(SCRIPTS / "github_release_uploader.py"), "--mp4", str(mp4)]
+        repo = str(body.get("repo") or "").strip()
+        tag = str(body.get("tag") or "").strip()
+        if repo:
+            cmd += ["--repo", repo]
+        if tag:
+            cmd += ["--tag", tag]
+        if body.get("dry_run", True):
+            cmd.append("--dry-run")
+        if not srv.JOBS.start("github-release", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая задача. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "github-release", "dry_run": bool(body.get("dry_run", True))})
+        return
+
+    if path == "/api/bootstrap":
+        status = bootstrap_environment(start_ollama=True)
+        h._json(200, {"ok": True, "system": status, "provider": provider_info()})
+        return
+
+    if path == "/api/tiktok/refresh":
+        res = tiktok_refresh(persist=True)
+        h._json(200 if res.get("ok") else 400, {**res, "tiktok": tiktok_status()})
+        return
+
+    if path == "/api/tiktok/recheck":
+        # Re-query uploads TikTok accepted but has not confirmed yet (audit log). Runs as a job.
+        cmd = [sys.executable, str(SCRIPTS / "tiktok_uploader.py"), "--recheck-pending", "--verify-wait-sec", "120"]
+        if not srv.JOBS.start("tiktok_recheck", "", cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая задача. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "step": "tiktok_recheck"})
+        return
+
+    if path == "/api/tiktok/upload":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        mp4 = OUT_DIR / f"{slug}.mp4"
+        if not mp4.is_file():
+            h._json(404, {"ok": False, "error": f"MP4 не найден: out/{slug}.mp4"})
+            return
+        # Fail-closed: if this slug has a deck, refuse upload unless storyboard is approved for current deck.
+        # Merged videos from Tab 03 have no decks/<slug>.json and remain uploadable.
+        if (DECKS_DIR / f"{slug}.json").is_file():
+            # Fail-closed: any uploaded asset in the deck without a licence blocks publishing.
+            try:
+                deck_obj = json.loads((DECKS_DIR / f"{slug}.json").read_text(encoding="utf-8"))
+                unlicensed = unlicensed_deck_assets(slug, deck_obj)
+            except (OSError, json.JSONDecodeError, AssetStoreError) as exc:
+                h._json(409, {"ok": False, "error": f"Проверка лицензий не пройдена: {exc}"})
+                return
+            if unlicensed:
+                h._json(
+                    409,
+                    {
+                        "ok": False,
+                        "error": (
+                            "Отправка в TikTok заблокирована: у ассетов не указана лицензия. "
+                            "Откройте инспектор ассета, выберите лицензию (CC0, own, PDM, CC BY…) и сохраните: "
+                            + ", ".join(unlicensed)
+                        ),
+                        "unlicensed": unlicensed,
+                    },
+                )
+                return
+            try:
+                sb_status = gate_status(slug)
+            except StoryboardGateError as exc:
+                h._json(409, {"ok": False, "error": str(exc)})
+                return
+            if not sb_status["can_master"]:
+                h._json(
+                    409,
+                    {
+                        "ok": False,
+                        "error": f"Отправка в TikTok заблокирована: {sb_status['reason']}",
+                        "storyboard": sb_status,
+                    },
+                )
+                return
+        mode = str(body.get("mode") or "inbox").strip().lower()
+        if mode not in {"inbox", "direct"}:
+            mode = "inbox"
+        caption = str(body.get("caption") or "").strip()[:2200]
+        dry_run = bool(body.get("dry_run", False))
+        cmd = [
+            sys.executable,
+            str(SCRIPTS / "tiktok_uploader.py"),
+            "--mp4", str(mp4),
+            "--mode", mode,
+        ]
+        if caption:
+            cmd += ["--caption", caption]
+        if dry_run:
+            cmd.append("--dry-run")
+        if not srv.JOBS.start("tiktok", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая задача. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "tiktok", "mode": mode})
+        return
+
+    if path == "/api/merge":
+        try:
+            out_slug = _valid_slug(str(body.get("out_slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        raw_clips = body.get("clips")
+        if not isinstance(raw_clips, list) or len(raw_clips) < 2:
+            h._json(400, {"ok": False, "error": "Выбери минимум 2 видео для склейки."})
+            return
+        clips: list[str] = []
+        for c in raw_clips:
+            try:
+                cs = _valid_slug(str(c))
+            except ValueError as exc:
+                h._json(400, {"ok": False, "error": str(exc)})
+                return
+            if not (OUT_DIR / f"{cs}.mp4").is_file():
+                h._json(404, {"ok": False, "error": f"Видео не найдено: out/{cs}.mp4"})
+                return
+            clips.append(cs)
+        cmd = [sys.executable, str(SCRIPTS / "merge_videos.py"), "--out", out_slug, *clips]
+        if not srv.JOBS.start("merge", out_slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": out_slug, "step": "merge"})
+        return
+
+    h._json(404, {"ok": False, "error": "Not found"})
+

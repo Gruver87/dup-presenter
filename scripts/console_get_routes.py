@@ -1,0 +1,281 @@
+"""GET API route dispatcher for the local DUP Presenter console (split from console_server.py)."""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = Path(__file__).resolve().parent
+DECKS_DIR = ROOT / "decks"
+OUT_DIR = ROOT / "out"
+WORK_DIR = ROOT / "work"
+
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+from urllib.parse import parse_qs
+
+from asset_store import AssetStoreError, PUBLIC_DIR as ASSETS_PUBLIC_DIR, inspect_asset, search_free_archives  # noqa: E402
+from cloud_llm import cloud_llm_config  # noqa: E402
+from console_system import (  # noqa: E402
+    _load_user_env_into_os,
+    _valid_slug,
+    list_decks,
+    list_videos,
+    provider_info,
+    read_deck_detail,
+)
+from director_presets import PRESET_CATALOG  # noqa: E402
+from idea_engine import GENRE_CATALOG  # noqa: E402
+from storyboard_gate import StoryboardGateError, storyboard_view  # noqa: E402
+from studio_3d import configured_provider as studio_3d_provider, list_models as studio_3d_list  # noqa: E402
+
+
+def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
+    """Handle all non-static GET API routes for ConsoleHandler."""
+    path = parsed.path
+    if path == "/api/live":
+        h._json(200, {"ok": True, "live": True, "product": "DUP Presenter Console"})
+        return
+
+    if path == "/api/preview/resolved":
+        # Live preview source: the last resolved deck written by build_deck. Fail-closed when absent.
+        resolved = ROOT / "src" / "generated" / "deck_resolved.json"
+        if not resolved.is_file():
+            h._json(404, {
+                "ok": False,
+                "error": "no resolved deck yet: run python scripts/build_deck.py <deck> --skip-tts first",
+            })
+            return
+        try:
+            resolved_deck = json.loads(resolved.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            h._json(500, {"ok": False, "error": f"resolved deck unreadable: {type(exc).__name__}"})
+            return
+        h._json(200, {"ok": True, "deck": resolved_deck})
+        return
+
+    if path == "/api/state":
+        h._json(200, {
+            "ok": True,
+            "decks": list_decks(),
+            "videos": list_videos(),
+            "provider": provider_info(),
+            "genres": GENRE_CATALOG,
+            "presets": PRESET_CATALOG,
+            "job": srv.JOBS.snapshot(),
+        })
+        return
+
+    if path == "/api/storyboard":
+        slug = (qs.get("slug") or [""])[0]
+        try:
+            slug = _valid_slug(slug)
+            view = storyboard_view(slug)
+        except (ValueError, StoryboardGateError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, **view, "frames_base": f"/storyboard/{slug}/"})
+        return
+
+    sb_frame = re.match(r"^/storyboard/([A-Za-z0-9][A-Za-z0-9_-]{0,63})/([A-Za-z0-9_-]{1,64}\.jpg)$", path)
+    if sb_frame:
+        fpath = WORK_DIR / sb_frame.group(1) / "storyboard" / sb_frame.group(2)
+        if not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Frame not found"})
+            return
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", "image/jpeg")
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    if path == "/api/deck":
+        slug = (qs.get("slug") or [""])[0]
+        try:
+            h._json(200, read_deck_detail(slug))
+        except (ValueError, FileNotFoundError) as exc:
+            h._json(404, {"ok": False, "error": str(exc)})
+        return
+
+    if path == "/api/pronunciation":
+        from ru_speech import get_latin_ru, load_pronunciation_overrides  # noqa: E402
+
+        h._json(200, {
+            "ok": True,
+            "overrides": load_pronunciation_overrides(),
+            "merged": get_latin_ru(),
+        })
+        return
+
+    if path.startswith("/video/") and path.endswith(".mp4"):
+        slug = path[len("/video/"):-4]
+        h._serve_video(slug)
+        return
+
+    if path.startswith("/out/"):
+        fname = path[len("/out/"):]
+        if not re.match(r"^[A-Za-z0-9_-]+(?:\.srt|\.vtt|_thumb\.png|_cover\.png|_chapters\.txt|_post_copy\.md|_metadata\.json|_qa\.json|_visual_credits\.txt)$", fname):
+            h._json(400, {"ok": False, "error": "Invalid asset name"})
+            return
+        fpath = OUT_DIR / fname
+        if not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Asset not found"})
+            return
+        ct = "image/png" if fname.endswith(".png") else ("text/vtt; charset=utf-8" if fname.endswith(".vtt") else "text/plain; charset=utf-8")
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", ct)
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    if path == "/api/assets/inspect":
+        qs = parse_qs(parsed.query)
+        raw_slug = (qs.get("slug") or [""])[0]
+        rel_file = (qs.get("file") or [""])[0]
+        try:
+            slug = _valid_slug(raw_slug)
+            info = inspect_asset(slug, rel_file)
+        except (ValueError, AssetStoreError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "asset": info})
+        return
+
+    if path == "/api/assets/search":
+        qs = parse_qs(parsed.query)
+        q = (qs.get("q") or [""])[0].strip()
+        kind = (qs.get("kind") or ["any"])[0]
+        try:
+            lim = int((qs.get("limit") or ["8"])[0])
+        except ValueError:
+            lim = 8
+        translated_q = q
+        translate_warning: str | None = None
+        if srv.INTERNET_ENABLED and re.search(r"[а-яА-ЯёЁ]", q):
+            _load_user_env_into_os()
+            cloud = cloud_llm_config()
+            if cloud:
+                srv._sync_internet_approvals(True)
+                api_key, base_url, cloud_model = cloud
+                try:
+                    req_body = json.dumps(
+                        {
+                            "model": cloud_model,
+                            "temperature": 0.0,
+                            "max_tokens": 30,
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Translate the user's Russian image search request into 2-4 concise English keywords for Wikimedia/NASA/Openverse. Output ONLY the English keywords, no quotes, no punctuation.",
+                                },
+                                {"role": "user", "content": q},
+                            ],
+                        }
+                    ).encode("utf-8")
+                    req = urllib.request.Request(
+                        f"{base_url}/chat/completions",
+                        data=req_body,
+                        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=12.0) as resp:
+                        raw = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    cand = str((((raw.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip().strip('"\'.,')
+                    if cand and len(cand) <= 80:
+                        translated_q = cand
+                except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
+                    translate_warning = f"{type(exc).__name__}: {exc}"
+                    logging.getLogger(__name__).warning(
+                        "Archive search query translation failed; using original query: %s",
+                        translate_warning,
+                    )
+        try:
+            res = search_free_archives(translated_q, kind=kind, limit=lim)
+            if translated_q != q and isinstance(res, dict):
+                res["translated_query"] = translated_q
+            if translate_warning and isinstance(res, dict):
+                res["translate_warning"] = translate_warning
+        except AssetStoreError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/3d/models":
+        h._json(200, {"ok": True, "provider": studio_3d_provider(), "models": studio_3d_list()})
+        return
+
+    if path == "/api/internet":
+        h._json(200, srv._internet_status_payload(force_probe=("force" in parsed.query)))
+        return
+
+    if path.startswith("/voice/") and path.endswith(".wav"):
+        parts = path[len("/voice/"):-4].split("/")
+        if len(parts) != 2:
+            h._json(400, {"ok": False, "error": "Invalid voice path"})
+            return
+        try:
+            v_slug = _valid_slug(parts[0])
+        except ValueError:
+            h._json(400, {"ok": False, "error": "Invalid slug"})
+            return
+        sid = parts[1]
+        if not re.match(r"^[A-Za-z0-9_-]{1,64}$", sid):
+            h._json(400, {"ok": False, "error": "Invalid slide id"})
+            return
+        wpath = ASSETS_PUBLIC_DIR / "voice" / f"{v_slug}_{sid}.wav"
+        if not wpath.is_file():
+            h._json(404, {"ok": False, "error": "Voice WAV not found"})
+            return
+        data = wpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", "audio/wav")
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    if path.startswith("/public/"):
+        rel = path[len("/public/"):]
+        if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
+            h._json(400, {"ok": False, "error": "Invalid public media path"})
+            return
+        fpath = (ASSETS_PUBLIC_DIR / rel).resolve()
+        if ASSETS_PUBLIC_DIR.resolve() not in fpath.parents or not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Media not found"})
+            return
+        ext = fpath.suffix.lower()
+        ct_map = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+            ".mp4": "video/mp4",
+            ".webm": "video/webm",
+            ".glb": "model/gltf-binary",
+        }
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", ct_map.get(ext, "application/octet-stream"))
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    h._json(404, {"ok": False, "error": "Not found"})
