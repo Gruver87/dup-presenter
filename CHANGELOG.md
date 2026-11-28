@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Changed (MCP tool descriptions, round 3: lowest-scored tools)
+- **`render_status`, `audit_deck_claims`, `build_publish_pack`, `run_media_qa`** (`scripts/mcp_server.py`): descriptions and parameter docs now list the exact return fields, read-only vs. write behavior, and call order. `run_media_qa` states that a missing `ffprobe`/`ffmpeg` returns an error (`isError`), not `ok: false`, matching the code path in `audio_fx.find_ffprobe`. These four were the lowest TDQS grades (4.1-4.2/5) in the 0.1.3 re-score.
+- Verified: `tests/test_mcp_schema_quality.py` 3/3 OK; full `unittest discover` 566/566 OK.
+
 ### Changed (MCP tool descriptions, round 2: usage guidance for TDQS)
 - **All 16 MCP tool descriptions** (`scripts/mcp_server.py`): each now states the order of calls (e.g. `list_decks` -> `deck_doctor` -> `render_deck` -> `render_status` -> `run_media_qa`), which sibling tool to pick instead, side effects, and the return shape. Targets the lowest TDQS criterion ("Руководство по использованию", 2-4/5 on Glama).
 

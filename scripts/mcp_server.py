@@ -183,7 +183,7 @@ TOOLS = [
     },
     {
         "name": "audit_deck_claims",
-        "description": "Verify factual claims in a deck against a source repository: numeric values, code symbols, file:line citations and safety invariants. Read-only. Pass deck (deck JSON path) and repo (absolute path to the repository). Use it before publishing a factual deck; critique_deck and deck_doctor do not check facts.",
+        "description": "Verify factual claims in a deck against a source repository: numeric values, code symbols, file:line citations and safety invariants. Read-only. Returns {ok, hard_ok, verified_hits, evidence_errors, safety_warnings, unverified_symbols, unverified_numbers}; ok is false when any claim is unverified, except runtime approximations. Use it before publishing a factual deck; critique_deck and deck_doctor do not check facts.",
         "annotations": {
             "title": "Audit Deck Claims",
             "readOnlyHint": True,
@@ -195,7 +195,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Deck path (e.g. decks/radar-pro.json)"},
-                "repo": {"type": "string", "description": "Absolute path to source repository"},
+                "repo": {"type": "string", "description": "Absolute path to the source repository that the deck's claims refer to (e.g. C:/src/my-project)"},
             },
             "required": ["deck", "repo"],
             "additionalProperties": False,
@@ -224,7 +224,7 @@ TOOLS = [
     },
     {
         "name": "run_media_qa",
-        "description": "Run the fail-closed Media QA Gate on a rendered MP4: ffprobe checks, loudness (LUFS) and true peak, dead air, black and frozen frames. Read-only. Returns a pass/fail report; any failed check or missing tool fails the gate. Run it after render_deck finishes (poll render_status until finished).",
+        "description": "Run the fail-closed Media QA Gate on a rendered MP4: ffprobe format, video and audio checks, loudness (LUFS) and true peak, dead air, black and frozen frames. Read-only. Returns {ok, hard_fails, checks, sha256, width, height, duration_sec, audio, video}; ok is false when any hard check fails. A missing ffprobe or ffmpeg makes the call return an error (isError), not ok:false. Run it after render_deck finishes (poll render_status until finished).",
         "annotations": {
             "title": "Run Media QA Gate",
             "readOnlyHint": True,
@@ -235,7 +235,7 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "mp4": {"type": "string", "description": "Path to MP4 file (e.g. out/radar-pro.mp4)"},
+                "mp4": {"type": "string", "description": "Path to the rendered MP4 file (e.g. out/dup-protocol-cosmos.mp4)"},
                 "expect_loudnorm": {"type": "boolean", "default": True, "description": "Enforce broadcast loudness (-16 LUFS +/- 2.5) and True Peak ceiling when true"},
             },
             "required": ["mp4"],
@@ -266,7 +266,7 @@ TOOLS = [
     },
     {
         "name": "build_publish_pack",
-        "description": "Generate YouTube chapters, social post copy, LinkedIn copy and metadata.json from deck_resolved.json, which build_deck.py creates during a render. Run it after a successful render. Writes four files and returns their paths (chapters, post_copy, linkedin, metadata).",
+        "description": "Generate YouTube chapters, social post copy, LinkedIn copy and metadata.json from deck_resolved.json, which build_deck.py creates during a render. Run it after a successful render. Writes four files into out/ with the slug in their names, overwriting existing files with the same names. Returns their paths (chapters, post_copy, linkedin, metadata). Same input gives the same output.",
         "annotations": {
             "title": "Build Publish Pack",
             "readOnlyHint": False,
@@ -277,7 +277,7 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "resolved": {"type": "string", "default": "src/generated/deck_resolved.json", "description": "Path to resolved deck JSON produced by build_deck.py"},
+                "resolved": {"type": "string", "default": "src/generated/deck_resolved.json", "description": "Path to deck_resolved.json written by build_deck.py during the last render (default src/generated/deck_resolved.json)"},
             },
             "additionalProperties": False,
         },
@@ -325,7 +325,7 @@ TOOLS = [
     },
     {
         "name": "render_status",
-        "description": "Poll a background render started by render_deck, identified by the same slug. Returns running or finished, the exit code, whether out/<slug>.mp4 exists, and the last log lines. Read-only; safe to call repeatedly until finished.",
+        "description": "Poll a background render started by render_deck, identified by slug. Returns status (not_started, running or finished), exit_code (null while running), mp4_exists, mp4_bytes and tail (the last 12 non-empty log lines). Read-only; safe to call repeatedly. Call it between render_deck and run_media_qa. A slug with no started render returns not_started.",
         "annotations": {
             "title": "Render Status",
             "readOnlyHint": True,
@@ -335,7 +335,7 @@ TOOLS = [
         },
         "inputSchema": {
             "type": "object",
-            "properties": {"slug": {"type": "string", "description": "Deck slug previously passed to render_deck"}},
+            "properties": {"slug": {"type": "string", "description": "Deck slug previously passed to render_deck: lowercase letters, digits, hyphens or underscores, e.g. dup-protocol-cosmos"}},
             "required": ["slug"],
             "additionalProperties": False,
         },
