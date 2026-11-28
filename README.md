@@ -179,7 +179,7 @@ Supported types: `hero_3d`, `outro_3d`, `kpi`, `timeline`. An unclear line, an u
 
 ## Quick start
 
-> Новичкам: для быстрого первого теста (≈1 минута видео) используйте `decks/studio-universal-demo-v2.json` вместо `radar-pro.json` в командах ниже.
+> For a quick first test (~1 min of video), use `decks/studio-universal-demo-v2.json` instead of `radar-pro.json` in the commands below.
 
 ```powershell
 # Install dependencies
