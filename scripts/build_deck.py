@@ -14,6 +14,7 @@ import html
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -1349,8 +1350,14 @@ def _synthesize_deck_with(deck: dict, speaker_a: str, speaker_b: str, voice_used
 
 
 def run_cmd(args: list[str]) -> None:
+    if not args:
+        raise ValueError("run_cmd requires at least one argument")
+    exe = shutil.which(args[0])
+    if exe is None:
+        raise RuntimeError(f"Executable not found on PATH: {args[0]}")
+    resolved_args = [exe, *args[1:]]
     print(f"[run] {' '.join(args)}")
-    res = subprocess.run(args, cwd=str(ROOT), shell=True)
+    res = subprocess.run(resolved_args, cwd=str(ROOT), shell=False)
     if res.returncode != 0:
         raise RuntimeError(f"Command failed (exit={res.returncode}): {' '.join(args)}")
 

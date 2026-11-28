@@ -78,7 +78,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 
 ---
 
-## 18 slide templates (`type`)
+## 19 slide templates (`type`) + 2 specialized 3D radar templates
 
 | Template | Description |
 |----------|-------------|
@@ -101,6 +101,8 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 | `terminal` | Animated terminal output |
 | `quote` | Quote in a 3D card (`title`, up to 220 characters) with attribution in `subtitle` |
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
+
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) are also supported in `ALLOWED_TYPES` (21 total).
 
 ## New studio tools (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 
@@ -215,6 +217,30 @@ python scripts/mcp_server.py
 
 # Publish an MP4 (>100 MB) and the Publish Pack to a GitHub Release
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
+```
+
+## MCP server (16 stdio tools)
+
+`scripts/mcp_server.py` exposes 16 newline-delimited JSON-RPC 2.0 tools over stdio (`list_decks`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills`).
+
+Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "dup-presenter": {
+      "command": "python",
+      "args": ["/absolute/path/to/dup-presenter/scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+Or build and run the included container image (includes `ffmpeg`, `numpy`, `scipy`):
+
+```bash
+docker build -t dup-presenter-mcp .
+docker run -i --rm dup-presenter-mcp
 ```
 
 ## Pronunciation dictionary

@@ -1,0 +1,23 @@
+# Keep Docker build context minimal and never include local secrets or media artifacts.
+.git
+.github
+.cursor
+.venv
+__pycache__
+*.pyc
+node_modules
+out/
+work/
+secrets/
+public/
+models/
+tests/
+docs/
+examples/
+scenarios/
+src/
+*.mp4
+*.wav
+*.png
+*.jpg
+*.env

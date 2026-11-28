@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Added / Changed (audit hardening, MCP packaging, Credential Manager, facts gate)
+- **Cross-platform `run_cmd` without `shell=True`** (`scripts/build_deck.py`): resolves the executable via `shutil.which()` and invokes `subprocess.run(..., shell=False)`. Previously `subprocess.run(list, shell=True)` dropped all arguments on Linux/macOS and risked shell metacharacter interpretation. Covered by `tests/test_run_cmd.py`.
+- **No silent exception swallow in console archive search** (`scripts/console_server.py`): optional LLM query translation now catches specific I/O/parse errors, logs a warning, and returns `translate_warning` instead of `except Exception: pass`.
+- **TikTok credentials in Windows Credential Manager** (`scripts/credstore.py`, `scripts/tiktok_uploader.py`): `TIKTOK_KEY_NAMES` added; Credential Manager is the highest-priority source and token persistence target, with verified one-time `--migrate-secrets-file` / `--remove-secrets-file`. Covered by `tests/test_tiktok_credstore.py`.
+- **Fail-closed deck revision without `facts.json`** (`scripts/plan_deck.py`): refuses revisions of decks containing repository-bound slides (`code_split`, `terminal`, `arch_flow`, `kpi`, `quote`, `screen_split`) when `facts.json` is missing. Covered by `tests/test_plan_revision_refusal.py`.
+- **MCP server container packaging** (`Dockerfile`, `.dockerignore`, `README.md`, `README.ru.md`): reproducible non-root Python 3.12 + `ffmpeg` image for `scripts/mcp_server.py` (16 stdio tools) and explicit `.dockerignore` excluding `secrets/`, `out/`, `work/`, and `node_modules/`.
+
 ### Changed (publish gate, pending state, LinkedIn copy, aspect guard)
 - **Media QA is bound to the exact file** (`scripts/media_qa.py`): every QA report now records the MP4's `sha256` and byte size. `qa_binding_error()` refuses an upload when the report is missing, unreadable, has no hash (reports written before this change), describes a different size or hash, or has a hard failure. The TikTok uploader runs this gate before any token or network call, dry runs included. Covered by `tests/test_media_qa_binding.py`.
 - **Re-QA needed for existing masters**: the Russian and English Director's Cut MP4s on disk were QA'd before this change, so the gate refuses them until media QA is run again on the same file (or the master is rebuilt).

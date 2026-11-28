@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import socket
@@ -900,6 +901,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             except ValueError:
                 lim = 8
             translated_q = q
+            translate_warning: str | None = None
             if INTERNET_ENABLED and re.search(r"[а-яА-ЯёЁ]", q):
                 _load_user_env_into_os()
                 cloud = cloud_llm_config()
@@ -932,12 +934,18 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                         cand = str((((raw.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip().strip('"\'.,')
                         if cand and len(cand) <= 80:
                             translated_q = cand
-                    except Exception:
-                        pass
+                    except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
+                        translate_warning = f"{type(exc).__name__}: {exc}"
+                        logging.getLogger(__name__).warning(
+                            "Archive search query translation failed; using original query: %s",
+                            translate_warning,
+                        )
             try:
                 res = search_free_archives(translated_q, kind=kind, limit=lim)
                 if translated_q != q and isinstance(res, dict):
                     res["translated_query"] = translated_q
+                if translate_warning and isinstance(res, dict):
+                    res["translate_warning"] = translate_warning
             except AssetStoreError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return

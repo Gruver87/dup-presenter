@@ -78,7 +78,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 
 ---
 
-## 18 шаблонов слайдов (`type`)
+## 19 шаблонов слайдов (`type`) + 2 специализированных 3D-шаблона радара
 
 | Шаблон | Описание |
 |--------|----------|
@@ -101,6 +101,8 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 | `terminal` | Анимированный вывод терминала |
 | `quote` | Цитата в 3D-карточке (`title`, до 220 символов) с атрибуцией в `subtitle` |
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
+
+Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`) — всего 21 тип.
 
 ## Новые инструменты студии (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 
@@ -215,6 +217,30 @@ python scripts/mcp_server.py
 
 # Опубликовать MP4 (>100 МБ) и Publish Pack в GitHub Release
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
+```
+
+## MCP-сервер (16 stdio-инструментов)
+
+`scripts/mcp_server.py` предоставляет 16 инструментов по протоколу JSON-RPC 2.0 через stdio (`list_decks`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills`).
+
+Подключение в Cursor (`.cursor/mcp.json`) или Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "dup-presenter": {
+      "command": "python",
+      "args": ["/absolute/path/to/dup-presenter/scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+Или сборка и запуск контейнерного образа (включает `ffmpeg`, `numpy`, `scipy`):
+
+```bash
+docker build -t dup-presenter-mcp .
+docker run -i --rm dup-presenter-mcp
 ```
 
 ## Словарь произношения
