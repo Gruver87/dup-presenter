@@ -68,7 +68,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
    + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
    + процедурные SFX (transition whoosh + UI pop)
-3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe + 12 тем + 18 шаблонов 3D-слайдов)
+3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe + 12 тем + 19 шаблонов слайдов + 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -178,6 +178,8 @@ python scripts/build_deck.py decks/md-talk-demo.json --render
 ---
 
 ## Быстрый старт
+
+> Для быстрого первого теста (≈1 минута видео) используйте `decks/studio-universal-demo-v2.json` вместо `radar-pro.json` в командах ниже.
 
 ```powershell
 # Установка зависимостей

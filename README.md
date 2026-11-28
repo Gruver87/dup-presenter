@@ -68,7 +68,7 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
    + STFT de-esser + speech detector for dynamic music ducking
    + word-level caption timings (Edge WordBoundary for RU / local faster-whisper ASR for EN)
    + procedural SFX (transition whoosh + UI pop)
-3. Render in Remotion 4 (TransitionSeries fade/slide/wipe + 12 themes + 18 3D slide templates)
+3. Render in Remotion 4 (TransitionSeries fade/slide/wipe + 12 themes + 19 slide templates + 2 specialized radar 3D templates)
 4. Audio mastering to -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -178,6 +178,8 @@ Supported types: `hero_3d`, `outro_3d`, `kpi`, `timeline`. An unclear line, an u
 ---
 
 ## Quick start
+
+> Новичкам: для быстрого первого теста (≈1 минута видео) используйте `decks/studio-universal-demo-v2.json` вместо `radar-pro.json` в командах ниже.
 
 ```powershell
 # Install dependencies
