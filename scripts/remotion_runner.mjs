@@ -22,6 +22,7 @@
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -61,6 +62,35 @@ function resolveGlRenderer(job) {
     return envGl;
   }
   return job.gl || "angle";
+}
+
+const BUNDLE_DIR_PREFIX = "remotion-webpack-bundle-";
+
+/**
+ * Remove the per-run bundle directory. `bundle()` copies the whole `public/` tree into it
+ * (several GB with narration, music and 3D assets), and Remotion does not delete it.
+ * Only a `remotion-webpack-bundle-*` directory directly inside the OS temp dir is removed.
+ */
+function removeBundleDir(serveUrl) {
+  let resolved;
+  let tmpRoot;
+  try {
+    resolved = fs.realpathSync(path.resolve(serveUrl));
+    tmpRoot = fs.realpathSync(os.tmpdir());
+  } catch (err) {
+    console.error(`[remotion] WARNING: bundle dir not removed (${String(err)}): ${serveUrl}`);
+    return;
+  }
+  const rel = path.relative(tmpRoot, resolved);
+  if (!rel || rel.includes(path.sep) || rel.startsWith("..") || !rel.startsWith(BUNDLE_DIR_PREFIX)) {
+    console.error(`[remotion] WARNING: bundle dir outside ${tmpRoot}, not removed: ${resolved}`);
+    return;
+  }
+  try {
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (err) {
+    console.error(`[remotion] WARNING: failed to remove bundle dir ${resolved}: ${String(err)}`);
+  }
 }
 
 function makeBroadcastFfmpegOverride() {
@@ -111,11 +141,12 @@ async function main() {
   });
   console.log(`[remotion] bundled in ${((Date.now() - t0) / 1000).toFixed(2)}s (rspack, gl=${gl})`);
 
-  const browser = await openBrowser("chrome-headless-shell", {
-    chromiumOptions,
-  });
-
+  let browser = null;
   try {
+    browser = await openBrowser("chrome-headless-shell", {
+      chromiumOptions,
+    });
+
     const composition = await selectComposition({
       serveUrl,
       id: compositionId,
@@ -221,7 +252,13 @@ async function main() {
       console.log(`[remotion:thumb] frame=${thumbFrame} -> ${path.basename(thumbPath)}`);
     }
   } finally {
-    await browser.close({ silent: true });
+    try {
+      if (browser) {
+        await browser.close({ silent: true });
+      }
+    } finally {
+      removeBundleDir(serveUrl);
+    }
   }
 }
 

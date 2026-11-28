@@ -56,7 +56,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |------|----------------|
 | `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
 | `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 21 slide types, captions, and word timings |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 22 slide types, captions, and word timings |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
 | `src/composition/deckContext.ts` | React Context (`DeckProvider` / `useDeck` / `deriveDeckRuntime`) binding `inputProps.deck` dynamically with Studio fallback |
 | `src/CosmosBackdrop.tsx` | `QuantumWarpBackdrop`: concave 3D tunnel, meridians, depth rings, nebulae, and 22 transaction light beams |
@@ -74,7 +74,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 | **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
 | **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |
-| **Interactive interfaces** | `console_server.py` (thin HTTP entrypoint) split into `console_assets.py` (static whitelist + `/vendor/three/`), `console_system.py` (decks/timeline/Ollama/`JobRunner`), `console_get_routes.py`, `console_post_routes.py`, `console_ui.html` + `console_static/console_app.js` + generated `player.js` (`src/consolePlayer/`); `tts_adapters.py` (OpenAI / ElevenLabs / Qwen3-TTS, fail-closed); `mcp_server.py` + `mcp_tasks.py` (stdio MCP 2025-11-25 with Tasks & `notifications/progress`, 21 tools, 3 resources, 3 prompts) + `slide_edit.py`; `pyproject.toml` (`dup_presenter` CLI entry points) & `server.json` (MCP Registry manifest) |
+| **Interactive interfaces** | `console_server.py` (thin HTTP entrypoint) split into `console_assets.py` (static whitelist + `/vendor/three/`), `console_system.py` (decks/timeline/Ollama/`JobRunner`), `console_get_routes.py`, `console_post_routes.py`, `console_ui.html` + `console_static/console_app.js` + generated `player.js` (`src/consolePlayer/`); `tts_adapters.py` (OpenAI / ElevenLabs / Qwen3-TTS, fail-closed); `mcp_server.py` + `mcp_tasks.py` (stdio MCP 2025-11-25 with Tasks & `notifications/progress`, 21 tools, 3 catalog resources + one per deck, 3 prompts) + `slide_edit.py`; `pyproject.toml` (`dup_presenter` launcher entry points; the wheel needs a checkout via `DUP_PRESENTER_HOME`) & `server.json` (MCP Registry manifest); `remotion_runner.mjs` removes its temp bundle after every run |
 | **Publishing** | `github_release_uploader.py`, `tiktok_uploader.py`, `linkedin_copy.py` |
 
 ## Fail-Closed Invariants

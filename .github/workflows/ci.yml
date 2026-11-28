@@ -58,3 +58,6 @@ jobs:
 
       - name: Remotion 1-frame render smoke (inputProps + bundled fonts)
         run: python scripts/ci_render_smoke.py
+
+      - name: Remotion model_3d + audio bars smoke (GLB turntable, narration-driven bars)
+        run: python scripts/ci_model3d_smoke.py

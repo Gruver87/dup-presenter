@@ -4,7 +4,21 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.6 (package.json, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Not tagged or released yet.
+Target release: v0.1.8 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Not tagged yet. There is no `v0.1.7` tag in git: the Glama release 0.1.7 was built from commit `33b965c` (the same code as `v0.1.6`, reporting `serverInfo` 0.1.6). 0.1.8 aligns the version with the next Glama release.
+
+### Fixed (full audit after v0.1.6)
+- **Remotion temp bundle leak** (`scripts/remotion_runner.mjs`): every render left a `remotion-webpack-bundle-*` directory in the OS temp dir. Each one is a full copy of `public/` (3.5 GB on the development machine), and 4 renders on 2026-11-29 left 14 GB; the same leak filled the disk during Wave 3. The runner now removes its bundle in `finally` (also when the browser fails to start or the render throws), and only if it is a `remotion-webpack-bundle-*` directory directly inside the OS temp dir. `scripts/ci_render_smoke.py` now fails if a bundle directory is left behind, so CI catches a regression.
+- **Launcher packaging made honest** (`dup_presenter/cli.py`, `server.json`): the wheel contains only the `dup_presenter` launcher, not `scripts/`, `decks/`, `public/` or the Remotion toolchain. `server.json` now marks `DUP_PRESENTER_HOME` as required and says so. An explicit `DUP_PRESENTER_HOME` that is not a checkout now refuses instead of silently falling through to `./scripts`. Tests: `tests/test_cli_launcher.py`.
+- **CHANGELOG matches tags**: released work moved out of `[Unreleased]` into `0.1.6`, `0.1.5`, `0.1.4` and `0.1.2` sections (tag commits `33b965c`, `7b4d13b`, `5351bd4`, `52348e0`).
+- **Docs**: README / README.ru describe Qwen3 as implemented but mock-tested only (they still said "preflight only"); the MCP resource count is stated as 3 catalog resources plus one per deck; the CI test count and the ruff rule set (`--select F`) are current; `CONTRIBUTING.md` no longer quotes a stale test count; `CITATION.cff` cites the latest GitHub release `v0.1.6`; slide template counts match `ALLOWED_TYPES` (20 templates + 2 radar = 22; README said 19 in one place, `docs/ARCHITECTURE.md` said 21).
+- **CI gate extended** (`.github/workflows/ci.yml`): `scripts/ci_model3d_smoke.py` (GLB turntable + narration-driven bars) now runs on every push/PR; before this, the Wave 3 render path was checked only locally and in the container.
+- **Live preview check made strict** (`scripts/verify_console_preview.py`): it used a plain `ThreadingHTTPServer` instead of the production `_DupConsoleServer` (so a normal client abort printed a traceback), and it printed PASS even when the browser logged console errors. It now uses the production server class and fails on page errors, console errors, or any HTTP response >= 400 from the console server.
+- Verified on this change: `unittest discover -s tests` 665 OK; `pytest tests` 672 passed, 112 subtests; `ruff --select F`, `py_compile`, `tsc --noEmit`, `eslint src`, `node --check` clean; `ci_render_smoke.py` and `ci_model3d_smoke.py` PASS on Windows (`gl=angle`) and inside the `full` image (`gl=swangle`), with 0 bundle directories left in temp; `verify_console_preview.py` PASS (page/console/HTTP errors 0); `docker build --target lite` and `--target full` succeed; MCP over stdio in both images reports `serverInfo` 0.1.8, protocol 2025-11-25, 21 tools; `lite` refuses `render_deck` with the toolchain message; wheel 0.1.8 installed in a clean venv: refuses with no checkout, refuses a wrong `DUP_PRESENTER_HOME`, and answers `initialize` with the checkout set.
+- Still not verified: live OpenAI / ElevenLabs calls (no API keys on this machine), Qwen3-TTS on a real GPU (no NVIDIA GPU or weights), PyPI publish and MCP Registry submission (not done). No soak run.
+
+## [0.1.6] - 2026-11-29
+
+Tag `v0.1.6` -> `33b965c`. GitHub release with wheel and sdist attached; not published to PyPI or the MCP Registry.
 
 ### Added & Changed (Wave 3: 3D model slide, live preview, audio-reactive bars, voice adapters)
 - **`model_3d` slide** (`scripts/build_deck.py`, `src/composition/model3d.tsx`): a local `.glb` turntable (GLTFLoader, `delayRender` until loaded, rotation = frame / fps * `rotate_deg_per_sec`). Validation refuses non-`.glb` paths, a missing file or a file without the `glTF` magic. A load failure fails the render; it never captures empty frames.
@@ -20,9 +34,13 @@ Target release: v0.1.6 (package.json, MCP `serverInfo` and this file must agree;
 - **MCP 2025-11-25 Tasks & `notifications/progress`** (`scripts/mcp_tasks.py`, `scripts/mcp_server.py`, `tests/test_mcp_tasks_and_progress.py`): `initialize` advertises `capabilities.tasks` in `2025-11-25` sessions; `tools/call` supports `params.task` (`CreateTaskResult`) and `_meta.progressToken` (`notifications/progress` 0 -> 100 + `notifications/tasks/status`); `tasks/get`, `tasks/list`, `tasks/result`, `tasks/cancel` implemented with fail-closed `-32602` on unknown IDs or invalid transitions.
 - **PyPI / `uvx` packaging & MCP Registry manifest** (`pyproject.toml`, `dup_presenter/__init__.py`, `dup_presenter/cli.py`, `server.json`): console entry points `dup-presenter-mcp`, `dup-presenter-console`, `dup-presenter`; `python -m build --no-isolation` produces `dup_presenter-0.1.6-py3-none-any.whl` and sdist; `server.json` follows the MCP Registry schema (`io.github.Gruver87/dup-presenter`). Not published to PyPI or MCP Registry yet (local build verified only).
 - **Dependencies declared**: `@remotion/media-utils`, `@remotion/player`, `esbuild` (all exact versions; `media-utils` and `player` were already present transitively).
-- **Version alignment**: `package.json`, `pyproject.toml`, `dup_presenter/__init__.py`, `server.json`, and MCP `serverInfo` are all aligned to `0.1.6` (the next release). Covered by `tests/test_version_alignment.py`.
+- **Version alignment**: `package.json`, `pyproject.toml`, `dup_presenter/__init__.py`, `server.json`, and MCP `serverInfo` are all aligned to `0.1.6`. Covered by `tests/test_version_alignment.py`.
 - **Ops fix**: the render needs free disk space because Remotion copies `public/` into a temp bundle. Leftover `remotion-webpack-bundle-*` folders (about 35 GB) were removed from `%TEMP%` while the disk was full. They were Remotion's own temp bundles.
 - **Remaining unverified items**: live GPU Qwen3-TTS run (needs NVIDIA GPU + local weights); live OpenAI/ElevenLabs API calls (need user API keys); publishing wheel to PyPI and submitting `server.json` to the MCP Registry.
+
+## [0.1.5] - 2026-11-29
+
+Tag `v0.1.5` -> `7b4d13b` (Wave 1 and Wave 2).
 
 ### Added & Changed (Wave 2: MCP 2025-11-25, Slide Editing, Agent Skill, Docker Profiles)
 - **MCP protocol 2025-11-25** (`scripts/mcp_server.py`): `initialize` negotiates the version (echoes `2025-11-25` or `2024-11-05`, otherwise offers the latest). `tools/call` returns `structuredContent` for 11 tools with a declared `outputSchema` (in 2025-11-25 sessions only; text content is always included). Non-object requests get `-32600` instead of crashing the loop; `ping` is answered; notifications get no response.
@@ -47,12 +65,20 @@ Target release: v0.1.6 (package.json, MCP `serverInfo` and this file must agree;
 - **CI 1-frame render smoke** (`scripts/ci_render_smoke.py`, `.github/workflows/ci.yml`) and updated `docs/ARCHITECTURE.md` / `README.md` / `README.ru.md`.
 - Verified: `npx tsc --noEmit`, `npx eslint src`, `ruff --select F`, `unittest discover` (573/573 OK), `ci_render_smoke.py` PASS (1920x1080), and end-to-end single-pass render + Media QA Gate PASS.
 
+## [0.1.4] - 2026-11-28
+
+Tag `v0.1.4` -> `5351bd4` (TDQS rounds 2 and 3).
+
 ### Changed (MCP tool descriptions, round 3: lowest-scored tools)
 - **`render_status`, `audit_deck_claims`, `build_publish_pack`, `run_media_qa`** (`scripts/mcp_server.py`): descriptions and parameter docs now list the exact return fields, read-only vs. write behavior, and call order. `run_media_qa` states that a missing `ffprobe`/`ffmpeg` returns an error (`isError`), not `ok: false`, matching the code path in `audio_fx.find_ffprobe`. These four were the lowest TDQS grades (4.1-4.2/5) in the 0.1.3 re-score.
 - Verified: `tests/test_mcp_schema_quality.py` 3/3 OK; full `unittest discover` 566/566 OK.
 
 ### Changed (MCP tool descriptions, round 2: usage guidance for TDQS)
 - **All 16 MCP tool descriptions** (`scripts/mcp_server.py`): each now states the order of calls (e.g. `list_decks` -> `deck_doctor` -> `render_deck` -> `render_status` -> `run_media_qa`), which sibling tool to pick instead, side effects, and the return shape. Targets the lowest TDQS criterion ("Руководство по использованию", 2-4/5 on Glama).
+
+## [0.1.2] - 2026-11-28
+
+Tag `v0.1.2` -> `52348e0`. There are no `v0.1.1` or `v0.1.3` tags in git; those numbers exist only as Glama releases.
 
 ### Changed (MCP tool descriptions for Glama TDQS)
 - **MCP tool descriptions** (`scripts/mcp_server.py`): rewrote descriptions and parameter docs for `generate_ideas`, `auto_fix_deck`, `render_thumbnail`, `pronunciation_dictionary` (the four tools rated B on Glama TDQS 0.1.1: 3.2–3.4/5). Descriptions now state side effects, LLM failure behavior, and dry-run defaults.

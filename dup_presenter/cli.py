@@ -1,8 +1,12 @@
 """Console entry points for DUP Presenter (used by pip / uvx installs).
 
-Locates the repository ``scripts/`` directory (or ``DUP_PRESENTER_HOME`` when invoked from outside
-a checkout) and dispatches to ``mcp_server.main``, ``console_server.main``, or ``build_deck.main``.
-Fail-closed when ``scripts/`` cannot be found.
+The wheel is a launcher only: it does not bundle ``scripts/``, ``decks/``, ``public/`` or the
+Remotion toolchain. It locates a dup-presenter checkout and dispatches to ``mcp_server.main``,
+``console_server.main``, or ``build_deck.main``.
+
+Lookup order: ``DUP_PRESENTER_HOME`` (if set, it must point to a checkout; it never falls through),
+then the checkout containing this package (editable / in-tree installs), then ``./scripts``.
+Fail-closed when no checkout is found.
 """
 
 from __future__ import annotations
@@ -13,17 +17,21 @@ from pathlib import Path
 
 
 def _scripts_dir() -> Path:
-    candidates: list[Path] = []
     env_home = os.environ.get("DUP_PRESENTER_HOME", "").strip()
     if env_home:
-        candidates.append(Path(env_home) / "scripts")
-    candidates.append(Path(__file__).resolve().parent.parent / "scripts")
-    candidates.append(Path.cwd() / "scripts")
-    for cand in candidates:
+        cand = Path(env_home).expanduser().resolve() / "scripts"
+        if (cand / "mcp_server.py").is_file():
+            return cand
+        raise SystemExit(
+            f"dup-presenter: DUP_PRESENTER_HOME={env_home!r} is not a dup-presenter checkout "
+            f"(missing {cand / 'mcp_server.py'})."
+        )
+    for cand in (Path(__file__).resolve().parent.parent / "scripts", Path.cwd() / "scripts"):
         if (cand / "mcp_server.py").is_file():
             return cand
     raise SystemExit(
-        "dup-presenter: scripts/ directory not found. Run from a dup-presenter checkout or set DUP_PRESENTER_HOME."
+        "dup-presenter: scripts/ directory not found. The package is a launcher and does not bundle "
+        "scripts/; clone https://github.com/Gruver87/dup-presenter and set DUP_PRESENTER_HOME to the checkout."
     )
 
 

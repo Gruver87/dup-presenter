@@ -69,7 +69,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
    + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
    + процедурные SFX (transition whoosh + UI pop)
-3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe + 12 тем + 19 шаблонов слайдов + 2 специализированных 3D-шаблона радара)
+3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe + 12 тем + 20 шаблонов слайдов + 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -106,7 +106,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 
 Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`) — всего 22 типа.
 
-Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU, в этой сборке только preflight). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
+Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU и локальные веса; реализован, но проверен только на mock-модели, не на реальном GPU). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
 ## Новые инструменты студии (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 
@@ -225,7 +225,7 @@ python scripts/mcp_server.py
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
-## MCP-сервер (21 stdio-инструмент, 3 ресурса, 3 промпта)
+## MCP-сервер (21 stdio-инструмент, 3 ресурса каталога + по одному на каждую деку, 3 промпта)
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (по одной строке JSON на сообщение). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
@@ -246,6 +246,8 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
   }
 }
 ```
+
+`pip install .` в клоне тоже даёт команды `dup-presenter-mcp`, `dup-presenter-console` и `dup-presenter`. Пакет не опубликован в PyPI. Wheel — это только лаунчер: он не содержит `scripts/`, `decks/`, `public/` и Remotion, поэтому вне клона нужен `DUP_PRESENTER_HOME=/путь/к/dup-presenter`. Неверный путь вызывает отказ, а не тихий поиск в другом месте.
 
 Или один из двух профилей контейнера из `Dockerfile`:
 
@@ -303,7 +305,7 @@ python scripts/console_click_audit.py --url http://127.0.0.1:8790/
 powershell -ExecutionPolicy Bypass -File scripts\backup_user_data.ps1 -Destination "D:\DUP_backup"
 ```
 
-Текущий статус CI: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff`, **Python unit/gate тестов: 573 локально на Windows** (включая живой Playwright-тест записи UI; тест записи в Credential Manager на Linux пропускается) и **1-кадровый smoke-рендер Remotion** (`scripts/ci_render_smoke.py`) запускаются на каждом push/PR в [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python-зависимости для тестов закреплены в [`requirements-dev.txt`](requirements-dev.txt).
+Текущий статус CI: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff --select F`, полный набор **Python unit/gate тестов** в `tests/` (включая живой Playwright-тест записи UI; тест записи в Credential Manager на Linux пропускается) и **1-кадровый smoke-рендер Remotion** (`scripts/ci_render_smoke.py`, он же падает, если во временной папке остался бандл Remotion) запускаются на каждом push/PR в [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python-зависимости для тестов закреплены в [`requirements-dev.txt`](requirements-dev.txt).
 
 ## Документация и экосистема DUP Labs
 

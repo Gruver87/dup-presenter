@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "1.4.0"
-date-released: "2026-11-28"
+version: "0.1.6"
+date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.6"
+    description: "Release v0.1.6 — Wave 3: model_3d slide, audio-reactive bars, console live preview, optional voice adapters, MCP Tasks & progress"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v1.4.0"
     description: "Release v1.4.0 — Interactive Studio (DnD, Timeline, 3D Studio), broadcast encode & video Media QA gates, publish gate with SHA-256 binding, 16-tool stdio MCP server + Dockerfile, TikTok Credential Manager"
@@ -56,4 +59,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "1.4.0"
+  version: "0.1.6"

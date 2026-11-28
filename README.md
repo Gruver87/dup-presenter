@@ -69,7 +69,7 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
    + STFT de-esser + speech detector for dynamic music ducking
    + word-level caption timings (Edge WordBoundary for RU / local faster-whisper ASR for EN)
    + procedural SFX (transition whoosh + UI pop)
-3. Render in Remotion 4 (TransitionSeries fade/slide/wipe + 12 themes + 19 slide templates + 2 specialized radar 3D templates)
+3. Render in Remotion 4 (TransitionSeries fade/slide/wipe + 12 themes + 20 slide templates + 2 specialized radar 3D templates)
 4. Audio mastering to -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -106,7 +106,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 
 Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) are also supported in `ALLOWED_TYPES` (22 total).
 
-Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU, preflight only in this build). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
+Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
 ## New studio tools (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 
@@ -225,7 +225,7 @@ python scripts/mcp_server.py
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
-## MCP server (21 stdio tools, 3 resources, 3 prompts)
+## MCP server (21 stdio tools, 3 catalog resources + one per deck, 3 prompts)
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio. It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
@@ -246,6 +246,8 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
   }
 }
 ```
+
+`pip install .` in a checkout also provides `dup-presenter-mcp`, `dup-presenter-console` and `dup-presenter`. The package is not published to PyPI. The wheel is a launcher only: it does not contain `scripts/`, `decks/`, `public/` or Remotion, so outside the checkout set `DUP_PRESENTER_HOME=/path/to/dup-presenter`. A wrong path is refused; it does not fall back to another location.
 
 Or use one of the two container profiles in the `Dockerfile`:
 
@@ -303,7 +305,7 @@ python scripts/console_click_audit.py --url http://127.0.0.1:8790/
 powershell -ExecutionPolicy Bypass -File scripts\backup_user_data.ps1 -Destination "D:\DUP_backup"
 ```
 
-Current CI status: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff`, **Python unit/gate tests** (573 locally on Windows, including a live Playwright UI recording test; the Windows Credential Manager round-trip test is skipped on Linux) and a **1-frame Remotion render smoke** (`scripts/ci_render_smoke.py`) run on every push/PR in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python test dependencies are pinned in [`requirements-dev.txt`](requirements-dev.txt).
+Current CI status: `npx tsc --noEmit`, `npx eslint src`, `py_compile`, `ruff --select F`, the full **Python unit/gate test suite** in `tests/` (including a live Playwright UI recording test; the Windows Credential Manager round-trip test is skipped on Linux) and a **1-frame Remotion render smoke** (`scripts/ci_render_smoke.py`, which also fails if a Remotion temp bundle is left behind) run on every push/PR in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Python test dependencies are pinned in [`requirements-dev.txt`](requirements-dev.txt).
 
 ## Documentation and the DUP Labs ecosystem
 

@@ -3,7 +3,8 @@
 Builds a minimal in-memory 1-slide resolved deck with 1-second silent WAVs, invokes
 `scripts/remotion_runner.mjs` via `inputProps` (verifying Rspack bundling, bundled
 Inter/JetBrains Mono fonts, DeckProvider, Hero3DSlide, captions, and Chromium render),
-and checks that the resulting PNG is 1920x1080 and non-blank.
+and checks that the resulting PNG is 1920x1080 and non-blank. Also fails if the runner leaves a
+`remotion-webpack-bundle-*` directory behind in the OS temp dir (each one is a full copy of `public/`).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import wave
 from pathlib import Path
 
@@ -28,6 +30,11 @@ def _write_silent_wav(path: Path, sec: float = 1.0, sr: int = 48000) -> None:
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(b"\x00\x00" * int(sec * sr))
+
+
+def _bundle_dirs() -> set[str]:
+    tmp = Path(tempfile.gettempdir())
+    return {p.name for p in tmp.glob("remotion-webpack-bundle-*") if p.is_dir()}
 
 
 def main() -> int:
@@ -102,6 +109,7 @@ def main() -> int:
         }
         job_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
 
+        bundles_before = _bundle_dirs()
         res = subprocess.run(
             ["node", str(ROOT / "scripts" / "remotion_runner.mjs"), "--job", str(job_path)],
             cwd=str(ROOT),
@@ -110,6 +118,10 @@ def main() -> int:
         if res.returncode != 0:
             print(f"[ci-smoke] FAIL: remotion_runner exited {res.returncode}", file=sys.stderr)
             return res.returncode
+        leaked = sorted(_bundle_dirs() - bundles_before)
+        if leaked:
+            print(f"[ci-smoke] FAIL: remotion bundle dir left in temp: {leaked}", file=sys.stderr)
+            return 1
 
         if not out_png.is_file() or out_png.stat().st_size == 0:
             print("[ci-smoke] FAIL: output PNG missing or empty", file=sys.stderr)
