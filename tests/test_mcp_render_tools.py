@@ -41,8 +41,10 @@ class McpRenderToolsTests(unittest.TestCase):
             slug = json.loads(deck_file.read_text(encoding="utf-8"))["slug"]
             (root / "out").mkdir()
             (root / "out" / f"{slug}.mp4").write_bytes(b"x")
+            # The toolchain guard checks the real host; this test covers the overwrite guard only.
             with mock.patch.object(deck_doctor, "OUT_DIR", root / "out"), \
                     mock.patch.object(mcp_server, "ROOT", root), \
+                    mock.patch.object(mcp_server, "_require_render_toolchain", lambda: None), \
                     mock.patch.object(mcp_server.subprocess, "Popen") as popen:
                 with self.assertRaises(ValueError) as ctx:
                     mcp_server._start_render(deck_file, skip_tts=True, overwrite=False)
@@ -57,8 +59,10 @@ class McpRenderToolsTests(unittest.TestCase):
             (root / "out").mkdir()
             # A log without BUILD_EXIT means a build is still running.
             (root / "out" / f"{slug}_build.log").write_text("building...\n", encoding="utf-8")
+            # The toolchain guard checks the real host; this test covers the concurrency guard only.
             with mock.patch.object(deck_doctor, "OUT_DIR", root / "out"), \
                     mock.patch.object(mcp_server, "ROOT", root), \
+                    mock.patch.object(mcp_server, "_require_render_toolchain", lambda: None), \
                     mock.patch.object(mcp_server.subprocess, "Popen") as popen:
                 with self.assertRaises(ValueError) as ctx:
                     mcp_server._start_render(deck_file, skip_tts=True, overwrite=False)

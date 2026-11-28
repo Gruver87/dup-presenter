@@ -10,9 +10,12 @@ Run over stdio:
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -21,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_deck import validate_deck  # noqa: E402
+from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
 from idea_engine import auto_fix_deck, critique_deck, generate_ideas, write_idea_deck  # noqa: E402
@@ -29,18 +32,47 @@ from make_cutdown import build_short_cutdown  # noqa: E402
 from media_qa import run_media_qa  # noqa: E402
 from publish_pack import build_publish_pack  # noqa: E402
 from ru_speech import get_latin_ru, load_pronunciation_overrides, save_pronunciation_overrides  # noqa: E402
+from slide_edit import (  # noqa: E402
+    SlideEditError,
+    get_slide,
+    insert_slide,
+    load_deck_file,
+    move_slide,
+    remove_slide,
+    resolve_deck_file,
+    slide_ids,
+    update_slide,
+    write_deck_atomic,
+)
+from theme_catalog import THEME_CATALOG  # noqa: E402
 from thumbnail_studio import build_thumbnail_props, render_thumbnail  # noqa: E402
 from video_pack import plan_video_pack  # noqa: E402
 
 PREVIEW_TIMEOUT_SEC = 900
+DECKS_DIR = ROOT / "decks"
+DECK_SCHEMA_DOC = ROOT / "docs" / "DECK_SCHEMA.md"
+# Stills are inlined as downscaled PNG copies (the originals stay on disk) within these bounds.
+MAX_PREVIEW_IMAGES = 8
+PREVIEW_MAX_SIDE = 1280
+MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "1.4.0"}
-PROTOCOL_VERSION = "2024-11-05"
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "1.5.0"}
+PROTOCOL_VERSION = "2025-11-25"
+SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
+# Negotiated per session on `initialize`. outputSchema / structuredContent exist only in 2025-11-25.
+_SESSION: dict[str, str] = {"protocol": PROTOCOL_VERSION}
+
+RESOURCE_THEMES = "dup://catalog/themes"
+RESOURCE_TEMPLATES = "dup://catalog/templates"
+RESOURCE_DECK_SCHEMA = "dup://docs/deck-schema"
+DECK_URI_PREFIX = "dup://decks/"
+JSONRPC_INVALID_PARAMS = -32602
+JSONRPC_RESOURCE_NOT_FOUND = -32002
 
 TOOLS = [
     {
         "name": "list_decks",
-        "description": "Entry point for discovering deck files: lists decks/*.json with slug, file path, slide count, language and aspect ratio. Read-only and idempotent. Call it first to get the exact deck path that plan_video_pack, deck_doctor, critique_deck and render_deck expect. Returns a JSON array of deck summaries.",
+        "description": "Entry point for discovering deck files: lists decks/*.json with slug, file path, slide count, language and aspect ratio. Read-only and idempotent. Call it first to get the exact deck path that plan_video_pack, deck_doctor, critique_deck and render_deck expect. Returns {decks: [...]} where each item has file, slug, lang, aspect and slides (or error for an unreadable file).",
         "annotations": {
             "title": "List Decks",
             "readOnlyHint": True,
@@ -342,7 +374,7 @@ TOOLS = [
     },
     {
         "name": "preview_stills",
-        "description": "Render one PNG per slide into out/<slug>_stills/ to check layout before a full render. Synchronous: can take up to 15 minutes. Use only_slide (e.g. s5) to render a single slide. Use render_deck for the video and render_thumbnail for the cover image only.",
+        "description": "Render one PNG per slide into out/<slug>_stills/ to check layout before a full render. Synchronous: can take up to 15 minutes. Use only_slide (e.g. s5) to render a single slide. include_images=true also returns up to 8 PNGs inline as image content, downscaled to 1280 px wide or tall (originals stay on disk); anything not inlined is counted in images_omitted. Use render_deck for the video and render_thumbnail for the cover image only.",
         "annotations": {
             "title": "Preview Stills",
             "readOnlyHint": False,
@@ -356,12 +388,256 @@ TOOLS = [
                 "deck": {"type": "string", "description": "Path to the deck JSON file to preview"},
                 "only_slide": {"type": "string", "default": "", "description": "Optional single slide ID (e.g. s5) to render instead of all slides"},
                 "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing WAV files instead of regenerating TTS"},
+                "include_images": {"type": "boolean", "default": False, "description": "When true, return up to 8 rendered PNGs inline as MCP image content, downscaled to 1280 px"},
             },
             "required": ["deck"],
             "additionalProperties": False,
         },
     },
+    {
+        "name": "get_slide",
+        "description": "Read one slide from a deck file by its id (e.g. s5) without changing anything. Returns {ok, path, index, slide, slide_count, slide_ids}: the slide object as stored, its 0-based position and all slide ids. Read-only. Call it before update_slide to see the current fields.",
+        "annotations": {
+            "title": "Get Slide",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/studio-universal-demo-v2.json)"},
+                "slide_id": {"type": "string", "description": "Slide id as stored in the deck (e.g. s5)"},
+            },
+            "required": ["deck", "slide_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "update_slide",
+        "description": "Shallow-merge fields into one slide of a deck file (e.g. change title or voice_text). A null value removes that field; the slide id cannot be changed. Dry-run by default: write=false returns the validated result without touching the file; write=true saves atomically. Refuses any edit whose resulting deck fails validate_deck, including missing assets. Returns {ok, written, path, slide_id, changed_fields, slide_count, slide_ids}.",
+        "annotations": {
+            "title": "Update Slide",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/radar-pro.json)"},
+                "slide_id": {"type": "string", "description": "Slide id to update (e.g. s3)"},
+                "patch": {"type": "object", "description": "Fields to set on the slide; a null value deletes that field. Must not contain id.", "minProperties": 1},
+                "write": {"type": "boolean", "default": False, "description": "When true, save the validated deck back to decks/; when false (default), only return the preview"},
+            },
+            "required": ["deck", "slide_id", "patch"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "insert_slide",
+        "description": "Insert a new slide object into a deck file after the slide named by after_id (empty string inserts it first). The slide needs a unique id and the fields its type requires; the resulting deck must pass validate_deck. Dry-run by default: write=true saves atomically. Returns {ok, written, path, slide_id, slide_count, slide_ids}.",
+        "annotations": {
+            "title": "Insert Slide",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/radar-pro.json)"},
+                "slide": {"type": "object", "description": "Complete slide object with a unique id, e.g. {\"id\": \"s9\", \"type\": \"...\", ...}"},
+                "after_id": {"type": "string", "default": "", "description": "Insert after this slide id; empty string inserts at the start"},
+                "write": {"type": "boolean", "default": False, "description": "When true, save the validated deck back to decks/; when false (default), only return the preview"},
+            },
+            "required": ["deck", "slide"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "remove_slide",
+        "description": "Remove one slide from a deck file by id. Refuses to remove the last slide. Dry-run by default: write=true saves atomically. The preview includes the removed slide object so it can be restored with insert_slide. Returns {ok, written, path, removed_slide_id, removed_slide, slide_count, slide_ids}.",
+        "annotations": {
+            "title": "Remove Slide",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/radar-pro.json)"},
+                "slide_id": {"type": "string", "description": "Slide id to remove (e.g. s6)"},
+                "write": {"type": "boolean", "default": False, "description": "When true, delete the slide from decks/ and save; when false (default), only return the preview"},
+            },
+            "required": ["deck", "slide_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "move_slide",
+        "description": "Move one slide to a new 0-based position (to_index is the final position) in a deck file. Only the order changes; slide content is untouched. Dry-run by default: write=true saves atomically. Returns {ok, written, path, slide_id, slide_count, slide_ids}.",
+        "annotations": {
+            "title": "Move Slide",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/radar-pro.json)"},
+                "slide_id": {"type": "string", "description": "Slide id to move (e.g. s4)"},
+                "to_index": {"type": "integer", "minimum": 0, "description": "Final 0-based position of the slide in the deck"},
+                "write": {"type": "boolean", "default": False, "description": "When true, save the reordered deck to decks/; when false (default), only return the preview"},
+            },
+            "required": ["deck", "slide_id", "to_index"],
+            "additionalProperties": False,
+        },
+    },
 ]
+
+
+# ---------------------------------------------------------------------------
+# Structured output (MCP 2025-11-25). Each schema describes the dict returned by
+# handle_tool_call for that tool. Extra keys are allowed; required keys are enforced in tests.
+# ---------------------------------------------------------------------------
+_STR = {"type": "string"}
+_BOOL = {"type": "boolean"}
+_INT = {"type": "integer"}
+_STR_LIST = {"type": "array", "items": {"type": "string"}}
+_OBJ = {"type": "object"}
+
+_SLIDE_EDIT_BASE = {
+    "ok": _BOOL,
+    "written": _BOOL,
+    "path": _STR,
+    "slide_id": _STR,
+    "slide_count": _INT,
+    "slide_ids": _STR_LIST,
+}
+_SLIDE_EDIT_REQUIRED = ["ok", "written", "path", "slide_count", "slide_ids"]
+
+OUTPUT_SCHEMAS: dict[str, dict] = {
+    "list_decks": {
+        "type": "object",
+        "properties": {
+            "decks": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "file": _STR,
+                        "slug": {"type": ["string", "null"]},
+                        "lang": _STR,
+                        "aspect": _STR,
+                        "slides": _INT,
+                        "error": _STR,
+                    },
+                    "required": ["file"],
+                },
+            }
+        },
+        "required": ["decks"],
+    },
+    "deck_doctor": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "errors": _STR_LIST, "warnings": _STR_LIST, "estimates": _OBJ},
+        "required": ["ok", "errors", "warnings", "estimates"],
+    },
+    "render_deck": {
+        "type": "object",
+        "properties": {
+            "started": _BOOL,
+            "pid": _INT,
+            "log": _STR,
+            "mp4": _STR,
+            "warnings": _STR_LIST,
+            "estimates": _OBJ,
+            "note": _STR,
+        },
+        "required": ["started", "pid", "log", "mp4"],
+    },
+    "render_status": {
+        "type": "object",
+        "properties": {
+            "slug": _STR,
+            "status": {"type": "string", "enum": ["not_started", "running", "finished"]},
+            "exit_code": {"type": ["integer", "null"]},
+            "mp4_exists": _BOOL,
+            "mp4_bytes": _INT,
+            "tail": _STR_LIST,
+        },
+        "required": ["slug", "status"],
+    },
+    "run_media_qa": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "hard_fails": _INT,
+            "checks": {"type": "array"},
+            "sha256": _STR,
+            "width": _INT,
+            "height": _INT,
+            "duration_sec": {"type": "number"},
+            "audio": _OBJ,
+            "video": _OBJ,
+        },
+        "required": ["ok", "hard_fails", "checks", "sha256", "width", "height", "duration_sec"],
+    },
+    "preview_stills": {
+        "type": "object",
+        "properties": {
+            "stills_dir": _STR,
+            "pngs": _STR_LIST,
+            "images_included": _INT,
+            "images_omitted": _INT,
+        },
+        "required": ["stills_dir", "pngs", "images_included", "images_omitted"],
+    },
+    "get_slide": {
+        "type": "object",
+        "properties": {
+            **_SLIDE_EDIT_BASE,
+            "index": _INT,
+            "slide": _OBJ,
+        },
+        "required": ["ok", "path", "index", "slide", "slide_count", "slide_ids"],
+    },
+    "update_slide": {
+        "type": "object",
+        "properties": {**_SLIDE_EDIT_BASE, "changed_fields": _STR_LIST},
+        "required": _SLIDE_EDIT_REQUIRED + ["slide_id", "changed_fields"],
+    },
+    "insert_slide": {
+        "type": "object",
+        "properties": dict(_SLIDE_EDIT_BASE),
+        "required": _SLIDE_EDIT_REQUIRED + ["slide_id"],
+    },
+    "remove_slide": {
+        "type": "object",
+        "properties": {**_SLIDE_EDIT_BASE, "removed_slide_id": _STR, "removed_slide": _OBJ},
+        "required": _SLIDE_EDIT_REQUIRED + ["removed_slide_id", "removed_slide"],
+    },
+    "move_slide": {
+        "type": "object",
+        "properties": {**_SLIDE_EDIT_BASE, "to_index": _INT},
+        "required": _SLIDE_EDIT_REQUIRED + ["slide_id", "to_index"],
+    },
+}
+for _tool in TOOLS:
+    if _tool["name"] in OUTPUT_SCHEMAS:
+        _tool["outputSchema"] = OUTPUT_SCHEMAS[_tool["name"]]
+
+
+def _structured_enabled() -> bool:
+    return _SESSION["protocol"] == "2025-11-25"
 
 
 def _resolve_path(p: str) -> Path:
@@ -441,7 +717,11 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             _resolve_path(arguments["deck"]),
             only_slide=str(arguments.get("only_slide") or "").strip(),
             skip_tts=bool(arguments.get("skip_tts", False)),
+            include_images=bool(arguments.get("include_images", False)),
         )
+
+    if name in ("get_slide", "update_slide", "insert_slide", "remove_slide", "move_slide"):
+        return _handle_slide_tool(name, arguments)
 
     if name == "generate_ideas":
         return generate_ideas(
@@ -494,9 +774,196 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             theme=str(arguments.get("theme") or ""),
         )
         out_p = _resolve_path(arguments["out"])
+        _require_render_toolchain()
         return render_thumbnail(out_p, props, dry_run=False)
 
     raise ValueError(f"Unknown tool: {name}")
+
+
+def _slide_edit_response(path: Path, deck: dict, *, written: bool, **extra) -> dict:
+    ids = slide_ids(deck)
+    return {
+        "ok": True,
+        "written": written,
+        "path": f"decks/{path.name}",
+        **extra,
+        "slide_count": len(ids),
+        "slide_ids": ids,
+    }
+
+
+def _handle_slide_tool(name: str, arguments: dict) -> dict:
+    """Slide tools. Every mutation is validated by slide_edit before anything is written."""
+    path = resolve_deck_file(DECKS_DIR, str(arguments.get("deck") or ""))
+    deck = load_deck_file(path)
+    slide_id = str(arguments.get("slide_id") or "")
+    write = bool(arguments.get("write", False))
+
+    if name == "get_slide":
+        got = get_slide(deck, slide_id)
+        return {"ok": True, "path": f"decks/{path.name}", **got, "slide_ids": slide_ids(deck)}
+
+    if name == "update_slide":
+        patch = arguments.get("patch")
+        new_deck = update_slide(deck, slide_id, patch if isinstance(patch, dict) else {})
+        changed = sorted(str(k) for k in patch)
+    elif name == "insert_slide":
+        slide = arguments.get("slide")
+        new_deck = insert_slide(deck, slide if isinstance(slide, dict) else {}, str(arguments.get("after_id") or ""))
+        slide_id = str(slide.get("id", "")) if isinstance(slide, dict) else ""
+        changed = []
+    elif name == "remove_slide":
+        removed = get_slide(deck, slide_id)["slide"]
+        new_deck = remove_slide(deck, slide_id)
+        changed = []
+    else:  # move_slide
+        if "to_index" not in arguments:
+            raise SlideEditError("to_index is required")
+        new_deck = move_slide(deck, slide_id, arguments.get("to_index"))
+        changed = []
+
+    if write:
+        write_deck_atomic(path, new_deck)
+
+    if name == "update_slide":
+        return _slide_edit_response(path, new_deck, written=write, slide_id=slide_id, changed_fields=changed)
+    if name == "insert_slide":
+        return _slide_edit_response(path, new_deck, written=write, slide_id=slide_id)
+    if name == "remove_slide":
+        return _slide_edit_response(path, new_deck, written=write, removed_slide_id=slide_id, removed_slide=removed)
+    return _slide_edit_response(path, new_deck, written=write, slide_id=slide_id, to_index=int(arguments.get("to_index")))
+
+
+# ---------------------------------------------------------------------------
+# MCP resources and prompts
+# ---------------------------------------------------------------------------
+PROMPTS: list[dict] = [
+    {
+        "name": "create-product-video",
+        "title": "Create a product video",
+        "description": "Walk through deck selection, validation, preview, render, Media QA and the publish pack, in that order.",
+        "arguments": [
+            {"name": "deck", "description": "Deck file inside decks/ (optional; empty means start from list_decks)", "required": False},
+        ],
+    },
+    {
+        "name": "audit-and-fix",
+        "title": "Audit and fix a deck",
+        "description": "Verify a deck's factual claims against a source repo, then fix the failing slides with previewed edits.",
+        "arguments": [
+            {"name": "deck", "description": "Deck file inside decks/", "required": True},
+            {"name": "repo", "description": "Absolute path to the source repository the claims refer to", "required": True},
+        ],
+    },
+    {
+        "name": "make-short",
+        "title": "Cut a 9:16 Short",
+        "description": "Build a vertical Short cutdown from a 16:9 deck, review it, then validate it.",
+        "arguments": [
+            {"name": "deck", "description": "Source 16:9 deck inside decks/", "required": True},
+        ],
+    },
+]
+
+
+def _prompt_text(name: str, args: dict[str, str]) -> str:
+    if name == "create-product-video":
+        deck = args.get("deck", "").strip()
+        start = f"Deck: {deck}." if deck else "No deck given: call list_decks first and pick one."
+        return (
+            f"Produce a DUP Presenter video. {start}\n"
+            "1. Run deck_doctor on the deck. Do not continue while it reports ok=false.\n"
+            "2. Run preview_stills (only_slide for a quick check) and review the PNGs.\n"
+            "3. Optionally run plan_video_pack to see the full build plan.\n"
+            "4. Run render_deck, then poll render_status until status is finished.\n"
+            "5. Run run_media_qa on the MP4. Publish only when ok is true.\n"
+            "6. Run build_publish_pack for chapters and post copy."
+        )
+    if name == "audit-and-fix":
+        deck = args.get("deck", "").strip()
+        repo = args.get("repo", "").strip()
+        return (
+            f"Audit the deck {deck} against the repository {repo}.\n"
+            "1. Run audit_deck_claims. Note every unverified claim and its slide id.\n"
+            "2. For each failing slide, call get_slide, then update_slide with write=false to preview the fix.\n"
+            "3. Show the previews to the user. Call update_slide with write=true only after they confirm.\n"
+            "4. Re-run audit_deck_claims and deck_doctor until both pass."
+        )
+    if name == "make-short":
+        deck = args.get("deck", "").strip()
+        return (
+            f"Make a 9:16 Short from {deck}.\n"
+            "1. Run make_short_cutdown with write=false and review the slide list.\n"
+            "2. Re-run with write=true only when the cut is acceptable.\n"
+            "3. Run deck_doctor on the written decks/<slug>-short.json file.\n"
+            "4. Render it with render_deck only after deck_doctor reports ok=true."
+        )
+    raise ValueError(f"unknown prompt {name!r}")
+
+
+def _list_resources() -> list[dict]:
+    resources = [
+        {"uri": RESOURCE_THEMES, "name": "themes", "title": "Visual themes", "mimeType": "application/json",
+         "description": "Theme ids, labels and modes from theme_catalog.THEME_CATALOG."},
+        {"uri": RESOURCE_TEMPLATES, "name": "templates", "title": "Slide types", "mimeType": "application/json",
+         "description": "Slide type names accepted by the deck validator (build_deck.ALLOWED_TYPES)."},
+        {"uri": RESOURCE_DECK_SCHEMA, "name": "deck-schema", "title": "Deck JSON schema guide", "mimeType": "text/markdown",
+         "description": "docs/DECK_SCHEMA.md: the deck file format."},
+    ]
+    for p in sorted(DECKS_DIR.glob("*.json")):
+        resources.append({
+            "uri": DECK_URI_PREFIX + p.name,
+            "name": p.name,
+            "title": f"Deck {p.name}",
+            "mimeType": "application/json",
+        })
+    return resources
+
+
+class ResourceNotFound(LookupError):
+    """Unknown or disallowed resource URI (mapped to JSON-RPC -32002)."""
+
+
+def _read_resource(uri: str) -> dict:
+    if uri == RESOURCE_THEMES:
+        text = json.dumps(THEME_CATALOG, ensure_ascii=False, indent=2)
+        mime = "application/json"
+    elif uri == RESOURCE_TEMPLATES:
+        text = json.dumps(sorted(ALLOWED_TYPES), ensure_ascii=False, indent=2)
+        mime = "application/json"
+    elif uri == RESOURCE_DECK_SCHEMA:
+        if not DECK_SCHEMA_DOC.is_file():
+            raise ResourceNotFound(uri)
+        text = DECK_SCHEMA_DOC.read_text(encoding="utf-8")
+        mime = "text/markdown"
+    elif uri.startswith(DECK_URI_PREFIX):
+        try:
+            path = resolve_deck_file(DECKS_DIR, uri[len(DECK_URI_PREFIX):])
+        except SlideEditError as exc:
+            raise ResourceNotFound(uri) from exc
+        text = path.read_text(encoding="utf-8")
+        mime = "application/json"
+    else:
+        raise ResourceNotFound(uri)
+    return {"uri": uri, "mimeType": mime, "text": text}
+
+
+def _image_content(pngs: list[bytes]) -> list[dict]:
+    return [
+        {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"}
+        for png in pngs
+    ]
+
+
+def _require_render_toolchain() -> None:
+    """Fail closed with a clear reason when the host cannot render (lite image or missing install)."""
+    if shutil.which("node") is None:
+        raise ValueError(
+            "render tools need Node.js and Remotion; no `node` on PATH. "
+            "Use the full Docker image (docker build --target full) or install Node 22 and run npm ci."
+        )
+    if not (ROOT / "node_modules").is_dir():
+        raise ValueError("render tools need Remotion dependencies; run `npm ci` in the project root first")
 
 
 def _safe_slug(slug: str) -> str:
@@ -506,6 +973,7 @@ def _safe_slug(slug: str) -> str:
 
 
 def _start_render(deck_path: Path, *, skip_tts: bool, overwrite: bool) -> dict:
+    _require_render_toolchain()
     report = load_and_diagnose(deck_path, overwrite=overwrite)
     if not report["ok"]:
         raise ValueError("deck doctor refused to render: " + "; ".join(report["errors"]))
@@ -563,7 +1031,8 @@ def _render_status(slug: str) -> dict:
     }
 
 
-def _preview_stills(deck_path: Path, *, only_slide: str, skip_tts: bool) -> dict:
+def _preview_stills(deck_path: Path, *, only_slide: str, skip_tts: bool, include_images: bool = False) -> dict:
+    _require_render_toolchain()
     validate_deck(json.loads(deck_path.read_text(encoding="utf-8")))
     if only_slide and not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", only_slide):
         raise ValueError(f"invalid only_slide {only_slide!r}")
@@ -581,7 +1050,49 @@ def _preview_stills(deck_path: Path, *, only_slide: str, skip_tts: bool) -> dict
     if only_slide:
         slug = f"{slug}_{only_slide}"
     stills = ROOT / "out" / f"{slug}_stills"
-    return {"stills_dir": str(stills), "pngs": sorted(p.name for p in stills.glob("*.png"))}
+    names = sorted(p.name for p in stills.glob("*.png"))
+    blobs: list[tuple[str, bytes]] = []
+    if include_images:
+        # Inline downscaled PNGs as MCP image blocks, bounded in count and size.
+        # Anything not inlined is counted in images_omitted, never dropped silently.
+        for name in names:
+            if len(blobs) >= MAX_PREVIEW_IMAGES:
+                break
+            png = _preview_png(stills / name)
+            if len(png) <= MAX_PREVIEW_IMAGE_BYTES:
+                blobs.append((name, png))
+    return {
+        "stills_dir": str(stills),
+        "pngs": names,
+        "images_included": len(blobs),
+        "images_omitted": (len(names) - len(blobs)) if include_images else 0,
+        "_image_blobs": [png for _, png in blobs],
+    }
+
+
+def _preview_png(path: Path) -> bytes:
+    """Downscale a still to fit PREVIEW_MAX_SIDE (aspect kept) and re-encode as PNG."""
+    from PIL import Image  # pinned in requirements.txt; a missing package fails the call
+
+    with Image.open(path) as im:
+        im.thumbnail((PREVIEW_MAX_SIDE, PREVIEW_MAX_SIDE))
+        buf = io.BytesIO()
+        im.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def _rpc_error(req_id, code: int, message: str, data: object = None) -> dict:
+    err: dict = {"code": code, "message": message}
+    if data is not None:
+        err["data"] = data
+    return {"jsonrpc": "2.0", "id": req_id, "error": err}
+
+
+def _tools_for_session() -> list[dict]:
+    """Tool list for the negotiated protocol. outputSchema is sent only where the spec defines it."""
+    if _structured_enabled():
+        return TOOLS
+    return [{k: v for k, v in t.items() if k != "outputSchema"} for t in TOOLS]
 
 
 def handle_rpc(req: dict) -> dict | None:
@@ -589,31 +1100,70 @@ def handle_rpc(req: dict) -> dict | None:
     method = req.get("method")
     params = req.get("params") or {}
 
-    if method == "notifications/initialized":
+    if method is None:
+        return _rpc_error(req_id, -32600, "Invalid Request: missing method")
+    # Notifications carry no id and never get a response (JSON-RPC 2.0 section 4.1).
+    if str(method).startswith("notifications/"):
         return None
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
     if method == "initialize":
+        requested = str(params.get("protocolVersion") or "")
+        # Negotiation: echo a version we support, otherwise offer our latest and let the client decide.
+        negotiated = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else PROTOCOL_VERSION
+        _SESSION["protocol"] = negotiated
         return {
             "jsonrpc": "2.0",
             "id": req_id,
             "result": {
-                "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {"tools": {}},
+                "protocolVersion": negotiated,
+                "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                 "serverInfo": SERVER_INFO,
             },
         }
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
-    if method == "tools/call":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": _tools_for_session()}}
+    if method == "resources/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": _list_resources()}}
+    if method == "resources/read":
+        uri = str(params.get("uri") or "")
         try:
-            data = handle_tool_call(str(params.get("name") or ""), params.get("arguments") or {})
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {
-                    "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}],
-                    "isError": False,
-                },
-            }
+            content = _read_resource(uri)
+        except ResourceNotFound:
+            return _rpc_error(req_id, JSONRPC_RESOURCE_NOT_FOUND, "Resource not found", {"uri": uri})
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"contents": [content]}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": PROMPTS}}
+    if method == "prompts/get":
+        pname = str(params.get("name") or "")
+        spec = next((p for p in PROMPTS if p["name"] == pname), None)
+        if spec is None:
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, f"Unknown prompt: {pname}")
+        raw_args = params.get("arguments") or {}
+        args = {str(k): str(v) for k, v in raw_args.items()} if isinstance(raw_args, dict) else {}
+        missing = [a["name"] for a in spec["arguments"] if a.get("required") and not args.get(a["name"], "").strip()]
+        if missing:
+            return _rpc_error(req_id, JSONRPC_INVALID_PARAMS, f"Missing required arguments: {missing}")
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "description": spec["description"],
+                "messages": [{"role": "user", "content": {"type": "text", "text": _prompt_text(pname, args)}}],
+            },
+        }
+    if method == "tools/call":
+        name = str(params.get("name") or "")
+        arguments = params.get("arguments") or {}
+        try:
+            data = handle_tool_call(name, arguments)
+            pngs = data.pop("_image_blobs", [])
+            content: list[dict] = [{"type": "text", "text": json.dumps(data, ensure_ascii=False, indent=2)}]
+            content.extend(_image_content(pngs))
+            result: dict = {"content": content, "isError": False}
+            if _structured_enabled() and name in OUTPUT_SCHEMAS:
+                result["structuredContent"] = data
+            return {"jsonrpc": "2.0", "id": req_id, "result": result}
         except Exception as exc:
             return {
                 "jsonrpc": "2.0",
@@ -623,11 +1173,7 @@ def handle_rpc(req: dict) -> dict | None:
                     "isError": True,
                 },
             }
-    return {
-        "jsonrpc": "2.0",
-        "id": req_id,
-        "error": {"code": -32601, "message": f"Method not found: {method}"},
-    }
+    return _rpc_error(req_id, -32601, f"Method not found: {method}")
 
 
 def main() -> int:
@@ -643,7 +1189,10 @@ def main() -> int:
             )
             sys.stdout.flush()
             continue
-        resp = handle_rpc(req)
+        if not isinstance(req, dict):
+            resp = _rpc_error(None, -32600, "Invalid Request: expected a JSON object")
+        else:
+            resp = handle_rpc(req)
         if resp is not None:
             sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
             sys.stdout.flush()

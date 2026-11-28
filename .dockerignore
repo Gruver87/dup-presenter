@@ -13,9 +13,11 @@ public/
 models/
 tests/
 docs/
+!docs/DECK_SCHEMA.md
 examples/
 scenarios/
 src/
+!src/
 *.mp4
 *.wav
 *.png

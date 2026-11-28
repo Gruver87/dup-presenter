@@ -222,9 +222,14 @@ python scripts/mcp_server.py
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
-## MCP server (16 stdio tools)
+## MCP server (21 stdio tools, 3 resources, 3 prompts)
 
-`scripts/mcp_server.py` exposes 16 newline-delimited JSON-RPC 2.0 tools over stdio (`list_decks`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills`).
+`scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio. It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
+
+- Tools: `list_decks`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (slide edits are dry-run unless `write: true`; every result must pass `validate_deck`), `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` returns downscaled PNGs inline).
+- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, `dup://decks/<file>`.
+- Prompts: `create-product-video`, `audit-and-fix`, `make-short`.
+- Agent Skill: `skills/dup-presenter/SKILL.md` describes the pipeline and the rules for agents.
 
 Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 
@@ -239,12 +244,27 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-Or build and run the included container image (includes `ffmpeg`, `numpy`, `scipy`):
+Or use one of the two container profiles in the `Dockerfile`:
+
+| Target | Contents | Use for |
+|---|---|---|
+| `lite` | Python, ffmpeg, pinned `requirements.txt` | validation, audit, slide edits, Media QA, publish pack. Render tools return a clear error. |
+| `full` | `lite` + Node 22, Remotion, headless Chromium, pinned narration engines (`requirements-tts.txt`) | everything, including narration, stills and renders |
 
 ```bash
-docker build -t dup-presenter-mcp .
-docker run -i --rm dup-presenter-mcp
+docker build --target lite -t dup-presenter:lite .
+docker run -i --rm dup-presenter:lite
+
+docker build --target full -t dup-presenter:full .
+docker run -i --rm \
+  -v "$PWD/assets:/app/assets:ro" \
+  -v "$PWD/public:/app/public" \
+  -v "$PWD/models:/app/models:ro" \
+  -v "$PWD/out:/app/out" \
+  dup-presenter:full
 ```
+
+Mounts for `full`: `public/` must be writable because narration WAVs are written to `public/voice/`. `models/kokoro` holds the Kokoro-82M weights for English narration; they are not in git or in the image. Edge TTS (the default Russian voice) needs outbound HTTPS. Silero (torch) is not installed in the image, so offline Russian narration is not available inside the container.
 
 ## Pronunciation dictionary
 

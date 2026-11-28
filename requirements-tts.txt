@@ -1,0 +1,9 @@
+# Narration and caption engines for the `full` Docker image (versions verified locally).
+# Installed only in Dockerfile target `full`; `lite` does not need them.
+#   edge-tts        Edge Neural voices (online Microsoft service; needs outbound HTTPS)
+#   kokoro-onnx     Kokoro-82M v1.0 (offline; weights are NOT in the image: mount models/kokoro)
+#   faster-whisper  local ASR word alignment for English captions
+# Silero v5 (torch) is intentionally excluded: it is multi-hundred-MB and only used for offline RU.
+edge-tts==7.3.1
+kokoro-onnx==0.6.1
+faster-whisper==1.2.1

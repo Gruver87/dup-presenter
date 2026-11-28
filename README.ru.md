@@ -222,9 +222,14 @@ python scripts/mcp_server.py
 python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
-## MCP-сервер (16 stdio-инструментов)
+## MCP-сервер (21 stdio-инструмент, 3 ресурса, 3 промпта)
 
-`scripts/mcp_server.py` предоставляет 16 инструментов по протоколу JSON-RPC 2.0 через stdio (`list_decks`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills`).
+`scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (по одной строке JSON на сообщение). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
+
+- Инструменты: `list_decks`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (правки слайдов работают в режиме dry-run, пока не передан `write: true`; каждый результат обязан пройти `validate_deck`), `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` возвращает уменьшенные PNG инлайн).
+- Ресурсы: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, `dup://decks/<файл>`.
+- Промпты: `create-product-video`, `audit-and-fix`, `make-short`.
+- Agent Skill: `skills/dup-presenter/SKILL.md` описывает пайплайн и правила для агентов.
 
 Подключение в Cursor (`.cursor/mcp.json`) или Claude Desktop:
 
@@ -239,12 +244,27 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
 }
 ```
 
-Или сборка и запуск контейнерного образа (включает `ffmpeg`, `numpy`, `scipy`):
+Или один из двух профилей контейнера из `Dockerfile`:
+
+| Target | Состав | Для чего |
+|---|---|---|
+| `lite` | Python, ffmpeg, закреплённый `requirements.txt` | валидация, аудит, правки слайдов, Media QA, publish pack. Инструменты рендера возвращают понятную ошибку. |
+| `full` | `lite` + Node 22, Remotion, headless Chromium, закреплённые движки озвучки (`requirements-tts.txt`) | всё, включая озвучку, стиллы и рендеры |
 
 ```bash
-docker build -t dup-presenter-mcp .
-docker run -i --rm dup-presenter-mcp
+docker build --target lite -t dup-presenter:lite .
+docker run -i --rm dup-presenter:lite
+
+docker build --target full -t dup-presenter:full .
+docker run -i --rm \
+  -v "$PWD/assets:/app/assets:ro" \
+  -v "$PWD/public:/app/public" \
+  -v "$PWD/models:/app/models:ro" \
+  -v "$PWD/out:/app/out" \
+  dup-presenter:full
 ```
+
+Монтирования для `full`: `public/` должен быть доступен на запись, потому что WAV-озвучка пишется в `public/voice/`. `models/kokoro` содержит веса Kokoro-82M для английской озвучки; их нет ни в git, ни в образе. Edge TTS (русский голос по умолчанию) требует исходящего HTTPS. Silero (torch) в образ не входит, поэтому оффлайн-озвучка на русском внутри контейнера недоступна.
 
 ## Словарь произношения
 

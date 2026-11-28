@@ -74,7 +74,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 | **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
 | **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |
-| **Interactive interfaces** | `console_server.py` + `console_ui.html` (local 127.0.0.1 studio with local `/vendor/three/`), `mcp_server.py` (stdio JSON-RPC 2.0 MCP server) |
+| **Interactive interfaces** | `console_server.py` + `console_ui.html` (local 127.0.0.1 studio with local `/vendor/three/`), `mcp_server.py` (stdio MCP server, protocol 2025-11-25 with 2024-11-05 accepted; 21 tools, 3 resources, 3 prompts; `outputSchema` / `structuredContent` in 2025-11-25 sessions) + `slide_edit.py` (slide-level edits: each result must pass `validate_deck`, atomic writes, dry-run by default in MCP) |
 | **Publishing** | `github_release_uploader.py`, `tiktok_uploader.py`, `linkedin_copy.py` |
 
 ## Fail-Closed Invariants
