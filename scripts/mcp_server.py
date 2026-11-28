@@ -52,7 +52,7 @@ TOOLS = [
     },
     {
         "name": "generate_ideas",
-        "description": "Generate 1..7 diverse video concepts (hook, genre, aspect, theme, slide blueprint) using offline templates or LLM (fail-closed).",
+        "description": "Generate 1..7 structured video concepts for a topic (hook, genre, aspect ratio, theme, slide blueprint). Mode 'template' is offline and deterministic. Modes 'ollama', 'cloud' and 'deepseek' call an LLM and return an error if the backend or API key is missing (no silent fallback to templates). Read-only: writes nothing to disk. Pass a returned idea object to idea_to_deck to create a deck.",
         "annotations": {
             "title": "Generate Video Ideas",
             "readOnlyHint": True,
@@ -67,7 +67,7 @@ TOOLS = [
                 "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Target language for hooks and slide copy (ru or en)"},
                 "genre": {"type": "string", "default": "all", "description": "Idea genre filter (e.g. all, versus_battle, deep_dive, product_launch)"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 7, "default": 5, "description": "Number of video concepts to generate (1..7)"},
-                "mode": {"type": "string", "enum": ["template", "ollama", "cloud"], "default": "template", "description": "Generation backend: offline template, local Ollama, or cloud LLM (fail-closed)"},
+                "mode": {"type": "string", "enum": ["template", "ollama", "cloud", "deepseek"], "default": "template", "description": "Generation backend: 'template' (offline), 'ollama' (local LLM), 'cloud' or 'deepseek' (remote LLM, needs API key). LLM modes fail with an error instead of falling back to templates."},
             },
             "required": ["topic"],
             "additionalProperties": False,
@@ -116,7 +116,7 @@ TOOLS = [
     },
     {
         "name": "auto_fix_deck",
-        "description": "Apply safe deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck.",
+        "description": "Apply safe, deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck and return the list of changes plus a fresh critique. Dry-run by default: the file is not modified unless write=true. Only the fix types listed above are applied.",
         "annotations": {
             "title": "Auto-Fix Deck",
             "readOnlyHint": False,
@@ -128,7 +128,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Path to the deck JSON file to inspect or fix"},
-                "write": {"type": "boolean", "default": False, "description": "Save fixed deck back to disk when true (dry-run preview when false)"},
+                "write": {"type": "boolean", "default": False, "description": "When true, save the fixed deck back to the same deck file; when false (default), return the preview of changes without touching the file"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -159,7 +159,7 @@ TOOLS = [
     },
     {
         "name": "render_thumbnail",
-        "description": "Render a 1280x720 clickable cover PNG via Remotion DupThumbnail composition.",
+        "description": "Render a 1280x720 clickable cover PNG with the Remotion DupThumbnail composition and write it to the `out` path. Title, subtitle, badge and theme come from the arguments; when `deck` is given, missing values default from that deck. Requires the local Remotion/Node toolchain. Use after deck creation, before publishing.",
         "annotations": {
             "title": "Render Thumbnail",
             "readOnlyHint": False,
@@ -175,7 +175,7 @@ TOOLS = [
                 "subtitle": {"type": "string", "default": "", "description": "Secondary line below the headline"},
                 "accent_badge": {"type": "string", "default": "", "description": "Short corner badge text (e.g. '1080p · 60 FPS')"},
                 "theme": {"type": "string", "default": "", "description": "Visual theme name (e.g. quantum_ledger, neon_cyber)"},
-                "out": {"type": "string", "description": "Output PNG path under out/ (e.g. out/cover.png)"},
+                "out": {"type": "string", "description": "Output PNG file path, preferably under out/ (e.g. out/cover.png)"},
             },
             "required": ["out"],
             "additionalProperties": False,
@@ -244,7 +244,7 @@ TOOLS = [
     },
     {
         "name": "pronunciation_dictionary",
-        "description": "Get or update Russian TTS pronunciation overrides in config/pronunciation.json.",
+        "description": "Read or update Russian TTS pronunciation overrides (lowercase Latin token -> Cyrillic phonetic spelling) stored in config/pronunciation.json. Call with no arguments to read the current overrides. Pass `add` to merge and save entries; an existing token is replaced. Returns the overrides and the total number of merged dictionary entries.",
         "annotations": {
             "title": "Pronunciation Dictionary",
             "readOnlyHint": False,
@@ -257,7 +257,7 @@ TOOLS = [
             "properties": {
                 "add": {
                     "type": "object",
-                    "description": "Optional mapping of lowercase token -> Cyrillic pronunciation to add/update",
+                    "description": "Optional mapping of lowercase Latin token -> Cyrillic spelling to merge and save, e.g. {\"tiktok\": \"тикток\"}. Entries with empty token or value are dropped.",
                     "additionalProperties": {"type": "string"},
                 }
             },

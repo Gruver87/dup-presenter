@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Changed (MCP tool descriptions for Glama TDQS)
+- **MCP tool descriptions** (`scripts/mcp_server.py`): rewrote descriptions and parameter docs for `generate_ideas`, `auto_fix_deck`, `render_thumbnail`, `pronunciation_dictionary` (the four tools rated B on Glama TDQS 0.1.1: 3.2–3.4/5). Descriptions now state side effects, LLM failure behavior, and dry-run defaults.
+- **`generate_ideas` schema**: added `deepseek` to the `mode` enum; the code already accepted it.
+- **README** (EN + RU): added the Glama card badge next to the existing score badge.
+- Verified: `tests/test_mcp_schema_quality.py` 3/3 OK; full `unittest discover` 566/566 OK. TDQS re-score not yet run (requires a new Glama release).
+
 ## [1.4.0] - 2026-11-28
 
 ### Added / Changed (MCP schema quality, packaging, CI, audit hardening)
