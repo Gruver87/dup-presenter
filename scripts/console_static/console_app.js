@@ -1551,6 +1551,10 @@ async function loadActorCatalog() {
             <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(s.file)}','${esc(s.label || s.id)}')">Открыть</button>
           </div>`).join("")
       : "Нет сцен.";
+    // Sync Cinema Stage Director catalog state & Blender badge
+    CS_CATALOG = { actors, stages, blender: d.blender || { available: false } };
+    updateCsBlenderBadge();
+    populateCsStageSelect();
   } catch { /* ignore */ }
 }
 
@@ -1803,7 +1807,281 @@ window.loadGlbInViewport = async (url, label) => {
 };
 
 wire3dDropZones();
-document.querySelector('[data-tab="3d"]').addEventListener("click", () => load3dModels());
+document.querySelector('[data-tab="3d"]').addEventListener("click", () => {
+  load3dModels();
+  loadCinemaStageDecks();
+});
+
+
+// ==================== CINEMA STAGE DIRECTOR & BLENDER MASTER (WAVE 6A) ====================
+let CS_CATALOG = { actors: [], stages: [], blender: { available: false } };
+let CS_CURRENT_DECK = null;
+let CS_CURRENT_SLIDE = null;
+
+function updateCsBlenderBadge() {
+  const b = $("csBlenderBadge");
+  if (!b) return;
+  const info = CS_CATALOG.blender || {};
+  if (info.available) {
+    b.textContent = `${info.version || "Blender"} · READY`;
+    b.style.borderColor = "rgba(0,212,184,0.65)";
+    b.style.color = "#00d4b8";
+  } else {
+    b.textContent = "Blender не найден (экспорт scene.py)";
+    b.style.borderColor = "rgba(251,191,36,0.55)";
+    b.style.color = "#fbbf24";
+  }
+}
+
+function populateCsStageSelect() {
+  const sel = $("csStageSel");
+  if (!sel) return;
+  const cur = sel.value || (CS_CURRENT_SLIDE && CS_CURRENT_SLIDE.cinema_stage && CS_CURRENT_SLIDE.cinema_stage.stage) || "";
+  const opts = ['<option value="">(без 3D-сцены / пустой фон)</option>'];
+  for (const s of CS_CATALOG.stages || []) {
+    opts.push(`<option value="${esc(s.id)}">${esc(s.label || s.id)} (${esc(s.id)})</option>`);
+  }
+  sel.innerHTML = opts.join("");
+  if (cur) sel.value = cur;
+}
+
+function renderCsEditor() {
+  const sl = CS_CURRENT_SLIDE;
+  const actorsBox = $("csActorsBox");
+  const turnsList = $("csTurnsList");
+  if (!sl || !sl.cinema_stage || !actorsBox || !turnsList) {
+    if (actorsBox) actorsBox.textContent = "Нет cinema_stage слайда в выбранной колоде.";
+    if (turnsList) turnsList.innerHTML = "";
+    return;
+  }
+  const cs = sl.cinema_stage;
+  populateCsStageSelect();
+  if ($("csStageSel")) $("csStageSel").value = cs.stage || "";
+  if ($("csLightingSel")) $("csLightingSel").value = cs.lighting || "studio_3point";
+
+  const actors = cs.actors || [];
+  actorsBox.innerHTML = actors.map((a) =>
+    `<span class="pill" style="margin-right:6px;margin-bottom:4px;display:inline-block;">
+      <b>${esc(a.label || a.id)}</b> · <code>${esc(a.slot || "center")}</code>${a.voice ? ` · ${esc(a.voice)}` : ""}
+    </span>`
+  ).join("") || "—";
+
+  const actorIds = actors.map((a) => a.id);
+  const turns = cs.turns || [];
+  turnsList.innerHTML = turns.map((t, idx) => {
+    const aOpts = actorIds.map((aid) => `<option value="${esc(aid)}"${aid === t.actor ? " selected" : ""}>${esc(aid)}</option>`).join("");
+    const cams = ["auto", "wide", "closeup", "over_shoulder"].map((c) => `<option value="${c}"${(t.camera || "auto") === c ? " selected" : ""}>${c}</option>`).join("");
+    const emos = ["neutral", "happy", "serious", "surprised"].map((e) => `<option value="${e}"${(t.emotion || "neutral") === e ? " selected" : ""}>${e}</option>`).join("");
+    return `<div class="cs-turn-row" data-idx="${idx}" style="background:rgba(15,23,42,0.55);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
+      <div class="row" style="gap:6px;margin-bottom:5px;flex-wrap:wrap;">
+        <select class="cs-t-actor" style="width:125px;">${aOpts}</select>
+        <select class="cs-t-cam" style="width:125px;">${cams}</select>
+        <select class="cs-t-emo" style="width:110px;">${emos}</select>
+        <button class="btn sm" style="margin-left:auto;" onclick="removeCsTurn(${idx})">×</button>
+      </div>
+      <textarea class="cs-t-text" rows="2" style="width:100%;font-size:0.8rem;resize:vertical;">${esc(t.text || "")}</textarea>
+    </div>`;
+  }).join("");
+}
+
+function collectCsTurnsFromDom() {
+  const rows = document.querySelectorAll("#csTurnsList .cs-turn-row");
+  const out = [];
+  rows.forEach((row) => {
+    out.push({
+      actor: row.querySelector(".cs-t-actor").value,
+      camera: row.querySelector(".cs-t-cam").value,
+      emotion: row.querySelector(".cs-t-emo").value,
+      text: row.querySelector(".cs-t-text").value.trim(),
+    });
+  });
+  return out;
+}
+
+window.removeCsTurn = (idx) => {
+  if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+  const turns = collectCsTurnsFromDom();
+  if (turns.length <= 1) return;
+  turns.splice(idx, 1);
+  CS_CURRENT_SLIDE.cinema_stage.turns = turns;
+  renderCsEditor();
+};
+
+async function loadCinemaStageDeckDetail(slug) {
+  const slideSel = $("csSlideSel");
+  if (!slug || !slideSel) return;
+  try {
+    const r = await fetch(`/api/deck/${encodeURIComponent(slug)}`);
+    const d = await r.json();
+    if (!d.ok || !d.deck) return;
+    CS_CURRENT_DECK = d.deck;
+    const csSlides = (d.deck.slides || []).filter((s) => s && s.type === "cinema_stage");
+    slideSel.innerHTML = csSlides.length
+      ? csSlides.map((s) => `<option value="${esc(s.id)}">${esc(s.id)} · ${esc(s.title || "cinema_stage")}</option>`).join("")
+      : '<option value="">(нет cinema_stage)</option>';
+    CS_CURRENT_SLIDE = csSlides[0] || null;
+    renderCsEditor();
+  } catch { /* ignore */ }
+}
+
+async function loadCinemaStageDecks() {
+  const deckSel = $("csDeckSel");
+  if (!deckSel) return;
+  try {
+    const r = await fetch("/api/decks");
+    const d = await r.json();
+    const decks = (d && d.decks) || [];
+    const prev = deckSel.value;
+    deckSel.innerHTML = decks.map((dk) => `<option value="${esc(dk.slug)}">${esc(dk.slug)} (${dk.slides} сл.)</option>`).join("");
+    const preferred = decks.find((dk) => dk.slug === prev)?.slug
+      || decks.find((dk) => dk.slug === "cinema-stage-demo")?.slug
+      || (decks[0] && decks[0].slug) || "";
+    if (preferred) {
+      deckSel.value = preferred;
+      await loadCinemaStageDeckDetail(preferred);
+    }
+  } catch { /* ignore */ }
+}
+
+function parseCsFrameRange(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const parts = s.replace("-", ":").split(":");
+  if (parts.length !== 2) return null;
+  const a = parseInt(parts[0], 10);
+  const b = parseInt(parts[1], 10);
+  if (Number.isNaN(a) || Number.isNaN(b) || a < 0 || b < a) return null;
+  return [a, b];
+}
+
+async function runCsBlenderAction(mode) {
+  const slug = $("csDeckSel")?.value || "";
+  const slideId = $("csSlideSel")?.value || "";
+  const statusEl = $("csBlStatus");
+  const outEl = $("csBlOutput");
+  if (!slug || !slideId) {
+    if (statusEl) statusEl.textContent = "Сначала выбери колоду и cinema_stage слайд.";
+    return;
+  }
+  const engine = $("csBlEngine")?.value || "eevee";
+  const device = $("csBlDevice")?.value || "auto";
+  const samples = Math.max(1, parseInt($("csBlSamples")?.value || "16", 10) || 16);
+  const stillFrame = Math.max(0, parseInt($("csBlStillFrame")?.value || "45", 10) || 0);
+  const frameRange = parseCsFrameRange($("csBlFrameRange")?.value || "");
+  const burnCaptions = Boolean($("csBlBurnCaptions")?.checked);
+
+  const payload = { slug, slide_id: slideId, engine, device, samples, write: true };
+  if (mode === "preview") {
+    payload.render = true;
+    payload.still_frame = stillFrame;
+    if (statusEl) statusEl.textContent = `Рендер кадра #${stillFrame} в Blender (${engine.toUpperCase()}, ${samples} spp)...`;
+  } else if (mode === "master") {
+    payload.render = true;
+    payload.master = true;
+    payload.burn_captions = burnCaptions;
+    if (frameRange) payload.frame_range = frameRange;
+    if (statusEl) statusEl.textContent = `Рендер мастер-клипа в Blender (${engine.toUpperCase()}) + ASS + −16 LUFS + Media QA...`;
+  } else {
+    payload.render = false;
+    if (statusEl) statusEl.textContent = "Экспортирую scene.py + scene_manifest.json...";
+  }
+
+  const btns = [$("csBlExportBtn"), $("csBlPreviewBtn"), $("csBlMasterBtn")];
+  btns.forEach((b) => { if (b) b.disabled = true; });
+  try {
+    const r = await fetch("/api/actors/export-blender", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!d.ok && !d.master) {
+      if (statusEl) statusEl.textContent = `Ошибка: ${d.error || "неизвестная ошибка"}`;
+      return;
+    }
+    if (mode === "preview" && d.preview_url) {
+      if (statusEl) statusEl.textContent = `Готово: кадр #${stillFrame} (${(d.rendered_bytes / 1024).toFixed(0)} КБ)${d.cycles_device_log ? ` · ${d.cycles_device_log}` : ""}`;
+      if (outEl) outEl.innerHTML = `<img src="${esc(d.preview_url)}?t=${Date.now()}" alt="Blender preview" style="width:100%;max-height:340px;object-fit:contain;border-radius:8px;"/>`;
+    } else if (mode === "master" && d.master) {
+      const m = d.master;
+      const lufs = m.loudness ? `${m.loudness.output_lufs} LUFS / ${m.loudness.output_tp_db} dBTP` : "—";
+      const qaBadge = m.qa_ok ? `MEDIA QA PASS (hard_fails=0)` : `MEDIA QA FAIL (hard_fails=${m.hard_fails})`;
+      if (statusEl) statusEl.textContent = `Мастер готов: ${(m.master_bytes / 1048576).toFixed(2)} МБ · ${lufs} · ${qaBadge}`;
+      if (outEl) {
+        outEl.innerHTML = `${d.master_url ? `<video src="${esc(d.master_url)}?t=${Date.now()}" controls style="width:100%;max-height:340px;border-radius:8px;"></video>` : ""}
+          <div style="font-size:0.78rem;color:${m.qa_ok ? "#00d4b8" : "#f87171"};font-weight:600;">${esc(qaBadge)} · ${esc(lufs)}</div>
+          <code style="font-size:0.72rem;color:var(--muted);word-break:break-all;">${esc(m.master_mp4)}</code>`;
+      }
+    } else {
+      if (statusEl) statusEl.textContent = `Экспортировано (${d.timing_source}, актёров: ${d.actors_count}, реплик: ${d.turns_count})`;
+      if (outEl) outEl.innerHTML = `<code style="font-size:0.74rem;word-break:break-all;">${esc(d.script_path)}</code><code style="font-size:0.72rem;color:var(--muted);word-break:break-all;">${esc((d.command || []).join(" "))}</code>`;
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Ошибка сети: ${err}`;
+  } finally {
+    btns.forEach((b) => { if (b) b.disabled = false; });
+  }
+}
+
+if ($("csDeckSel")) {
+  $("csDeckSel").onchange = () => loadCinemaStageDeckDetail($("csDeckSel").value);
+}
+if ($("csSlideSel")) {
+  $("csSlideSel").onchange = () => {
+    const sid = $("csSlideSel").value;
+    CS_CURRENT_SLIDE = (CS_CURRENT_DECK?.slides || []).find((s) => s && s.id === sid) || null;
+    renderCsEditor();
+  };
+}
+if ($("csReloadBtn")) {
+  $("csReloadBtn").onclick = () => { loadActorCatalog(); loadCinemaStageDecks(); };
+}
+if ($("csAddTurnBtn")) {
+  $("csAddTurnBtn").onclick = () => {
+    if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+    const cs = CS_CURRENT_SLIDE.cinema_stage;
+    const turns = collectCsTurnsFromDom();
+    const firstActor = (cs.actors && cs.actors[0] && cs.actors[0].id) || "nova-host";
+    turns.push({ actor: firstActor, camera: "auto", emotion: "neutral", text: "New dialogue line." });
+    cs.turns = turns;
+    renderCsEditor();
+  };
+}
+if ($("csSaveSlideBtn")) {
+  $("csSaveSlideBtn").onclick = async () => {
+    const slug = $("csDeckSel")?.value || "";
+    const slideId = $("csSlideSel")?.value || "";
+    const msg = $("csSaveMsg");
+    if (!slug || !slideId || !CS_CURRENT_SLIDE) return;
+    const updatedCs = {
+      ...CS_CURRENT_SLIDE.cinema_stage,
+      stage: $("csStageSel")?.value || undefined,
+      lighting: $("csLightingSel")?.value || "studio_3point",
+      turns: collectCsTurnsFromDom(),
+    };
+    if (!updatedCs.stage) delete updatedCs.stage;
+    if (msg) msg.textContent = "Проверяю и сохраняю...";
+    try {
+      const r = await fetch("/api/cinema-stage/save-slide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, slide_id: slideId, cinema_stage: updatedCs }),
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        if (msg) msg.textContent = `Ошибка: ${d.error}`;
+      } else {
+        CS_CURRENT_SLIDE.cinema_stage = d.cinema_stage;
+        if (msg) msg.textContent = "Сохранено (валидация пройдена).";
+      }
+    } catch (err) {
+      if (msg) msg.textContent = `Ошибка сети: ${err}`;
+    }
+  };
+}
+if ($("csBlExportBtn")) $("csBlExportBtn").onclick = () => runCsBlenderAction("export");
+if ($("csBlPreviewBtn")) $("csBlPreviewBtn").onclick = () => runCsBlenderAction("preview");
+if ($("csBlMasterBtn")) $("csBlMasterBtn").onclick = () => runCsBlenderAction("master");
 
 
 // ==================== INTERNET ON/OFF TOGGLE ====================

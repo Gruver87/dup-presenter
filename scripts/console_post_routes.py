@@ -35,6 +35,7 @@ from build_deck import (  # noqa: E402
     ALLOWED_THEMES,
     ASPECT_DIMS,
     DeckValidationError,
+    prepare_deck,
     validate_deck,
 )
 from cinema_api import (  # noqa: E402
@@ -271,25 +272,87 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         slide_id = str(body.get("slide_id")).strip() if body.get("slide_id") else None
         engine = str(body.get("engine") or "eevee").strip().lower()
+        device = str(body.get("device") or "auto").strip().lower()
         samples = int(body.get("samples", 32))
         raw_sf = body.get("still_frame")
-        still_frame = int(raw_sf) if raw_sf is not None else None
+        still_frame = int(raw_sf) if raw_sf is not None and str(raw_sf).strip() != "" else None
+        raw_fr = body.get("frame_range")
+        frame_range = [int(raw_fr[0]), int(raw_fr[1])] if isinstance(raw_fr, list) and len(raw_fr) == 2 else None
         do_write = bool(body.get("write", True))
         do_render = bool(body.get("render", False))
+        do_master = bool(body.get("master", False))
+        burn_captions = bool(body.get("burn_captions", True))
         try:
             res = export_blender_stage_scene(
                 deck_path,
                 slide_id=slide_id,
                 engine=engine,
+                device=device,
                 samples=samples,
                 still_frame=still_frame,
+                frame_range=frame_range,
                 write=do_write,
                 render=do_render,
+                master=do_master,
+                burn_captions=burn_captions,
             )
         except (BlenderExportError, BlenderNotFoundError, RuntimeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
+        # Add safe browser-loadable URLs for immediate preview in Console UI
+        blender_root = (WORK_DIR / "blender").resolve()
+        out_p = Path(res["out_media"]).resolve()
+        if res.get("rendered") and blender_root in out_p.parents:
+            rel_b = out_p.relative_to(blender_root).as_posix()
+            res["preview_url"] = f"/work/blender/{rel_b}"
+        m_info = res.get("master")
+        if isinstance(m_info, dict) and m_info.get("master_mp4"):
+            mp = Path(m_info["master_mp4"]).resolve()
+            if OUT_DIR.resolve() in mp.parents:
+                res["master_url"] = f"/video/{mp.name}"
         h._json(200, res)
+        return
+
+    if path == "/api/cinema-stage/save-slide":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        slide_id = str(body.get("slide_id") or "").strip()
+        cs_payload = body.get("cinema_stage")
+        if not slide_id or not isinstance(cs_payload, dict):
+            h._json(400, {"ok": False, "error": "Нужны slide_id и объект cinema_stage"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            h._json(500, {"ok": False, "error": f"Ошибка чтения колоды: {exc}"})
+            return
+        slides = deck.get("slides") or []
+        target = next((s for s in slides if isinstance(s, dict) and str(s.get("id") or "") == slide_id), None)
+        if target is None:
+            h._json(404, {"ok": False, "error": f"Слайд {slide_id!r} не найден в {slug}"})
+            return
+        if target.get("type") != "cinema_stage":
+            h._json(400, {"ok": False, "error": f"Слайд {slide_id!r} имеет тип {target.get('type')!r}, ожидается cinema_stage"})
+            return
+        target["cinema_stage"] = cs_payload
+        if isinstance(body.get("title"), str) and body["title"].strip():
+            target["title"] = body["title"].strip()
+        try:
+            prepare_deck(deck, check_assets=True)
+        except DeckValidationError as exc:
+            h._json(400, {"ok": False, "error": f"Валидация cinema_stage не пройдена: {exc}"})
+            return
+        tmp = deck_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(deck_path)
+        h._json(200, {"ok": True, "slug": slug, "slide_id": slide_id, "cinema_stage": target["cinema_stage"]})
         return
 
     if path == "/api/slides/reorder":

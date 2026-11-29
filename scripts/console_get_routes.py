@@ -275,6 +275,27 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h.wfile.write(data)
         return
 
+    if path.startswith("/work/blender/"):
+        rel = path[len("/work/blender/"):]
+        if not re.match(r"^[A-Za-z0-9_-]{1,80}/[A-Za-z0-9_.-]{1,120}\.(?:png|mp4|json)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
+            h._json(400, {"ok": False, "error": "Invalid blender output path"})
+            return
+        blender_root = (WORK_DIR / "blender").resolve()
+        fpath = (blender_root / rel).resolve()
+        if blender_root not in fpath.parents or not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Blender output file not found"})
+            return
+        ext = fpath.suffix.lower()
+        ctype = {".png": "image/png", ".mp4": "video/mp4", ".json": "application/json; charset=utf-8"}.get(ext, "application/octet-stream")
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", ctype)
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
     if path.startswith("/public/"):
         rel = path[len("/public/"):]
         if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|actors|stages|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):

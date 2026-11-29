@@ -79,7 +79,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.15"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.16"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -767,10 +767,14 @@ TOOLS = [
                 "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/cinema-stage-demo.json)"},
                 "slide_id": {"type": "string", "description": "Optional cinema_stage slide id (defaults to the first cinema_stage slide in the deck)"},
                 "engine": {"type": "string", "enum": ["eevee", "cycles"], "default": "eevee", "description": "Blender render engine: eevee (fast) or cycles (path-traced)"},
+                "device": {"type": "string", "enum": ["auto", "gpu", "cpu"], "default": "auto", "description": "Cycles compute device: auto (OPTIX/CUDA/HIP/ONEAPI/METAL with CPU fallback), gpu (fail-closed if no GPU), or cpu"},
                 "samples": {"type": "integer", "minimum": 1, "maximum": 512, "default": 32, "description": "Render sample count (1-512)"},
                 "still_frame": {"type": "integer", "minimum": 0, "description": "Optional 0-based frame index to render a single PNG still instead of full MP4"},
+                "frame_range": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2, "description": "Optional inclusive 0-based [start, end] frame range for partial clip renders (mutually exclusive with still_frame)"},
                 "write": {"type": "boolean", "default": False, "description": "When true, write scene.py and scene_manifest.json under work/blender/; when false (default), dry-run only"},
                 "render": {"type": "boolean", "default": False, "description": "When true (requires write=true), invoke local headless Blender immediately; fails closed if Blender is unavailable"},
+                "master": {"type": "boolean", "default": False, "description": "When true with render=true (animation), run broadcast H.264 + ASS speaker/karaoke overlays + -16 LUFS loudnorm + fail-closed Media QA into out/"},
+                "burn_captions": {"type": "boolean", "default": True, "description": "When master=true, burn speaker badge and karaoke captions via libass (default true)"},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -1054,8 +1058,10 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "slug": _STR,
             "slide_id": _STR,
             "engine": _STR,
+            "device": _STR,
             "samples": _INT,
             "still_frame": {"type": ["integer", "null"]},
+            "frame_range": {"type": ["array", "null"]},
             "timing_source": _STR,
             "actors_count": _INT,
             "turns_count": _INT,
@@ -1066,6 +1072,7 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "blender": _OBJ,
             "command": _STR_LIST,
             "rendered": _BOOL,
+            "master": {"type": ["object", "null"]},
         },
         "required": [
             "ok",
@@ -1299,14 +1306,19 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name == "export_blender_stage":
         raw_sf = arguments.get("still_frame")
+        raw_fr = arguments.get("frame_range")
         return _export_blender_stage(
             deck_arg=str(arguments.get("deck") or ""),
             slide_id=str(arguments.get("slide_id")).strip() if arguments.get("slide_id") else None,
             engine=str(arguments.get("engine") or "eevee"),
+            device=str(arguments.get("device") or "auto"),
             samples=int(arguments.get("samples", 32)),
             still_frame=int(raw_sf) if raw_sf is not None else None,
+            frame_range=list(raw_fr) if raw_fr is not None else None,
             write=bool(arguments.get("write", False)),
             render=bool(arguments.get("render", False)),
+            master=bool(arguments.get("master", False)),
+            burn_captions=bool(arguments.get("burn_captions", True)),
         )
 
     raise ValueError(f"Unknown tool: {name}")
@@ -1947,22 +1959,30 @@ def _export_blender_stage(
     deck_arg: str,
     slide_id: str | None = None,
     engine: str = "eevee",
+    device: str = "auto",
     samples: int = 32,
     still_frame: int | None = None,
+    frame_range: list[int] | None = None,
     write: bool = False,
     render: bool = False,
+    master: bool = False,
+    burn_captions: bool = True,
 ) -> dict:
-    """Export (and optionally headless-render) a cinema_stage slide for Blender Cycles/EEVEE."""
+    """Export (and optionally headless-render + broadcast-master) a cinema_stage slide for Blender."""
     deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
     try:
         return export_blender_stage_scene(
             deck_path,
             slide_id=slide_id,
             engine=engine,
+            device=device,
             samples=samples,
             still_frame=still_frame,
+            frame_range=frame_range,
             write=write,
             render=render,
+            master=master,
+            burn_captions=burn_captions,
             resolved_path=ROOT / "src" / "generated" / "deck_resolved.json",
         )
     except (BlenderExportError, BlenderNotFoundError) as exc:

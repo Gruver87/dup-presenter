@@ -40,10 +40,12 @@ from actor_catalog import (  # noqa: E402
     DEFAULT_SLOTS_BY_COUNT,
     ensure_starter_assets,
 )
+from blender_master import BlenderMasterError, master_blender_clip  # noqa: E402
 from build_deck import DeckValidationError, PUBLIC_DIR, RESOLVED_JSON, prepare_deck  # noqa: E402
 
 WORK_BLENDER_DIR = ROOT / "work" / "blender"
 ALLOWED_ENGINES: frozenset[str] = frozenset({"eevee", "cycles"})
+ALLOWED_DEVICES: frozenset[str] = frozenset({"auto", "gpu", "cpu"})
 
 
 class BlenderExportError(ValueError):
@@ -150,8 +152,10 @@ def _build_scene_manifest(
     *,
     timing_source: str,
     engine: str,
+    device: str,
     samples: int,
     still_frame: int | None,
+    frame_range: tuple[int, int] | None,
     out_media: Path,
 ) -> dict[str, Any]:
     """Assemble the complete, absolute-path scene manifest consumed by Blender `scene.py`."""
@@ -205,6 +209,7 @@ def _build_scene_manifest(
         turns_manifest.append({
             "actor": str(t.get("actor") or actors_manifest[0]["id"]),
             "label": str(t.get("label") or t.get("actor") or ""),
+            "text": str(t.get("text") or ""),
             "camera": str(t.get("camera") or "auto"),
             "emotion": str(t.get("emotion") or "neutral"),
             "start_sec": round(s0, 3),
@@ -214,6 +219,15 @@ def _build_scene_manifest(
 
     duration_sec = float(slide.get("duration_sec") or max(3.0, cur + 0.8))
     total_frames = max(30, int(round(duration_sec * fps)))
+
+    norm_range: list[int] | None = None
+    if frame_range is not None:
+        r0, r1 = int(frame_range[0]), int(frame_range[1])
+        if r0 < 0 or r1 < r0 or r0 >= total_frames:
+            raise BlenderExportError(
+                f"frame_range [{r0}, {r1}] out of bounds for slide total_frames={total_frames}"
+            )
+        norm_range = [r0, min(r1, total_frames - 1)]
 
     voice_abs: str | None = None
     v_rel = slide.get("voice_file") or slide.get("audio_file")
@@ -228,18 +242,21 @@ def _build_scene_manifest(
         "slide_id": str(slide.get("id") or "cs1"),
         "timing_source": timing_source,
         "engine": engine,
+        "device": device,
         "samples": int(samples),
         "width": width,
         "height": height,
         "fps": fps,
         "total_frames": total_frames,
         "still_frame": int(still_frame) if still_frame is not None else None,
+        "frame_range": norm_range,
         "out_media": str(out_media.resolve()),
         "lighting": lighting,
         "stage_glb": stage_abs,
         "voice_wav": voice_abs,
         "actors": actors_manifest,
         "turns": turns_manifest,
+        "word_captions": list(slide.get("word_captions") or []),
         "lip_envelope": list(cs.get("lip_envelope") or []),
         "viseme_frames": dict(cs.get("viseme_frames") or {}),
     }
@@ -305,13 +322,42 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+def _configure_cycles_device(scene, device_pref):
+    pref = str(device_pref or "auto").lower()
+    if pref == "cpu":
+        scene.cycles.device = "CPU"
+        print("[blender_stage] cycles_device=CPU (requested)")
+        return
+    addon = bpy.context.preferences.addons.get("cycles")
+    cprefs = addon.preferences if addon else None
+    if cprefs is not None:
+        for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+            try:
+                cprefs.compute_device_type = backend
+                devs = cprefs.get_devices_for_type(backend) if hasattr(cprefs, "get_devices_for_type") else []
+                gpu_devs = [d for d in devs if getattr(d, "type", "CPU") != "CPU"]
+                if gpu_devs:
+                    for d in devs:
+                        d.use = getattr(d, "type", "CPU") != "CPU"
+                    scene.cycles.device = "GPU"
+                    names = ", ".join(getattr(d, "name", backend) for d in gpu_devs)
+                    print(f"[blender_stage] cycles_device=GPU ({backend}: {names})")
+                    return
+            except Exception:
+                continue
+    if pref == "gpu":
+        raise RuntimeError("device='gpu' requested for Cycles, but no GPU compute backend (OPTIX/CUDA/HIP/ONEAPI/METAL) is available")
+    scene.cycles.device = "CPU"
+    print("[blender_stage] cycles_device=CPU (auto fallback: no GPU backend detected)")
+
+
 def configure_render(scene, m):
     engine_pref = str(m.get("engine") or "eevee").lower()
     if engine_pref == "cycles":
         scene.render.engine = "CYCLES"
         scene.cycles.samples = int(m.get("samples") or 32)
         scene.cycles.use_denoising = True
-        scene.cycles.device = "CPU"
+        _configure_cycles_device(scene, m.get("device") or "auto")
     else:
         # Blender 5.x uses BLENDER_EEVEE; Blender 4.2-4.5 uses BLENDER_EEVEE_NEXT
         available = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
@@ -326,8 +372,13 @@ def configure_render(scene, m):
     scene.render.resolution_y = int(m.get("height") or 1080)
     scene.render.resolution_percentage = 100
     scene.render.fps = int(m.get("fps") or 30)
-    scene.frame_start = 1
-    scene.frame_end = int(m.get("total_frames") or 90)
+    fr = m.get("frame_range")
+    if isinstance(fr, list) and len(fr) == 2:
+        scene.frame_start = int(fr[0]) + 1
+        scene.frame_end = int(fr[1]) + 1
+    else:
+        scene.frame_start = 1
+        scene.frame_end = int(m.get("total_frames") or 90)
 
     # Color management: AgX if available, else Filmic
     try:
@@ -575,9 +626,15 @@ def main():
     fps = int(m.get("fps") or 30)
     total_frames = int(m.get("total_frames") or 90)
     still_frame = m.get("still_frame")
+    fr = m.get("frame_range")
 
-    # Keyframe every frame (or only target still frame when rendering a single preview still)
-    frames_to_bake = [int(still_frame)] if still_frame is not None else list(range(total_frames))
+    # Keyframe every frame in target range (or only target still frame when rendering a preview still)
+    if still_frame is not None:
+        frames_to_bake = [int(still_frame)]
+    elif isinstance(fr, list) and len(fr) == 2:
+        frames_to_bake = list(range(int(fr[0]), int(fr[1]) + 1))
+    else:
+        frames_to_bake = list(range(total_frames))
 
     for f0 in frames_to_bake:
         bf = f0 + 1  # Blender frames are 1-indexed
@@ -680,20 +737,28 @@ def main():
 
     if still_frame is not None:
         scene.frame_set(int(still_frame) + 1)
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "IMAGE"
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = str(out_media)
         bpy.ops.render.render(write_still=True)
     else:
-        scene.render.image_settings.file_format = "FFMPEG"
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "VIDEO"
+        else:
+            scene.render.image_settings.file_format = "FFMPEG"
         scene.render.ffmpeg.format = "MPEG4"
         scene.render.ffmpeg.codec = "H264"
         scene.render.ffmpeg.constant_rate_factor = "HIGH"
+        scene.render.use_file_extension = False
         scene.render.filepath = str(out_media)
-        if m.get("voice_wav") and Path(m["voice_wav"]).is_file():
+        if m.get("voice_wav") and Path(m["voice_wav"]).is_file() and not m.get("skip_blender_audio"):
             if not scene.sequence_editor:
                 scene.sequence_editor_create()
-            scene.sequence_editor.sequences.new_sound("Narration", m["voice_wav"], 1, 1)
-            scene.render.ffmpeg.audio_codec = "AAC"
+            seq_coll = getattr(scene.sequence_editor, "strips", None) or getattr(scene.sequence_editor, "sequences", None)
+            if seq_coll is not None:
+                seq_coll.new_sound("Narration", m["voice_wav"], 1, 1)
+                scene.render.ffmpeg.audio_codec = "AAC"
         bpy.ops.render.render(animation=True)
 
     print(f"[blender_stage] DONE -> {out_media}")
@@ -709,14 +774,19 @@ def export_blender_stage(
     *,
     slide_id: str | None = None,
     engine: str = "eevee",
+    device: str = "auto",
     samples: int = 32,
     still_frame: int | None = None,
+    frame_range: tuple[int, int] | list[int] | None = None,
     out_dir: Path | None = None,
     write: bool = True,
     render: bool = False,
+    master: bool = False,
+    burn_captions: bool = True,
+    target_lufs: float = -16.0,
     resolved_path: Path = RESOLVED_JSON,
 ) -> dict[str, Any]:
-    """Export (and optionally headless-render) a `cinema_stage` slide for Blender Cycles/EEVEE.
+    """Export (and optionally headless-render + broadcast-master) a `cinema_stage` slide for Blender.
 
     When `write=False` (dry-run), validates the slide and returns the exact target paths and manifest
     summary without writing any files or launching Blender.
@@ -724,10 +794,25 @@ def export_blender_stage(
     eng = str(engine or "eevee").strip().lower()
     if eng not in ALLOWED_ENGINES:
         raise BlenderExportError(f"engine must be one of {sorted(ALLOWED_ENGINES)}, got {engine!r}")
+    dev = str(device or "auto").strip().lower()
+    if dev not in ALLOWED_DEVICES:
+        raise BlenderExportError(f"device must be one of {sorted(ALLOWED_DEVICES)}, got {device!r}")
     if isinstance(samples, bool) or not isinstance(samples, int) or not (1 <= samples <= 512):
         raise BlenderExportError(f"samples must be an integer in [1, 512], got {samples!r}")
     if still_frame is not None and (isinstance(still_frame, bool) or not isinstance(still_frame, int) or still_frame < 0):
         raise BlenderExportError(f"still_frame must be a non-negative integer, got {still_frame!r}")
+    parsed_range: tuple[int, int] | None = None
+    if frame_range is not None:
+        if still_frame is not None:
+            raise BlenderExportError("still_frame and frame_range are mutually exclusive")
+        if not isinstance(frame_range, (list, tuple)) or len(frame_range) != 2:
+            raise BlenderExportError("frame_range must be a 2-element [start, end] integer pair")
+        f0, f1 = frame_range[0], frame_range[1]
+        if any(isinstance(x, bool) or not isinstance(x, int) for x in (f0, f1)) or f0 < 0 or f1 < f0:
+            raise BlenderExportError(f"frame_range must satisfy 0 <= start <= end, got {frame_range!r}")
+        parsed_range = (int(f0), int(f1))
+    if master and still_frame is not None:
+        raise BlenderExportError("master=True requires animation render (still_frame must be None)")
 
     deck, slide, timing_source = _load_source_slide(Path(deck_path), slide_id=slide_id, resolved_path=resolved_path)
     slug = str(deck.get("slug") or Path(deck_path).stem)
@@ -736,17 +821,26 @@ def export_blender_stage(
     target_dir = Path(out_dir).resolve() if out_dir is not None else (WORK_BLENDER_DIR / f"{slug}_{sid}").resolve()
     script_path = target_dir / "scene.py"
     manifest_path = target_dir / "scene_manifest.json"
-    out_media = target_dir / (f"frame_{still_frame}.png" if still_frame is not None else f"{slug}_{sid}_{eng}.mp4")
+    if still_frame is not None:
+        out_media = target_dir / f"frame_{still_frame}.png"
+    elif parsed_range is not None:
+        out_media = target_dir / f"{slug}_{sid}_{eng}_{parsed_range[0]}_{parsed_range[1]}.mp4"
+    else:
+        out_media = target_dir / f"{slug}_{sid}_{eng}.mp4"
 
     manifest = _build_scene_manifest(
         deck,
         slide,
         timing_source=timing_source,
         engine=eng,
+        device=dev,
         samples=samples,
         still_frame=still_frame,
+        frame_range=parsed_range,
         out_media=out_media,
     )
+    if master:
+        manifest["skip_blender_audio"] = True
 
     blender_info = probe_blender()
     cli_cmd = [
@@ -767,8 +861,10 @@ def export_blender_stage(
         "slug": slug,
         "slide_id": sid,
         "engine": eng,
+        "device": dev,
         "samples": samples,
         "still_frame": still_frame,
+        "frame_range": manifest["frame_range"],
         "timing_source": timing_source,
         "actors_count": len(manifest["actors"]),
         "turns_count": len(manifest["turns"]),
@@ -779,6 +875,7 @@ def export_blender_stage(
         "blender": blender_info,
         "command": cli_cmd,
         "rendered": False,
+        "master": None,
     }
 
     if not write:
@@ -808,7 +905,7 @@ def export_blender_stage(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=600,
+            timeout=1800,
         )
         if proc.returncode != 0:
             tail = (proc.stderr or proc.stdout or "")[-1500:]
@@ -817,33 +914,70 @@ def export_blender_stage(
             raise RuntimeError(f"Blender finished cleanly but expected output file is missing or empty: {out_media}")
         result["rendered"] = True
         result["rendered_bytes"] = out_media.stat().st_size
+        # Surface actual Cycles device log line when present
+        for ln in (proc.stdout or "").splitlines():
+            if "[blender_stage] cycles_device=" in ln:
+                result["cycles_device_log"] = ln.split("cycles_device=", 1)[1].strip()
+                break
+
+        if master:
+            try:
+                m_res = master_blender_clip(
+                    out_media,
+                    manifest,
+                    burn_captions=burn_captions,
+                    target_lufs=target_lufs,
+                    run_qa=True,
+                )
+            except BlenderMasterError as exc:
+                raise RuntimeError(f"Blender broadcast mastering failed: {exc}") from exc
+            result["master"] = m_res
+            if m_res.get("qa_ok") is False:
+                result["ok"] = False
 
     return result
 
 
+def _parse_frame_range_arg(raw: str | None) -> tuple[int, int] | None:
+    if not raw:
+        return None
+    parts = str(raw).replace("-", ":").split(":")
+    if len(parts) != 2:
+        raise BlenderExportError(f"--frame-range must be START:END (e.g. 0:119), got {raw!r}")
+    return (int(parts[0]), int(parts[1]))
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Export (and optionally render) a DUP cinema_stage slide in headless Blender.")
+    parser = argparse.ArgumentParser(description="Export (and optionally render + master) a DUP cinema_stage slide in headless Blender.")
     parser.add_argument("deck", help="Path to deck JSON (e.g. decks/cinema-stage-demo.json)")
     parser.add_argument("--slide", default=None, help="Target cinema_stage slide id (default: first cinema_stage slide)")
     parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee", help="Blender render engine")
+    parser.add_argument("--device", choices=("auto", "gpu", "cpu"), default="auto", help="Cycles compute device (auto/gpu/cpu)")
     parser.add_argument("--samples", type=int, default=32, help="Render samples (1..512, default 32)")
     parser.add_argument("--still-frame", type=int, default=None, help="Render a single 0-based still frame to PNG")
+    parser.add_argument("--frame-range", default=None, help="Optional 0-based inclusive frame range START:END (e.g. 0:119)")
     parser.add_argument("--out-dir", default=None, help="Output directory (default: work/blender/<slug>_<slide>)")
     parser.add_argument("--render", action="store_true", help="Run headless Blender immediately (fails closed if missing)")
+    parser.add_argument("--master", action="store_true", help="Run broadcast H.264 + ASS captions + -16 LUFS + Media QA after render")
+    parser.add_argument("--no-captions", action="store_true", help="Disable ASS caption/badge burn-in during --master")
     args = parser.parse_args(argv)
 
     res = export_blender_stage(
         args.deck,
         slide_id=args.slide,
         engine=args.engine,
+        device=args.device,
         samples=args.samples,
         still_frame=args.still_frame,
+        frame_range=_parse_frame_range_arg(args.frame_range),
         out_dir=Path(args.out_dir) if args.out_dir else None,
         write=True,
         render=args.render,
+        master=args.master,
+        burn_captions=not args.no_captions,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
-    return 0
+    return 0 if res.get("ok") else 1
 
 
 if __name__ == "__main__":

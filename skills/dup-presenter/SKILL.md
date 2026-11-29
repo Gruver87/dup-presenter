@@ -46,7 +46,7 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
    - `translate_deck` — RU ↔ EN translation with fail-closed Cyrillic check on EN output (dry-run unless `write: true`).
    - `merge_videos` — stitch 2+ rendered `out/<slug>.mp4` files with shifted `.srt`/`.vtt` captions.
    - `export_otio` — export an OpenTimelineIO `.otio` timeline (video clips, chapter markers, narration WAVs, music bed) for DaVinci Resolve, Premiere Pro, or Kdenlive.
-   - `export_blender_stage` — export a `cinema_stage` slide into a headless Blender Cycles/EEVEE `scene.py` + `scene_manifest.json` (`write: false`, `render: false` by default; fails closed if `render: true` without local Blender).
+   - `export_blender_stage` — export a `cinema_stage` slide into a headless Blender Cycles/EEVEE `scene.py` + `scene_manifest.json` (`write: false`, `render: false` by default; supports `device: auto|gpu|cpu`, `frame_range`, and `master: true` for broadcast H.264 + ASS speaker/karaoke overlays + `-16 LUFS` + fail-closed Media QA).
 
 ## Resources and Prompts
 

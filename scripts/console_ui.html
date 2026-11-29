@@ -686,6 +686,102 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <div id="vpStatus" style="font-size:0.78rem;color:var(--muted);margin-top:8px;">Готов к загрузке .glb</div>
         </div>
       </div>
+
+      <div class="panel" style="margin-top:14px;">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div class="row" style="gap:10px;align-items:center;">
+            <h2 style="margin:0;">Cinema Stage Director &amp; Blender Cycles/EEVEE Master</h2>
+            <span id="csBlenderBadge" class="pill" style="font-size:0.74rem;">Blender: проверка...</span>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <select id="csDeckSel" style="min-width:190px;"></select>
+            <select id="csSlideSel" style="min-width:110px;"></select>
+            <button class="btn sm" id="csReloadBtn">Обновить</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:14px;align-items:start;">
+          <div>
+            <div class="row" style="gap:8px;margin-bottom:8px;">
+              <div style="flex:1;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">3D-сцена (stage)</label>
+                <select id="csStageSel" style="width:100%;"></select>
+              </div>
+              <div style="flex:1;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Освещение (lighting)</label>
+                <select id="csLightingSel" style="width:100%;">
+                  <option value="studio_3point">studio_3point</option>
+                  <option value="dramatic">dramatic</option>
+                  <option value="neon_studio">neon_studio</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="font-size:0.76rem;color:var(--muted);font-weight:600;margin:8px 0 4px;">Актёры на сцене</div>
+            <div id="csActorsBox" style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">—</div>
+
+            <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px;">
+              <span style="font-size:0.76rem;color:var(--muted);font-weight:600;">Реплики диалога (turns: актёр · камера · эмоция)</span>
+              <button class="btn sm" id="csAddTurnBtn">+ Реплика</button>
+            </div>
+            <div id="csTurnsList" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px;"></div>
+
+            <div class="row" style="gap:8px;margin-top:10px;align-items:center;">
+              <button class="btn primary" id="csSaveSlideBtn">Сохранить cinema_stage</button>
+              <span id="csSaveMsg" style="font-size:0.78rem;color:var(--muted);"></span>
+            </div>
+          </div>
+
+          <div style="border-left:1px solid var(--line);padding-left:14px;">
+            <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:105px;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Движок</label>
+                <select id="csBlEngine" style="width:100%;">
+                  <option value="eevee">EEVEE (быстро)</option>
+                  <option value="cycles">Cycles (path-tracing)</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:115px;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Устройство Cycles</label>
+                <select id="csBlDevice" style="width:100%;">
+                  <option value="auto">Auto (GPU → CPU)</option>
+                  <option value="cpu">CPU</option>
+                  <option value="gpu">GPU (fail-closed)</option>
+                </select>
+              </div>
+              <div style="width:82px;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Сэмплы</label>
+                <input type="number" id="csBlSamples" value="16" min="1" max="512" style="width:100%;"/>
+              </div>
+            </div>
+
+            <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:end;">
+              <div style="width:115px;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Кадр превью</label>
+                <input type="number" id="csBlStillFrame" value="45" min="0" style="width:100%;"/>
+              </div>
+              <div style="width:130px;">
+                <label style="font-size:0.74rem;color:var(--muted);display:block;margin-bottom:3px;">Диапазон (напр. 0:119)</label>
+                <input type="text" id="csBlFrameRange" value="0:119" placeholder="весь слайд" style="width:100%;"/>
+              </div>
+              <label style="font-size:0.78rem;display:flex;align-items:center;gap:6px;padding-bottom:6px;cursor:pointer;">
+                <input type="checkbox" id="csBlBurnCaptions" checked/> Субтитры + плашка (.ass)
+              </label>
+            </div>
+
+            <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <button class="btn sm" id="csBlExportBtn">Экспорт scene.py</button>
+              <button class="btn sm primary" id="csBlPreviewBtn">Превью кадра (PNG)</button>
+              <button class="btn sm primary" id="csBlMasterBtn">Мастер-клип (MP4 + −16 LUFS + QA)</button>
+            </div>
+
+            <div id="csBlStatus" style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">Выбери cinema_stage слайд и запусти превью или мастер-рендер.</div>
+            <div id="csBlOutput" style="min-height:140px;background:rgba(4,8,20,0.55);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+              <span style="font-size:0.78rem;color:var(--muted);">Здесь появится отрендеренный кадр PNG или мастер-клип MP4 с отчётом Media QA.</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
   </main>

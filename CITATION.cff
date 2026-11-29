@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.15"
+version: "0.1.16"
 date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.16"
+    description: "Release v0.1.16 — Wave 6A: Blender Master Pipeline (Auto-GPU Cycles, ASS karaoke & speaker badge overlays, -16 LUFS & Media QA) + Cinema Stage Director UI"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.15"
     description: "Release v0.1.15 — Wave 5B + 5C: ARKit/VRM RU+EN visemes & emotions + optional headless Blender Cycles/EEVEE backend & 32 MCP tools"
@@ -74,4 +77,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.15"
+  version: "0.1.16"

@@ -4,7 +4,20 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.15 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.16 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.16 (Wave 6A — Blender Broadcast Master Pipeline & Cinema Stage Director UI)
+
+- **Blender Broadcast Master & ASS Overlay Pipeline (`scripts/blender_master.py`, wired into `scripts/blender_stage_export.py`)**:
+  - Generates broadcast ASS overlays (`WrapStyle: 0`, 7-word karaoke chunks `{\kf}`, top-left live speaker + emotion pill badge) clipped and shifted accurately for partial `frame_range` renders.
+  - Encodes raw headless Blender MP4s via `broadcast_encode.broadcast_video_args` (H.264 High@4.1, `yuv420p`, BT.709, 30 fps, `+faststart`), applies two-pass EBU R128 `-16.0 LUFS / -1.5 dBTP` loudness normalization (`audio_fx.normalize_mp4_loudness`), and runs the mandatory fail-closed Media QA Gate (`media_qa.run_media_qa`) writing a SHA-256 bound `*_qa.json` report.
+  - Verified live on disk with headless **Blender 5.3.0 EEVEE** (`frame_range 0:119` on `decks/cinema-stage-demo.json`, `cs1`): `1920x1080`, `30 fps`, `yuv420p`, `-16.07 LUFS`, `-1.5 dBTP`, **12/12 Media QA checks PASS (`hard_fails=0`)**; visually verified extracted master frame.
+- **Auto-GPU Cycles & Partial Range Support (`scripts/blender_stage_export.py`, `scripts/mcp_server.py`)**:
+  - Added `device` (`auto` tries `OPTIX`/`CUDA`/`HIP`/`ONEAPI`/`METAL` with honest CPU fallback; `gpu` fails closed when unavailable; `cpu` forces CPU), `frame_range` (`[start, end]`), `master`, and `burn_captions` to `export_blender_stage` CLI, MCP tool schema, and Console API.
+  - Added Blender 5.x video output compatibility (`image_settings.media_type = "VIDEO"`, `sequence_editor.strips`).
+- **Cinema Stage Director & Blender Panel in Local Web Console (`scripts/console_ui.html`, `scripts/console_static/console_app.js`, `scripts/console_get_routes.py`, `scripts/console_post_routes.py`)**:
+  - Interactive editor for `cinema_stage` slides (stage GLB, lighting preset, dialogue `turns` actor/camera/emotion/text) with fail-closed validation via `POST /api/cinema-stage/save-slide`.
+  - Live Blender availability badge, one-click `scene.py` export, in-browser PNG still preview (`GET /work/blender/<subdir>/<file>` with path-traversal guard), and broadcast Master MP4 player + Media QA readout.
 
 ### Added in 0.1.15 (Wave 5B + 5C — ARKit/VRM Visemes & Expressive Emotions + Optional Headless Blender Cycles/EEVEE Backend)
 
