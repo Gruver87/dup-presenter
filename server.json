@@ -3,7 +3,7 @@
   "name": "io.github.Gruver87/dup-presenter",
   "title": "DUP Presenter",
   "description": "Declarative 3D video presentation engine and MCP 2025-11-25 stdio server (DUP Labs).",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "repository": {
     "url": "https://github.com/Gruver87/dup-presenter",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "dup-presenter",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -20,8 +20,8 @@
       "environmentVariables": [
         {
           "name": "DUP_PRESENTER_HOME",
-          "description": "Required. Path to a git checkout of dup-presenter (decks/, scripts/, public/). The PyPI package is a launcher and does not bundle them.",
-          "isRequired": true,
+          "description": "Optional. Path to a git checkout of dup-presenter to run instead of the bundled copy. Without it the server runs from a bundled copy in the user data folder. Render tools need Node.js and Remotion (not in the PyPI package); use the Docker full image for renders.",
+          "isRequired": false,
           "isSecret": false
         },
         {

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dup-presenter"
-version = "0.1.8"
+version = "0.1.9"
 description = "Declarative 3D Product Presentation Engine (DUP Labs) with local studio console and MCP 2025-11-25 stdio server."
 readme = "README.md"
 license = "MIT"
@@ -47,9 +47,11 @@ Repository = "https://github.com/Gruver87/dup-presenter"
 Issues = "https://github.com/Gruver87/dup-presenter/issues"
 
 [project.scripts]
+# `dup-presenter` is the MCP server: `uvx dup-presenter` must start the server that the MCP registry lists.
+dup-presenter = "dup_presenter.cli:run_mcp"
 dup-presenter-mcp = "dup_presenter.cli:run_mcp"
 dup-presenter-console = "dup_presenter.cli:run_console"
-dup-presenter = "dup_presenter.cli:run_build"
+dup-presenter-build = "dup_presenter.cli:run_build"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -40,3 +40,7 @@ dist/
 
 # Hypothesis test cache
 .hypothesis/
+
+# Runtime bundle copied into the wheel by setup.py (never committed)
+dup_presenter/_bundle/
+build/

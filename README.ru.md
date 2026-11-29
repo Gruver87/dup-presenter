@@ -247,7 +247,7 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
 }
 ```
 
-`pip install .` в клоне тоже даёт команды `dup-presenter-mcp`, `dup-presenter-console` и `dup-presenter`. Пакет не опубликован в PyPI. Wheel — это только лаунчер: он не содержит `scripts/`, `decks/`, `public/` и Remotion, поэтому вне клона нужен `DUP_PRESENTER_HOME=/путь/к/dup-presenter`. Неверный путь вызывает отказ, а не тихий поиск в другом месте.
+`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/` и `config/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 21 инструмент). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
 
 Или один из двух профилей контейнера из `Dockerfile`:
 

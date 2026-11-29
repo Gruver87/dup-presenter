@@ -249,7 +249,7 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-`pip install .` in a checkout also provides `dup-presenter-mcp`, `dup-presenter-console` and `dup-presenter`. The package is not published to PyPI. The wheel is a launcher only: it does not contain `scripts/`, `decks/`, `public/` or Remotion, so outside the checkout set `DUP_PRESENTER_HOME=/path/to/dup-presenter`. A wrong path is refused; it does not fall back to another location.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/` and `config/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 21 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 Or use one of the two container profiles in the `Dockerfile`:
 

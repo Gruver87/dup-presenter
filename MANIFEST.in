@@ -1,0 +1,11 @@
+# sdist contents used by setup.py to build the runtime bundle when no .git is present.
+include README.md README.ru.md LICENSE CHANGELOG.md
+include package.json
+include setup.py
+recursive-include scripts *.py *.json *.html *.js *.mjs *.ps1 *.md
+recursive-include scripts/console_static *.js *.css
+recursive-include decks *.json
+recursive-include config *
+include docs/DECK_SCHEMA.md
+prune scripts/__pycache__
+global-exclude *.pyc __pycache__
