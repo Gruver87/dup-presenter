@@ -28,12 +28,14 @@ from typing import Callable
 
 from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
 from actor_catalog import list_catalog_with_status as list_actors_catalog  # noqa: E402
+from batch_factory import BatchFactoryError, run_batch_factory as run_batch_factory_pipeline  # noqa: E402
 from blender_stage_export import (  # noqa: E402
     BlenderExportError,
     BlenderNotFoundError,
     export_blender_stage as export_blender_stage_scene,
     probe_blender,
 )
+from mcp_http import McpHttpSecurityError, serve_mcp_http  # noqa: E402
 from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
@@ -79,7 +81,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.17"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.18"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -780,6 +782,33 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "run_batch_factory",
+        "description": "Multi-Lang Batch Factory: turn one validated source deck into multi-language variants (RU/EN), 9:16 vertical Short cutdowns, OpenTimelineIO (.otio) NLE timelines, offline 16:9 + 9:16 PNG cover cards, and a SHA-256 batch_manifest.json under work/batch/<slug>/. Dry-run by default (dry_run=true). Set dry_run=false to write artifacts; optionally translate=true (requires LLM) or render=true.",
+        "annotations": {
+            "title": "Run Multi-Lang Batch Factory",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Path to source deck JSON inside decks/ (e.g. decks/radar-pro.json)"},
+                "langs": {"type": "array", "items": {"type": "string", "enum": ["ru", "en"]}, "description": "Target languages (e.g. ['ru', 'en']); defaults to source deck language"},
+                "include_short": {"type": "boolean", "default": True, "description": "Generate 9:16 vertical Short cutdown per ready language"},
+                "include_otio": {"type": "boolean", "default": True, "description": "Export OpenTimelineIO (.otio) timelines for main and short decks"},
+                "include_thumbnails": {"type": "boolean", "default": True, "description": "Render offline 1280x720 + 1080x1920 PNG cover cards and Remotion thumbnail props"},
+                "translate": {"type": "boolean", "default": False, "description": "Translate missing languages via translate_deck.py (fails closed if LLM key/Ollama is unavailable)"},
+                "offline_only": {"type": "boolean", "default": False, "description": "When translate=true, restrict translation to local Ollama only"},
+                "render": {"type": "boolean", "default": False, "description": "When dry_run=false, also run build_deck.py full MP4 renders (off by default)"},
+                "dry_run": {"type": "boolean", "default": True, "description": "When true (default), validate and return the batch plan without writing files"},
+            },
+            "required": ["deck"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1091,6 +1120,35 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "rendered",
         ],
     },
+    "run_batch_factory": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "dry_run": _BOOL,
+            "source_slug": _STR,
+            "source_lang": _STR,
+            "source_deck": _STR,
+            "requested_langs": _STR_LIST,
+            "batch_dir": _STR,
+            "manifest_path": _STR,
+            "generated_at_utc": _STR,
+            "variants": {"type": "array", "items": _OBJ},
+            "artifacts": {"type": "array", "items": _OBJ},
+            "artifacts_count": _INT,
+        },
+        "required": [
+            "ok",
+            "dry_run",
+            "source_slug",
+            "source_lang",
+            "requested_langs",
+            "batch_dir",
+            "manifest_path",
+            "variants",
+            "artifacts",
+            "artifacts_count",
+        ],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1319,6 +1377,20 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             render=bool(arguments.get("render", False)),
             master=bool(arguments.get("master", False)),
             burn_captions=bool(arguments.get("burn_captions", True)),
+        )
+
+    if name == "run_batch_factory":
+        raw_langs = arguments.get("langs")
+        return _run_batch_factory(
+            deck_arg=str(arguments.get("deck") or ""),
+            langs=[str(x) for x in raw_langs] if isinstance(raw_langs, list) else None,
+            include_short=bool(arguments.get("include_short", True)),
+            include_otio=bool(arguments.get("include_otio", True)),
+            include_thumbnails=bool(arguments.get("include_thumbnails", True)),
+            translate=bool(arguments.get("translate", False)),
+            offline_only=bool(arguments.get("offline_only", False)),
+            render=bool(arguments.get("render", False)),
+            dry_run=bool(arguments.get("dry_run", True)),
         )
 
     raise ValueError(f"Unknown tool: {name}")
@@ -1989,6 +2061,37 @@ def _export_blender_stage(
         raise ValueError(str(exc)) from exc
 
 
+def _run_batch_factory(
+    *,
+    deck_arg: str,
+    langs: list[str] | None = None,
+    include_short: bool = True,
+    include_otio: bool = True,
+    include_thumbnails: bool = True,
+    translate: bool = False,
+    offline_only: bool = False,
+    render: bool = False,
+    dry_run: bool = True,
+) -> dict:
+    """Run or plan the Multi-Lang Batch Factory for a validated deck inside decks/."""
+    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    try:
+        return run_batch_factory_pipeline(
+            deck_path,
+            langs=langs,
+            include_short=include_short,
+            include_otio=include_otio,
+            include_thumbnails=include_thumbnails,
+            translate=translate,
+            offline_only=offline_only,
+            render=render,
+            dry_run=dry_run,
+            decks_dir=DECKS_DIR,
+        )
+    except BatchFactoryError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _apply_brand_kit(
     *,
     deck_arg: str,
@@ -2169,7 +2272,32 @@ def handle_rpc(req: dict) -> dict | None:
     return _rpc_error(req_id, -32601, f"Method not found: {method}")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if "--http" in args:
+        import argparse
+
+        ap = argparse.ArgumentParser(description="DUP Presenter MCP 2025-11-25 Server (stdio or Streamable HTTP)")
+        ap.add_argument("--http", action="store_true", help="Serve MCP 2025-11-25 Streamable HTTP transport")
+        ap.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; non-loopback requires --bearer-token)")
+        ap.add_argument("--port", type=int, default=8795, help="Bind port (default 8795)")
+        ap.add_argument("--bearer-token", default="", help="Optional Bearer token (or set DUP_MCP_HTTP_TOKEN)")
+        ap.add_argument("--allow-origin", action="append", default=[], help="Additional explicit CORS Origin to allow")
+        parsed = ap.parse_args(args)
+        try:
+            return serve_mcp_http(
+                handle_rpc_fn=handle_rpc,
+                server_info=SERVER_INFO,
+                tools_count=len(TOOLS),
+                host=parsed.host,
+                port=parsed.port,
+                bearer_token=parsed.bearer_token or None,
+                allowed_origins=tuple(parsed.allow_origin or ()),
+            )
+        except McpHttpSecurityError as exc:
+            sys.stderr.write(f"[dup-presenter-mcp] ERROR: {exc}\n")
+            return 2
+
     for line in sys.stdin:
         line = line.strip()
         if not line:

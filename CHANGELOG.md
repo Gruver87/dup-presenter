@@ -4,7 +4,18 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.17 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.18 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.18 (Wave 6C — MCP 2025-11-25 Streamable HTTP Transport & Multi-Lang Batch Factory)
+
+- **MCP 2025-11-25 Streamable HTTP Transport (`scripts/mcp_http.py`, wired into `scripts/mcp_server.py --http`)**:
+  - Zero-dependency stdlib `ThreadingHTTPServer` implementing `POST /mcp` (JSON-RPC 2.0 + `Mcp-Session-Id` + `202 Accepted` on notifications + `application/json` & `text/event-stream` SSE responses), `DELETE /mcp` (session termination), `GET /mcp` (SSE readiness), and `GET /health`.
+  - Fail-closed security invariants: loopback-only default (`127.0.0.1:8795`), refuses non-loopback bind without `--bearer-token` / `DUP_MCP_HTTP_TOKEN` (`hmac.compare_digest`), DNS Rebinding / `Origin` allow-list (`403 Forbidden`, never `*`), and hard 4 MiB request cap (`413`).
+  - Works directly via `dup-presenter --http --port 8795` and `python scripts/mcp_server.py --http`.
+- **Multi-Lang Batch Factory (`scripts/batch_factory.py`, MCP tool #33 `run_batch_factory`, Console `POST /api/batch-factory` + Studio UI panel)**:
+  - Turns one validated source deck into multi-language variants (`RU` + `EN`, reusing validated sibling decks or invoking `translate_deck.py`, or honestly reporting `missing_translation` without faking), 9:16 vertical Short cutdowns (`make_cutdown.py`), OpenTimelineIO (`.otio`) NLE timelines, deterministic offline 1280×720 & 1080×1920 PNG cover cards + Remotion thumbnail props, and a SHA-256 bound `work/batch/<slug>/batch_manifest.json`.
+  - Dry-run by default (`dry_run=true`); full MP4 rendering (`render=true`) is explicit opt-in.
+  - Verified live on `decks/radar-pro.json` (`langs=["ru", "en"]`): 12 SHA-256 verified artifacts written (`short_deck`, `otio_main`, `otio_short`, `thumbnail_props`, `cover_16x9`, `cover_9x16` for both RU & EN) + visual inspection of `radar-pro_cover_16x9.png`.
 
 ### Added in 0.1.17 (Wave 6B — VRM 0.x/1.0 & Mixamo/RPM Humanoids + Eye-Gaze & Speech Gestures)
 

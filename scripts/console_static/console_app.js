@@ -2157,6 +2157,52 @@ $("internetToggleBtn").onclick = async () => {
   }
 };
 
+async function runBatchFactoryUi(dryRun) {
+  const slug = ($("bfSlugInp")?.value || $("csDeckSel")?.value || "").trim();
+  const statusEl = $("bfStatus");
+  const outEl = $("bfOut");
+  if (!slug) {
+    if (statusEl) statusEl.textContent = "Укажи slug деки (напр. radar-pro или cinema-stage-demo).";
+    return;
+  }
+  const langs = [];
+  if ($("bfLangRu")?.checked) langs.push("ru");
+  if ($("bfLangEn")?.checked) langs.push("en");
+  if (statusEl) statusEl.textContent = dryRun ? `Планирую пакет для ${slug}...` : `Собираю Batch-пакет для ${slug}...`;
+  try {
+    const r = await fetch("/api/batch-factory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug,
+        langs: langs.length ? langs : undefined,
+        include_short: !!$("bfShort")?.checked,
+        include_otio: !!$("bfOtio")?.checked,
+        include_thumbnails: !!$("bfCovers")?.checked,
+        dry_run: !!dryRun,
+      }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (statusEl) statusEl.textContent = `Ошибка: ${d.error || r.status}`;
+      return;
+    }
+    if (statusEl) {
+      statusEl.textContent = d.dry_run
+        ? `План готов (${(d.variants || []).length} яз.) → ${d.manifest_path}`
+        : `Готово: записано ${d.artifacts_count} артефакт(ов) с SHA-256 → ${d.manifest_path}`;
+    }
+    if (outEl) {
+      outEl.style.display = "block";
+      outEl.textContent = JSON.stringify(d, null, 2);
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Ошибка сети: ${err}`;
+  }
+}
+if ($("bfPlanBtn")) $("bfPlanBtn").onclick = () => runBatchFactoryUi(true);
+if ($("bfRunBtn")) $("bfRunBtn").onclick = () => runBatchFactoryUi(false);
+
 refreshInternetState(true);
 setInterval(() => refreshInternetState(false), 15000);
 

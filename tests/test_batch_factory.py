@@ -1,0 +1,107 @@
+"""Tests for Wave 6C Multi-Lang Batch Factory (scripts/batch_factory.py) and MCP tool."""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import batch_factory as bf  # noqa: E402
+import mcp_server  # noqa: E402
+
+RADAR_DECK = ROOT / "decks" / "radar-pro.json"
+CINEMA_DECK = ROOT / "decks" / "cinema-stage-demo.json"
+
+
+class TestBatchFactory(unittest.TestCase):
+    def test_dry_run_plans_multilang_and_reuses_sibling_without_writing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "batch_plan"
+            res = bf.run_batch_factory(
+                RADAR_DECK,
+                langs=["ru", "en"],
+                dry_run=True,
+                out_root=out_dir,
+            )
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["dry_run"])
+            self.assertEqual(res["requested_langs"], ["ru", "en"])
+            self.assertEqual(res["artifacts_count"], 0)
+            self.assertFalse(out_dir.exists())
+            statuses = {v["lang"]: v["source_status"] for v in res["variants"]}
+            self.assertEqual(statuses["ru"], "source")
+            self.assertEqual(statuses["en"], "reused_sibling")
+
+    def test_write_mode_produces_shorts_otio_covers_and_sha256_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "batch_out"
+            res = bf.run_batch_factory(
+                RADAR_DECK,
+                langs=["ru", "en"],
+                dry_run=False,
+                out_root=out_dir,
+            )
+            self.assertTrue(res["ok"])
+            self.assertFalse(res["dry_run"])
+            manifest_path = Path(res["manifest_path"])
+            self.assertTrue(manifest_path.is_file())
+            # 2 langs * (short_deck + otio_main + otio_short + thumbnail_props + cover_16x9 + cover_9x16) = 12 artifacts
+            self.assertEqual(res["artifacts_count"], 12)
+            for art in res["artifacts"]:
+                p = Path(art["path"])
+                self.assertTrue(p.is_file(), f"missing artifact {p}")
+                self.assertEqual(p.stat().st_size, art["bytes"])
+                self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(), art["sha256"])
+
+            # Verify real PNG dimensions for 16:9 and 9:16 covers
+            c16 = next(Path(a["path"]) for a in res["artifacts"] if a["kind"] == "cover_16x9")
+            c9 = next(Path(a["path"]) for a in res["artifacts"] if a["kind"] == "cover_9x16")
+            with Image.open(c16) as im16:
+                self.assertEqual(im16.size, (1280, 720))
+            with Image.open(c9) as im9:
+                self.assertEqual(im9.size, (1080, 1920))
+
+    def test_missing_translation_reported_honestly_without_faking(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "batch_cinema"
+            res = bf.run_batch_factory(
+                CINEMA_DECK,
+                langs=["en", "ru"],
+                translate=False,
+                dry_run=True,
+                out_root=out_dir,
+            )
+            by_lang = {v["lang"]: v for v in res["variants"]}
+            self.assertEqual(by_lang["en"]["source_status"], "source")
+            self.assertEqual(by_lang["ru"]["source_status"], "missing_translation")
+            self.assertIn("translate_deck.py", by_lang["ru"].get("hint", ""))
+
+    def test_fail_closed_invalid_inputs(self) -> None:
+        with self.assertRaises(bf.BatchFactoryError):
+            bf.run_batch_factory(ROOT / "decks" / "nonexistent-deck-xyz.json")
+        with self.assertRaises(bf.BatchFactoryError):
+            bf.run_batch_factory(RADAR_DECK, langs=["fr"])
+        with self.assertRaises(bf.BatchFactoryError):
+            bf.run_batch_factory(RADAR_DECK, render=True, dry_run=True)
+
+    def test_mcp_run_batch_factory_dry_run_matches_output_schema(self) -> None:
+        res = mcp_server.handle_tool_call(
+            "run_batch_factory",
+            {"deck": "decks/radar-pro.json", "langs": ["ru", "en"], "dry_run": True},
+        )
+        req = mcp_server.OUTPUT_SCHEMAS["run_batch_factory"]["required"]
+        for key in req:
+            self.assertIn(key, res, f"missing required key {key}")
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["dry_run"])
+
+
+if __name__ == "__main__":
+    unittest.main()

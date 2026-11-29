@@ -28,6 +28,7 @@ from asset_store import (  # noqa: E402
     unlicensed_deck_assets,
     update_asset_meta,
 )
+from batch_factory import BatchFactoryError, run_batch_factory  # noqa: E402
 from build_deck import (  # noqa: E402
     ALLOWED_CAPTION_STYLES,
     ALLOWED_SPEAKERS,
@@ -1300,6 +1301,37 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return
         h._json(202, {"ok": True, "slug": out_slug, "step": "merge"})
+        return
+
+    if path == "/api/batch-factory":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_file = DECKS_DIR / f"{slug}.json"
+        if not deck_file.is_file():
+            h._json(404, {"ok": False, "error": f"Дека не найдена: decks/{slug}.json"})
+            return
+        raw_langs = body.get("langs")
+        langs = [str(x).strip().lower() for x in raw_langs if str(x).strip()] if isinstance(raw_langs, list) else None
+        try:
+            res = run_batch_factory(
+                deck_file,
+                langs=langs,
+                include_short=bool(body.get("include_short", True)),
+                include_otio=bool(body.get("include_otio", True)),
+                include_thumbnails=bool(body.get("include_thumbnails", True)),
+                translate=bool(body.get("translate", False)),
+                offline_only=bool(body.get("offline_only", False)),
+                render=False,
+                dry_run=bool(body.get("dry_run", True)),
+                decks_dir=DECKS_DIR,
+            )
+        except BatchFactoryError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
         return
 
     h._json(404, {"ok": False, "error": "Not found"})
