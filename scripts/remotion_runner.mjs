@@ -137,7 +137,10 @@ async function main() {
   const serveUrl = await bundle({
     entryPoint: path.join(ROOT, "src", "index.ts"),
     rspack: true,
-    enableCaching: true,
+    // Shared webpack/rspack cache under node_modules/.cache races when two renders bundle at once
+    // ("State lock mismatch ... race condition", 0xC0000409). The render farm sets DUP_REMOTION_CACHE=0
+    // for every job, trading bundle time for correctness under concurrency.
+    enableCaching: process.env.DUP_REMOTION_CACHE !== "0",
   });
   console.log(`[remotion] bundled in ${((Date.now() - t0) / 1000).toFixed(2)}s (rspack, gl=${gl})`);
 

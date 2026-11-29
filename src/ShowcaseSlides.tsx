@@ -9,6 +9,7 @@
 
 import React from "react";
 import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Chart3DView } from "./composition/chart3d";
 import { SceneVideo } from "./composition/sceneVideo";
 import { FONT_MONO } from "./fonts";
 import type { ThemePalette } from "./themes";
@@ -679,6 +680,25 @@ export const AnimatedChartSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, t
           ...cardSurface(theme.accent1, false, theme),
         }}
       >
+        {cfg.render_mode === "3d" ? (
+          <Chart3DView
+            mode={cfg.kind}
+            labels={cfg.x_labels}
+            series={cfg.series.map((s, sIdx) => ({
+              name: s.name,
+              color: s.color || palette[sIdx % palette.length],
+              values: s.values,
+            }))}
+            unit={cfg.unit}
+            highlightIndex={hiIdx}
+            accent={theme.accent1}
+            textColor={theme.text}
+            mutedColor={theme.muted}
+            fallbackWidth={chartW}
+            fallbackHeight={chartH}
+            durationFrames={dur}
+          />
+        ) : (
         <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{ width: "100%", height: "100%", overflow: "visible" }}>
           <defs>
             {cfg.series.map((s, sIdx) => {
@@ -878,6 +898,7 @@ export const AnimatedChartSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, t
             </>
           )}
         </svg>
+        )}
       </div>
 
       {cfg.source_note && (

@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Img, Loop, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Chart3DView } from "./composition/chart3d";
 import { SceneVideo } from "./composition/sceneVideo";
 import { FONT_MONO } from "./fonts";
 import type { CinemaGrade, CinemaShot, ResolvedSlide } from "./types";
@@ -349,6 +350,25 @@ export const ChartStorySlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
   });
 
   const renderSvg = () => {
+    if (ch.render_mode === "3d") {
+      // W7-D: same data, Three.js extruded geometry (deterministic per frame; see composition/chart3d.tsx)
+      return (
+        <Chart3DView
+          mode={ch.kind}
+          labels={series.map((s) => s.label)}
+          values={series.map((s) => s.value)}
+          colors={series.map((s, idx) => s.color || palette[idx % palette.length])}
+          valueTexts={series.map((s) => s.display || "")}
+          unit={ch.unit}
+          accent={theme.accent1}
+          textColor="#ffffff"
+          mutedColor={theme.muted}
+          fallbackWidth={isPortrait ? 960 : 1120}
+          fallbackHeight={isPortrait ? 1180 : 440}
+          durationFrames={dur}
+        />
+      );
+    }
     if (ch.kind === "bar") {
       // Portrait uses a tall viewBox so the SVG fills the vertical container instead of letterboxing.
       const w = isPortrait ? 960 : 1120;

@@ -134,6 +134,8 @@ export interface ChartSeriesItem {
 
 export interface ChartStoryData {
   kind: "bar" | "line" | "donut";
+  /** "2d" (default SVG) or "3d" (Three.js extruded bars/ribbon/ring, W7-D). */
+  render_mode?: "2d" | "3d";
   unit?: string;
   source_note?: string;
   series: ChartSeriesItem[];
@@ -283,6 +285,21 @@ export interface CinemaStageActor {
   capabilities?: string[];
   animations?: string[];
   morph_targets?: string[];
+  /** Hair / cloth spring-bone physics: "auto" (default, bake when the model declares springs) or "off". */
+  physics?: "auto" | "off";
+  /** Deterministic pre-baked spring track (`scripts/spring_bones.py`); null when the model has no springs. */
+  spring_track?: CinemaStageSpringTrack | null;
+}
+
+/** Per-frame swing deltas in glTF scene frame, quaternions as [w, x, y, z]. Frame 0 is rest (identity). */
+export interface CinemaStageSpringTrack {
+  version: string;
+  frames: number;
+  fps: number;
+  joints: { name: string; parent: string | null }[];
+  nodes: Record<string, { parent: string | null; deltas: number[][] }>;
+  skipped?: string[];
+  sha256?: string;
 }
 
 export interface CinemaStageTurn {
@@ -360,6 +377,8 @@ export interface AnimatedChartSeries {
 
 export interface AnimatedChartData {
   kind: "area" | "grouped_bar";
+  /** "2d" (default SVG) or "3d" (Three.js, W7-D). */
+  render_mode?: "2d" | "3d";
   x_labels: string[];
   series: AnimatedChartSeries[];
   unit?: string;

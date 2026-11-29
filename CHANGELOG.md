@@ -4,7 +4,37 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.18 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.19 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.19 (Wave 7 — Real VRM Models, Spring-Bone Physics, Render Farm & Interactive 3D Charts)
+
+- **Real VRM 0.x / 1.0 import verified on pinned sample models (`scripts/fetch_vrm_samples.py`, `tests/test_vrm_real_models.py`)**:
+  - Pinned, SHA-256 checked VRM sample downloads; with `DUP_REQUIRE_VRM_SAMPLES=1` missing samples fail the test run instead of being skipped (fail-closed).
+- **Spring-bone hair & cloth physics (`scripts/spring_bones.py`, `src/composition/cinemaStage.tsx`, `scripts/blender_stage_export.py`)**:
+  - Deterministic Verlet-style baker for `VRMC_springBone` (VRM 1.0) and `secondaryAnimation` (VRM 0.x): pinned roots, stiffness, gravity, drag, sphere/capsule colliders, bone-length projection. Output is a per-frame swing track (`SPRING_BAKE_VERSION = "w7b-1"`) with SHA-256 binding.
+  - Three.js applies the baked track after the animation mixer; headless Blender applies the same track through a quaternion rig with a measured basis probe (max error 0.68°).
+  - Fail-closed: missing spring nodes raise `SpringBoneError`; actors without spring data are unchanged.
+  - Verified live: Three.js/Remotion and Blender renders with spring ON vs OFF show the expected pixel difference; `tests/test_spring_bones.py`.
+  - Honest limit: no automated Three.js unit test for the physics rig; verified via live renders and lint.
+- **Web render farm with multi-worker queue (`scripts/render_farm.py`, `tests/test_render_farm.py`)**:
+  - SQLite WAL queue with atomic `BEGIN IMMEDIATE` claims, one running job per deck, leases with heartbeat, reclaim of expired leases, retry/fail limits, cooperative cancel with process-tree kill (`taskkill /T /F`), and fail-closed output verification (non-empty file + SHA-256).
+  - CLI: `enqueue | worker | status | cancel`.
+  - Remotion bundler cache race under concurrent bundles fixed: the farm sets `DUP_REMOTION_CACHE=0`, read by `scripts/remotion_runner.mjs` (`enableCaching`). Verified with two concurrent real renders that both succeeded.
+  - Honest limits: single host only (no cross-host workers); parallel renders do not increase single-host throughput; the console UI for the farm is not integrated yet (CLI only).
+- **Interactive 3D charts (`src/composition/chart3d.tsx`, `render_mode: "2d" | "3d"`)**:
+  - `chart_story` (`bar` / `line` / `donut`) and `animated_chart` (`area` / `grouped_bar`) accept an optional `render_mode` (default `"2d"`, fail-closed validation of other values in `scripts/build_deck.py`).
+  - `"3d"` renders extruded bars, tube lines, donut sectors, and translucent area ribbons in Three.js, with an overlay for labels, legend, and a deterministic camera framing and highlight.
+  - Honest limit: "interactive" means a deterministic camera and highlight motion in the rendered output; there is no drag-orbit in the MP4.
+  - Verified with stills in landscape (16:9) and portrait (9:16) preview decks; `tests/test_chart3d_modes.py`.
+- **Docs**: `docs/DECK_SCHEMA.md` documents `render_mode` for both chart types.
+
+### Verification (Wave 7 release gate, 2026-11-29)
+
+- `npm run lint` (eslint + tsc): exit 0.
+- `DUP_REQUIRE_VRM_SAMPLES=1 python -m pytest tests -q`: 827 passed, 159 subtests passed.
+- `python -m unittest discover -s tests`: Ran 820 tests, OK.
+- `ruff check --select F`: All checks passed.
+- Not run: 48-hour soak. No soak claim is made for this release.
 
 ### Added in 0.1.18 (Wave 6C — MCP 2025-11-25 Streamable HTTP Transport & Multi-Lang Batch Factory)
 

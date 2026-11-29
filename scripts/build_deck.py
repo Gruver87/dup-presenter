@@ -240,6 +240,11 @@ from actor_catalog import (  # noqa: E402
     resolve_stage_entry,
 )
 from viseme_engine import compute_viseme_tracks, shift_viseme_tracks
+from spring_bones import (  # noqa: E402
+    SpringBoneError,
+    attach_actor_spring_tracks,
+    resolve_physics_mode,
+)
 from audio_profiles import (  # noqa: E402
     AudioProfileError,
     effective_sfx_volume,
@@ -301,8 +306,27 @@ OFFLINE_FALLBACK_BY_LANG = {"ru": "eugene"}
 EDGE_DECK_RETRY_PAUSE_SEC = 20
 
 
+def _resolve_actor_physics(raw_actor: dict, sid: str) -> str:
+    """Validate a cinema_stage actor's optional `physics` flag (`auto` | `off`). Fail-closed."""
+    try:
+        return resolve_physics_mode(raw_actor.get("physics"))
+    except SpringBoneError as exc:
+        raise DeckValidationError(f"Slide {sid}: cinema_stage actor physics invalid: {exc}") from exc
+
+
 class DeckValidationError(RuntimeError):
     """Raised when a presentation deck fails fail-closed validation."""
+
+
+CHART_RENDER_MODES = frozenset({"2d", "3d"})
+
+
+def _validate_render_mode(raw: object, where: str) -> None:
+    """Optional chart `render_mode` ("2d" default | "3d" Three.js). Anything else is refused (fail-closed)."""
+    if raw is None:
+        return
+    if not isinstance(raw, str) or raw not in CHART_RENDER_MODES:
+        raise DeckValidationError(f"{where}.render_mode must be '2d' or '3d', got {raw!r}")
 
 
 def deck_lang(deck: dict) -> str:
@@ -651,6 +675,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 raise DeckValidationError(f"Slide {sid}: chart_story requires a chart object")
             if ch.get("kind") not in {"bar", "line", "donut"}:
                 raise DeckValidationError(f"Slide {sid}: chart.kind must be 'bar', 'line', or 'donut'")
+            _validate_render_mode(ch.get("render_mode"), f"Slide {sid}: chart")
             series = ch.get("series")
             if not isinstance(series, list) or not (2 <= len(series) <= 8):
                 raise DeckValidationError(f"Slide {sid}: chart.series must contain 2..8 items")
@@ -903,6 +928,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 raise DeckValidationError(
                     f"Slide {sid}: animated_chart.kind must be 'area' or 'grouped_bar', got {akind!r}"
                 )
+            _validate_render_mode(ac.get("render_mode"), f"Slide {sid}: animated_chart")
             x_labels = ac.get("x_labels")
             if (
                 not isinstance(x_labels, list)
@@ -1000,6 +1026,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     "tier": entry.get("tier", "static_actor"),
                     "vrm_version": entry.get("vrm_version"),
                     "humanoid_bones": dict(entry.get("humanoid_bones") or {}),
+                    "physics": _resolve_actor_physics(raw_a, sid),
                     "capabilities": list(entry.get("capabilities") or ["static_actor"]),
                     "animations": list(entry.get("animations") or []),
                     "morph_targets": list(entry.get("morph_targets") or []),
@@ -1855,6 +1882,20 @@ def _synthesize_deck_with(
 
         item = dict(slide)
         item["duration_sec"] = scene_s
+        if is_cinema_stage and isinstance(item.get("cinema_stage"), dict) and item["cinema_stage"].get("actors"):
+            # Spring-bone (hair / cloth) tracks are baked against the FINAL slide length (after min_duration floor).
+            try:
+                item["cinema_stage"] = {
+                    **item["cinema_stage"],
+                    "actors": attach_actor_spring_tracks(
+                        list(item["cinema_stage"]["actors"]),
+                        public_dir=PUBLIC_DIR,
+                        frames=max(1, int(round(float(scene_s) * fps))),
+                        fps=fps,
+                    ),
+                }
+            except SpringBoneError as exc:
+                raise DeckValidationError(f"Slide {sid}: cinema_stage spring-bone bake failed: {exc}") from exc
         item["start_sec"] = start_sec
         item["voice_delay_sec"] = voice_delay_sec
         item["voice_rate_used"] = slide_rate_used  # audit trail for automatic pacing (item 5)

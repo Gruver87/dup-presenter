@@ -29,6 +29,8 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import actor_catalog  # noqa: E402
+import spring_bones  # noqa: E402
 from actor_catalog import ensure_starter_assets  # noqa: E402
 
 
@@ -174,6 +176,40 @@ def _resolved_stage_deck() -> dict:
     }
 
 
+REAL_VRM_ACTOR_MAP = {"nova-host": "real-vrm1", "atlas-cohost": "real-vrm0"}
+
+
+def _apply_real_vrm_actors(props: dict) -> None:
+    """Point the smoke's two actors at REAL VRM files registered in the product catalog.
+
+    Mirrors what `build_deck` does for catalog actors: copies `model`, `vrm_version` and `humanoid_bones`
+    into each actor spec. Fails closed if an expected catalog entry or its file is missing.
+    """
+    catalog = actor_catalog.load_catalog()
+    by_id = {a.get("id"): a for a in catalog.get("actors", []) if isinstance(a, dict)}
+    stage_slide = props["slides"][0]
+    stage = stage_slide["cinema_stage"]
+    for actor in stage["actors"]:
+        cat_id = REAL_VRM_ACTOR_MAP.get(actor["id"])
+        entry = by_id.get(cat_id)
+        if entry is None:
+            raise RuntimeError(f"cinema_stage smoke: catalog has no real VRM actor {cat_id!r}; import it first")
+        rel = str(entry.get("file") or "")
+        if not rel or not (actor_catalog.PUBLIC_DIR / rel).is_file():
+            raise RuntimeError(f"cinema_stage smoke: real VRM file missing for {cat_id!r}: {rel!r}")
+        actor["model"] = rel
+        actor["vrm_version"] = entry.get("vrm_version")
+        actor["humanoid_bones"] = dict(entry.get("humanoid_bones") or {})
+        actor["label"] = str(entry.get("label") or actor.get("label") or actor["id"])
+    # W7-B: bake spring-bone tracks exactly as build_deck does (same baker, same slide length), so the
+    # Three.js physics path is exercised on real hair/cloth data rather than skipped.
+    fps = int(props.get("fps") or 30)
+    frames = max(1, int(round(float(stage_slide.get("duration_sec") or 3.0) * fps)))
+    stage["actors"] = spring_bones.attach_actor_spring_tracks(
+        stage["actors"], public_dir=actor_catalog.PUBLIC_DIR, frames=frames, fps=fps
+    )
+
+
 def _check_png(path: Path) -> np.ndarray:
     if not path.is_file() or path.stat().st_size < 10_000:
         raise RuntimeError(f"cinema_stage smoke: missing or tiny PNG {path}")
@@ -190,6 +226,11 @@ def _check_png(path: Path) -> np.ndarray:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fail-closed Remotion WebGL smoke test for cinema_stage.")
     parser.add_argument("--keep-dir", default="", help="Optional directory to keep rendered PNGs for visual inspection.")
+    parser.add_argument(
+        "--real-vrm",
+        action="store_true",
+        help="Use real VRM actors from the catalog (ids real-vrm1 / real-vrm0) instead of the starter GLBs.",
+    )
     args = parser.parse_args()
 
     ensure_starter_assets(overwrite_glbs=False)
@@ -207,7 +248,10 @@ def main() -> int:
     try:
         _write_tone_wav(bg_wav, sec=3.0, freq=220.0, amp=0.05)
         _write_tone_wav(s1_wav, sec=3.0, freq=360.0, amp=0.25)
-        props_path.write_text(json.dumps(_resolved_stage_deck(), indent=2), encoding="utf-8")
+        props = _resolved_stage_deck()
+        if args.real_vrm:
+            _apply_real_vrm_actors(props)
+        props_path.write_text(json.dumps(props, indent=2), encoding="utf-8")
         gl = os.environ.get("DUP_REMOTION_GL", "").strip() or ("swangle" if sys.platform.startswith("linux") else "angle")
         job_path.write_text(
             json.dumps(

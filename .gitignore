@@ -47,3 +47,6 @@ dist/
 # Runtime bundle copied into the wheel by setup.py (never committed)
 dup_presenter/_bundle/
 build/
+
+# Pinned VRM sample downloads (scripts/fetch_vrm_samples.py) - never commit binaries
+.cache/

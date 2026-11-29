@@ -10,6 +10,7 @@ import type {
   CinemaStageGaze,
   CinemaStageLighting,
   CinemaStageSlot,
+  CinemaStageSpringTrack,
   CinemaStageTurn,
   CinemaStageVisemeFrames,
   ResolvedSlide,
@@ -93,6 +94,99 @@ interface ActorRig {
   talkAction: THREE.AnimationAction | null;
   morphs: MorphTargetBinding[];
   index: number;
+  spring: SpringRig | null;
+}
+
+/** One spring joint bound to a Three bone. Parent-first order, same as the baked track. */
+interface SpringEntry {
+  name: string;
+  parent: string | null;
+  bone: THREE.Object3D;
+  /** Rest rotation of the joint in the actor root frame (glTF scene frame). */
+  wNode: THREE.Quaternion;
+  /** Rest rotation of the joint's parent in the actor root frame (identity under the root). */
+  wParent: THREE.Quaternion;
+}
+
+interface SpringRig {
+  entries: SpringEntry[];
+  track: CinemaStageSpringTrack;
+}
+
+/**
+ * Bind a baked spring track to the actor's bones (W7-B). Fail-closed: a joint that is missing or ambiguous
+ * by name throws instead of being silently left at rest.
+ *
+ * Rest rotations are captured here, before any mixer update, in the actor root frame. Each frame:
+ *   N_n = delta_n * W_n,  local_n = N_parent^-1 * N_n  (absolute local, relative to the parent's rest frame).
+ */
+function buildSpringRig(root: THREE.Object3D, track: CinemaStageSpringTrack, actorId: string): SpringRig {
+  const restLocal = new Map<THREE.Object3D, THREE.Quaternion>();
+  const byName = new Map<string, THREE.Object3D[]>();
+  root.traverse((o) => {
+    restLocal.set(o, o.quaternion.clone());
+    // GLTFLoader sanitizes node names (spaces, dots); bind through the same sanitizer
+    const key = THREE.PropertyBinding.sanitizeNodeName(o.name || "");
+    if (key) byName.set(key, [...(byName.get(key) ?? []), o]);
+  });
+  const restInRoot = (o: THREE.Object3D): THREE.Quaternion => {
+    const chain: THREE.Object3D[] = [];
+    let c: THREE.Object3D | null = o;
+    while (c && c !== root) {
+      chain.push(c);
+      c = c.parent;
+    }
+    const q = new THREE.Quaternion();
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const local = restLocal.get(chain[i]);
+      if (!local) throw new Error(`cinema_stage spring: missing rest pose for bone under actor ${actorId}`);
+      q.multiply(local);
+    }
+    return q;
+  };
+
+  const entries: SpringEntry[] = [];
+  for (const j of track.joints) {
+    const candidates = byName.get(THREE.PropertyBinding.sanitizeNodeName(j.name)) ?? [];
+    if (candidates.length !== 1) {
+      throw new Error(
+        `cinema_stage spring: actor ${actorId} joint "${j.name}" matches ${candidates.length} bones (need exactly 1)`
+      );
+    }
+    const bone = candidates[0];
+    entries.push({
+      name: j.name,
+      parent: j.parent,
+      bone,
+      wNode: restInRoot(bone),
+      wParent: bone.parent && bone.parent !== root ? restInRoot(bone.parent) : new THREE.Quaternion(),
+    });
+  }
+  const bound = new Set(entries.map((e) => e.name));
+  const unbound = Object.keys(track.nodes).filter((n) => !bound.has(n));
+  if (unbound.length > 0) {
+    throw new Error(`cinema_stage spring: actor ${actorId} has unbound driving nodes: ${unbound.slice(0, 5).join(", ")}`);
+  }
+  return { entries, track };
+}
+
+/** Pose every spring joint for track frame `frame` (0 = rest). Deterministic: no state carried between frames. */
+function applySpringFrame(rig: SpringRig, frame: number): void {
+  const idx = Math.min(Math.max(0, Math.floor(frame)), Math.max(0, rig.track.frames - 1));
+  const world = new Map<string, THREE.Quaternion>();
+  for (const e of rig.entries) {
+    let delta = new THREE.Quaternion();
+    const d = rig.track.nodes[e.name];
+    if (d) {
+      const q = d.deltas[idx];
+      // baked order is [w, x, y, z]; THREE.Quaternion takes (x, y, z, w)
+      delta = new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+    }
+    const n = new THREE.Quaternion().multiplyQuaternions(delta, e.wNode);
+    const parentWorld = (e.parent !== null ? world.get(e.parent) : undefined) ?? e.wParent;
+    world.set(e.name, n);
+    e.bone.quaternion.copy(parentWorld.clone().invert().multiply(n));
+  }
 }
 
 interface CinemaStageRuntime {
@@ -481,6 +575,8 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
       }
       rig.mixer.setTime(tSec + rig.index * 0.73);
     }
+    // 1b. Spring-bone hair / cloth (W7-B): applied after the mixer so the baked track wins on spring joints
+    if (rig.spring) applySpringFrame(rig.spring, frame);
 
     // 2. ARKit/VRM Morph targets: visemes (jawOpen/mouthFunnel/mouthSmile/mouthClose) + expressive brows + eyeBlink
     const blinkCycle = (tSec + rig.index * 1.45) % 4.3;
@@ -787,6 +883,7 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
           talkAction,
           morphs,
           index: i,
+          spring: spec.spring_track ? buildSpringRig(root, spec.spring_track, spec.id) : null,
         });
       }
 

@@ -187,11 +187,29 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
     humanoid_bones: dict[str, str] = {}
     vrm_expressions: list[str] = []
 
+    # Consumers (Three.js cinemaStage, Blender stage export) resolve humanoid roles by NODE NAME.
+    # If that name is not unique in the file, the lookup can silently bind the wrong bone. Fail-closed:
+    # such a role is not mapped and is reported in `vrm_ambiguous_roles` instead.
+    name_counts: dict[str, int] = {}
+    for nm_raw in node_names:
+        name_counts[nm_raw] = name_counts.get(nm_raw, 0) + 1
+    ambiguous_roles: list[str] = []
+
     def _node_name_at(idx: Any) -> str | None:
         if isinstance(idx, int) and 0 <= idx < len(nodes) and isinstance(nodes[idx], dict):
             nm = str(nodes[idx].get("name") or "").strip()
             return nm or f"Node_{idx}"
         return None
+
+    def _bind_role(role: str, node_idx: Any) -> None:
+        nm = _node_name_at(node_idx)
+        if not nm:
+            return
+        if name_counts.get(nm, 0) > 1:
+            if role not in ambiguous_roles:
+                ambiguous_roles.append(role)
+            return
+        humanoid_bones[role] = nm
 
     if isinstance(extensions.get("VRMC_vrm"), dict):
         vrm_version = "1.0"
@@ -200,9 +218,7 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         if isinstance(h_bones, dict):
             for role, spec in h_bones.items():
                 if isinstance(spec, dict):
-                    nm = _node_name_at(spec.get("node"))
-                    if nm:
-                        humanoid_bones[str(role)] = nm
+                    _bind_role(str(role), spec.get("node"))
         exprs = (vrm1.get("expressions") or {}).get("preset") if isinstance(vrm1.get("expressions"), dict) else None
         if isinstance(exprs, dict):
             vrm_expressions = sorted(str(k) for k in exprs.keys())
@@ -213,23 +229,25 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         if isinstance(h_list, list):
             for entry in h_list:
                 if isinstance(entry, dict) and entry.get("bone"):
-                    nm = _node_name_at(entry.get("node"))
-                    if nm:
-                        humanoid_bones[str(entry["bone"])] = nm
+                    _bind_role(str(entry["bone"]), entry.get("node"))
         bsg = (vrm0.get("blendShapeMaster") or {}).get("blendShapeGroups") if isinstance(vrm0.get("blendShapeMaster"), dict) else None
         if isinstance(bsg, list):
             for grp in bsg:
                 if isinstance(grp, dict):
-                    pname = str(grp.get("presetName") or grp.get("name") or "").strip()
+                    # VRM 0.x uses presetName "unknown" for custom (non-preset) blend shape groups.
+                    # Those are not expression presets; keep only named presets and explicit custom names.
+                    preset = str(grp.get("presetName") or "").strip()
+                    pname = str(grp.get("name") or "").strip() if preset in ("", "unknown") else preset
                     if pname and pname not in vrm_expressions:
                         vrm_expressions.append(pname)
 
-    # Heuristic fallback for Mixamo / Ready Player Me / Wolf3D / DUP starter node names
+    # Heuristic fallback for Mixamo / Ready Player Me / Wolf3D / DUP starter node names.
+    # Roles already bound by the VRM humanoid map, or flagged ambiguous, are never guessed.
     for role, pattern in _HUMANOID_BONE_PATTERNS:
-        if role in humanoid_bones:
+        if role in humanoid_bones or role in ambiguous_roles:
             continue
         for n_name in node_names:
-            if n_name and pattern.search(n_name):
+            if n_name and pattern.search(n_name) and name_counts.get(n_name, 0) == 1:
                 humanoid_bones[role] = n_name
                 break
 
@@ -293,6 +311,7 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         "joint_count": joint_count,
         "vrm_version": vrm_version,
         "humanoid_bones": humanoid_bones,
+        "vrm_ambiguous_roles": sorted(ambiguous_roles),
         "vrm_expressions": vrm_expressions,
         "animations": anim_names,
         "morph_targets": morph_names,

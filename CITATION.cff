@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.18"
+version: "0.1.19"
 date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.19"
+    description: "Release v0.1.19 — Wave 7: real VRM 0.x/1.0 import tests, spring-bone hair/cloth physics (Three.js + Blender), web render farm queue (multi-worker), interactive 3D charts (render_mode 3d)"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.18"
     description: "Release v0.1.18 — Wave 6C: MCP 2025-11-25 Streamable HTTP transport (--http) & Multi-Lang Batch Factory (33 MCP tools)"
@@ -83,4 +86,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.18"
+  version: "0.1.19"

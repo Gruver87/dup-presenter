@@ -41,6 +41,7 @@ from actor_catalog import (  # noqa: E402
     ensure_starter_assets,
 )
 from blender_master import BlenderMasterError, master_blender_clip  # noqa: E402
+from spring_bones import SpringBoneError, attach_actor_spring_tracks  # noqa: E402
 from build_deck import DeckValidationError, PUBLIC_DIR, RESOLVED_JSON, prepare_deck  # noqa: E402
 
 WORK_BLENDER_DIR = ROOT / "work" / "blender"
@@ -195,6 +196,7 @@ def _build_scene_manifest(
             "glb_path": str(p),
             "vrm_version": a.get("vrm_version"),
             "humanoid_bones": dict(a.get("humanoid_bones") or {}),
+            "physics": a.get("physics"),
         })
 
     # Turns: use resolved_turns if present, else estimate 3.0s per turn deterministically
@@ -221,6 +223,16 @@ def _build_scene_manifest(
         cur = s1 + 0.25
 
     duration_sec = float(slide.get("duration_sec") or max(3.0, cur + 0.8))
+    # Spring-bone tracks cover the full slide with the same frame count the Three.js side uses.
+    try:
+        actors_manifest = attach_actor_spring_tracks(
+            actors_manifest,
+            public_dir=PUBLIC_DIR,
+            frames=max(1, int(round(duration_sec * fps))),
+            fps=fps,
+        )
+    except SpringBoneError as exc:
+        raise BlenderExportError(f"spring-bone bake failed: {exc}") from exc
     total_frames = max(30, int(round(duration_sec * fps)))
 
     norm_range: list[int] | None = None
@@ -637,6 +649,69 @@ def _apply_rig_euler(entry, pitch_x, yaw_up, roll_fwd, bf):
     target.keyframe_insert(data_path="rotation_quaternion", frame=bf)
 
 
+# glTF (x, y, z) -> Blender (x, -z, y) is a +90 deg rotation about X. Baked spring deltas are glTF-frame
+# quaternions; conjugating by this basis moves them into Blender armature space.
+SPRING_BASIS = Quaternion((1.0, 0.0, 0.0), math.radians(90.0))
+
+
+def build_spring_rig(objs, track, actor_id):
+    """Bind a baked spring track (`spring_bones.py`) to this actor's armature pose bones. Fail-closed."""
+    if not track:
+        return None
+    arm = next((o for o in objs if o.type == "ARMATURE" and o.pose), None)
+    if arm is None:
+        raise RuntimeError(f"[blender_stage] actor {actor_id}: spring track needs an armature with pose bones")
+    pbs = arm.pose.bones
+    entries = []
+    for j in track.get("joints") or []:
+        name = str(j["name"])
+        pb = pbs.get(name)
+        if pb is None:
+            raise RuntimeError(f"[blender_stage] actor {actor_id}: spring joint {name!r} has no pose bone")
+        if j.get("parent") is not None and pb.parent is None:
+            raise RuntimeError(f"[blender_stage] actor {actor_id}: spring joint {name!r} is a root bone, expected a parent")
+        w_node = pb.bone.matrix_local.to_quaternion()
+        w_parent = pb.parent.bone.matrix_local.to_quaternion() if pb.parent else Quaternion()
+        entries.append({"name": name, "parent": j.get("parent"), "pb": pb, "w_node": w_node, "w_parent": w_parent})
+    names = {e["name"] for e in entries}
+    unbound = [n for n in (track.get("nodes") or {}) if n not in names]
+    if unbound:
+        raise RuntimeError(f"[blender_stage] actor {actor_id}: spring nodes not bound: {unbound[:5]}")
+    print(f"[blender_stage] spring actor={actor_id} joints={len(entries)} driving={len(track.get('nodes') or {})}")
+    return {
+        "entries": entries,
+        "nodes": track.get("nodes") or {},
+        "frames": int(track.get("frames") or 0),
+        "actor_id": actor_id,
+    }
+
+
+def apply_spring_frame(rig, frame_idx, bf):
+    """Pose all spring joints for track frame `frame_idx` (0 = rest) and keyframe them at Blender frame `bf`.
+
+    Per joint: N = delta_world @ rest_world (parent-first). Local pose Q = rest_local^-1 @ (N_parent^-1 @ N).
+    Non-spring parents (head, hips) contribute their rest world rotation, so their gaze/idle motion layers on top.
+    """
+    if rig["frames"] <= 0:
+        return
+    idx = min(max(0, int(frame_idx)), rig["frames"] - 1)
+    world_n = {}
+    for e in rig["entries"]:
+        dq = Quaternion()
+        d = rig["nodes"].get(e["name"])
+        if d is not None:
+            dq = SPRING_BASIS @ Quaternion(d["deltas"][idx]) @ SPRING_BASIS.inverted()
+        n_world = dq @ e["w_node"]
+        n_parent = world_n.get(e["parent"], e["w_parent"])
+        world_n[e["name"]] = n_world
+        rest_local = e["w_parent"].inverted() @ e["w_node"]
+        lam = n_parent.inverted() @ n_world
+        pb = e["pb"]
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = rest_local.inverted() @ lam
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=bf)
+
+
 def main():
     manifest_path = parse_manifest_path()
     m = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -669,7 +744,12 @@ def main():
             o.scale = (o.scale.x * fit, o.scale.y * fit, o.scale.z * fit)
             o.location = ((o.location.x - cx) * fit, (o.location.y - cy) * fit, (o.location.z - mins.z) * fit)
             if spec.get("vrm_version") == "0.x":
-                o.rotation_euler = (o.rotation_euler.x, o.rotation_euler.y, o.rotation_euler.z + math.pi)
+                # VRM 0.x faces -Z in glTF; turn 180 deg about world Z so it faces the studio camera.
+                # glTF-imported roots use rotation_mode=QUATERNION, where writing rotation_euler is a silent
+                # no-op. Compose on the quaternion explicitly (same invariant as _snapshot_quat).
+                _cur_q = o.rotation_quaternion.copy() if o.rotation_mode == "QUATERNION" else o.rotation_euler.to_quaternion()
+                o.rotation_mode = "QUATERNION"
+                o.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), math.pi) @ _cur_q
 
         slot = spec.get("slot") or "center"
         bx = SLOT_X.get(slot, 0.0)
@@ -686,6 +766,7 @@ def main():
             "pivot": pivot,
             "bindings": collect_shape_key_bindings(objs),
             "pose_bones": collect_humanoid_pose_bones(objs, spec.get("humanoid_bones")),
+            "spring": build_spring_rig(objs, spec.get("spring_track"), spec.get("id")),
         })
 
     # Setup tracked studio camera (animate `lens` in mm, since `angle` is non-animatable in Blender)
@@ -857,6 +938,9 @@ def main():
             r_arm = math.sin(t_sec * 3.1 + math.pi * 0.85 + rig["index"] * 1.3) * gest_amp
             _apply_rig_euler(pbones.get("leftUpperArm"), -abs(l_arm) * 0.85, 0.0, l_arm * 0.35, bf)
             _apply_rig_euler(pbones.get("rightUpperArm"), -abs(r_arm) * 0.85, 0.0, -r_arm * 0.35, bf)
+            # Hair / cloth spring bones: pre-baked deterministic track indexed by the same frame as gaze.
+            if rig.get("spring"):
+                apply_spring_frame(rig["spring"], f0, bf)
 
         cam_obj.location = three_to_bl(*c_pos)
         target_empty.location = three_to_bl(*c_tgt)
