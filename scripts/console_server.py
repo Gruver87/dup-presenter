@@ -21,9 +21,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import socket
+import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +39,34 @@ SCRIPTS = Path(__file__).resolve().parent
 DECKS_DIR = ROOT / "decks"
 OUT_DIR = ROOT / "out"
 WORK_DIR = ROOT / "work"
+STARTED_TS = int(time.time())
+
+
+def _console_version() -> str:
+    try:
+        pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+        return str(pkg.get("version") or "unknown")
+    except (OSError, ValueError):
+        return "unknown"
+
+
+def _git_head_short() -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+CONSOLE_VERSION = _console_version()
+CONSOLE_GIT_HEAD = _git_head_short()
 
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
@@ -312,6 +344,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         asset = resolve_static_asset(path)
         if asset is not None:
             self._send_asset(asset)
+            return
 
         dispatch_get(self, parsed, qs, sys.modules[__name__])
 
@@ -333,12 +366,74 @@ class _DupConsoleServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def _probe_existing_console(port: int) -> dict[str, Any] | None:
+    """Query 127.0.0.1:<port>/api/health (fallback /api/live). Returns JSON dict only for DUP Presenter Console."""
+    for ep in ("/api/health", "/api/live"):
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{ep}", method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                if resp.status != 200:
+                    continue
+                data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, dict) and data.get("product") == "DUP Presenter Console":
+                    return data
+        except (OSError, ValueError, urllib.error.URLError):
+            continue
+    return None
+
+
+def _replace_existing_console(port: int) -> None:
+    """Stop an already-running DUP Presenter Console on `port`. Refuses to kill any unrelated process."""
+    info = _probe_existing_console(port)
+    if info is None:
+        return
+    pid = info.get("pid")
+    if not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
+        raise RuntimeError(
+            f"port {port} is served by an older DUP Presenter Console that does not report its PID; "
+            "stop it manually before restarting."
+        )
+    print(
+        f"[console] replacing existing DUP Presenter Console pid={pid} "
+        f"(version={info.get('version', '?')}, head={info.get('git_head', '?')}) on 127.0.0.1:{port}"
+    )
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/F"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    else:
+        os.kill(pid, signal.SIGTERM)
+    deadline = time.time() + 5.0
+    while time.time() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", port)) != 0:
+                return
+        time.sleep(0.15)
+    raise RuntimeError(f"port 127.0.0.1:{port} did not free within 5s after stopping pid={pid}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="DUP Presenter local web console")
     parser.add_argument("--port", type=int, default=8790)
     parser.add_argument("--open", action="store_true", help="Open browser on start")
     parser.add_argument("--no-auto-ollama", action="store_true", help="Do not auto-start Ollama on startup")
+    parser.add_argument(
+        "--replace-existing",
+        action="store_true",
+        help="If another DUP Presenter Console is already listening on --port, stop it first (refuses foreign processes)",
+    )
     args = parser.parse_args()
+
+    if args.replace_existing:
+        try:
+            _replace_existing_console(args.port)
+        except RuntimeError as exc:
+            print(f"[console] ERROR: {exc}", file=sys.stderr)
+            return 2
 
     st = bootstrap_environment(start_ollama=not args.no_auto_ollama)
     print(

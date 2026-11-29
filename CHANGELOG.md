@@ -4,14 +4,31 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.10 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Not tagged yet. v0.1.9 is tagged at commit `83cc3e5` (code identical to `62b28bd`). There is no `v0.1.7` tag in git: the Glama release 0.1.7 was built from commit `33b965c` (the same code as `v0.1.6`, reporting `serverInfo` 0.1.6).
+Target release: v0.1.11 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
 
-### Fixed in 0.1.10: `update_slide` annotation
+### Added & Fixed in 0.1.11 (Wave 4A)
+
+- **6 new fail-closed MCP tools (`scripts/mcp_server.py`, 21 → 27 tools)**, all with MCP `2025-11-25` `outputSchema` / `structuredContent`, input schema validation (`additionalProperties: false`), and explicit annotations:
+  - `list_assets` (read-only): lists local `public/` media (`.glb`, images, videos, audio), skips generated `public/tts/`, returns relative paths directly usable in deck slides.
+  - `import_markdown` (dry-run default, overwrite-protected): parses and validates Markdown presentations via `md_deck.py` into `decks/<slug>.json`.
+  - `translate_deck` (dry-run default, overwrite-protected before LLM call): RU ↔ EN translation via `translate_deck.py` with fail-closed Cyrillic check and optional `offline_only`.
+  - `storyboard_status` (read-only): inspects the SHA-256 storyboard publish gate for a slug.
+  - `merge_videos` (overwrite-protected): concatenates 2+ rendered `out/<slug>.mp4` videos and shifted `.srt`/`.vtt` captions via `merge_videos.py`.
+  - `render_slide_clip`: renders a single slide into an animated `mp4` or two-pass FFmpeg palette `gif` (`draft=true` default) so motion, 3D rotation, and karaoke timing can be checked without rendering the full deck.
+- **Glama schema polish (`scripts/mcp_server.py`)**: tightened error/edge-case descriptions and sibling tool routing in `get_slide`, `update_slide`, `move_slide`, and all 6 new tools.
+- **Console HTTP double-response bug fixed (`scripts/console_server.py`)**: `ConsoleHandler.do_GET` missed `return` after `_send_asset(asset)`, so every static file request (`/`, `/static/console_app.js`, `/player/player.js`) fell through into `dispatch_get` and wrote a stray `404` JSON body onto the same socket. Fixed with `return` and covered by a keep-alive regression test.
+- **Console health & safe restart (`scripts/console_get_routes.py`, `scripts/console_server.py`)**: added `GET /api/health` (version, git HEAD, PID, startup timestamp, `routes_v2`) and CLI flag `--replace-existing` which stops a stale `DUP Presenter Console` on `--port` only after verifying `product == "DUP Presenter Console"` and PID (refuses foreign processes).
+- **`CITATION.cff` aligned (`tests/test_version_alignment.py`)**: updated `CITATION.cff` from `0.1.6` to `0.1.11` and enforced alignment in the test suite.
+
+## [0.1.10] - 2026-11-29
+
+Tagged at `f75089f`, published to PyPI (`dup-presenter==0.1.10`) and MCP Registry (`active`, `isLatest`; `0.1.9` and `0.1.8` deprecated).
 
 - **`update_slide` was annotated `destructiveHint: false`**, but its description says that a `null` value removes the field, and with `write=true` that edit is saved. The annotation now says `destructiveHint: true`. The dry-run default (`write=false`) is unchanged. A regression test is in `tests/test_mcp_schema_quality.py`. Found through the Glama tool-quality review, which scored this tool 3.3/5 with behaviour 1/5.
-- Version bumped to 0.1.10 everywhere the version is recorded. The code change is the annotation only; 0.1.9 on PyPI and in the MCP Registry keeps the old annotation.
 
-### Fixed in 0.1.9: `uvx dup-presenter` works without a checkout
+## [0.1.9] - 2026-11-29
+
+Tagged at `83cc3e5` (code identical to `62b28bd`). Published to PyPI (`dup-presenter==0.1.9`) and MCP Registry (now superseded by `0.1.10`). There is no `v0.1.7` tag in git: the Glama release 0.1.7 was built from commit `33b965c` (the same code as `v0.1.6`, reporting `serverInfo` 0.1.6).
 
 - **Defect in 0.1.8 (published to PyPI and the MCP Registry)**: the wheel contained only the launcher, and the default console script `dup-presenter` ran the deck builder. Outside a clone, `uvx dup-presenter` refused with `DUP_PRESENTER_HOME` required, so the MCP server listed in the registry could not start for users who had no checkout. 0.1.9 fixes this; 0.1.8 is superseded.
 - **Bundled runtime** (`setup.py`, `MANIFEST.in`): the wheel and sdist carry `scripts/`, `decks/`, `config/` and `docs/DECK_SCHEMA.md` under `dup_presenter/_bundle/`. From a git checkout only tracked files are copied (`git ls-files`), so untracked or ignored files never ship. `public/` (media), `__pycache__`, `*.pyc`, `player.js` and `player.css` are not bundled.

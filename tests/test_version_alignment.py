@@ -55,6 +55,13 @@ class TestVersionAlignment(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn(f"Target release: v{ver}", changelog)
 
+    def test_citation_cff_matches_package_json(self) -> None:
+        """CITATION.cff top-level and preferred-citation versions must stay aligned."""
+        ver = self._pkg_version()
+        cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+        self.assertIn(f'\nversion: "{ver}"', cff)
+        self.assertIn(f'  version: "{ver}"', cff)
+
 
 if __name__ == "__main__":
     unittest.main()

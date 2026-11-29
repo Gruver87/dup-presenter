@@ -31,6 +31,7 @@ from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
 from idea_engine import auto_fix_deck, critique_deck, generate_ideas, write_idea_deck  # noqa: E402
 from make_cutdown import build_short_cutdown  # noqa: E402
+from md_deck import parse_markdown_deck, write_deck_from_markdown  # noqa: E402
 from mcp_tasks import (  # noqa: E402
     TaskManager,
     TaskNotFoundError,
@@ -39,6 +40,7 @@ from mcp_tasks import (  # noqa: E402
     valid_progress_token,
 )
 from media_qa import run_media_qa  # noqa: E402
+from merge_videos import find_bin as find_ffmpeg_bin, merge_videos as merge_mp4_videos  # noqa: E402
 from publish_pack import build_publish_pack  # noqa: E402
 from ru_speech import get_latin_ru, load_pronunciation_overrides, save_pronunciation_overrides  # noqa: E402
 from slide_edit import (  # noqa: E402
@@ -53,19 +55,22 @@ from slide_edit import (  # noqa: E402
     update_slide,
     write_deck_atomic,
 )
+from storyboard_gate import storyboard_view  # noqa: E402
 from theme_catalog import THEME_CATALOG  # noqa: E402
 from thumbnail_studio import build_thumbnail_props, render_thumbnail  # noqa: E402
+from translate_deck import translate_deck as translate_deck_obj  # noqa: E402
 from video_pack import plan_video_pack  # noqa: E402
 
 PREVIEW_TIMEOUT_SEC = 900
 DECKS_DIR = ROOT / "decks"
+PUBLIC_DIR = ROOT / "public"
 DECK_SCHEMA_DOC = ROOT / "docs" / "DECK_SCHEMA.md"
 # Stills are inlined as downscaled PNG copies (the originals stay on disk) within these bounds.
 MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.10"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.11"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -418,7 +423,7 @@ TOOLS = [
     },
     {
         "name": "get_slide",
-        "description": "Read one slide from a deck file by its id (e.g. s5) without changing anything. Returns {ok, path, index, slide, slide_count, slide_ids}: the slide object as stored, its 0-based position and all slide ids. Read-only. Call it before update_slide to see the current fields.",
+        "description": "Read one slide from a deck file by its id (e.g. s5) without changing anything. Fails with isError=true if the deck path is outside decks/, unreadable, or slide_id does not exist. Call it before update_slide to see the current fields.",
         "annotations": {
             "title": "Get Slide",
             "readOnlyHint": True,
@@ -438,7 +443,7 @@ TOOLS = [
     },
     {
         "name": "update_slide",
-        "description": "Shallow-merge fields into one slide of a deck file (e.g. change title or voice_text). A null value removes that field; the slide id cannot be changed. Dry-run by default: write=false returns the validated result without touching the file; write=true saves atomically. Refuses any edit whose resulting deck fails validate_deck, including missing assets. Returns {ok, written, path, slide_id, changed_fields, slide_count, slide_ids}.",
+        "description": "Shallow-merge fields into one existing slide of a deck file (e.g. change title or voice_text). A null value removes that field; the slide id cannot be changed. Use insert_slide to add a slide, remove_slide to delete one, and move_slide to reorder. Dry-run by default: write=false returns the validated result without touching the file; write=true saves atomically. Refuses unknown slide_id or any edit whose resulting deck fails validate_deck, including missing assets.",
         "annotations": {
             "title": "Update Slide",
             "readOnlyHint": False,
@@ -503,7 +508,7 @@ TOOLS = [
     },
     {
         "name": "move_slide",
-        "description": "Move one slide to a new 0-based position (to_index is the final position) in a deck file. Only the order changes; slide content is untouched. Dry-run by default: write=true saves atomically. Returns {ok, written, path, slide_id, slide_count, slide_ids}.",
+        "description": "Move one slide to a new 0-based position (to_index is the final position) in a deck file. Only the order changes; slide content is untouched. Fails with isError=true if slide_id does not exist or to_index is out of range. Dry-run by default: write=true saves atomically.",
         "annotations": {
             "title": "Move Slide",
             "readOnlyHint": False,
@@ -516,10 +521,154 @@ TOOLS = [
             "properties": {
                 "deck": {"type": "string", "description": "Deck file inside decks/ (e.g. decks/radar-pro.json)"},
                 "slide_id": {"type": "string", "description": "Slide id to move (e.g. s4)"},
-                "to_index": {"type": "integer", "minimum": 0, "description": "Final 0-based position of the slide in the deck"},
+                "to_index": {"type": "integer", "minimum": 0, "description": "Final 0-based position of the slide in the deck (0 to slide_count - 1)"},
                 "write": {"type": "boolean", "default": False, "description": "When true, save the reordered deck to decks/; when false (default), only return the preview"},
             },
             "required": ["deck", "slide_id", "to_index"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_assets",
+        "description": "List local media assets available under public/ (3D .glb models, screenshots/images, video clips, and audio tracks) as relative paths usable directly in slide fields like model3d.model, image, or clip. Skips generated TTS files under public/tts/. Call this before insert_slide or update_slide so asset paths pass validate_deck without guessing.",
+        "annotations": {
+            "title": "List Local Assets",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": ["all", "glb", "image", "video", "audio"],
+                    "default": "all",
+                    "description": "Filter by asset category: all (default), glb (.glb 3D models), image (.png/.jpg/.webp), video (.mp4/.webm/.mov), or audio (.wav/.mp3/.ogg/.m4a)",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "default": 100,
+                    "description": "Maximum number of asset entries to return (1..500; truncated=true when more exist)",
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "import_markdown",
+        "description": "Convert a Markdown presentation (YAML front matter with slug/lang/theme/aspect/caption_style/burn_captions, followed by '## [hero_3d|outro_3d|kpi|timeline] Title' slide headings, voice:/tag:/subtitle:/url:/tagline: lines, and '- left :: right' bullets) into a validated DUP Presenter deck JSON. Dry-run by default: write=false parses and validates without writing to disk; write=true writes decks/<slug>.json. Refuses unsafe slugs, unknown keys/slide types with line numbers, oversized input (>300 KB), or overwriting an existing deck unless overwrite=true. Use idea_to_deck when starting from a JSON idea instead of Markdown.",
+        "annotations": {
+            "title": "Import Markdown Deck",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "markdown": {"type": "string", "minLength": 1, "description": "Markdown document starting with '---' front matter (slug, lang, theme, aspect, caption_style, burn_captions) and slides headed by '## [hero_3d|outro_3d|kpi|timeline] Title'"},
+                "write": {"type": "boolean", "default": False, "description": "When true, write decks/<slug>.json; when false (default), validate and return the preview only"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing decks/<slug>.json when write=true (default false refuses)"},
+            },
+            "required": ["markdown"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "translate_deck",
+        "description": "Translate an existing deck between Russian and English while preserving slide IDs, metrics, numbers, and schema validity. Fails closed if an English translation still contains Cyrillic characters or if the LLM is unavailable. Dry-run by default: write=false returns the translated summary without writing; write=true saves decks/<base>-<target_lang>.json (refuses overwrite unless overwrite=true).",
+        "annotations": {
+            "title": "Translate Deck (RU <-> EN)",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Source deck JSON path inside decks/ (e.g. decks/radar-pro.json)"},
+                "target_lang": {"type": "string", "enum": ["en", "ru"], "description": "Target language code: en or ru"},
+                "write": {"type": "boolean", "default": False, "description": "When true, save decks/<base>-<target_lang>.json; when false (default), preview only"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing translated deck when write=true (default false refuses)"},
+                "offline_only": {"type": "boolean", "default": False, "description": "When true, force local Ollama only and refuse cloud LLM egress"},
+            },
+            "required": ["deck", "target_lang"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "storyboard_status",
+        "description": "Inspect the SHA-256 storyboard publish gate for a deck slug: whether a draft build exists, whether its storyboard matches the current deck file, and whether master rendering is approved. Read-only. Call before master renders when storyboard approval is enabled.",
+        "annotations": {
+            "title": "Storyboard Gate Status",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string", "description": "Deck slug (e.g. radar-pro), matching decks/<slug>.json"},
+            },
+            "required": ["slug"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "merge_videos",
+        "description": "Concatenate two or more rendered videos from out/<slug>.mp4 (along with their shifted .srt and .vtt subtitles when present) into out/<out_slug>.mp4 via FFmpeg. Fails closed if any input MP4 is missing, slugs are invalid, FFmpeg is missing, or out/<out_slug>.mp4 exists and overwrite=false.",
+        "annotations": {
+            "title": "Merge Rendered Videos",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "out_slug": {"type": "string", "description": "Output slug for out/<out_slug>.mp4 (lowercase letters, digits, _ or -)"},
+                "clip_slugs": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 2,
+                    "description": "Ordered list of 2 or more existing video slugs in out/ to concatenate",
+                },
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing out/<out_slug>.mp4 (default false refuses)"},
+            },
+            "required": ["out_slug", "clip_slugs"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "render_slide_clip",
+        "description": "Render a single slide into a short animated video clip (MP4 or palette-optimized GIF) to inspect motion, 3D rotation, transitions, or karaoke timing without rendering the whole deck. Requires Node.js + Remotion (and FFmpeg for GIF). Use preview_stills for a faster static PNG check, or render_deck for the full video. Writes to out/<slug>_<slide_id>[_draft].mp4 (or .gif), overwriting any prior clip for that slide.",
+        "annotations": {
+            "title": "Render Single Slide Clip (MP4 / GIF)",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/radar-pro.json)"},
+                "slide_id": {"type": "string", "description": "Exact slide id to render (e.g. s3)"},
+                "format": {"type": "string", "enum": ["mp4", "gif"], "default": "mp4", "description": "Output clip format: mp4 (default) or gif (two-pass FFmpeg palette GIF)"},
+                "draft": {"type": "boolean", "default": True, "description": "When true (default), render at fast draft resolution; when false, render full resolution"},
+                "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing timeline/WAV files instead of regenerating TTS"},
+                "gif_fps": {"type": "integer", "minimum": 5, "maximum": 30, "default": 12, "description": "Frame rate for GIF output (ignored when format=mp4)"},
+                "gif_width": {"type": "integer", "minimum": 240, "maximum": 1280, "default": 640, "description": "Width in pixels for GIF output, aspect kept (ignored when format=mp4)"},
+            },
+            "required": ["deck", "slide_id"],
             "additionalProperties": False,
         },
     },
@@ -651,6 +800,82 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         "type": "object",
         "properties": {**_SLIDE_EDIT_BASE, "to_index": _INT},
         "required": _SLIDE_EDIT_REQUIRED + ["slide_id", "to_index"],
+    },
+    "list_assets": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "public_dir": _STR,
+            "kind": _STR,
+            "total": _INT,
+            "truncated": _BOOL,
+            "assets": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"path": _STR, "kind": _STR, "bytes": _INT},
+                    "required": ["path", "kind", "bytes"],
+                },
+            },
+        },
+        "required": ["ok", "public_dir", "kind", "total", "truncated", "assets"],
+    },
+    "import_markdown": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "written": _BOOL,
+            "slug": _STR,
+            "path": _STR,
+            "slides": _INT,
+            "slide_ids": _STR_LIST,
+        },
+        "required": ["ok", "written", "slug", "path", "slides", "slide_ids"],
+    },
+    "translate_deck": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "written": _BOOL,
+            "slug": _STR,
+            "lang": _STR,
+            "path": _STR,
+            "slides": _INT,
+        },
+        "required": ["ok", "written", "slug", "lang", "path", "slides"],
+    },
+    "storyboard_status": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "slug": _STR,
+            "status": _OBJ,
+        },
+        "required": ["ok", "slug", "status"],
+    },
+    "merge_videos": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "out_slug": _STR,
+            "mp4": _STR,
+            "bytes": _INT,
+            "clips": _STR_LIST,
+        },
+        "required": ["ok", "out_slug", "mp4", "bytes", "clips"],
+    },
+    "render_slide_clip": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "slug": _STR,
+            "slide_id": _STR,
+            "format": _STR,
+            "path": _STR,
+            "bytes": _INT,
+            "mp4_path": _STR,
+        },
+        "required": ["ok", "slug", "slide_id", "format", "path", "bytes", "mp4_path"],
     },
 }
 for _tool in TOOLS:
@@ -798,6 +1023,49 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         out_p = _resolve_path(arguments["out"])
         _require_render_toolchain()
         return render_thumbnail(out_p, props, dry_run=False)
+
+    if name == "list_assets":
+        return _list_assets(
+            kind=str(arguments.get("kind") or "all"),
+            limit=int(arguments.get("limit") or 100),
+        )
+
+    if name == "import_markdown":
+        return _import_markdown(
+            markdown=str(arguments.get("markdown") or ""),
+            write=bool(arguments.get("write", False)),
+            overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "translate_deck":
+        return _translate_deck(
+            deck_arg=str(arguments.get("deck") or ""),
+            target_lang=str(arguments.get("target_lang") or ""),
+            write=bool(arguments.get("write", False)),
+            overwrite=bool(arguments.get("overwrite", False)),
+            offline_only=bool(arguments.get("offline_only", False)),
+        )
+
+    if name == "storyboard_status":
+        return _storyboard_status(str(arguments.get("slug") or ""))
+
+    if name == "merge_videos":
+        return _merge_videos(
+            out_slug=str(arguments.get("out_slug") or ""),
+            clip_slugs=list(arguments.get("clip_slugs") or []),
+            overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "render_slide_clip":
+        return _render_slide_clip(
+            _resolve_path(arguments["deck"]),
+            slide_id=str(arguments.get("slide_id") or "").strip(),
+            fmt=str(arguments.get("format") or "mp4").strip().lower(),
+            draft=bool(arguments.get("draft", True)),
+            skip_tts=bool(arguments.get("skip_tts", False)),
+            gif_fps=int(arguments.get("gif_fps") or 12),
+            gif_width=int(arguments.get("gif_width") or 640),
+        )
 
     raise ValueError(f"Unknown tool: {name}")
 
@@ -1101,6 +1369,287 @@ def _preview_png(path: Path) -> bytes:
         buf = io.BytesIO()
         im.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
+
+
+_ASSET_EXT_KIND: dict[str, str] = {
+    ".glb": "glb",
+    ".png": "image",
+    ".jpg": "image",
+    ".jpeg": "image",
+    ".webp": "image",
+    ".mp4": "video",
+    ".webm": "video",
+    ".mov": "video",
+    ".wav": "audio",
+    ".mp3": "audio",
+    ".ogg": "audio",
+    ".m4a": "audio",
+}
+
+
+def _list_assets(*, kind: str = "all", limit: int = 100) -> dict:
+    """List local media assets under public/ as relative POSIX paths, skipping public/tts/."""
+    if kind not in {"all", "glb", "image", "video", "audio"}:
+        raise ValueError(f"unsupported asset kind {kind!r}; expected all|glb|image|video|audio")
+    limit = max(1, min(500, int(limit)))
+    assets: list[dict] = []
+    if PUBLIC_DIR.is_dir():
+        for p in sorted(PUBLIC_DIR.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(PUBLIC_DIR)
+            if rel.parts and rel.parts[0].lower() == "tts":
+                continue
+            item_kind = _ASSET_EXT_KIND.get(p.suffix.lower())
+            if item_kind is None:
+                continue
+            if kind != "all" and item_kind != kind:
+                continue
+            assets.append({
+                "path": rel.as_posix(),
+                "kind": item_kind,
+                "bytes": p.stat().st_size,
+            })
+    total = len(assets)
+    truncated = total > limit
+    return {
+        "ok": True,
+        "public_dir": str(PUBLIC_DIR),
+        "kind": kind,
+        "total": total,
+        "truncated": truncated,
+        "assets": assets[:limit],
+    }
+
+
+def _import_markdown(*, markdown: str, write: bool = False, overwrite: bool = False) -> dict:
+    """Parse and validate Markdown into a deck JSON; write to decks/<slug>.json only when write=True."""
+    from md_deck import DECK_SLUG_RE, MAX_MARKDOWN_BYTES, MarkdownDeckExists, MarkdownImportError
+
+    if not markdown.strip():
+        raise ValueError("markdown must be a non-empty string")
+    if len(markdown.encode("utf-8")) > MAX_MARKDOWN_BYTES:
+        raise ValueError(f"Markdown is larger than {MAX_MARKDOWN_BYTES // 1000} KB")
+
+    if write:
+        deck = write_deck_from_markdown(markdown, DECKS_DIR, overwrite=overwrite)
+    else:
+        deck = parse_markdown_deck(markdown)
+        slug = str(deck.get("slug", ""))
+        if not DECK_SLUG_RE.match(slug):
+            raise MarkdownImportError(f"unsafe or empty slug {slug!r} (use letters, digits, '_' or '-')")
+        validate_deck(deck, check_assets=False)
+        target = DECKS_DIR / f"{slug}.json"
+        if target.exists() and not overwrite:
+            raise MarkdownDeckExists(f"deck {slug!r} already exists; pass overwrite=true or change slug")
+
+    slug = str(deck["slug"])
+    return {
+        "ok": True,
+        "written": write,
+        "slug": slug,
+        "path": f"decks/{slug}.json",
+        "slides": len(deck.get("slides") or []),
+        "slide_ids": slide_ids(deck),
+    }
+
+
+def _translate_deck(
+    *,
+    deck_arg: str,
+    target_lang: str,
+    write: bool = False,
+    overwrite: bool = False,
+    offline_only: bool = False,
+) -> dict:
+    """Translate a deck between RU and EN via translate_deck.py; fails closed before LLM on overwrite conflict."""
+    if target_lang not in {"en", "ru"}:
+        raise ValueError(f"unsupported target_lang {target_lang!r}; use 'en' or 'ru'")
+    src_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    deck = load_deck_file(src_path)
+    base_slug = re.sub(r"-(en|ru)$", "", str(deck["slug"]))
+    out_slug = _safe_slug(f"{base_slug}-{target_lang}")
+    out_path = DECKS_DIR / f"{out_slug}.json"
+    if write and out_path.exists() and not overwrite:
+        raise ValueError(f"translated deck {out_path.name!r} already exists; pass overwrite=true to replace")
+
+    translated = translate_deck_obj(deck, target_lang=target_lang, offline_only=offline_only)
+    if write:
+        write_deck_atomic(out_path, translated)
+    return {
+        "ok": True,
+        "written": write,
+        "slug": str(translated["slug"]),
+        "lang": target_lang,
+        "path": f"decks/{out_path.name}",
+        "slides": len(translated.get("slides") or []),
+    }
+
+
+def _storyboard_status(slug: str) -> dict:
+    """Return storyboard publish gate view for a deck slug."""
+    clean = _safe_slug(slug.strip())
+    view = storyboard_view(clean, root=ROOT)
+    return {
+        "ok": True,
+        "slug": clean,
+        "status": view,
+    }
+
+
+def _merge_videos(*, out_slug: str, clip_slugs: list[str], overwrite: bool = False) -> dict:
+    """Concatenate rendered MP4s from out/ into out/<out_slug>.mp4 via merge_videos.py."""
+    clean_out = _safe_slug(out_slug.strip())
+    if not isinstance(clip_slugs, list) or len(clip_slugs) < 2:
+        raise ValueError("clip_slugs must contain at least 2 video slugs")
+    clean_clips = [_safe_slug(str(s).strip()) for s in clip_slugs]
+    out_mp4 = ROOT / "out" / f"{clean_out}.mp4"
+    if out_mp4.exists() and not overwrite:
+        raise ValueError(f"output video {out_mp4.name!r} already exists; pass overwrite=true to replace")
+    for s in clean_clips:
+        src_mp4 = ROOT / "out" / f"{s}.mp4"
+        if not src_mp4.is_file():
+            raise ValueError(f"input video not found: out/{s}.mp4")
+    merged = merge_mp4_videos(clean_out, clean_clips)
+    return {
+        "ok": True,
+        "out_slug": clean_out,
+        "mp4": str(merged),
+        "bytes": merged.stat().st_size,
+        "clips": clean_clips,
+    }
+
+
+def _mp4_to_gif(mp4_path: Path, gif_path: Path, *, fps: int, width: int) -> Path:
+    """Convert an MP4 clip to a two-pass palette-optimized GIF via FFmpeg."""
+    ffmpeg = find_ffmpeg_bin("ffmpeg")
+    work_dir = ROOT / "work" / "gif_tmp"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    palette = work_dir / f"{mp4_path.stem}_{os.getpid()}_palette.png"
+    # Use -r instead of the 'fps=' lavfi filter so minimal FFmpeg builds (e.g. Remotion's bundled binary) work cleanly.
+    scale_filter = f"scale={width}:-1:flags=lanczos"
+    try:
+        p1 = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-i",
+                str(mp4_path),
+                "-r",
+                str(fps),
+                "-vf",
+                f"{scale_filter},palettegen=stats_mode=diff",
+                str(palette),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+        if p1.returncode != 0:
+            raise ValueError(f"ffmpeg palettegen failed (exit {p1.returncode}): {p1.stderr[-400:]}")
+        p2 = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-i",
+                str(mp4_path),
+                "-i",
+                str(palette),
+                "-lavfi",
+                f"{scale_filter} [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5",
+                "-r",
+                str(fps),
+                str(gif_path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+        if p2.returncode != 0:
+            raise ValueError(f"ffmpeg paletteuse failed (exit {p2.returncode}): {p2.stderr[-400:]}")
+    finally:
+        palette.unlink(missing_ok=True)
+    return gif_path
+
+
+def _render_slide_clip(
+    deck_path: Path,
+    *,
+    slide_id: str,
+    fmt: str = "mp4",
+    draft: bool = True,
+    skip_tts: bool = False,
+    gif_fps: int = 12,
+    gif_width: int = 640,
+) -> dict:
+    """Render one slide into a short MP4 or palette-optimized GIF clip."""
+    _require_render_toolchain()
+    if fmt not in {"mp4", "gif"}:
+        raise ValueError(f"unsupported clip format {fmt!r}; expected 'mp4' or 'gif'")
+    if not slide_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", slide_id):
+        raise ValueError(f"invalid slide_id {slide_id!r}")
+    deck = json.loads(deck_path.read_text(encoding="utf-8"))
+    validate_deck(deck)
+    ids = slide_ids(deck)
+    if slide_id not in ids:
+        raise ValueError(f"slide_id {slide_id!r} not found in deck; available: {ids}")
+    if fmt == "gif":
+        # Verify ffmpeg before spending time rendering MP4.
+        find_ffmpeg_bin("ffmpeg")
+
+    gif_fps = max(5, min(30, int(gif_fps)))
+    gif_width = max(240, min(1280, int(gif_width)))
+
+    cmd = [
+        sys.executable,
+        str(ROOT / "scripts" / "build_deck.py"),
+        str(deck_path),
+        "--only-slide",
+        slide_id,
+        "--render",
+        "--overwrite",
+    ]
+    if draft:
+        cmd.append("--draft")
+    if skip_tts:
+        cmd.append("--skip-tts")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    proc = subprocess.run(
+        cmd,
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=PREVIEW_TIMEOUT_SEC,
+        env=env,
+    )
+    if proc.returncode != 0:
+        raise ValueError(f"slide clip render failed (exit {proc.returncode}): {proc.stderr[-800:]}")
+
+    base_slug = str(deck["slug"])
+    stem = f"{base_slug}_{slide_id}_draft" if draft else f"{base_slug}_{slide_id}"
+    mp4_path = ROOT / "out" / f"{stem}.mp4"
+    if not mp4_path.is_file():
+        raise ValueError(f"expected rendered clip not found: {mp4_path}")
+
+    out_path = mp4_path
+    if fmt == "gif":
+        out_path = _mp4_to_gif(mp4_path, ROOT / "out" / f"{stem}.gif", fps=gif_fps, width=gif_width)
+
+    return {
+        "ok": True,
+        "slug": base_slug,
+        "slide_id": slide_id,
+        "format": fmt,
+        "path": str(out_path),
+        "bytes": out_path.stat().st_size,
+        "mp4_path": str(mp4_path),
+    }
 
 
 def _rpc_error(req_id, code: int, message: str, data: object = None) -> dict:

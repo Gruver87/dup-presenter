@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sys
 import urllib.error
@@ -43,6 +44,19 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
     path = parsed.path
     if path == "/api/live":
         h._json(200, {"ok": True, "live": True, "product": "DUP Presenter Console"})
+        return
+
+    if path == "/api/health":
+        h._json(200, {
+            "ok": True,
+            "live": True,
+            "product": "DUP Presenter Console",
+            "version": getattr(srv, "CONSOLE_VERSION", "unknown"),
+            "git_head": getattr(srv, "CONSOLE_GIT_HEAD", ""),
+            "pid": os.getpid(),
+            "started_ts": getattr(srv, "STARTED_TS", 0),
+            "routes_v2": True,
+        })
         return
 
     if path == "/api/preview/resolved":
