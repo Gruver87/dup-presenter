@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.16"
+version: "0.1.17"
 date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.17"
+    description: "Release v0.1.17 — Wave 6B: VRM 0.x/1.0 & Mixamo/RPM Humanoids + deterministic eye-gaze & speech-driven arm gestures (Three.js + Blender 5.x parity)"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.16"
     description: "Release v0.1.16 — Wave 6A: Blender Master Pipeline (Auto-GPU Cycles, ASS karaoke & speaker badge overlays, -16 LUFS & Media QA) + Cinema Stage Director UI"
@@ -77,4 +80,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.16"
+  version: "0.1.17"

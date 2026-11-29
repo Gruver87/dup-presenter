@@ -268,6 +268,7 @@ export type CinemaStageSlot = "left" | "center" | "right";
 export type CinemaStageLighting = "studio_3point" | "dramatic" | "neon_studio";
 export type CinemaStageCamera = "auto" | "wide" | "closeup" | "over_shoulder";
 export type CinemaStageEmotion = "neutral" | "happy" | "serious" | "surprised";
+export type CinemaStageGaze = "auto" | "camera" | "speaker" | "audience";
 
 export interface CinemaStageActor {
   id: string;
@@ -277,6 +278,8 @@ export interface CinemaStageActor {
   scale?: number;
   voice?: string;
   tier?: string;
+  vrm_version?: string | null;
+  humanoid_bones?: Record<string, string>;
   capabilities?: string[];
   animations?: string[];
   morph_targets?: string[];
@@ -289,6 +292,7 @@ export interface CinemaStageTurn {
   text: string;
   camera?: CinemaStageCamera;
   emotion?: CinemaStageEmotion;
+  gaze?: CinemaStageGaze;
   start_sec?: number;
   end_sec?: number;
 }

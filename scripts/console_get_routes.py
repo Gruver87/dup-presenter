@@ -298,7 +298,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
 
     if path.startswith("/public/"):
         rel = path[len("/public/"):]
-        if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|actors|stages|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
+        if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|actors|stages|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|vrm|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
             h._json(400, {"ok": False, "error": "Invalid public media path"})
             return
         fpath = (ASSETS_PUBLIC_DIR / rel).resolve()
@@ -314,6 +314,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             ".mp4": "video/mp4",
             ".webm": "video/webm",
             ".glb": "model/gltf-binary",
+            ".vrm": "model/gltf-binary",
         }
         data = fpath.read_bytes()
         h.send_response(200)

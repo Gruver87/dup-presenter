@@ -14,14 +14,23 @@
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
+        "humanoid_rig",
         "animated",
         "morph_mouth",
         "morph_visemes",
         "morph_smile",
         "morph_brows",
         "morph_blink",
-        "head_node"
+        "head_node",
+        "arm_bones"
       ],
+      "vrm_version": null,
+      "humanoid_bones": {
+        "head": "Head",
+        "spine": "Torso",
+        "leftUpperArm": "ArmLeft",
+        "rightUpperArm": "ArmRight"
+      },
       "animations": [
         "Idle",
         "Talk"
@@ -48,14 +57,23 @@
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
+        "humanoid_rig",
         "animated",
         "morph_mouth",
         "morph_visemes",
         "morph_smile",
         "morph_brows",
         "morph_blink",
-        "head_node"
+        "head_node",
+        "arm_bones"
       ],
+      "vrm_version": null,
+      "humanoid_bones": {
+        "head": "Head",
+        "spine": "Torso",
+        "leftUpperArm": "ArmLeft",
+        "rightUpperArm": "ArmRight"
+      },
       "animations": [
         "Idle",
         "Talk"

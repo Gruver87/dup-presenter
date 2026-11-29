@@ -44,11 +44,23 @@ _SMILE_RE = re.compile(r"(mouthsmile|smile|grin|happy|joy)", re.IGNORECASE)
 _BROW_RE = re.compile(r"(brow|eyebrow|frown)", re.IGNORECASE)
 _BLINK_RE = re.compile(r"(blink|eyelid|eyeclose)", re.IGNORECASE)
 _HEAD_RE = re.compile(r"(^|[:_.\-\s])(head|neck)($|[:_.\-\s])", re.IGNORECASE)
+_HUMANOID_BONE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("head", re.compile(r"(^|[:_.\-\s])head($|[:_.\-\s])", re.IGNORECASE)),
+    ("neck", re.compile(r"(^|[:_.\-\s])neck($|[:_.\-\s])", re.IGNORECASE)),
+    ("spine", re.compile(r"(^|[:_.\-\s])(spine\d*|torso|chest|upperchest)($|[:_.\-\s])", re.IGNORECASE)),
+    ("leftUpperArm", re.compile(r"(arm.?left|left.?upper.?arm|left.?arm|l.?upper.?arm|upperarm.?l)", re.IGNORECASE)),
+    ("rightUpperArm", re.compile(r"(arm.?right|right.?upper.?arm|right.?arm|r.?upper.?arm|upperarm.?r)", re.IGNORECASE)),
+    ("leftEye", re.compile(r"(eye.?left|left.?eye|l.?faceeye|eye.?l($|[:_.\-\s]))", re.IGNORECASE)),
+    ("rightEye", re.compile(r"(eye.?right|right.?eye|r.?faceeye|eye.?r($|[:_.\-\s]))", re.IGNORECASE)),
+    ("jaw", re.compile(r"(^|[:_.\-\s])jaw($|[:_.\-\s])", re.IGNORECASE)),
+)
 
 ALLOWED_STAGE_SLOTS: frozenset[str] = frozenset({"left", "center", "right"})
 ALLOWED_STAGE_LIGHTING: frozenset[str] = frozenset({"studio_3point", "dramatic", "neon_studio"})
 ALLOWED_STAGE_CAMERAS: frozenset[str] = frozenset({"auto", "wide", "closeup", "over_shoulder"})
 ALLOWED_STAGE_EMOTIONS: frozenset[str] = frozenset({"neutral", "happy", "serious", "surprised"})
+ALLOWED_STAGE_GAZE: frozenset[str] = frozenset({"auto", "camera", "speaker", "audience"})
+ALLOWED_ACTOR_EXTS: tuple[str, ...] = (".glb", ".vrm")
 DEFAULT_SLOTS_BY_COUNT: dict[int, tuple[str, ...]] = {
     1: ("center",),
     2: ("left", "right"),
@@ -169,18 +181,79 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
     joint_count = sum(len(s.get("joints") or []) for s in skins if isinstance(s, dict))
     node_names = [str(n.get("name") or "") for n in nodes if isinstance(n, dict)]
 
+    # VRM 1.0 (`VRMC_vrm`) and VRM 0.x (`VRM`) detection + Humanoid bone extraction
+    extensions = gltf.get("extensions") if isinstance(gltf.get("extensions"), dict) else {}
+    vrm_version: str | None = None
+    humanoid_bones: dict[str, str] = {}
+    vrm_expressions: list[str] = []
+
+    def _node_name_at(idx: Any) -> str | None:
+        if isinstance(idx, int) and 0 <= idx < len(nodes) and isinstance(nodes[idx], dict):
+            nm = str(nodes[idx].get("name") or "").strip()
+            return nm or f"Node_{idx}"
+        return None
+
+    if isinstance(extensions.get("VRMC_vrm"), dict):
+        vrm_version = "1.0"
+        vrm1 = extensions["VRMC_vrm"]
+        h_bones = ((vrm1.get("humanoid") or {}).get("humanBones") or {}) if isinstance(vrm1.get("humanoid"), dict) else {}
+        if isinstance(h_bones, dict):
+            for role, spec in h_bones.items():
+                if isinstance(spec, dict):
+                    nm = _node_name_at(spec.get("node"))
+                    if nm:
+                        humanoid_bones[str(role)] = nm
+        exprs = (vrm1.get("expressions") or {}).get("preset") if isinstance(vrm1.get("expressions"), dict) else None
+        if isinstance(exprs, dict):
+            vrm_expressions = sorted(str(k) for k in exprs.keys())
+    elif isinstance(extensions.get("VRM"), dict):
+        vrm_version = "0.x"
+        vrm0 = extensions["VRM"]
+        h_list = ((vrm0.get("humanoid") or {}).get("humanBones") or []) if isinstance(vrm0.get("humanoid"), dict) else []
+        if isinstance(h_list, list):
+            for entry in h_list:
+                if isinstance(entry, dict) and entry.get("bone"):
+                    nm = _node_name_at(entry.get("node"))
+                    if nm:
+                        humanoid_bones[str(entry["bone"])] = nm
+        bsg = (vrm0.get("blendShapeMaster") or {}).get("blendShapeGroups") if isinstance(vrm0.get("blendShapeMaster"), dict) else None
+        if isinstance(bsg, list):
+            for grp in bsg:
+                if isinstance(grp, dict):
+                    pname = str(grp.get("presetName") or grp.get("name") or "").strip()
+                    if pname and pname not in vrm_expressions:
+                        vrm_expressions.append(pname)
+
+    # Heuristic fallback for Mixamo / Ready Player Me / Wolf3D / DUP starter node names
+    for role, pattern in _HUMANOID_BONE_PATTERNS:
+        if role in humanoid_bones:
+            continue
+        for n_name in node_names:
+            if n_name and pattern.search(n_name):
+                humanoid_bones[role] = n_name
+                break
+
+    all_morph_like = list(dict.fromkeys([*morph_names, *vrm_expressions]))
+
     has_rig = len(skins) > 0 and joint_count > 0
     has_animations = len(anim_names) > 0
-    has_mouth_morph = any(_MOUTH_RE.search(m) for m in morph_names)
-    has_viseme_morphs = sum(1 for m in morph_names if _VISEME_RE.search(m)) >= 2
-    has_smile_morph = any(_SMILE_RE.search(m) for m in morph_names)
-    has_brow_morph = any(_BROW_RE.search(m) for m in morph_names)
-    has_blink_morph = any(_BLINK_RE.search(m) for m in morph_names)
-    has_head_node = any(_HEAD_RE.search(n) for n in node_names)
+    has_mouth_morph = any(_MOUTH_RE.search(m) for m in all_morph_like)
+    has_viseme_morphs = sum(1 for m in all_morph_like if _VISEME_RE.search(m)) >= 2
+    has_smile_morph = any(_SMILE_RE.search(m) for m in all_morph_like)
+    has_brow_morph = any(_BROW_RE.search(m) for m in all_morph_like)
+    has_blink_morph = any(_BLINK_RE.search(m) for m in all_morph_like)
+    has_head_node = "head" in humanoid_bones or any(_HEAD_RE.search(n) for n in node_names)
+    has_arm_bones = "leftUpperArm" in humanoid_bones and "rightUpperArm" in humanoid_bones
+    has_eye_bones = "leftEye" in humanoid_bones or "rightEye" in humanoid_bones
+    has_humanoid_rig = "head" in humanoid_bones and (has_arm_bones or "spine" in humanoid_bones)
 
     capabilities: list[str] = []
+    if vrm_version:
+        capabilities.append(f"vrm_{vrm_version}")
     if has_rig:
         capabilities.append("rigged")
+    if has_humanoid_rig:
+        capabilities.append("humanoid_rig")
     if has_animations:
         capabilities.append("animated")
     if has_mouth_morph:
@@ -195,6 +268,10 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         capabilities.append("morph_blink")
     if has_head_node:
         capabilities.append("head_node")
+    if has_arm_bones:
+        capabilities.append("arm_bones")
+    if has_eye_bones:
+        capabilities.append("eye_bones")
     if not capabilities:
         capabilities.append("static_actor")
 
@@ -214,6 +291,9 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         "node_count": len(nodes),
         "skin_count": len(skins),
         "joint_count": joint_count,
+        "vrm_version": vrm_version,
+        "humanoid_bones": humanoid_bones,
+        "vrm_expressions": vrm_expressions,
         "animations": anim_names,
         "morph_targets": morph_names,
         "morph_target_count": max(morph_count, len(morph_names)),
@@ -308,6 +388,8 @@ def ensure_starter_assets(*, overwrite_glbs: bool = False, catalog_path: Path = 
                 "sha256": info["sha256"],
                 "tier": info["tier"],
                 "capabilities": info["capabilities"],
+                "vrm_version": info["vrm_version"],
+                "humanoid_bones": info["humanoid_bones"],
                 "animations": info["animations"],
                 "morph_targets": info["morph_targets"],
             }
@@ -363,25 +445,29 @@ def import_glb_to_catalog(
     source: str = "local-import",
     default_voice_en: str = "af_bella",
     default_voice_ru: str = "dmitry",
+    filename_hint: str = "",
     catalog_path: Path = CATALOG_PATH,
 ) -> dict[str, Any]:
-    """Validate, inspect, write a `.glb` to `public/actors/` or `public/stages/`, and register it."""
+    """Validate, inspect, write a `.glb` or `.vrm` to `public/actors/` or `public/stages/`, and register it."""
     if kind not in ("actor", "stage"):
         raise ActorCatalogError(f"kind must be 'actor' or 'stage', got {kind!r}")
     clean_id = normalize_item_id(item_id, fallback=kind)
     info = inspect_glb_bytes(raw)
 
+    is_vrm = kind == "actor" and (bool(info.get("vrm_version")) or str(filename_hint or "").lower().endswith(".vrm"))
+    ext = ".vrm" if is_vrm else ".glb"
+
     target_dir = ACTORS_DIR if kind == "actor" else STAGES_DIR
     rel_prefix = "actors" if kind == "actor" else "stages"
     target_dir.mkdir(parents=True, exist_ok=True)
-    dest = (target_dir / f"{clean_id}.glb").resolve()
+    dest = (target_dir / f"{clean_id}{ext}").resolve()
     if target_dir.resolve() not in dest.parents:
         raise ActorCatalogError(f"Unsafe target path for {clean_id!r}")
-    tmp = dest.with_suffix(".glb.tmp")
+    tmp = dest.with_suffix(f"{ext}.tmp")
     tmp.write_bytes(raw)
     tmp.replace(dest)
 
-    rel = f"{rel_prefix}/{clean_id}.glb"
+    rel = f"{rel_prefix}/{clean_id}{ext}"
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if kind == "actor":
         entry: dict[str, Any] = {
@@ -395,6 +481,9 @@ def import_glb_to_catalog(
             "bytes": info["bytes"],
             "sha256": info["sha256"],
             "tier": info["tier"],
+            "vrm_version": info["vrm_version"],
+            "humanoid_bones": info["humanoid_bones"],
+            "vrm_expressions": info["vrm_expressions"],
             "capabilities": info["capabilities"],
             "animations": info["animations"],
             "morph_targets": info["morph_targets"],
@@ -453,7 +542,7 @@ def promote_studio_model(
 
 
 def resolve_actor_entry(actor_ref: str, *, catalog_path: Path = CATALOG_PATH) -> dict[str, Any]:
-    """Resolve an actor id (from catalog) or direct `actors/*.glb` / `models3d/*.glb` path."""
+    """Resolve an actor id (from catalog) or direct `actors/*.glb|*.vrm` / `models3d/*.glb` path."""
     ref = str(actor_ref or "").strip()
     if not ref:
         raise ActorCatalogError("Actor reference cannot be empty")
@@ -461,7 +550,7 @@ def resolve_actor_entry(actor_ref: str, *, catalog_path: Path = CATALOG_PATH) ->
     for item in catalog["actors"]:
         if item.get("id") == ref:
             return dict(item)
-    if ref.lower().endswith(".glb") and ".." not in ref and ":" not in ref and not ref.startswith(("/", "\\")):
+    if ref.lower().endswith(ALLOWED_ACTOR_EXTS) and ".." not in ref and ":" not in ref and not ref.startswith(("/", "\\")):
         if ref.startswith(("actors/", "models3d/")):
             return {
                 "id": normalize_item_id(Path(ref).stem, fallback="actor"),

@@ -4,7 +4,17 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.16 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.17 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.17 (Wave 6B — VRM 0.x/1.0 & Mixamo/RPM Humanoids + Eye-Gaze & Speech Gestures)
+
+- **VRM 0.x / VRM 1.0 & Mixamo / Ready Player Me Humanoid Support (`scripts/actor_catalog.py`, `scripts/console_get_routes.py`, `scripts/console_post_routes.py`)**:
+  - Extended `inspect_glb_bytes()` to parse `extensions.VRMC_vrm` (VRM 1.0) and `extensions.VRM` (VRM 0.x), extract explicit humanoid bone maps (`head`, `neck`, `spine`, `leftUpperArm`, `rightUpperArm`, `leftEye`, `rightEye`, `jaw`) and VRM expression presets, plus heuristic bone detection for Mixamo (`mixamorig:*`), Ready Player Me (`Wolf3D` / `EyeLeft`/`EyeRight`), and DUP starter rigs.
+  - Added `.vrm` upload & serving support (`model/gltf-binary`), preserving `.vrm` extensions in `config/actor_catalog.json` with honest capabilities (`vrm_1.0`, `vrm_0.x`, `humanoid_rig`, `arm_bones`, `eye_bones`) and VRM 0.x `180°` forward-axis auto-normalization in both Three.js and Blender.
+- **Deterministic Eye-Gaze & Speech-Driven Arm Gestures (`scripts/build_deck.py`, `src/types.ts`, `src/composition/cinemaStage.tsx`, `scripts/blender_stage_export.py`)**:
+  - Added fail-closed `turns[].gaze` schema field (`auto` | `camera` | `speaker` | `audience`, default `auto`) validated in `build_deck.py` and exposed in the Cinema Stage Director UI (`scripts/console_ui.html`, `scripts/console_static/console_app.js`).
+  - Implemented deterministic per-frame head & eye tracking plus non-accumulating arm gestures in Three.js (`collectActorBindings`) and headless Blender (`collect_humanoid_pose_bones` + quaternion rest-pose preservation `base_quat @ delta_q` across both skinned `ARMATURE.pose.bones` and hierarchical glTF `Object` nodes).
+  - Verified live on disk via Chromium WebGL smoke (`ci_cinema_stage_smoke.py`), headless **Blender 5.3.0 EEVEE** (`frame_45.png` visual check confirming anatomically upright listener head-turn toward speaker & speaker arm gesture), and `tests/test_vrm_and_humanoid_gaze.py`.
 
 ### Added in 0.1.16 (Wave 6A — Blender Broadcast Master Pipeline & Cinema Stage Director UI)
 

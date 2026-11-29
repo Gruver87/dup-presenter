@@ -214,6 +214,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 source=f"local-import:{Path(filename).name}",
                 default_voice_en=voice_en,
                 default_voice_ru=voice_ru,
+                filename_hint=filename,
             )
         except ActorCatalogError as exc:
             h._json(400, {"ok": False, "error": str(exc)})

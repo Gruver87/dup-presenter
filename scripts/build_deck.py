@@ -229,6 +229,7 @@ from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES, SfxLibraryError, res
 from actor_catalog import (  # noqa: E402
     ALLOWED_STAGE_CAMERAS,
     ALLOWED_STAGE_EMOTIONS,
+    ALLOWED_STAGE_GAZE,
     ALLOWED_STAGE_LIGHTING,
     ALLOWED_STAGE_SLOTS,
     DEFAULT_SLOTS_BY_COUNT,
@@ -997,6 +998,8 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     "scale": float(scale),
                     "voice": av,
                     "tier": entry.get("tier", "static_actor"),
+                    "vrm_version": entry.get("vrm_version"),
+                    "humanoid_bones": dict(entry.get("humanoid_bones") or {}),
                     "capabilities": list(entry.get("capabilities") or ["static_actor"]),
                     "animations": list(entry.get("animations") or []),
                     "morph_targets": list(entry.get("morph_targets") or []),
@@ -1047,11 +1050,17 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     raise DeckValidationError(
                         f"Slide {sid}: cinema_stage.turns[{t_idx}].emotion must be one of {sorted(ALLOWED_STAGE_EMOTIONS)}, got {t_emo!r}"
                     )
+                t_gaze = str(raw_t.get("gaze") or "auto")
+                if t_gaze not in ALLOWED_STAGE_GAZE:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.turns[{t_idx}].gaze must be one of {sorted(ALLOWED_STAGE_GAZE)}, got {t_gaze!r}"
+                    )
                 norm_turns.append({
                     "actor": t_actor,
                     "text": t_text,
                     "camera": t_cam,
                     "emotion": t_emo,
+                    "gaze": t_gaze,
                 })
             for opt_key in ("headline", "caption"):
                 val = cs.get(opt_key)
@@ -1602,6 +1611,7 @@ def _synthesize_deck_with(
                     "text": str(raw_t["text"]),
                     "camera": str(raw_t.get("camera") or "auto"),
                     "emotion": str(raw_t.get("emotion") or "neutral"),
+                    "gaze": str(raw_t.get("gaze") or "auto"),
                 })
             cache_key = build_cache_key(
                 mode="cinema_stage",
@@ -1715,6 +1725,7 @@ def _synthesize_deck_with(
                         "voice": sp_id,
                         "camera": job["camera"],
                         "emotion": job["emotion"],
+                        "gaze": job.get("gaze", "auto"),
                         "text": txt,
                         "start_sec": round(cur_t, 3),
                         "end_sec": round(cur_t + seg_dur, 3),

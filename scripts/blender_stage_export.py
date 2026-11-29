@@ -193,6 +193,8 @@ def _build_scene_manifest(
             "slot": str(a.get("slot") or default_slots[i]),
             "scale": float(a.get("scale") or 1.0),
             "glb_path": str(p),
+            "vrm_version": a.get("vrm_version"),
+            "humanoid_bones": dict(a.get("humanoid_bones") or {}),
         })
 
     # Turns: use resolved_turns if present, else estimate 3.0s per turn deterministically
@@ -212,6 +214,7 @@ def _build_scene_manifest(
             "text": str(t.get("text") or ""),
             "camera": str(t.get("camera") or "auto"),
             "emotion": str(t.get("emotion") or "neutral"),
+            "gaze": str(t.get("gaze") or "auto"),
             "start_sec": round(s0, 3),
             "end_sec": round(s1, 3),
         })
@@ -277,7 +280,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Quaternion, Vector
 
 # Three.js (X right, Y up, Z front) -> Blender (X right, Y back, Z up):
 #   bl_x =  three_x
@@ -555,6 +558,85 @@ def sample_arr(arr, idx):
     return clamp01(arr[min(idx, len(arr) - 1)])
 
 
+def clamp_range(v, lo, hi):
+    return max(lo, min(hi, float(v)))
+
+
+def _snapshot_quat(target):
+    if target.rotation_mode == "QUATERNION":
+        return target.rotation_quaternion.copy()
+    q = target.rotation_euler.to_quaternion()
+    target.rotation_mode = "QUATERNION"
+    target.rotation_quaternion = q
+    return q.copy()
+
+
+def collect_humanoid_pose_bones(objs, humanoid_bones):
+    """Resolve humanoid rig targets across both Armature pose bones (VRM/Mixamo/RPM)
+    and hierarchical glTF Object nodes (starter avatars), preserving exact glTF rest
+    quaternions and stripping Blender `.001` duplicate suffixes.
+    """
+    hb = humanoid_bones if isinstance(humanoid_bones, dict) else {}
+    found = {"head": None, "leftUpperArm": None, "rightUpperArm": None, "leftEye": None, "rightEye": None}
+    patterns = {
+        "head": re.compile(r"(^|[:_.\-\s])head($|[:_.\-\s])", re.I),
+        "leftUpperArm": re.compile(r"(arm.?left|left.?upper.?arm|left.?arm|l.?upper.?arm|upperarm.?l)", re.I),
+        "rightUpperArm": re.compile(r"(arm.?right|right.?upper.?arm|right.?arm|r.?upper.?arm|upperarm.?r)", re.I),
+        "leftEye": re.compile(r"(eye.?left|left.?eye|l.?faceeye|eye.?l($|[:_.\-\s]))", re.I),
+        "rightEye": re.compile(r"(eye.?right|right.?eye|r.?faceeye|eye.?r($|[:_.\-\s]))", re.I),
+    }
+
+    def _clean_bl_name(name):
+        return re.sub(r"\.\d{3}$", "", str(name or ""))
+
+    # 1. Prefer skinned Armature pose bones (VRM 0.x/1.0, Mixamo, Ready Player Me)
+    for o in objs:
+        if o.type != "ARMATURE" or not o.pose:
+            continue
+        pbones = o.pose.bones
+        for role, exact_name in hb.items():
+            if role in found and exact_name and exact_name in pbones and found[role] is None:
+                pb = pbones[exact_name]
+                found[role] = ("pose_bone", pb, _snapshot_quat(pb))
+        for role, pat in patterns.items():
+            if found[role] is not None:
+                continue
+            for pb in pbones:
+                if pat.search(pb.name):
+                    found[role] = ("pose_bone", pb, _snapshot_quat(pb))
+                    break
+
+    # 2. Fallback to hierarchical glTF Object nodes (e.g. DUP starter avatars Head / ArmLeft / ArmRight)
+    for role in list(found.keys()):
+        if found[role] is not None:
+            continue
+        exact_name = hb.get(role)
+        pat = patterns[role]
+        for o in objs:
+            if o.type == "ARMATURE":
+                continue
+            cname = _clean_bl_name(o.name)
+            if (exact_name and cname == exact_name) or pat.search(cname):
+                found[role] = ("object", o, _snapshot_quat(o))
+                break
+    return found
+
+
+def _apply_rig_euler(entry, pitch_x, yaw_up, roll_fwd, bf):
+    if entry is None:
+        return
+    kind, target, base_q = entry
+    if kind == "object":
+        # Post-multiplied onto glTF-imported object rest quat:
+        # +X = pitch down, +Y = roll, +Z = yaw toward +X (verified on Blender 5.3)
+        delta_q = Euler((pitch_x, roll_fwd, yaw_up), "XYZ").to_quaternion()
+    else:
+        # Armature pose bone (Y-along-bone): +X = pitch, +Y = yaw, +Z = roll
+        delta_q = Euler((pitch_x, yaw_up, roll_fwd), "XYZ").to_quaternion()
+    target.rotation_quaternion = base_q @ delta_q
+    target.keyframe_insert(data_path="rotation_quaternion", frame=bf)
+
+
 def main():
     manifest_path = parse_manifest_path()
     m = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -586,6 +668,8 @@ def main():
             o.parent = pivot
             o.scale = (o.scale.x * fit, o.scale.y * fit, o.scale.z * fit)
             o.location = ((o.location.x - cx) * fit, (o.location.y - cy) * fit, (o.location.z - mins.z) * fit)
+            if spec.get("vrm_version") == "0.x":
+                o.rotation_euler = (o.rotation_euler.x, o.rotation_euler.y, o.rotation_euler.z + math.pi)
 
         slot = spec.get("slot") or "center"
         bx = SLOT_X.get(slot, 0.0)
@@ -601,6 +685,7 @@ def main():
             "head_y": target_h * 0.84,
             "pivot": pivot,
             "bindings": collect_shape_key_bindings(objs),
+            "pose_bones": collect_humanoid_pose_bones(objs, spec.get("humanoid_bones")),
         })
 
     # Setup tracked studio camera (animate `lens` in mm, since `angle` is non-animatable in Blender)
@@ -655,14 +740,25 @@ def main():
         v_ou = sample_arr(vf.get("ou"), f0) if (has_visemes and act_id) else 0.0
         v_pp = sample_arr(vf.get("pp"), f0) if (has_visemes and act_id) else 0.0
 
-        active_rig = None
-        prev_rig = None
+        active_rig = next((r for r in rigs if r["id"] == act_id), None)
+        prev_rig = next((r for r in rigs if prev and r["id"] == prev["actor"]), None)
+
+        # Compute camera pose first so eye-gaze targets the active lens cleanly
+        cur_mode = (active.get("camera") if active else "wide") or "wide"
+        c_pos, c_tgt, c_fov = camera_pose_three(cur_mode, active_rig, max(0, act_idx), prog, len(rigs))
+        if prev and active and since < 0.44:
+            p_mode = prev.get("camera") or "wide"
+            p_pos, p_tgt, p_fov = camera_pose_three(p_mode, prev_rig, max(0, act_idx - 1), 1.0, len(rigs))
+            a = smoothstep(since / 0.44)
+            c_pos = tuple(p_pos[k] + (c_pos[k] - p_pos[k]) * a for k in range(3))
+            c_tgt = tuple(p_tgt[k] + (c_tgt[k] - p_tgt[k]) * a for k in range(3))
+            c_fov = p_fov + (c_fov - p_fov) * a
+
+        turn_gaze = (active.get("gaze") if active else "auto") or "auto"
+        gaze_tr = smoothstep(since / 0.45) if (prev and active and since < 0.45) else 1.0
+
         for rig in rigs:
             is_spk = rig["id"] == act_id
-            if is_spk:
-                active_rig = rig
-            if prev and rig["id"] == prev["actor"]:
-                prev_rig = rig
 
             blink_cyc = (t_sec + rig["index"] * 1.45) % 4.3
             blink_val = math.sin((blink_cyc / 0.16) * math.pi) if blink_cyc < 0.16 else 0.0
@@ -704,19 +800,63 @@ def main():
 
             breathe = math.sin(t_sec * 2.1 + rig["index"] * 1.7) * 0.015
             lift = lip * 0.032 if is_spk else 0.0
-            rig["pivot"].location = three_to_bl(rig["base_x"], breathe + lift, 0.08 if is_spk else 0.0)
+            pivot_z_three = 0.08 if is_spk else 0.0
+            speak_yaw = math.sin(t_sec * 3.2) * 0.045 if is_spk else 0.0
+            listen_turn = (
+                (1.0 if active_rig["base_x"] > rig["base_x"] else -1.0) * 0.14 * gaze_tr
+                if (not is_spk and active_rig and abs(active_rig["base_x"] - rig["base_x"]) > 0.05)
+                else 0.0
+            )
+            eff_yaw = rig["base_yaw"] + speak_yaw + listen_turn
+            rig["pivot"].location = three_to_bl(rig["base_x"], breathe + lift, pivot_z_three)
+            rig["pivot"].rotation_euler = (0.0, 0.0, eff_yaw)
             rig["pivot"].keyframe_insert(data_path="location", frame=bf)
+            rig["pivot"].keyframe_insert(data_path="rotation_euler", frame=bf)
 
-        # Camera keyframe (smooth cut/glide matching Three.js)
-        cur_mode = (active.get("camera") if active else "wide") or "wide"
-        c_pos, c_tgt, c_fov = camera_pose_three(cur_mode, active_rig, max(0, act_idx), prog, len(rigs))
-        if prev and active and since < 0.44:
-            p_mode = prev.get("camera") or "wide"
-            p_pos, p_tgt, p_fov = camera_pose_three(p_mode, prev_rig, max(0, act_idx - 1), 1.0, len(rigs))
-            a = smoothstep(since / 0.44)
-            c_pos = tuple(p_pos[k] + (c_pos[k] - p_pos[k]) * a for k in range(3))
-            c_tgt = tuple(p_tgt[k] + (c_tgt[k] - p_tgt[k]) * a for k in range(3))
-            c_fov = p_fov + (c_fov - p_fov) * a
+            # Wave 6B: Humanoid eye-gaze (head + eyes) and speech-driven arm gestures
+            other_rig = next((r for r in rigs if r["id"] != rig["id"]), None)
+            tx, ty, tz = c_pos[0], c_pos[1], c_pos[2]
+            if is_spk:
+                if turn_gaze == "speaker" and other_rig:
+                    tx, ty, tz = other_rig["base_x"], other_rig["head_y"], 0.12
+                elif turn_gaze == "audience":
+                    tx, ty, tz = 0.0, rig["head_y"], 4.5
+                elif turn_gaze == "auto" and other_rig and cur_mode != "closeup":
+                    gw = smoothstep((math.sin(t_sec * 0.9 + rig["index"]) - 0.55) / 0.35)
+                    tx = c_pos[0] + (other_rig["base_x"] - c_pos[0]) * gw * 0.72
+                    ty = c_pos[1] + (other_rig["head_y"] - c_pos[1]) * gw * 0.72
+                    tz = c_pos[2] + (0.12 - c_pos[2]) * gw * 0.72
+            elif active_rig:
+                lw = 0.85 * gaze_tr
+                tx = c_pos[0] + (active_rig["base_x"] - c_pos[0]) * lw
+                ty = c_pos[1] + (active_rig["head_y"] - c_pos[1]) * lw
+                tz = c_pos[2] + (0.15 - c_pos[2]) * lw
+
+            dx = tx - rig["base_x"]
+            dy = ty - rig["head_y"]
+            dz = max(0.35, tz - pivot_z_three)
+            world_yaw = math.atan2(dx, dz)
+            head_yaw = clamp_range(world_yaw - eff_yaw, -0.44, 0.44) * 0.78
+            head_pitch = clamp_range(-math.atan2(dy, math.hypot(dx, dz)), -0.22, 0.22) * 0.65
+            speech_nod = (-lip * 0.11 * math.sin(t_sec * 5.2 + rig["index"])) if is_spk else (math.sin(t_sec * 1.4 + rig["index"]) * 0.025)
+            speech_tilt = (math.sin(t_sec * 2.8 + rig["index"]) * 0.055 * (0.35 + lip)) if is_spk else 0.0
+            pbones = rig.get("pose_bones") or {}
+            _apply_rig_euler(
+                pbones.get("head"),
+                clamp_range(head_pitch + speech_nod, -0.28, 0.28),
+                head_yaw,
+                speech_tilt,
+                bf,
+            )
+            eye_yaw = clamp_range(head_yaw * 0.42, -0.20, 0.20)
+            eye_pitch = clamp_range(head_pitch * 0.42, -0.14, 0.14)
+            for ek in ("leftEye", "rightEye"):
+                _apply_rig_euler(pbones.get(ek), eye_pitch, eye_yaw, 0.0, bf)
+            gest_amp = (0.14 + lip * 0.26) if is_spk else 0.03
+            l_arm = math.sin(t_sec * 3.1 + rig["index"] * 1.3) * gest_amp
+            r_arm = math.sin(t_sec * 3.1 + math.pi * 0.85 + rig["index"] * 1.3) * gest_amp
+            _apply_rig_euler(pbones.get("leftUpperArm"), -abs(l_arm) * 0.85, 0.0, l_arm * 0.35, bf)
+            _apply_rig_euler(pbones.get("rightUpperArm"), -abs(r_arm) * 0.85, 0.0, -r_arm * 0.35, bf)
 
         cam_obj.location = three_to_bl(*c_pos)
         target_empty.location = three_to_bl(*c_tgt)

@@ -7,6 +7,7 @@ import type {
   CinemaStageActor,
   CinemaStageCamera,
   CinemaStageEmotion,
+  CinemaStageGaze,
   CinemaStageLighting,
   CinemaStageSlot,
   CinemaStageTurn,
@@ -65,6 +66,19 @@ function blendEmotionPose(a: EmotionPose, b: EmotionPose, t: number): EmotionPos
   };
 }
 
+interface HumanoidRigNodes {
+  headNode: THREE.Object3D | null;
+  leftArmNode: THREE.Object3D | null;
+  rightArmNode: THREE.Object3D | null;
+  leftEyeNode: THREE.Object3D | null;
+  rightEyeNode: THREE.Object3D | null;
+  baseHead: THREE.Euler | null;
+  baseLeftArm: THREE.Euler | null;
+  baseRightArm: THREE.Euler | null;
+  baseLeftEye: THREE.Euler | null;
+  baseRightEye: THREE.Euler | null;
+}
+
 interface ActorRig {
   id: string;
   label: string;
@@ -73,7 +87,7 @@ interface ActorRig {
   baseYaw: number;
   headY: number;
   pivot: THREE.Group;
-  headNode: THREE.Object3D | null;
+  humanoid: HumanoidRigNodes;
   mixer: THREE.AnimationMixer | null;
   idleAction: THREE.AnimationAction | null;
   talkAction: THREE.AnimationAction | null;
@@ -251,15 +265,42 @@ function setupStudioLights(
   return { spotLight, spotTarget };
 }
 
-function collectMorphBindings(root: THREE.Object3D): {
+function clampRange(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function collectActorBindings(
+  root: THREE.Object3D,
+  humanoidBones?: Record<string, string>
+): {
   morphs: MorphTargetBinding[];
-  headNode: THREE.Object3D | null;
+  humanoid: HumanoidRigNodes;
 } {
   const morphs: MorphTargetBinding[] = [];
+  const byName = new Map<string, THREE.Object3D>();
   let headNode: THREE.Object3D | null = null;
+  let leftArmNode: THREE.Object3D | null = null;
+  let rightArmNode: THREE.Object3D | null = null;
+  let leftEyeNode: THREE.Object3D | null = null;
+  let rightEyeNode: THREE.Object3D | null = null;
+
   root.traverse((obj) => {
-    if (!headNode && /(^|[:_.\-\s])head($|[:_.\-\s])/i.test(obj.name || "")) {
+    const nm = obj.name || "";
+    if (nm && !byName.has(nm)) byName.set(nm, obj);
+    if (!headNode && /(^|[:_.\-\s])head($|[:_.\-\s])/i.test(nm)) {
       headNode = obj;
+    }
+    if (!leftArmNode && /(arm.?left|left.?upper.?arm|left.?arm|l.?upper.?arm|upperarm.?l)/i.test(nm)) {
+      leftArmNode = obj;
+    }
+    if (!rightArmNode && /(arm.?right|right.?upper.?arm|right.?arm|r.?upper.?arm|upperarm.?r)/i.test(nm)) {
+      rightArmNode = obj;
+    }
+    if (!leftEyeNode && /(eye.?left|left.?eye|l.?faceeye|eye.?l($|[:_.\-\s]))/i.test(nm)) {
+      leftEyeNode = obj;
+    }
+    if (!rightEyeNode && /(eye.?right|right.?eye|r.?faceeye|eye.?r($|[:_.\-\s]))/i.test(nm)) {
+      rightEyeNode = obj;
     }
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
@@ -308,7 +349,31 @@ function collectMorphBindings(root: THREE.Object3D): {
       }
     }
   });
-  return { morphs, headNode };
+
+  // Prefer explicit VRM / catalog humanoid_bones mapping when present
+  if (humanoidBones) {
+    if (humanoidBones.head && byName.has(humanoidBones.head)) headNode = byName.get(humanoidBones.head)!;
+    if (humanoidBones.leftUpperArm && byName.has(humanoidBones.leftUpperArm)) leftArmNode = byName.get(humanoidBones.leftUpperArm)!;
+    if (humanoidBones.rightUpperArm && byName.has(humanoidBones.rightUpperArm)) rightArmNode = byName.get(humanoidBones.rightUpperArm)!;
+    if (humanoidBones.leftEye && byName.has(humanoidBones.leftEye)) leftEyeNode = byName.get(humanoidBones.leftEye)!;
+    if (humanoidBones.rightEye && byName.has(humanoidBones.rightEye)) rightEyeNode = byName.get(humanoidBones.rightEye)!;
+  }
+
+  return {
+    morphs,
+    humanoid: {
+      headNode,
+      leftArmNode,
+      rightArmNode,
+      leftEyeNode,
+      rightEyeNode,
+      baseHead: headNode ? headNode.rotation.clone() : null,
+      baseLeftArm: leftArmNode ? leftArmNode.rotation.clone() : null,
+      baseRightArm: rightArmNode ? rightArmNode.rotation.clone() : null,
+      baseLeftEye: leftEyeNode ? leftEyeNode.rotation.clone() : null,
+      baseRightEye: rightEyeNode ? rightEyeNode.rotation.clone() : null,
+    },
+  };
 }
 
 function setIndices(inf: number[], indices: number[], val: number): void {
@@ -378,11 +443,31 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
 
   let activeActorRig: ActorRig | null = null;
   let prevActorRig: ActorRig | null = null;
+  for (const rig of rt.actors) {
+    if (rig.id === activeActorId) activeActorRig = rig;
+    if (prev && rig.id === prev.actor) prevActorRig = rig;
+  }
+
+  // Compute deterministic camera pose first so eye-gaze can lock cleanly onto the lens
+  const curMode: CinemaStageCamera = (active?.camera as CinemaStageCamera) || "wide";
+  const curPose = cameraPoseForMode(curMode, activeActorRig, Math.max(0, activeIndex), turnProgress, rt.actors.length);
+  const camPos = new THREE.Vector3().copy(curPose.pos);
+  const camTarget = new THREE.Vector3().copy(curPose.target);
+  let camFov = curPose.fov;
+  if (prev && active && sinceStart < 0.44) {
+    const prevMode: CinemaStageCamera = (prev.camera as CinemaStageCamera) || "wide";
+    const prevPose = cameraPoseForMode(prevMode, prevActorRig, Math.max(0, activeIndex - 1), 1.0, rt.actors.length);
+    const alpha = smoothstep(sinceStart / 0.44);
+    camPos.lerpVectors(prevPose.pos, curPose.pos, alpha);
+    camTarget.lerpVectors(prevPose.target, curPose.target, alpha);
+    camFov = prevPose.fov + (curPose.fov - prevPose.fov) * alpha;
+  }
+
+  const turnGaze: CinemaStageGaze = (active?.gaze as CinemaStageGaze) || "auto";
+  const gazeTransition = prev && active && sinceStart < 0.45 ? smoothstep(sinceStart / 0.45) : 1.0;
 
   for (const rig of rt.actors) {
     const isSpeaking = rig.id === activeActorId;
-    if (isSpeaking) activeActorRig = rig;
-    if (prev && rig.id === prev.actor) prevActorRig = rig;
 
     // 1. Deterministic AnimationMixer evaluation via setTime (never update(delta))
     if (rig.mixer) {
@@ -445,19 +530,109 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
       }
     }
 
-    // 3. Procedural studio liveliness (keeps BOTH rigged/morph and static Tripo/Fal actors alive)
+    // 3. Procedural studio liveliness + Humanoid eye-gaze, speech nods & arm gestures (Wave 6B)
     const breathe = Math.sin(tSec * 2.1 + rig.index * 1.7) * 0.015;
     const speakLift = isSpeaking ? lip * 0.032 : 0;
-    rig.pivot.position.set(rig.baseX, breathe + speakLift, isSpeaking ? 0.08 : 0.0);
-    const speakYaw = isSpeaking ? Math.sin(tSec * 3.2) * 0.06 : 0;
-    const listenTurn = !isSpeaking && activeActorRig ? Math.sign(activeActorRig.baseX - rig.baseX) * 0.12 : 0;
-    rig.pivot.rotation.y = rig.baseYaw + speakYaw + listenTurn;
-    rig.pivot.rotation.z = isSpeaking ? Math.sin(tSec * 4.5) * 0.025 * (0.4 + lip) : 0;
-    if (rig.headNode) {
-      if (!rig.mixer) {
-        rig.headNode.rotation.x = (isSpeaking ? -0.05 - lip * 0.12 : 0.02) + (isSpeaking ? blendedEmo.headPitch : 0);
-      } else if (isSpeaking && Math.abs(blendedEmo.headPitch) > 0.001) {
-        rig.headNode.rotation.x += blendedEmo.headPitch;
+    const pivotZ = isSpeaking ? 0.08 : 0.0;
+    rig.pivot.position.set(rig.baseX, breathe + speakLift, pivotZ);
+    const speakYaw = isSpeaking ? Math.sin(tSec * 3.2) * 0.045 : 0;
+    const listenTurn = !isSpeaking && activeActorRig ? Math.sign(activeActorRig.baseX - rig.baseX) * 0.14 * gazeTransition : 0;
+    const effPivotYaw = rig.baseYaw + speakYaw + listenTurn;
+    rig.pivot.rotation.y = effPivotYaw;
+    rig.pivot.rotation.z = isSpeaking ? Math.sin(tSec * 4.5) * 0.022 * (0.4 + lip) : 0;
+
+    // Eye-gaze target selection (deterministic per frame)
+    const otherRig = rt.actors.find((a) => a.id !== rig.id) ?? null;
+    let targetX = camPos.x;
+    let targetY = camPos.y;
+    let targetZ = camPos.z;
+    if (isSpeaking) {
+      if (turnGaze === "speaker" && otherRig) {
+        targetX = otherRig.baseX;
+        targetY = otherRig.headY;
+        targetZ = 0.12;
+      } else if (turnGaze === "audience") {
+        targetX = 0;
+        targetY = rig.headY;
+        targetZ = 4.5;
+      } else if (turnGaze === "auto" && otherRig && curMode !== "closeup") {
+        // Natural host cadence on wide/over-shoulder: glance briefly toward co-host mid-phrase
+        const glanceWave = smoothstep((Math.sin(tSec * 0.9 + rig.index) - 0.55) / 0.35);
+        targetX = camPos.x + (otherRig.baseX - camPos.x) * glanceWave * 0.72;
+        targetY = camPos.y + (otherRig.headY - camPos.y) * glanceWave * 0.72;
+        targetZ = camPos.z + (0.12 - camPos.z) * glanceWave * 0.72;
+      }
+    } else if (activeActorRig) {
+      // Listening actor looks attentively toward the active speaker
+      const lookWeight = 0.85 * gazeTransition;
+      targetX = camPos.x + (activeActorRig.baseX - camPos.x) * lookWeight;
+      targetY = camPos.y + (activeActorRig.headY - camPos.y) * lookWeight;
+      targetZ = camPos.z + (0.15 - camPos.z) * lookWeight;
+    }
+
+    const dx = targetX - rig.baseX;
+    const dy = targetY - rig.headY;
+    const dz = Math.max(0.35, targetZ - pivotZ);
+    const worldYaw = Math.atan2(dx, dz);
+    const desiredHeadYaw = clampRange(worldYaw - effPivotYaw, -0.44, 0.44);
+    const desiredHeadPitch = clampRange(-Math.atan2(dy, Math.hypot(dx, dz)), -0.22, 0.22);
+
+    const speechNod = isSpeaking ? -lip * 0.11 * Math.sin(tSec * 5.2 + rig.index) : Math.sin(tSec * 1.4 + rig.index) * 0.025;
+    const speechTilt = isSpeaking ? Math.sin(tSec * 2.8 + rig.index) * 0.055 * (0.35 + lip) : 0;
+    const emoPitch = isSpeaking ? blendedEmo.headPitch : 0;
+    const headPitchDelta = clampRange(desiredHeadPitch * 0.65 + speechNod + emoPitch, -0.28, 0.28);
+    const headYawDelta = desiredHeadYaw * 0.78;
+
+    const h = rig.humanoid;
+    if (h.headNode) {
+      if (rig.mixer) {
+        h.headNode.rotation.y += headYawDelta;
+        h.headNode.rotation.x += headPitchDelta;
+        h.headNode.rotation.z += speechTilt;
+      } else if (h.baseHead) {
+        h.headNode.rotation.set(
+          h.baseHead.x + headPitchDelta,
+          h.baseHead.y + headYawDelta,
+          h.baseHead.z + speechTilt
+        );
+      }
+    }
+    // Fine eye-bone tracking for VRM / Ready Player Me models with dedicated EyeLeft/EyeRight bones
+    const eyeYaw = clampRange(desiredHeadYaw * 0.35, -0.20, 0.20);
+    const eyePitch = clampRange(desiredHeadPitch * 0.35, -0.14, 0.14);
+    if (h.leftEyeNode && h.baseLeftEye) {
+      h.leftEyeNode.rotation.set(h.baseLeftEye.x + eyePitch, h.baseLeftEye.y + eyeYaw, h.baseLeftEye.z);
+    }
+    if (h.rightEyeNode && h.baseRightEye) {
+      h.rightEyeNode.rotation.set(h.baseRightEye.x + eyePitch, h.baseRightEye.y + eyeYaw, h.baseRightEye.z);
+    }
+
+    // Speech-modulated arm gestures (subtle, expressive, non-accumulating)
+    const gestureAmp = isSpeaking ? 0.12 + lip * 0.22 : 0.025;
+    const leftArmLift = Math.sin(tSec * 3.1 + rig.index * 1.3) * gestureAmp;
+    const rightArmLift = Math.sin(tSec * 3.1 + Math.PI * 0.85 + rig.index * 1.3) * gestureAmp;
+    if (h.leftArmNode) {
+      if (rig.mixer) {
+        h.leftArmNode.rotation.x -= Math.abs(leftArmLift) * 0.65;
+        h.leftArmNode.rotation.z += leftArmLift * 0.35;
+      } else if (h.baseLeftArm) {
+        h.leftArmNode.rotation.set(
+          h.baseLeftArm.x - Math.abs(leftArmLift) * 0.75,
+          h.baseLeftArm.y,
+          h.baseLeftArm.z + leftArmLift * 0.35
+        );
+      }
+    }
+    if (h.rightArmNode) {
+      if (rig.mixer) {
+        h.rightArmNode.rotation.x -= Math.abs(rightArmLift) * 0.65;
+        h.rightArmNode.rotation.z -= rightArmLift * 0.35;
+      } else if (h.baseRightArm) {
+        h.rightArmNode.rotation.set(
+          h.baseRightArm.x - Math.abs(rightArmLift) * 0.75,
+          h.baseRightArm.y,
+          h.baseRightArm.z - rightArmLift * 0.35
+        );
       }
     }
   }
@@ -468,25 +643,11 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
   rt.spotLight.position.set(spotX * 0.65, 3.9, 2.5);
   rt.spotLight.intensity = activeActorRig ? 2.6 : 1.6;
 
-  // 5. Cinematic camera with smooth deterministic cut/glide transitions
-  const curMode: CinemaStageCamera = (active?.camera as CinemaStageCamera) || "wide";
-  const curPose = cameraPoseForMode(curMode, activeActorRig, Math.max(0, activeIndex), turnProgress, rt.actors.length);
-
-  if (prev && active && sinceStart < 0.44) {
-    const prevMode: CinemaStageCamera = (prev.camera as CinemaStageCamera) || "wide";
-    const prevPose = cameraPoseForMode(prevMode, prevActorRig, Math.max(0, activeIndex - 1), 1.0, rt.actors.length);
-    const alpha = smoothstep(sinceStart / 0.44);
-    rt.camera.position.lerpVectors(prevPose.pos, curPose.pos, alpha);
-    const look = new THREE.Vector3().lerpVectors(prevPose.target, curPose.target, alpha);
-    rt.camera.fov = prevPose.fov + (curPose.fov - prevPose.fov) * alpha;
-    rt.camera.updateProjectionMatrix();
-    rt.camera.lookAt(look);
-  } else {
-    rt.camera.position.copy(curPose.pos);
-    rt.camera.fov = curPose.fov;
-    rt.camera.updateProjectionMatrix();
-    rt.camera.lookAt(curPose.target);
-  }
+  // 5. Apply precomputed cinematic camera pose
+  rt.camera.position.copy(camPos);
+  rt.camera.fov = camFov;
+  rt.camera.updateProjectionMatrix();
+  rt.camera.lookAt(camTarget);
 
   rt.renderer.render(rt.scene, rt.camera);
 }
@@ -583,6 +744,11 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
         root.scale.setScalar(fit);
         root.position.set(-center.x * fit, -box.min.y * fit, -center.z * fit);
 
+        // VRM 0.x models face -Z by spec; rotate 180 deg so they face the studio camera (+Z)
+        if (spec.vrm_version === "0.x") {
+          root.rotation.y = Math.PI;
+        }
+
         const slot: CinemaStageSlot = spec.slot ?? defaultSlotFor(i, actorsSpec.length);
         const pivot = new THREE.Group();
         pivot.position.set(SLOT_X[slot], 0, 0);
@@ -590,7 +756,7 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
         pivot.add(root);
         scene.add(pivot);
 
-        const { morphs, headNode } = collectMorphBindings(root);
+        const { morphs, humanoid } = collectActorBindings(root, spec.humanoid_bones);
         const clips = root._animations ?? [];
         let mixer: THREE.AnimationMixer | null = null;
         let idleAction: THREE.AnimationAction | null = null;
@@ -615,7 +781,7 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
           baseYaw: SLOT_YAW[slot],
           headY: targetH * 0.84,
           pivot,
-          headNode,
+          humanoid,
           mixer,
           idleAction,
           talkAction,

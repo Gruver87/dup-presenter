@@ -1532,11 +1532,12 @@ async function loadActorCatalog() {
     aList.innerHTML = actors.length
       ? actors.map((a) => {
           const badge = a.tier || "static_actor";
+          const vrmTag = a.vrm_version ? ` · VRM ${a.vrm_version}` : ((a.capabilities || []).includes("humanoid_rig") ? " · Humanoid" : "");
           const caps = (a.capabilities || []).join(", ");
           return `<div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
             <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
               <b>${esc(a.label || a.id)}</b> <code>${esc(a.id)}</code>
-              <span class="pill" style="font-size:0.68rem;margin-left:4px;" title="${esc(caps)}">${esc(badge)}</span>
+              <span class="pill" style="font-size:0.68rem;margin-left:4px;" title="${esc(caps)}">${esc(badge + vrmTag)}</span>
             </div>
             <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(a.file)}','${esc(a.label || a.id)}')">Открыть</button>
           </div>`;
@@ -1872,11 +1873,13 @@ function renderCsEditor() {
     const aOpts = actorIds.map((aid) => `<option value="${esc(aid)}"${aid === t.actor ? " selected" : ""}>${esc(aid)}</option>`).join("");
     const cams = ["auto", "wide", "closeup", "over_shoulder"].map((c) => `<option value="${c}"${(t.camera || "auto") === c ? " selected" : ""}>${c}</option>`).join("");
     const emos = ["neutral", "happy", "serious", "surprised"].map((e) => `<option value="${e}"${(t.emotion || "neutral") === e ? " selected" : ""}>${e}</option>`).join("");
+    const gazes = ["auto", "camera", "speaker", "audience"].map((g) => `<option value="${g}"${(t.gaze || "auto") === g ? " selected" : ""}>gaze:${g}</option>`).join("");
     return `<div class="cs-turn-row" data-idx="${idx}" style="background:rgba(15,23,42,0.55);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
       <div class="row" style="gap:6px;margin-bottom:5px;flex-wrap:wrap;">
-        <select class="cs-t-actor" style="width:125px;">${aOpts}</select>
-        <select class="cs-t-cam" style="width:125px;">${cams}</select>
-        <select class="cs-t-emo" style="width:110px;">${emos}</select>
+        <select class="cs-t-actor" style="width:115px;">${aOpts}</select>
+        <select class="cs-t-cam" style="width:115px;">${cams}</select>
+        <select class="cs-t-emo" style="width:105px;">${emos}</select>
+        <select class="cs-t-gaze" style="width:118px;">${gazes}</select>
         <button class="btn sm" style="margin-left:auto;" onclick="removeCsTurn(${idx})">×</button>
       </div>
       <textarea class="cs-t-text" rows="2" style="width:100%;font-size:0.8rem;resize:vertical;">${esc(t.text || "")}</textarea>
@@ -1892,6 +1895,7 @@ function collectCsTurnsFromDom() {
       actor: row.querySelector(".cs-t-actor").value,
       camera: row.querySelector(".cs-t-cam").value,
       emotion: row.querySelector(".cs-t-emo").value,
+      gaze: row.querySelector(".cs-t-gaze")?.value || "auto",
       text: row.querySelector(".cs-t-text").value.trim(),
     });
   });
