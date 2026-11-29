@@ -47,6 +47,7 @@ MARKER_COLORS: dict[str, str] = {
     "bento_grid": "CYAN",
     "device_showcase": "BLUE",
     "animated_chart": "GREEN",
+    "cinema_stage": "MAGENTA",
 }
 
 
@@ -166,6 +167,9 @@ def _estimate_slide_frames(slide: dict[str, Any], lang: str, fps: float) -> int:
         sec = float(dur)
     else:
         text = str(slide.get("voice_text") or "").strip()
+        if not text and slide.get("type") == "cinema_stage":
+            turns = (slide.get("cinema_stage") or {}).get("turns") or []
+            text = " ".join(str(t.get("text") or "") for t in turns if isinstance(t, dict)).strip()
         words = len(text.split()) if text else 8
         sec = float(math.ceil(estimate_speech_sec(words, lang)) + 1)
     return max(int(round(fps)), int(round(sec * fps)))

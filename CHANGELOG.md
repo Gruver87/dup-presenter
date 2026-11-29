@@ -4,7 +4,34 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.13 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.14 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.14 (Wave 5A — 3D Cinema Stage Studio `cinema_stage` & Actor/Stage Catalog)
+
+- **Procedural starter 3D studio assets (`scripts/starter_actors.py`)**: pure Python + NumPy deterministic glTF 2.0 binary generator producing 2 full-rig+morph stylized 3D hosts (`public/actors/nova-host.glb`, `public/actors/atlas-cohost.glb` — skeleton skins, `Head`/`ArmLeft`/`ArmRight` nodes, `jawOpen`/`eyeBlink` morph targets, `Idle` + `Talk` animation clips) and 1 broadcast stage (`public/stages/neon-studio-stage.glb` — dark studio floor, hollow neon rings, curved wall, 5 light pillars, foreground talk desk). Zero external 3D licenses; materialized deterministically on demand (`public/actors/` and `public/stages/` gitignored; `config/actor_catalog.json` tracked).
+- **Actor & Stage Catalog + Binary GLB Inspector (`scripts/actor_catalog.py`, `config/actor_catalog.json`)**:
+  - Fail-closed `inspect_glb_bytes()` validates glTF v2 binary headers/chunks and classifies every `.glb` into capability tiers (`full_rig_morph`, `rigged`, `morph_actor`, `static_actor`) with skeleton, morph target names, and animation clip names.
+  - Direct `.glb` import (`import_glb_to_catalog`) for Mixamo/Sketchfab/Ready Player Me assets and one-click promotion (`promote_studio_model`) from `05 · 3D Studio` (`public/models3d/`) with path-traversal rejection.
+  - Deterministic 30 fps WAV energy curve `compute_lip_envelope(audio, sr, fps=30, voice_delay_sec=...)` for frame-exact lip-sync.
+- **`cinema_stage` slide type (`scripts/build_deck.py`, `scripts/export_otio.py`, `src/types.ts`, `src/composition/cinemaStage.tsx`, `src/Composition.tsx`: 25 → 26 slide types)**:
+  - Fail-closed validation for 1–3 actors (`left`/`center`/`right` slots), optional 3D stage, 3-point lighting presets (`studio_3point`/`dramatic`/`neon_studio`), 1–20 dialogue turns (`wide`/`closeup`/`over_shoulder`/`auto` cameras, emotions), and `--offline-only` Privacy Lock enforcement on per-actor voices.
+  - Multi-voice per-actor synthesis in a single slide (`resolved_turns` with exact `start_sec`/`end_sec` + 30 fps `lip_envelope` + `SlideTTSCache` `extra_meta` persistence).
+  - Frame-deterministic Three.js renderer (`GLTFLoader` + `RoomEnvironment`, local bundle, zero CDN) using `AnimationMixer.setTime(t)` (never `update(delta)`), morph `jawOpen`/`eyeBlink`, smooth Hermite camera transitions + auto-zoom push-in, active-speaker `SpotLight`, and live speaker badge.
+  - OpenTimelineIO (`scripts/export_otio.py`) exports `cinema_stage` slides with `MAGENTA` chapter markers.
+- **Console Studio UI & API (`scripts/console_get_routes.py`, `scripts/console_post_routes.py`, `scripts/console_ui.html`, `scripts/console_static/console_app.js`)**:
+  - Added `/public/actors/` and `/public/stages/` static serving, `GET /api/actors/catalog`, `POST /api/actors/import-glb`, `POST /api/actors/promote`, `POST /api/actors/init-starters`.
+  - Added `→ Актёр` / `→ Сцена` promotion buttons on `05 · 3D Studio` models and a dedicated Actor & Stage Library card with drag-and-drop `.glb` upload and capability tier badges.
+- **MCP surface expanded to 31 tools + 4 catalog resources (`scripts/mcp_server.py`, `skills/dup-presenter/SKILL.md`)**:
+  - Added read-only tool `list_actors` (with MCP `2025-11-25` `outputSchema`/`structuredContent`) and catalog resource `dup://catalog/actors`.
+- **Demo deck, CI smoke & unit/integration tests**:
+  - Added `decks/cinema-stage-demo.json` (2-voice EN dialogue: `nova-host` + `atlas-cohost` on `neon-studio-stage`).
+  - Added `scripts/ci_cinema_stage_smoke.py` (wired into `.github/workflows/ci.yml`) rendering two real 1920×1080 headless Chromium Three.js frames (`wide` → `closeup`) and verifying resolution, visual richness, and camera cut diff.
+  - Added `tests/test_cinema_stage.py` covering deterministic GLB generation, tier classification, fail-closed validation, Privacy Lock, multi-voice synthesis + TTS cache restoration, OTIO export, Console HTTP routes, and MCP resource/tool contracts.
+
+**Verification (real runs, not mocks):**
+- Full master MP4 render of `decks/cinema-stage-demo.json` (`--render --offline-only --overwrite`, local Kokoro `af_bella` + `am_michael`, 2-pass loudnorm + Media QA): `out/cinema-stage-demo.mp4` (`17.03 MB`, `1920x1080`, `43.7s`, `LUFS=-16.08`, `TP=-1.49 dBTP`, `max_silence=0.0s`, `hard_fails=0`), visually verified thumbnail + wide/closeup Three.js stills.
+- CI WebGL smokes: `ci_model3d_smoke.py` (`PASS: 1920x1080, std=63.2, frame-diff=19.59`) and `ci_cinema_stage_smoke.py` (`OK: 1920x1080, std_wide=56.5, std_closeup=50.9, mean_diff=40.83`).
+- Automated suite: `eslint src && tsc` (0 errors), `ruff check --select F` (0 errors), `pytest tests -q` (735 passed, 132 subtests passed), `unittest discover` (728 tests OK).
 
 ### Added in 0.1.13 (Wave 4D — local OpenAI-compatible TTS, loudness and SFX profiles)
 

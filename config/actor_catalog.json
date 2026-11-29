@@ -1,0 +1,70 @@
+{
+  "schema": "dup-actor-catalog/1",
+  "actors": [
+    {
+      "id": "nova-host",
+      "label": "Nova (Studio Host)",
+      "file": "actors/nova-host.glb",
+      "origin": "starter-procedural",
+      "default_voice_en": "af_bella",
+      "default_voice_ru": "svetlana",
+      "default_scale": 1.0,
+      "bytes": 104788,
+      "sha256": "eb11e8be86c26581c8c9fc15e38f8fa512b5124d94f3a1d2addfe596145e0686",
+      "tier": "full_rig_morph",
+      "capabilities": [
+        "rigged",
+        "animated",
+        "morph_mouth",
+        "morph_blink",
+        "head_node"
+      ],
+      "animations": [
+        "Idle",
+        "Talk"
+      ],
+      "morph_targets": [
+        "jawOpen",
+        "eyeBlink"
+      ]
+    },
+    {
+      "id": "atlas-cohost",
+      "label": "Atlas (Tech Co-Host)",
+      "file": "actors/atlas-cohost.glb",
+      "origin": "starter-procedural",
+      "default_voice_en": "am_michael",
+      "default_voice_ru": "dmitry",
+      "default_scale": 1.0,
+      "bytes": 104808,
+      "sha256": "a0877c43235707726b79e7fa98717cc887ab80163bca33dbb59cda7a994094e4",
+      "tier": "full_rig_morph",
+      "capabilities": [
+        "rigged",
+        "animated",
+        "morph_mouth",
+        "morph_blink",
+        "head_node"
+      ],
+      "animations": [
+        "Idle",
+        "Talk"
+      ],
+      "morph_targets": [
+        "jawOpen",
+        "eyeBlink"
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "neon-studio-stage",
+      "label": "Neon Broadcast Studio",
+      "file": "stages/neon-studio-stage.glb",
+      "origin": "starter-procedural",
+      "default_lighting": "studio_3point",
+      "bytes": 30444,
+      "sha256": "d9584ffcdb8fcf68d83c013dbd69d26da2d4f10c24daa65d215e6a4ed397fd85"
+    }
+  ]
+}

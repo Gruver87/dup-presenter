@@ -1,0 +1,86 @@
+{
+  "slug": "cinema-stage-demo",
+  "title": "DUP Cinema Stage — Two-Voice 3D Studio Demo",
+  "brand": "DUP LABS",
+  "lang": "en",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition": { "style": "fade", "frames": 12 },
+  "sfx": { "enabled": true, "volume": 0.18, "profile": "standard" },
+  "audio": { "loudnorm": true, "loudness_profile": "broadcast" },
+  "voice": {
+    "lang": "en",
+    "speaker": "af_bella",
+    "speaker_b": "am_michael",
+    "rate": "100%"
+  },
+  "slides": [
+    {
+      "id": "cs1",
+      "type": "cinema_stage",
+      "tag": "CINEMA STAGE",
+      "title": "Welcome to DUP 3D Studio",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "studio_3point",
+        "headline": "DUP Cinema Stage · 3D Studio",
+        "caption": "Local Three.js · AnimationMixer · Morph Lip-Sync",
+        "actors": [
+          {
+            "id": "nova-host",
+            "label": "Nova",
+            "slot": "left",
+            "voice": "af_bella",
+            "scale": 1.0
+          },
+          {
+            "id": "atlas-cohost",
+            "label": "Atlas",
+            "slot": "right",
+            "voice": "am_michael",
+            "scale": 1.0
+          }
+        ],
+        "turns": [
+          {
+            "actor": "nova-host",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Welcome to DUP Cinema Stage! Two 3D hosts, studio lighting, and real-time voice synthesis on one declarative slide."
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "Every frame is deterministic. AnimationMixer runs via setTime, mouth morphs track the WAV envelope, and the camera cuts cleanly to the active speaker."
+          },
+          {
+            "actor": "nova-host",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "And you can drop any Mixamo, Sketchfab, or 3D Studio model right into the actor library and reuse it across decks."
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Zero cloud lock-in, full Media QA, and ready for broadcast."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cs_outro",
+      "type": "outro_3d",
+      "tag": "DUP PRESENTER",
+      "title": "Build Your Own 3D Dialogue",
+      "subtitle": "26 slide types · 31 MCP tools · Local Three.js",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "uvx dup-presenter",
+      "voice_text": "Try Cinema Stage locally with DUP Presenter. Import your own 3D actors or start with Nova and Atlas right out of the box."
+    }
+  ]
+}

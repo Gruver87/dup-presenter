@@ -106,7 +106,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) and 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`) are also supported in `ALLOWED_TYPES` (25 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), and 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps WAV morph lip-sync, 3-point lighting, and camera cuts) are also supported in `ALLOWED_TYPES` (26 total).
 
 Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware), or `local:<voice>` (any loopback OpenAI-compatible `/v1/audio/speech` server, no key, no egress, allowed under `--offline-only`). Loudness targets `audio.loudness_profile` (`broadcast` -16 / `streaming` -14 LUFS) and SFX gain `sfx.profile` (`subtle` / `standard` / `punchy`). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
@@ -249,7 +249,7 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 30 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 31 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 Or use one of the two container profiles in the `Dockerfile`:
 

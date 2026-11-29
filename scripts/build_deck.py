@@ -65,6 +65,7 @@ ALLOWED_TYPES = {
     "bento_grid",
     "device_showcase",
     "animated_chart",
+    "cinema_stage",
 }
 ALLOWED_RADAR_ARENA_MODES = frozenset({"core_army", "live_candles", "trap_gauntlet", "integer_vault"})
 ALLOWED_RADAR_HEART_SCENES = frozenset({
@@ -225,6 +226,18 @@ from audio_fx import (  # noqa: E402
     normalize_mp4_loudness,
 )
 from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES, SfxLibraryError, resolve_deck_sfx  # noqa: E402
+from actor_catalog import (  # noqa: E402
+    ALLOWED_STAGE_CAMERAS,
+    ALLOWED_STAGE_EMOTIONS,
+    ALLOWED_STAGE_LIGHTING,
+    ALLOWED_STAGE_SLOTS,
+    DEFAULT_SLOTS_BY_COUNT,
+    ActorCatalogError,
+    compute_lip_envelope,
+    ensure_starter_assets,
+    resolve_actor_entry,
+    resolve_stage_entry,
+)
 from audio_profiles import (  # noqa: E402
     AudioProfileError,
     effective_sfx_volume,
@@ -459,7 +472,12 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 raise DeckValidationError(f"Slide {sid}: {exc}") from exc
         if stype not in ALLOWED_TYPES:
             raise DeckValidationError(f"Slide {sid}: unsupported type {stype!r}")
-        if not slide.get("voice_ssml") and not slide.get("voice_text") and not slide.get("dialogue"):
+        has_stage_turns = (
+            stype == "cinema_stage"
+            and isinstance(slide.get("cinema_stage"), dict)
+            and bool(slide["cinema_stage"].get("turns"))
+        )
+        if not slide.get("voice_ssml") and not slide.get("voice_text") and not slide.get("dialogue") and not has_stage_turns:
             raise DeckValidationError(f"Slide {sid}: missing voice_ssml, voice_text, or dialogue")
         if stype == "screen_split":
             screens = slide.get("screens") or []
@@ -908,6 +926,145 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                         f"Slide {sid}: animated_chart.highlight_index must be an int in [0, {len(x_labels) - 1}]"
                     )
 
+        if stype == "cinema_stage":
+            cs = slide.get("cinema_stage")
+            if not isinstance(cs, dict):
+                raise DeckValidationError(f"Slide {sid}: cinema_stage requires a cinema_stage object")
+            lighting = str(cs.get("lighting") or "studio_3point")
+            if lighting not in ALLOWED_STAGE_LIGHTING:
+                raise DeckValidationError(
+                    f"Slide {sid}: cinema_stage.lighting must be one of {sorted(ALLOWED_STAGE_LIGHTING)}, got {lighting!r}"
+                )
+            raw_actors = cs.get("actors")
+            if not isinstance(raw_actors, list) or not (1 <= len(raw_actors) <= 3):
+                raise DeckValidationError(f"Slide {sid}: cinema_stage.actors must be a list of 1..3 actors")
+            default_slots = DEFAULT_SLOTS_BY_COUNT[len(raw_actors)]
+            seen_actor_ids: set[str] = set()
+            seen_slots: set[str] = set()
+            resolved_actors: list[dict] = []
+            for a_idx, raw_a in enumerate(raw_actors):
+                if not isinstance(raw_a, dict):
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] must be an object")
+                ref = str(raw_a.get("id") or raw_a.get("model") or "").strip()
+                if not ref:
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] requires id or model")
+                try:
+                    entry = resolve_actor_entry(ref)
+                except ActorCatalogError as exc:
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}]: {exc}") from exc
+                aid = str(raw_a.get("id") or entry["id"]).strip()
+                if aid in seen_actor_ids:
+                    raise DeckValidationError(f"Slide {sid}: duplicate actor id {aid!r} in cinema_stage.actors")
+                seen_actor_ids.add(aid)
+                slot = str(raw_a.get("slot") or default_slots[a_idx])
+                if slot not in ALLOWED_STAGE_SLOTS:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.actors[{a_idx}].slot must be one of {sorted(ALLOWED_STAGE_SLOTS)}, got {slot!r}"
+                    )
+                if slot in seen_slots:
+                    raise DeckValidationError(f"Slide {sid}: duplicate slot {slot!r} in cinema_stage.actors")
+                seen_slots.add(slot)
+                scale = raw_a.get("scale", entry.get("default_scale", 1.0))
+                if not _is_number(scale) or not (0.3 <= float(scale) <= 3.0):
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}].scale must be in [0.3, 3.0]")
+                actor_voice = raw_a.get("voice")
+                if actor_voice is not None:
+                    av = str(actor_voice).strip()
+                    if not av or not _speaker_allowed(av, lang):
+                        raise DeckValidationError(
+                            f"Slide {sid}: cinema_stage.actors[{a_idx}].voice {av!r} is not supported for lang={lang!r}"
+                        )
+                else:
+                    default_key = "default_voice_en" if lang == "en" else "default_voice_ru"
+                    cand_v = str(entry.get(default_key) or "").strip()
+                    av = cand_v if (cand_v and _speaker_allowed(cand_v, lang)) else default_speaker
+                model_rel = str(entry["file"])
+                if check_assets:
+                    model_path = PUBLIC_DIR / model_rel
+                    if not model_path.is_file() and entry.get("origin") == "starter-procedural":
+                        ensure_starter_assets()
+                    if not model_path.is_file():
+                        raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB not found: {model_path}")
+                    with model_path.open("rb") as fh:
+                        if fh.read(4) != b"glTF":
+                            raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB invalid magic: {model_path}")
+                resolved_actors.append({
+                    "id": aid,
+                    "label": str(raw_a.get("label") or entry.get("label") or aid),
+                    "model": model_rel,
+                    "slot": slot,
+                    "scale": float(scale),
+                    "voice": av,
+                    "tier": entry.get("tier", "static_actor"),
+                    "capabilities": list(entry.get("capabilities") or ["static_actor"]),
+                    "animations": list(entry.get("animations") or []),
+                    "morph_targets": list(entry.get("morph_targets") or []),
+                })
+
+            stage_ref = cs.get("stage", "neon-studio-stage")
+            stage_file: str | None = None
+            stage_id_resolved: str | None = None
+            if stage_ref is not None and str(stage_ref).strip():
+                try:
+                    st_entry = resolve_stage_entry(str(stage_ref).strip())
+                except ActorCatalogError as exc:
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.stage: {exc}") from exc
+                stage_file = str(st_entry["file"])
+                stage_id_resolved = str(st_entry["id"])
+                if check_assets:
+                    st_path = PUBLIC_DIR / stage_file
+                    if not st_path.is_file() and st_entry.get("origin") == "starter-procedural":
+                        ensure_starter_assets()
+                    if not st_path.is_file():
+                        raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB not found: {st_path}")
+                    with st_path.open("rb") as fh:
+                        if fh.read(4) != b"glTF":
+                            raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB invalid magic: {st_path}")
+
+            raw_turns = cs.get("turns")
+            if not isinstance(raw_turns, list) or not (1 <= len(raw_turns) <= 20):
+                raise DeckValidationError(f"Slide {sid}: cinema_stage.turns must be a list of 1..20 dialogue turns")
+            norm_turns: list[dict] = []
+            for t_idx, raw_t in enumerate(raw_turns):
+                if not isinstance(raw_t, dict):
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}] must be an object")
+                t_actor = str(raw_t.get("actor") or "").strip()
+                if t_actor not in seen_actor_ids:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.turns[{t_idx}].actor {t_actor!r} not in actors {sorted(seen_actor_ids)}"
+                    )
+                t_text = " ".join(str(raw_t.get("text") or "").split())
+                if not t_text:
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}].text must be non-empty")
+                t_cam = str(raw_t.get("camera") or "auto")
+                if t_cam not in ALLOWED_STAGE_CAMERAS:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.turns[{t_idx}].camera must be one of {sorted(ALLOWED_STAGE_CAMERAS)}, got {t_cam!r}"
+                    )
+                t_emo = str(raw_t.get("emotion") or "neutral")
+                if t_emo not in ALLOWED_STAGE_EMOTIONS:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.turns[{t_idx}].emotion must be one of {sorted(ALLOWED_STAGE_EMOTIONS)}, got {t_emo!r}"
+                    )
+                norm_turns.append({
+                    "actor": t_actor,
+                    "text": t_text,
+                    "camera": t_cam,
+                    "emotion": t_emo,
+                })
+            for opt_key in ("headline", "caption"):
+                val = cs.get(opt_key)
+                if val is not None and (not isinstance(val, str) or not val.strip()):
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage.{opt_key} must be a non-empty string")
+            slide["cinema_stage"] = {
+                **cs,
+                "stage": stage_id_resolved,
+                "stage_file": stage_file,
+                "lighting": lighting,
+                "actors": resolved_actors,
+                "turns": norm_turns,
+            }
+
         # Audio-reactive overlay driven by the slide's own narration WAV (see src/composition/voiceBars.tsx).
         if slide.get("audio_viz") is not None and slide.get("audio_viz") not in ALLOWED_AUDIO_VIZ:
             raise DeckValidationError(
@@ -1036,6 +1193,9 @@ def ensure_silero(lang: str = "ru") -> Path:
 
 def _plain_spoken_text(slide: dict) -> str:
     raw = slide.get("voice_text") or slide.get("voice_ssml") or ""
+    if not raw and slide.get("type") == "cinema_stage":
+        turns = (slide.get("cinema_stage") or {}).get("turns") or []
+        raw = " ".join(str(t.get("text") or "") for t in turns if isinstance(t, dict))
     text = re.sub(r"<[^>]+>", " ", raw)
     text = html.unescape(text)
     text = text.replace("+", "")
@@ -1310,8 +1470,26 @@ def synthesize_deck(
     speaker_a = voice.get("speaker", default_speaker)
     speaker_b = voice.get("speaker_b") or DEFAULT_PARTNER.get(speaker_a, default_speaker)
     fallback = voice.get("fallback_speaker") or OFFLINE_FALLBACK_BY_LANG.get(lang, speaker_a)
-    online = speaker_a in EDGE_RU_VOICES or speaker_b in EDGE_RU_VOICES
-    if offline_only and (is_cloud_speaker(speaker_a) or is_cloud_speaker(speaker_b)):
+    stage_voices: list[str] = [
+        str(a.get("voice") or "")
+        for sl in deck.get("slides") or []
+        if sl.get("type") == "cinema_stage"
+        for a in ((sl.get("cinema_stage") or {}).get("actors") or [])
+        if isinstance(a, dict) and a.get("voice")
+    ]
+    online = (
+        speaker_a in EDGE_RU_VOICES
+        or speaker_b in EDGE_RU_VOICES
+        or any(v in EDGE_RU_VOICES for v in stage_voices)
+    )
+    has_stage_edge = any(v in EDGE_RU_VOICES for v in stage_voices)
+    fallback_kw = {**extra_kw, "force_edge_fallback": fallback} if has_stage_edge else extra_kw
+
+    if offline_only and (
+        is_cloud_speaker(speaker_a)
+        or is_cloud_speaker(speaker_b)
+        or any(is_cloud_speaker(v) for v in stage_voices)
+    ):
         # Privacy Lock: cloud voices send narration text to a third party, so they are refused outright.
         raise DeckValidationError(
             "--offline-only (Privacy Lock) forbids cloud TTS voices (openai:, elevenlabs:); use a local voice"
@@ -1321,16 +1499,16 @@ def synthesize_deck(
             raise DeckValidationError("--offline-only forbids online stock background downloads (background.enabled=true)")
         if online:
             print(f"[offline-only] skipping online Edge TTS -> local offline voice '{fallback}'")
-            return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
+            return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     if not online:
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     if not edge_allowed():
         print(f"[voice] no egress grant for Edge TTS (internet off or not approved) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
     if not edge_available():
         print(f"[voice] no connection to Edge TTS -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
     try:
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
@@ -1341,7 +1519,7 @@ def synthesize_deck(
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
         print(f"[voice] Edge TTS failed again ({exc}) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **extra_kw)
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
 
 
 def _synthesize_deck_with(
@@ -1352,6 +1530,7 @@ def _synthesize_deck_with(
     *,
     use_tts_cache: bool = True,
     tts_cache_dir: Path | None = None,
+    force_edge_fallback: str | None = None,
 ) -> dict:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     RESOLVED_JSON.parent.mkdir(parents=True, exist_ok=True)
@@ -1388,6 +1567,7 @@ def _synthesize_deck_with(
     cursor_frames = 0
     resolved_slides = []
     gap = np.zeros(int(0.18 * SR), dtype=np.float32)
+    stage_gap = np.zeros(int(0.24 * SR), dtype=np.float32)
 
     for idx, slide in enumerate(deck["slides"], start=1):
         sid = slide["id"]
@@ -1398,7 +1578,42 @@ def _synthesize_deck_with(
         wav_path = VOICE_DIR / wav_name
 
         podcast_turns: list[tuple[str, str]] | None = None
-        if mode == "podcast":
+        stage_turn_jobs: list[dict] | None = None
+        stage_resolved_turns: list[dict] | None = None
+        stage_lip_envelope: list[float] | None = None
+        is_cinema_stage = slide.get("type") == "cinema_stage"
+
+        if is_cinema_stage:
+            cs = slide.get("cinema_stage") or {}
+            actor_map = {str(a["id"]): a for a in (cs.get("actors") or []) if isinstance(a, dict)}
+            stage_turn_jobs = []
+            for raw_t in cs.get("turns") or []:
+                aid = str(raw_t["actor"])
+                act = actor_map[aid]
+                eff_voice = str(act.get("voice") or speaker_a)
+                if force_edge_fallback and eff_voice in EDGE_RU_VOICES:
+                    eff_voice = force_edge_fallback
+                stage_turn_jobs.append({
+                    "actor": aid,
+                    "label": str(act.get("label") or aid),
+                    "voice": eff_voice,
+                    "text": str(raw_t["text"]),
+                    "camera": str(raw_t.get("camera") or "auto"),
+                    "emotion": str(raw_t.get("emotion") or "neutral"),
+                })
+            cache_key = build_cache_key(
+                mode="cinema_stage",
+                lang=lang,
+                speaker_a=speaker_a,
+                speaker_b=",".join(sorted({j["voice"] for j in stage_turn_jobs})),
+                base_rate=rate,
+                sample_rate=SR,
+                dsp_signature=f"{dsp_sig}:fps={fps}",
+                pronunciation_sha=pron_sha,
+                asr_tag=asr_tag,
+                turns=[(j["voice"] + ":" + j["actor"], j["text"]) for j in stage_turn_jobs],
+            )
+        elif mode == "podcast":
             raw_turns = slide.get("dialogue") or [
                 {"speaker": "A" if i % 2 == 0 else "B", "text": s}
                 for i, s in enumerate(_split_sentences(plain))
@@ -1438,6 +1653,11 @@ def _synthesize_deck_with(
             )
 
         cached = cache.get(cache_key, expected_sr=SR)
+        if cached is not None and is_cinema_stage:
+            extra_c = (cached[1].get("extra") or {}) if isinstance(cached[1], dict) else {}
+            if not (isinstance(extra_c.get("stage_turns"), list) and isinstance(extra_c.get("lip_envelope_zero"), list)):
+                cached = None
+
         if cached is not None:
             cached_wav, meta = cached
             shutil.copyfile(cached_wav, wav_path)
@@ -1447,11 +1667,76 @@ def _synthesize_deck_with(
             captions = shift_captions(meta["captions"], voice_delay_sec)
             speech_windows = shift_speech_windows(meta["speech_windows"], voice_delay_sec)
             scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+            if is_cinema_stage:
+                extra_c = meta.get("extra") or {}
+                delay_frames = max(0, int(round(voice_delay_sec * fps)))
+                stage_resolved_turns = [
+                    {
+                        **t,
+                        "start_sec": round(float(t["start_sec"]) + voice_delay_sec, 3),
+                        "end_sec": round(float(t["end_sec"]) + voice_delay_sec, 3),
+                    }
+                    for t in extra_c.get("stage_turns") or []
+                ]
+                stage_lip_envelope = ([0.0] * delay_frames) + list(extra_c.get("lip_envelope_zero") or [])
             print(f"[tts:cache] {sid} ({speaker_a}{'+' + speaker_b if mode == 'podcast' else ''}): {dur:.2f}s -> slide {scene_s}s (hit {cache_key[:10]})")
         else:
-            if mode == "podcast":
-                chunks: list[np.ndarray] = []
-                captions_zero: list[dict] = []
+            extra_cache_meta: dict | None = None
+            if is_cinema_stage:
+                chunks = []
+                captions_zero = []
+                stage_turns_zero: list[dict] = []
+                cur_t = 0.0
+                for t_i, job in enumerate(stage_turn_jobs or []):
+                    sp_id = job["voice"]
+                    txt = job["text"]
+                    raw_clip, bounds = synther.synth_with_timings(sp_id, txt)
+                    clip = postprocess_voice(raw_clip)
+                    seg_dur = len(clip) / float(SR)
+                    if seg_dur < 0.35 and len(txt) > 30:
+                        raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
+                    turn_events = _word_events_for_clip(clip, lang, f"{sid} turn {t_i + 1}", bounds)
+                    captions_zero.extend(
+                        build_word_captions(
+                            txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=job["label"],
+                            spoken=normalize_ru_ssml(txt) if bounds else None,
+                        )
+                    )
+                    stage_turns_zero.append({
+                        "actor": job["actor"],
+                        "label": job["label"],
+                        "voice": sp_id,
+                        "camera": job["camera"],
+                        "emotion": job["emotion"],
+                        "text": txt,
+                        "start_sec": round(cur_t, 3),
+                        "end_sec": round(cur_t + seg_dur, 3),
+                    })
+                    chunks.append(clip)
+                    cur_t += seg_dur
+                    if t_i + 1 < len(stage_turn_jobs or []):
+                        chunks.append(stage_gap)
+                        cur_t += len(stage_gap) / float(SR)
+                audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
+                dur = len(audio) / float(SR)
+                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+                lip_env_zero = compute_lip_envelope(audio, SR, fps=fps, voice_delay_sec=0.0)
+                delay_frames = max(0, int(round(voice_delay_sec * fps)))
+                stage_lip_envelope = ([0.0] * delay_frames) + lip_env_zero
+                stage_resolved_turns = [
+                    {
+                        **t,
+                        "start_sec": round(float(t["start_sec"]) + voice_delay_sec, 3),
+                        "end_sec": round(float(t["end_sec"]) + voice_delay_sec, 3),
+                    }
+                    for t in stage_turns_zero
+                ]
+                extra_cache_meta = {"stage_turns": stage_turns_zero, "lip_envelope_zero": lip_env_zero}
+                voices_str = "+".join(sorted({j["voice"] for j in (stage_turn_jobs or [])}))
+                print(f"[tts] {sid} (cinema_stage {voices_str}): {dur:.2f}s ({len(stage_turns_zero)} turns) -> slide {scene_s}s")
+            elif mode == "podcast":
+                chunks = []
+                captions_zero = []
                 cur_t = 0.0
                 for t_i, (sp_tag, txt) in enumerate(podcast_turns or []):
                     sp_id = speaker_b if sp_tag == "B" else speaker_a
@@ -1511,9 +1796,20 @@ def _synthesize_deck_with(
                 speech_windows_zero_offset=speech_windows_zero,
                 slide_rate_used=slide_rate_used,
                 slide_wpm=slide_wpm,
+                extra_meta=extra_cache_meta,
             )
             captions = shift_captions(captions_zero, voice_delay_sec)
             speech_windows = shift_speech_windows(speech_windows_zero, voice_delay_sec)
+
+        if is_cinema_stage and stage_resolved_turns is not None:
+            slide = {
+                **slide,
+                "cinema_stage": {
+                    **(slide.get("cinema_stage") or {}),
+                    "resolved_turns": stage_resolved_turns,
+                    "lip_envelope": stage_lip_envelope or [],
+                },
+            }
 
         if slide.get("type") == "ui_recording":
             # The clip must fit in the slide: never cut the recording, extend the slide to its length (+1 s).

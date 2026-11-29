@@ -1509,10 +1509,72 @@ async function load3dModels() {
     list.innerHTML = items.map((m) => `
       <div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
         <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${esc(m.name)}</b> <span style="color:var(--muted);font-size:0.74rem;">(${(m.bytes / 1048576).toFixed(2)} MB)</span></div>
-        <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(m.file)}','${esc(m.name)}')">Открыть</button>
+        <div class="row" style="gap:4px;">
+          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','actor')" title="Сохранить в public/actors/ и actor_catalog.json">→ Актёр</button>
+          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','stage')" title="Сохранить в public/stages/ и actor_catalog.json">→ Сцена</button>
+          <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(m.file)}','${esc(m.name)}')">Открыть</button>
+        </div>
       </div>`).join("");
   } catch { /* ignore */ }
+  await loadActorCatalog();
 }
+
+async function loadActorCatalog() {
+  const aList = $("s3dActorsList");
+  const sList = $("s3dStagesList");
+  if (!aList || !sList) return;
+  try {
+    const r = await fetch("/api/actors/catalog");
+    const d = await r.json();
+    if (!d.ok) return;
+    const actors = d.actors || [];
+    const stages = d.stages || [];
+    aList.innerHTML = actors.length
+      ? actors.map((a) => {
+          const badge = a.tier || "static_actor";
+          const caps = (a.capabilities || []).join(", ");
+          return `<div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
+            <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              <b>${esc(a.label || a.id)}</b> <code>${esc(a.id)}</code>
+              <span class="pill" style="font-size:0.68rem;margin-left:4px;" title="${esc(caps)}">${esc(badge)}</span>
+            </div>
+            <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(a.file)}','${esc(a.label || a.id)}')">Открыть</button>
+          </div>`;
+        }).join("")
+      : "Нет актёров.";
+    sList.innerHTML = stages.length
+      ? stages.map((s) => `
+          <div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
+            <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              <b>${esc(s.label || s.id)}</b> <code>${esc(s.id)}</code>
+            </div>
+            <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(s.file)}','${esc(s.label || s.id)}')">Открыть</button>
+          </div>`).join("")
+      : "Нет сцен.";
+  } catch { /* ignore */ }
+}
+
+window.promote3dModel = async (file, kind) => {
+  const msg = $("s3dActorMsg");
+  if (msg) msg.textContent = `Сохраняю ${file} как ${kind}...`;
+  try {
+    const customId = ($("s3dCatalogId")?.value || "").trim();
+    const r = await fetch("/api/actors/promote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file, kind, id: customId }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (msg) msg.textContent = `Ошибка: ${d.error}`;
+      return;
+    }
+    if (msg) msg.textContent = `Сохранено в библиотеку (${kind}): ${d.entry.id} [${d.entry.tier || "stage"}]`;
+    await loadActorCatalog();
+  } catch (err) {
+    if (msg) msg.textContent = `Ошибка сети: ${err}`;
+  }
+};
 
 function wire3dDropZones() {
   const imgDz = $("s3dImgDrop");
@@ -1597,6 +1659,49 @@ function wire3dDropZones() {
     if (S3D_CTX) S3D_CTX.grid.visible = S3D_SHOW_GRID;
     $("s3dGridBtn").textContent = `Сетка: ${S3D_SHOW_GRID ? "ВКЛ" : "ВЫКЛ"}`;
   };
+
+  const actorDz = $("s3dActorDrop");
+  if (actorDz) {
+    actorDz.addEventListener("dragover", (e) => { e.preventDefault(); actorDz.classList.add("dragover"); });
+    actorDz.addEventListener("dragleave", () => actorDz.classList.remove("dragover"));
+    actorDz.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      actorDz.classList.remove("dragover");
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      const kind = $("s3dCatalogKind")?.value || "actor";
+      const customId = ($("s3dCatalogId")?.value || "").trim();
+      $("s3dActorMsg").textContent = `Импортирую ${file.name} как ${kind}...`;
+      const q = new URLSearchParams({ kind, filename: file.name });
+      if (customId) q.set("id", customId);
+      const r = await fetch(`/api/actors/import-glb?${q.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": "model/gltf-binary" },
+        body: file,
+      });
+      const d = await r.json();
+      if (!d.ok) { $("s3dActorMsg").textContent = `Ошибка: ${d.error}`; return; }
+      $("s3dActorMsg").textContent = `Импортировано: ${d.entry.id} (${d.entry.tier || kind})`;
+      await loadActorCatalog();
+      window.loadGlbInViewport(`/public/${encodeURI(d.entry.file)}`, d.entry.label || d.entry.id);
+    });
+  }
+  const initBtn = $("s3dInitStartersBtn");
+  if (initBtn) {
+    initBtn.onclick = async () => {
+      $("s3dActorMsg").textContent = "Генерирую 2 стартовых актёра и студийную сцену...";
+      const r = await fetch("/api/actors/init-starters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overwrite: false }),
+      });
+      const d = await r.json();
+      $("s3dActorMsg").textContent = d.ok
+        ? `Готово: ${(d.actors || []).length} актёров, ${(d.stages || []).length} сцен.`
+        : `Ошибка: ${d.error}`;
+      if (d.ok) await loadActorCatalog();
+    };
+  }
 }
 
 async function ensureThreeViewport() {

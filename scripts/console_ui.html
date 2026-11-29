@@ -645,6 +645,30 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <h3 style="margin:0 0 8px;">Сохранённые 3D-модели (public/models3d/)</h3>
             <div id="s3dModelsList" style="font-size:0.82rem;color:var(--muted);">—</div>
           </div>
+
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);">
+            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+              <h3 style="margin:0;">Библиотека актёров и сцен (Cinema Stage)</h3>
+              <button class="btn sm" id="s3dInitStartersBtn">Стартовый набор</button>
+            </div>
+            <div class="row" style="margin-bottom:8px;gap:6px;">
+              <select id="s3dCatalogKind" style="width:125px;">
+                <option value="actor">Актёр (.glb)</option>
+                <option value="stage">Сцена (.glb)</option>
+              </select>
+              <input type="text" id="s3dCatalogId" placeholder="id (напр. mixamo-hero)" style="flex:1;"/>
+            </div>
+            <div id="s3dActorDrop" class="drop-zone" style="min-height:52px;">
+              <div style="flex:1;">
+                <div style="color:var(--ink);font-weight:600;">Импорт готового .glb (Mixamo / Sketchfab / RPM)</div>
+                <div id="s3dActorMsg" style="font-size:0.74rem;margin-top:2px;">Авто-инспекция костей, анимаций и морф-таргетов → config/actor_catalog.json</div>
+              </div>
+            </div>
+            <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);font-weight:600;">Актёры (public/actors/)</div>
+            <div id="s3dActorsList" style="font-size:0.82rem;color:var(--muted);margin-top:4px;">—</div>
+            <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);font-weight:600;">Сцены (public/stages/)</div>
+            <div id="s3dStagesList" style="font-size:0.82rem;color:var(--muted);margin-top:4px;">—</div>
+          </div>
         </div>
 
         <div class="panel">

@@ -37,6 +37,7 @@ from director_presets import PRESET_CATALOG  # noqa: E402
 from idea_engine import GENRE_CATALOG  # noqa: E402
 from storyboard_gate import StoryboardGateError, storyboard_view  # noqa: E402
 from studio_3d import configured_provider as studio_3d_provider, list_models as studio_3d_list  # noqa: E402
+from actor_catalog import ActorCatalogError, list_catalog_with_status as actors_catalog_list  # noqa: E402
 
 
 def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
@@ -233,6 +234,15 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h._json(200, {"ok": True, "provider": studio_3d_provider(), "models": studio_3d_list()})
         return
 
+    if path == "/api/actors/catalog":
+        try:
+            cat = actors_catalog_list(ensure_starters=True)
+        except ActorCatalogError as exc:
+            h._json(500, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, **cat})
+        return
+
     if path == "/api/internet":
         h._json(200, srv._internet_status_payload(force_probe=("force" in parsed.query)))
         return
@@ -266,7 +276,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
 
     if path.startswith("/public/"):
         rel = path[len("/public/"):]
-        if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
+        if not re.match(r"^(?:uploads|visual|cinema|screens|models3d|actors|stages|voice|sfx|music|stock|ui_recordings)/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|mp4|webm|glb|wav|mp3|ogg|m4a|flac)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
             h._json(400, {"ok": False, "error": "Invalid public media path"})
             return
         fpath = (ASSETS_PUBLIC_DIR / rel).resolve()

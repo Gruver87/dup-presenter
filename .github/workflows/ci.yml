@@ -61,3 +61,6 @@ jobs:
 
       - name: Remotion model_3d + audio bars smoke (GLB turntable, narration-driven bars)
         run: python scripts/ci_model3d_smoke.py
+
+      - name: Remotion cinema_stage smoke (2 actors, studio stage, AnimationMixer + morph lip-sync + camera cut)
+        run: python scripts/ci_cinema_stage_smoke.py

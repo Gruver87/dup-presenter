@@ -30,7 +30,7 @@ def _wrap_slide(slide: dict) -> dict:
 class TestWave4CShowcaseSlidesValidation(unittest.TestCase):
     def test_allowed_types_includes_all_three_showcase_templates(self) -> None:
         self.assertTrue({"bento_grid", "device_showcase", "animated_chart"}.issubset(build_deck.ALLOWED_TYPES))
-        self.assertEqual(len(build_deck.ALLOWED_TYPES), 25)
+        self.assertEqual(len(build_deck.ALLOWED_TYPES), 26)
 
     def test_bento_grid_valid_and_fail_closed_cases(self) -> None:
         valid = {

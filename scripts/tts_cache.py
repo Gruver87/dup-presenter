@@ -206,6 +206,7 @@ class SlideTTSCache:
         speech_windows_zero_offset: list[list[float]],
         slide_rate_used: str,
         slide_wpm: float | None,
+        extra_meta: dict[str, Any] | None = None,
     ) -> None:
         """Atomically persist synthesized PCM WAV and zero-offset metadata."""
         if not self.enabled:
@@ -233,6 +234,8 @@ class SlideTTSCache:
                 "captions": captions_zero_offset,
                 "speech_windows": speech_windows_zero_offset,
             }
+            if extra_meta:
+                meta["extra"] = extra_meta
             tmp_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp_wav, wav_path)
             os.replace(tmp_meta, meta_path)

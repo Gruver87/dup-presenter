@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from typing import Callable
 
 from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
+from actor_catalog import list_catalog_with_status as list_actors_catalog  # noqa: E402
 from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
@@ -72,7 +73,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.13"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.14"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -93,6 +94,7 @@ def _emit_notification(payload: dict) -> None:
 
 RESOURCE_THEMES = "dup://catalog/themes"
 RESOURCE_TEMPLATES = "dup://catalog/templates"
+RESOURCE_ACTORS = "dup://catalog/actors"
 RESOURCE_DECK_SCHEMA = "dup://docs/deck-schema"
 DECK_URI_PREFIX = "dup://decks/"
 JSONRPC_INVALID_PARAMS = -32602
@@ -731,6 +733,18 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "list_actors",
+        "description": "List all registered 3D actors (public/actors/*.glb) and studio stages (public/stages/*.glb) from config/actor_catalog.json, including honest GLB capability tiers (full_rig_morph, rigged, morph_actor, static_actor), embedded animation clip names, morph targets, and default TTS voices. Read-only and idempotent. Call this before authoring a cinema_stage multi-voice 3D dialogue slide, or read the dup://catalog/actors resource.",
+        "annotations": {
+            "title": "List 3D Actors & Stages",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
 ]
 
 
@@ -989,6 +1003,17 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         },
         "required": ["ok", "written", "path", "brand_kit", "override_existing", "changes"],
     },
+    "list_actors": {
+        "type": "object",
+        "properties": {
+            "schema": _STR,
+            "actors_count": _INT,
+            "stages_count": _INT,
+            "actors": {"type": "array", "items": _OBJ},
+            "stages": {"type": "array", "items": _OBJ},
+        },
+        "required": ["schema", "actors_count", "stages_count", "actors", "stages"],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1199,6 +1224,9 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             write=bool(arguments.get("write", False)),
         )
 
+    if name == "list_actors":
+        return _list_actors()
+
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -1329,6 +1357,8 @@ def _list_resources() -> list[dict]:
          "description": "Theme ids, labels and modes from theme_catalog.THEME_CATALOG."},
         {"uri": RESOURCE_TEMPLATES, "name": "templates", "title": "Slide types", "mimeType": "application/json",
          "description": "Slide type names accepted by the deck validator (build_deck.ALLOWED_TYPES)."},
+        {"uri": RESOURCE_ACTORS, "name": "actors", "title": "3D Actors & Stages Catalog", "mimeType": "application/json",
+         "description": "Registered 3D actors and stages for cinema_stage slides (config/actor_catalog.json) with GLB capabilities."},
         {"uri": RESOURCE_DECK_SCHEMA, "name": "deck-schema", "title": "Deck JSON schema guide", "mimeType": "text/markdown",
          "description": "docs/DECK_SCHEMA.md: the deck file format."},
     ]
@@ -1352,6 +1382,9 @@ def _read_resource(uri: str) -> dict:
         mime = "application/json"
     elif uri == RESOURCE_TEMPLATES:
         text = json.dumps(sorted(ALLOWED_TYPES), ensure_ascii=False, indent=2)
+        mime = "application/json"
+    elif uri == RESOURCE_ACTORS:
+        text = json.dumps(list_actors_catalog(ensure_starters=True), ensure_ascii=False, indent=2)
         mime = "application/json"
     elif uri == RESOURCE_DECK_SCHEMA:
         if not DECK_SCHEMA_DOC.is_file():
@@ -1812,6 +1845,18 @@ def _list_brands() -> dict:
     """List all validated Brand Kits in config/brands/."""
     kits = list_brand_kits(brands_dir=ROOT / "config" / "brands")
     return {"count": len(kits), "brands": kits}
+
+
+def _list_actors() -> dict:
+    """List all registered 3D actors and studio stages from config/actor_catalog.json."""
+    cat = list_actors_catalog(ensure_starters=True)
+    return {
+        "schema": cat["schema"],
+        "actors_count": len(cat["actors"]),
+        "stages_count": len(cat["stages"]),
+        "actors": cat["actors"],
+        "stages": cat["stages"],
+    }
 
 
 def _apply_brand_kit(

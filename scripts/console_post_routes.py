@@ -74,6 +74,13 @@ from studio_3d import (  # noqa: E402
     generate_glb as studio_3d_generate,
     save_glb_bytes as studio_3d_save_glb,
 )
+from actor_catalog import (  # noqa: E402
+    ActorCatalogError,
+    ensure_starter_assets as actors_ensure_starters,
+    import_glb_to_catalog as actors_import_glb,
+    list_catalog_with_status as actors_catalog_list,
+    promote_studio_model as actors_promote_model,
+)
 from thumbnail_studio import ThumbnailError, build_thumbnail_props, render_thumbnail  # noqa: E402
 from tiktok_uploader import refresh_access_token as tiktok_refresh, tiktok_status  # noqa: E402
 from tts_engines import KOKORO_DEFAULT  # noqa: E402
@@ -172,10 +179,79 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "model": model})
         return
 
+    # Direct binary .glb import (Mixamo / Sketchfab / Ready Player Me) into public/actors/ or public/stages/.
+    if path == "/api/actors/import-glb":
+        qs = parse_qs(parsed.query)
+        kind = (qs.get("kind") or ["actor"])[0].strip().lower()
+        filename = (qs.get("filename") or ["actor.glb"])[0].strip()
+        item_id = (qs.get("id") or [Path(filename).stem or kind])[0].strip()
+        label = (qs.get("label") or [item_id])[0].strip()
+        voice_en = (qs.get("voice_en") or ["af_bella"])[0].strip() or "af_bella"
+        voice_ru = (qs.get("voice_ru") or ["dmitry"])[0].strip() or "dmitry"
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой файл .glb"})
+            return
+        if length > MAX_GLB_BYTES:
+            h._json(413, {"ok": False, "error": f".glb превышает лимит {MAX_GLB_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            entry = actors_import_glb(
+                raw,
+                kind=kind,
+                item_id=item_id,
+                label=label,
+                source=f"local-import:{Path(filename).name}",
+                default_voice_en=voice_en,
+                default_voice_ru=voice_ru,
+            )
+        except ActorCatalogError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "kind": kind, "entry": entry, "catalog": actors_catalog_list(ensure_starters=False)})
+        return
+
     try:
         body = h._read_json()
     except json.JSONDecodeError as exc:
         h._json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+        return
+
+    if path == "/api/actors/promote":
+        model_rel = str(body.get("file") or "").strip()
+        kind = str(body.get("kind") or "actor").strip().lower()
+        item_id = str(body.get("id") or "").strip()
+        label = str(body.get("label") or "").strip()
+        voice_en = str(body.get("voice_en") or "af_bella").strip() or "af_bella"
+        voice_ru = str(body.get("voice_ru") or "dmitry").strip() or "dmitry"
+        try:
+            entry = actors_promote_model(
+                model_rel,
+                kind=kind,
+                item_id=item_id,
+                label=label,
+                default_voice_en=voice_en,
+                default_voice_ru=voice_ru,
+            )
+        except ActorCatalogError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "kind": kind, "entry": entry, "catalog": actors_catalog_list(ensure_starters=False)})
+        return
+
+    if path == "/api/actors/init-starters":
+        overwrite = bool(body.get("overwrite", False))
+        try:
+            actors_ensure_starters(overwrite_glbs=overwrite)
+            cat = actors_catalog_list(ensure_starters=False)
+        except ActorCatalogError as exc:
+            h._json(500, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, **cat})
         return
 
     if path == "/api/slides/reorder":

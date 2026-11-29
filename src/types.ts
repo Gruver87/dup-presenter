@@ -264,6 +264,49 @@ export interface Model3DData {
   caption?: string;
 }
 
+export type CinemaStageSlot = "left" | "center" | "right";
+export type CinemaStageLighting = "studio_3point" | "dramatic" | "neon_studio";
+export type CinemaStageCamera = "auto" | "wide" | "closeup" | "over_shoulder";
+export type CinemaStageEmotion = "neutral" | "happy" | "serious" | "surprised";
+
+export interface CinemaStageActor {
+  id: string;
+  label?: string;
+  model: string;
+  slot?: CinemaStageSlot;
+  scale?: number;
+  voice?: string;
+  tier?: string;
+  capabilities?: string[];
+  animations?: string[];
+  morph_targets?: string[];
+}
+
+export interface CinemaStageTurn {
+  actor: string;
+  label?: string;
+  voice?: string;
+  text: string;
+  camera?: CinemaStageCamera;
+  emotion?: CinemaStageEmotion;
+  start_sec?: number;
+  end_sec?: number;
+}
+
+/** `cinema_stage` slide data: 1..3 3D actors on a Three.js studio stage with multi-voice dialogue & lip-sync. */
+export interface CinemaStageData {
+  stage?: string | null;
+  stage_file?: string | null;
+  lighting?: CinemaStageLighting;
+  actors: CinemaStageActor[];
+  turns: CinemaStageTurn[];
+  resolved_turns?: CinemaStageTurn[];
+  /** Deterministic per-frame [0..1] mouth openness envelope computed from WAV at fps. */
+  lip_envelope?: number[];
+  headline?: string;
+  caption?: string;
+}
+
 export interface BentoCardItem {
   title: string;
   value?: string;
@@ -339,7 +382,8 @@ export interface ResolvedSlide {
     | "model_3d"
     | "bento_grid"
     | "device_showcase"
-    | "animated_chart";
+    | "animated_chart"
+    | "cinema_stage";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -383,6 +427,7 @@ export interface ResolvedSlide {
   bento?: BentoGridData;
   device?: DeviceShowcaseData;
   animated_chart?: AnimatedChartData;
+  cinema_stage?: CinemaStageData;
   /** Audio-reactive overlay driven by the slide's narration (default "off"). */
   audio_viz?: "off" | "bars";
   sfx?: SlideSfxCue[];

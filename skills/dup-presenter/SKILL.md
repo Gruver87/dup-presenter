@@ -1,11 +1,11 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 30-tool MCP server. Use when working with deck JSON/Markdown files, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, or OpenTimelineIO (.otio) NLE handoffs.
+description: Create, validate, edit, audit, render, export (.otio), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 31-tool MCP server. Use when working with deck JSON/Markdown files, 3D Cinema Stage actors, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, or OpenTimelineIO (.otio) NLE handoffs.
 ---
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio, `uvx dup-presenter`) exposes **30 tools**, **3 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio, `uvx dup-presenter`) exposes **31 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Golden Workflow (run in order; stop on first error)
 
@@ -13,6 +13,7 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
    - `list_decks` — find the exact `decks/<name>.json` path so you never clobber an existing deck.
    - `list_brands` — inspect reusable Brand Kits in `config/brands/*.json` (`dup-labs`, `investor-clean`, `dev-launch`).
    - `list_assets` — inspect real `.glb`, image, video, and audio paths in `public/`. **Never invent asset paths.**
+   - `list_actors` — inspect registered 3D Cinema Stage actors & stages (`config/actor_catalog.json`: starter hosts `nova-host`, `atlas-cohost`, stage `neon-studio-stage`, plus promoted/imported `.glb` assets with capability tiers).
 
 2. **Author, import, or brand the deck (dry-run before write)**
    - Brainstorm & scaffold: `generate_ideas` → `idea_to_deck` (dry-run / overwrite-protected).
@@ -48,7 +49,7 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
 
 ## Resources and Prompts
 
-- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, and one `dup://decks/<file>` per deck. Read `dup://docs/deck-schema` before writing a new deck from scratch.
+- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, and one `dup://decks/<file>` per deck. Read `dup://docs/deck-schema` before writing a new deck from scratch.
 - Prompts: `create-product-video`, `audit-and-fix` (needs `repo`), `make-short`.
 
 ## Non-Negotiable Fail-Closed Rules
@@ -61,6 +62,6 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
 
 ## Detailed Reference Rules
 
-- `rules/deck-schema.md` — 25 slide types, 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
+- `rules/deck-schema.md` — 26 slide types (including `cinema_stage`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
 - `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
 - `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.

@@ -29,6 +29,7 @@ import {
 } from "./composition/deckContext";
 import { SlideChrome } from "./composition/primitives";
 import { Model3DSlide } from "./composition/model3d";
+import { CinemaStageSlide } from "./composition/cinemaStage";
 import { VoiceBars } from "./composition/voiceBars";
 import { ArchFlowSlide, CodeSplitSlide, Hero3DSlide, KpiSlide, Outro3DSlide, QuoteSlide, ScreenSplitSlide, TerminalSlide, TimelineSlide, UiRecordingSlide } from "./composition/slides3d";
 import { StockBackdrop } from "./composition/stockBackdrop";
@@ -159,6 +160,9 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "animated_chart") {
       return <AnimatedChartSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
     }
+    if (slide.type === "cinema_stage") {
+      return <CinemaStageSlide slide={slide} />;
+    }
     return null;
   };
 
@@ -175,7 +179,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     const slideSfxCues = slide.sfx ?? [];
     return (
       <>
-        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" ? (
+        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" ? (
           renderSlideBody(slide, durationInFrames)
         ) : (
           <>
