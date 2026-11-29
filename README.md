@@ -106,7 +106,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) are also supported in `ALLOWED_TYPES` (22 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) and 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`) are also supported in `ALLOWED_TYPES` (25 total).
 
 Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
@@ -231,7 +231,7 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio. It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
-- Tools: `list_decks`, `list_assets` (local `public/` 3D GLB/images/videos/audio), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (slide edits are dry-run unless `write: true`; every result must pass `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed Cyrillic check), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` returns downscaled PNGs inline), `render_slide_clip` (single-slide animated MP4 or palette GIF).
+- Tools: `list_decks`, `list_assets` (local `public/` 3D GLB/images/videos/audio), `list_brands`, `apply_brand_kit` (reusable Brand Kits from `config/brands/*.json`, dry-run default), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (slide edits are dry-run unless `write: true`; every result must pass `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed Cyrillic check), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `export_otio` (OpenTimelineIO `.otio` timeline export for DaVinci Resolve / Premiere Pro / Kdenlive), `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` returns downscaled PNGs inline), `render_slide_clip` (single-slide animated MP4 or palette GIF).
 - Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, `dup://decks/<file>`.
 - Prompts: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` describes the pipeline and the rules for agents.
@@ -249,7 +249,7 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/` and `config/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 27 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 30 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 Or use one of the two container profiles in the `Dockerfile`:
 

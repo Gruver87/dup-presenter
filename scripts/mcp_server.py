@@ -26,9 +26,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from typing import Callable
 
+from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
 from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
+from export_otio import export_otio as export_otio_timeline  # noqa: E402
 from idea_engine import auto_fix_deck, critique_deck, generate_ideas, write_idea_deck  # noqa: E402
 from make_cutdown import build_short_cutdown  # noqa: E402
 from md_deck import parse_markdown_deck, write_deck_from_markdown  # noqa: E402
@@ -70,7 +72,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.11"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.12"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -672,6 +674,63 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "export_otio",
+        "description": "Export a DUP Presenter deck to a standard OpenTimelineIO (.otio) JSON timeline for DaVinci Resolve, Adobe Premiere Pro, Kdenlive, or Final Cut NLE workflows. Includes V1 slide clips (linked to out/<slug>.mp4 when rendered), SMPTE_Dissolve transitions, color-coded chapter markers, A1 narration WAV clips, and optional A2 music/ambient bed. Uses frame-exact timing from src/generated/deck_resolved.json ONLY when it matches this deck; otherwise reports timing_source='estimated' (or fails closed when require_resolved=true). Refuses to overwrite an existing .otio file unless overwrite=true.",
+        "annotations": {
+            "title": "Export OpenTimelineIO (.otio) Timeline",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/dup-protocol.json)"},
+                "out": {"type": "string", "description": "Optional output path ending in .otio (default: out/<slug>.otio)"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing .otio file (default false refuses)"},
+                "require_resolved": {"type": "boolean", "default": False, "description": "When true, fail closed unless src/generated/deck_resolved.json matches this exact deck"},
+                "include_music": {"type": "boolean", "default": True, "description": "Include A2 music/ambient track when present (default true)"},
+            },
+            "required": ["deck"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_brands",
+        "description": "List all reusable Brand Kits available in config/brands/*.json (ID, name, description, brand label, theme, aspect, caption_style). Use this read-only tool before apply_brand_kit or before setting brand_kit on a new deck.",
+        "annotations": {
+            "title": "List Brand Kits",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "apply_brand_kit",
+        "description": "Apply a reusable Brand Kit from config/brands/<brand_kit>.json to an existing deck inside decks/. Dry-run by default (write=false): validates the updated deck and reports planned field changes without modifying the file. Explicit deck settings are preserved unless override_existing=true. Fails closed on unknown brand_kit IDs, invalid slugs, or schema violations. Call list_brands first to inspect available kits.",
+        "annotations": {
+            "title": "Apply Brand Kit to Deck",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/radar-pro.json)"},
+                "brand_kit": {"type": "string", "description": "Brand Kit ID from list_brands (e.g. dup-labs, investor-clean, dev-launch)"},
+                "override_existing": {"type": "boolean", "default": False, "description": "When true, overwrite explicit deck fields with kit values; when false (default), only fill missing fields"},
+                "write": {"type": "boolean", "default": False, "description": "When true, atomically save the updated deck; when false (default), dry-run only"},
+            },
+            "required": ["deck", "brand_kit"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -877,6 +936,59 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         },
         "required": ["ok", "slug", "slide_id", "format", "path", "bytes", "mp4_path"],
     },
+    "export_otio": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "path": _STR,
+            "bytes": _INT,
+            "slug": _STR,
+            "fps": {"type": "number"},
+            "total_frames": _INT,
+            "total_seconds": {"type": "number"},
+            "timing_source": _STR,
+            "rendered_mp4_linked": _BOOL,
+            "video_clips": _INT,
+            "audio_clips": _INT,
+            "markers": _INT,
+            "tracks": _INT,
+        },
+        "required": [
+            "ok",
+            "path",
+            "bytes",
+            "slug",
+            "fps",
+            "total_frames",
+            "total_seconds",
+            "timing_source",
+            "rendered_mp4_linked",
+            "video_clips",
+            "audio_clips",
+            "markers",
+            "tracks",
+        ],
+    },
+    "list_brands": {
+        "type": "object",
+        "properties": {
+            "count": _INT,
+            "brands": {"type": "array", "items": _OBJ},
+        },
+        "required": ["count", "brands"],
+    },
+    "apply_brand_kit": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "written": _BOOL,
+            "path": _STR,
+            "brand_kit": _STR,
+            "override_existing": _BOOL,
+            "changes": _STR_LIST,
+        },
+        "required": ["ok", "written", "path", "brand_kit", "override_existing", "changes"],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1065,6 +1177,26 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             skip_tts=bool(arguments.get("skip_tts", False)),
             gif_fps=int(arguments.get("gif_fps") or 12),
             gif_width=int(arguments.get("gif_width") or 640),
+        )
+
+    if name == "export_otio":
+        return _export_otio(
+            deck_arg=str(arguments.get("deck") or ""),
+            out_arg=str(arguments.get("out") or "").strip(),
+            overwrite=bool(arguments.get("overwrite", False)),
+            require_resolved=bool(arguments.get("require_resolved", False)),
+            include_music=bool(arguments.get("include_music", True)),
+        )
+
+    if name == "list_brands":
+        return _list_brands()
+
+    if name == "apply_brand_kit":
+        return _apply_brand_kit(
+            deck_arg=str(arguments.get("deck") or ""),
+            brand_kit=str(arguments.get("brand_kit") or "").strip(),
+            override_existing=bool(arguments.get("override_existing", False)),
+            write=bool(arguments.get("write", False)),
         )
 
     raise ValueError(f"Unknown tool: {name}")
@@ -1649,6 +1781,65 @@ def _render_slide_clip(
         "path": str(out_path),
         "bytes": out_path.stat().st_size,
         "mp4_path": str(mp4_path),
+    }
+
+
+def _export_otio(
+    *,
+    deck_arg: str,
+    out_arg: str = "",
+    overwrite: bool = False,
+    require_resolved: bool = False,
+    include_music: bool = True,
+) -> dict:
+    """Export a deck to OpenTimelineIO (.otio), confining output to ROOT/out when relative."""
+    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    out_dir = ROOT / "out"
+    out_path = _resolve_path(out_arg) if out_arg else None
+    return export_otio_timeline(
+        deck_path,
+        out_path=out_path,
+        overwrite=overwrite,
+        require_resolved=require_resolved,
+        include_music=include_music,
+        resolved_path=ROOT / "src" / "generated" / "deck_resolved.json",
+        out_dir=out_dir,
+        public_dir=PUBLIC_DIR,
+    )
+
+
+def _list_brands() -> dict:
+    """List all validated Brand Kits in config/brands/."""
+    kits = list_brand_kits(brands_dir=ROOT / "config" / "brands")
+    return {"count": len(kits), "brands": kits}
+
+
+def _apply_brand_kit(
+    *,
+    deck_arg: str,
+    brand_kit: str,
+    override_existing: bool = False,
+    write: bool = False,
+) -> dict:
+    """Apply a Brand Kit to a deck inside decks/ (dry-run unless write=True)."""
+    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    deck = load_deck_file(deck_path)
+    updated, changes = apply_brand_kit_obj(
+        deck,
+        brand_kit,
+        override_existing=override_existing,
+        brands_dir=ROOT / "config" / "brands",
+    )
+    validate_deck(updated, check_assets=False)
+    if write:
+        write_deck_atomic(deck_path, updated)
+    return {
+        "ok": True,
+        "written": write,
+        "path": f"decks/{deck_path.name}",
+        "brand_kit": updated["brand_kit"],
+        "override_existing": override_existing,
+        "changes": changes,
     }
 
 

@@ -1,0 +1,46 @@
+{
+  "id": "dup-labs",
+  "name": "DUP Labs — Industrial Cosmos",
+  "description": "Signature DUP Labs visual profile: quantum_ledger dark cosmos theme, 16:9 karaoke captions, offline-first Kokoro EN / Edge RU voice defaults, and DUP Labs outro links.",
+  "brand": "DUP LABS",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "caption_style": "karaoke",
+  "burn_captions": true,
+  "transition": {
+    "style": "fade",
+    "frames": 14
+  },
+  "sfx": {
+    "enabled": true,
+    "volume": 0.14
+  },
+  "music": {
+    "enabled": false,
+    "volume": 0.10,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "en": {
+      "engine": "kokoro_v1",
+      "lang": "en",
+      "speaker": "am_michael",
+      "rate": "96%",
+      "ambient_volume": 0.12,
+      "mode": "single"
+    },
+    "ru": {
+      "engine": "edge_tts",
+      "lang": "ru",
+      "speaker": "dmitry",
+      "rate": "96%",
+      "ambient_volume": 0.14,
+      "mode": "single",
+      "fallback_speaker": "eugene"
+    }
+  },
+  "outro_defaults": {
+    "url": "https://github.com/Gruver87/dup-presenter",
+    "tagline": "DUP Labs — Deterministic Video Presentations"
+  }
+}

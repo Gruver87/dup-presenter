@@ -17,6 +17,7 @@ import { LedgerLayersSlide, MeshNetworkSlide, ProtocolCosmosSlide, TxJourneySlid
 import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
 import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, VersusSplitSlide, computeSlideLocalDuck } from "./UniversalSlides";
+import { AnimatedChartSlide, BentoGridSlide, DeviceShowcaseSlide } from "./ShowcaseSlides";
 import { ResolvedDeck, ResolvedSlide } from "./types";
 import { Aurora3DBackdrop } from "./composition/aurora3d";
 import { CaptionOverlay, ProgressBar } from "./composition/captions";
@@ -149,6 +150,15 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "model_3d") {
       return <Model3DSlide slide={slide} />;
     }
+    if (slide.type === "bento_grid") {
+      return <BentoGridSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+    }
+    if (slide.type === "device_showcase") {
+      return <DeviceShowcaseSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+    }
+    if (slide.type === "animated_chart") {
+      return <AnimatedChartSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+    }
     return null;
   };
 
@@ -157,7 +167,11 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     const wantsPop =
       sfxEnabled &&
       Boolean(DECK.sfx_pop_file) &&
-      (slide.type === "kpi" || slide.type === "terminal" || slide.type === "hero_3d");
+      (slide.type === "kpi" ||
+        slide.type === "terminal" ||
+        slide.type === "hero_3d" ||
+        slide.type === "bento_grid" ||
+        slide.type === "animated_chart");
     const slideSfxCues = slide.sfx ?? [];
     return (
       <>

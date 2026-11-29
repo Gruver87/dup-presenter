@@ -27,6 +27,8 @@ def _make_bundle(root: Path) -> Path:
     (bundle / "decks" / "sample.json").write_text('{"slug": "sample"}', encoding="utf-8")
     (bundle / "config").mkdir()
     (bundle / "config" / "pronunciation.json").write_text("{}", encoding="utf-8")
+    (bundle / "skills" / "dup-presenter").mkdir(parents=True)
+    (bundle / "skills" / "dup-presenter" / "SKILL.md").write_text("# skill\n", encoding="utf-8")
     (bundle / "docs").mkdir()
     (bundle / "docs" / "DECK_SCHEMA.md").write_text("# schema\n", encoding="utf-8")
     return bundle
@@ -78,6 +80,7 @@ class TestBundleSync(unittest.TestCase):
             self.assertTrue((scripts / "mcp_server.py").is_file())
             self.assertTrue((home / "decks" / "sample.json").is_file())
             self.assertTrue((home / "config" / "pronunciation.json").is_file())
+            self.assertTrue((home / "skills" / "dup-presenter" / "SKILL.md").is_file())
             self.assertTrue((home / "docs" / "DECK_SCHEMA.md").is_file())
             for d in cli.WRITABLE_DIRS:
                 self.assertTrue((home / d).is_dir(), d)

@@ -31,7 +31,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
       - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
       - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1, GOP 60, maxrate 12M, +faststart)
       - TransitionSeries (fade / slide / wipe), 16:9 (1920x1080) or 9:16 (1080x1920)
-      - 20 core slide templates + 2 specialized 3D radar templates (22 total) + 12 themes
+      - 23 core slide templates + 2 specialized 3D radar templates (25 total) + 12 themes
       - Caption presets: box | karaoke (word-by-word highlight) | bold
    │
    ▼  5. Broadcast Audio Mastering (FFmpeg)
@@ -56,7 +56,8 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |------|----------------|
 | `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
 | `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 22 slide types, captions, and word timings |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 25 slide types, captions, and word timings |
+| `src/ShowcaseSlides.tsx` | Wave 4C showcase slide templates: `bento_grid`, `device_showcase` (3D laptop/phone/browser), `animated_chart` (multi-series area & grouped bar) |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
 | `src/composition/deckContext.ts` | React Context (`DeckProvider` / `useDeck` / `deriveDeckRuntime`) binding `inputProps.deck` dynamically with Studio fallback |
 | `src/CosmosBackdrop.tsx` | `QuantumWarpBackdrop`: concave 3D tunnel, meridians, depth rings, nebulae, and 22 transaction light beams |
@@ -74,7 +75,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 | **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
 | **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |
-| **Interactive interfaces** | `console_server.py` (thin HTTP entrypoint) split into `console_assets.py` (static whitelist + `/vendor/three/`), `console_system.py` (decks/timeline/Ollama/`JobRunner`), `console_get_routes.py`, `console_post_routes.py`, `console_ui.html` + `console_static/console_app.js` + generated `player.js` (`src/consolePlayer/`); `tts_adapters.py` (OpenAI / ElevenLabs / Qwen3-TTS, fail-closed); `mcp_server.py` + `mcp_tasks.py` (stdio MCP 2025-11-25 with Tasks & `notifications/progress`, 27 tools, 3 catalog resources + one per deck, 3 prompts) + `slide_edit.py`; `pyproject.toml` + `setup.py` (`dup_presenter` launcher; the wheel bundles `scripts/`, `decks/`, `config/` into `dup_presenter/_bundle/`, unpacked on first run to the per-user home; `dup-presenter` = MCP server, `dup-presenter-build` = deck builder; `DUP_PRESENTER_HOME` overrides with a checkout) & `server.json` (MCP Registry manifest); `remotion_runner.mjs` removes its temp bundle after every run |
+| **Interactive interfaces** | `console_server.py` (thin HTTP entrypoint) split into `console_assets.py` (static whitelist + `/vendor/three/`), `console_system.py` (decks/timeline/Ollama/`JobRunner`), `console_get_routes.py`, `console_post_routes.py`, `console_ui.html` + `console_static/console_app.js` + generated `player.js` (`src/consolePlayer/`); `tts_adapters.py` (OpenAI / ElevenLabs / Qwen3-TTS, fail-closed); `brand_kits.py` (`config/brands/*.json`) + `export_otio.py` (OpenTimelineIO `Timeline.1` export for DaVinci/Premiere/Kdenlive); `mcp_server.py` + `mcp_tasks.py` (stdio MCP 2025-11-25 with Tasks & `notifications/progress`, 30 tools, 3 catalog resources + one per deck, 3 prompts) + `slide_edit.py`; `skills/dup-presenter/` (Agent Skills package); `pyproject.toml` + `setup.py` (`dup_presenter` launcher; the wheel bundles `scripts/`, `decks/`, `config/`, `skills/` into `dup_presenter/_bundle/`, unpacked on first run to the per-user home; `dup-presenter` = MCP server, `dup-presenter-build` = deck builder; `DUP_PRESENTER_HOME` overrides with a checkout) & `server.json` (MCP Registry manifest); `remotion_runner.mjs` removes its temp bundle after every run |
 | **Publishing** | `github_release_uploader.py`, `tiktok_uploader.py`, `linkedin_copy.py` |
 
 ## Fail-Closed Invariants

@@ -104,7 +104,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
 | `model_3d` | Полноэкранная карусель локальной модели `.glb` (`model3d.model`, в `public/`); вращение детерминировано по кадрам, ошибка загрузки роняет рендер |
 
-Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`) — всего 22 типа.
+Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`) и 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`) — всего 25 типов.
 
 Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU и локальные веса; реализован, но проверен только на mock-модели, не на реальном GPU). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
@@ -229,7 +229,7 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (по одной строке JSON на сообщение). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
-- Инструменты: `list_decks`, `list_assets` (локальные 3D GLB/изображения/видео/аудио в `public/`), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (правки слайдов работают в режиме dry-run, пока не передан `write: true`; каждый результат обязан пройти `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed проверка на кириллицу), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` возвращает уменьшенные PNG инлайн), `render_slide_clip` (анимированный клип одного слайда в MP4 или GIF).
+- Инструменты: `list_decks`, `list_assets` (локальные 3D GLB/изображения/видео/аудио в `public/`), `list_brands`, `apply_brand_kit` (переиспользуемые Brand Kit из `config/brands/*.json`, dry-run по умолчанию), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (правки слайдов работают в режиме dry-run, пока не передан `write: true`; каждый результат обязан пройти `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed проверка на кириллицу), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `export_otio` (экспорт OpenTimelineIO `.otio` для DaVinci Resolve / Premiere Pro / Kdenlive), `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` возвращает уменьшенные PNG инлайн), `render_slide_clip` (анимированный клип одного слайда в MP4 или GIF).
 - Ресурсы: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, `dup://decks/<файл>`.
 - Промпты: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` описывает пайплайн и правила для агентов.
@@ -247,7 +247,7 @@ python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver8
 }
 ```
 
-`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/` и `config/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 27 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
+`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 30 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
 
 Или один из двух профилей контейнера из `Dockerfile`:
 

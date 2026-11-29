@@ -1,0 +1,42 @@
+{
+  "id": "investor-clean",
+  "name": "Investor & Diligence Clean Light",
+  "description": "High-contrast light presentation style for funds, diligence briefs, and board decks: minimal_light theme, calm fade transitions, readable box captions.",
+  "brand": "EXECUTIVE BRIEF",
+  "theme": "minimal_light",
+  "aspect": "16:9",
+  "caption_style": "box",
+  "burn_captions": true,
+  "transition": {
+    "style": "fade",
+    "frames": 16
+  },
+  "sfx": {
+    "enabled": false,
+    "volume": 0.08
+  },
+  "music": {
+    "enabled": false,
+    "volume": 0.07,
+    "duck_db": -12.0
+  },
+  "voice": {
+    "en": {
+      "engine": "kokoro_v1",
+      "lang": "en",
+      "speaker": "bm_george",
+      "rate": "95%",
+      "ambient_volume": 0.08,
+      "mode": "single"
+    },
+    "ru": {
+      "engine": "edge_tts",
+      "lang": "ru",
+      "speaker": "dmitry",
+      "rate": "95%",
+      "ambient_volume": 0.10,
+      "mode": "single",
+      "fallback_speaker": "eugene"
+    }
+  }
+}

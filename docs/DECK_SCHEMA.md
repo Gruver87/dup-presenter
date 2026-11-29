@@ -11,6 +11,7 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 | `theme` | `ThemeId` | Yes | One of the 12 themes in `scripts/theme_catalog.py` / `src/themes.ts` |
 | `aspect` | `"16:9" \| "9:16"` | No | Video aspect ratio (default `"16:9"`, `1920×1080`; `"9:16"` = `1080×1920`) |
 | `brand` | `string` | No | Top-left brand badge text (e.g. `"DUP LABS"`) |
+| `brand_kit` | `string` | No | Reusable Brand Kit profile ID from `config/brands/<id>.json` (built-in: `dup-labs`, `investor-clean`, `dev-launch`; see `scripts/brand_kits.py`). Applied by `build_deck.py` before `director_preset` with `override_existing=False`: explicit deck keys always win. Unknown kit = fail-closed error. |
 | `burn_captions` | `boolean` | No | Enable burned-in captions (default `true`) |
 | `caption_style` | `"box" \| "karaoke" \| "bold"` | No | Caption preset (`"box"` default, `"karaoke"` word highlight, `"bold"` vertical) |
 | `transition_style` | `"fade" \| "slide" \| "wipe"` | No | Remotion `TransitionSeries` style |
@@ -53,6 +54,9 @@ Every slide requires `id`, `type`, `title`, and `voice_text` (or explicit timing
 | `broll_cinematic` | Full-bleed cinematic Ken Burns slide with vignette and thesis callouts | `broll: { image? (safe relative path, no ".."), badge?, caption?, callouts? (0..3) }` |
 | `cinema_clip` | Full-screen cinematic scene (single clip or multi-shot sequence of videos & Ken Burns stills, no chrome) | `cinema: { src? \| shots?[1..8], badge?, loop? (default true), crossfade_frames? (0..30, default 12), zoom? (1.0..1.5), start_sec?, end_sec?, playback_rate? (0.25..2.0), audio_volume? (0..1, auto-ducked; clip must have audio stream), letterbox?, grade? ("none" \| "cinema_warm" \| "cinema_cold" \| "noir" \| "vivid") }`; each shot supports `{ src, kind?, duration_sec?, start_sec?, end_sec?, playback_rate?, zoom?, pan_x?, pan_y?, audio_volume? }`; without `src`/`shots` a `background_query` is required |
 | `model_3d` | Full-bleed 3D model turntable from a local `.glb` (Three.js + GLTFLoader, deterministic rotation per frame) | `model3d: { model: "models3d/x.glb" (safe relative path under public/, must start with the GLB `glTF` magic), scale? (0.1..5.0, default 1.0), rotate_deg_per_sec? (-360..360, default 20), headline?, caption? }`. The `.glb` must exist at validation time. |
+| `bento_grid` | Adaptive 2/3-column Apple/Linear-style Bento card grid with spring reveal and active focus sweep | `bento: { columns?: 2 \| 3, cards[2..6]: [{ title, value?, subtitle?, badge?, accent?, span?: 1 \| 2 }], footnote? }` |
+| `device_showcase` | 3D-tilted `laptop`, `phone`, or `browser` mockup frame displaying an image/video from `public/` with optional callouts | `device: { kind: "laptop" \| "phone" \| "browser", media_src (safe path under public/, .png/.jpg/.jpeg/.webp/.mp4/.webm/.mov), url_bar?, caption?, tilt_deg? (-25..25), callouts?[0..4]: [{ label, value?, accent? }] }` |
+| `animated_chart` | Multi-series animated `area` or `grouped_bar` visualization with legend, Y grid, and highlighted inflection point | `animated_chart: { kind: "area" \| "grouped_bar", x_labels[2..10], series[1..4]: [{ name, values[len==x_labels], color? }], unit?, highlight_index?, highlight_label?, source_note? }` |
 
 ### Per-Slide SFX Cues (any slide type)
 

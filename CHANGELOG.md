@@ -4,7 +4,28 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.11 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.12 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.12 (Wave 4B + 4C — OpenTimelineIO, Brand Kits, Agent Skills, 3 Showcase Slide Templates)
+
+- **3 new showcase slide templates (`src/ShowcaseSlides.tsx`, `src/types.ts`, `src/Composition.tsx`, `scripts/build_deck.py`: 22 → 25 slide types)**:
+  - `bento_grid`: adaptive 2/3-column Apple/Linear-style Bento grid (`2..6` cards, optional `span: 2` featured cards, spring entrance + active focus sweep).
+  - `device_showcase`: 3D-perspective `laptop`, `phone` (Dynamic Island), or `browser` mockup displaying a validated `public/` image or video with subtle camera breathing and 0..4 animated callout cards.
+  - `animated_chart`: multi-series `area` or `grouped_bar` data visualization (`1..4` series, `2..10` X points, legend, Y grid, highlight inflection badge, fail-closed length matching).
+- **OpenTimelineIO (`.otio`) NLE export (`scripts/export_otio.py` + MCP `export_otio`)**:
+  - Exports standard, zero-dependency OpenTimelineIO `Timeline.1` JSON timelines for DaVinci Resolve, Adobe Premiere Pro, Kdenlive, and Final Cut workflows.
+  - Produces color-coded chapter markers (`Stack.1` `Marker.2`), `V1 · Slides` video clips (`ExternalReference.1` linked to `out/<slug>.mp4` when rendered, else `MissingReference.1` with slide metadata) + `SMPTE_Dissolve` `Transition.1` items, `A1 · Voiceover` narration clips aligned with `Gap.1` delays, and optional `A2 · Music & Ambient`.
+  - Timing honesty: uses `src/generated/deck_resolved.json` **only** when `source_deck_sha256` (or slug + slide IDs) matches this exact deck (`timing_source="resolved"`); otherwise labels `timing_source="estimated"` or fails closed when `require_resolved=true`. Refuses overwrite unless `overwrite=true`.
+- **Reusable Brand Kits (`scripts/brand_kits.py`, `config/brands/*.json`, `build_deck.py`, `plan_deck.py` + MCP `list_brands` & `apply_brand_kit`)**:
+  - Ships 3 built-in kits: `dup-labs`, `investor-clean`, `dev-launch`.
+  - Deck key `brand_kit` resolves defaults before `director_preset` with `override_existing=False` (explicit deck keys always win; backwards-compatible with existing `brand` badge text). Unknown or malformed kit IDs fail closed.
+- **Agent Skills package (`skills/dup-presenter/SKILL.md` + `rules/*.md`)**:
+  - Standard Agent Skills package for Cursor, Claude Code, Codex, and Windsurf covering the fail-closed workflow (`deck-schema.md`, `visual-qa.md`, `nle-otio-workflow.md`), bundled into the PyPI wheel (`setup.py`, `MANIFEST.in`, `dup_presenter/cli.py`).
+- **MCP server expanded to 30 tools (`scripts/mcp_server.py`)**: added `export_otio`, `list_brands`, and `apply_brand_kit` with full MCP `2025-11-25` `outputSchema` / `structuredContent` and strict input validation.
+
+## [0.1.11] - 2026-11-29
+
+Tagged at `6fc2662`, CI `#46258639621` green, published to PyPI (`dup-presenter==0.1.11`) and MCP Registry (`active`, `isLatest`; `0.1.10` deprecated).
 
 ### Added & Fixed in 0.1.11 (Wave 4A)
 

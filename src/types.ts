@@ -264,6 +264,52 @@ export interface Model3DData {
   caption?: string;
 }
 
+export interface BentoCardItem {
+  title: string;
+  value?: string;
+  subtitle?: string;
+  badge?: string;
+  accent?: string;
+  span?: 1 | 2;
+}
+
+export interface BentoGridData {
+  columns?: 2 | 3;
+  cards: BentoCardItem[];
+  footnote?: string;
+}
+
+export interface DeviceCalloutItem {
+  label: string;
+  value?: string;
+  accent?: string;
+}
+
+export interface DeviceShowcaseData {
+  kind: "laptop" | "phone" | "browser";
+  media_src: string;
+  url_bar?: string;
+  caption?: string;
+  tilt_deg?: number;
+  callouts?: DeviceCalloutItem[];
+}
+
+export interface AnimatedChartSeries {
+  name: string;
+  values: number[];
+  color?: string;
+}
+
+export interface AnimatedChartData {
+  kind: "area" | "grouped_bar";
+  x_labels: string[];
+  series: AnimatedChartSeries[];
+  unit?: string;
+  highlight_index?: number;
+  highlight_label?: string;
+  source_note?: string;
+}
+
 export interface ResolvedSlide {
   id: string;
   num: string;
@@ -290,7 +336,10 @@ export interface ResolvedSlide {
     | "cinema_clip"
     | "radar_arena"
     | "radar_heart_3d"
-  | "model_3d";
+    | "model_3d"
+    | "bento_grid"
+    | "device_showcase"
+    | "animated_chart";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -331,6 +380,9 @@ export interface ResolvedSlide {
   arena?: RadarArenaData;
   heart3d?: RadarHeartData;
   model3d?: Model3DData;
+  bento?: BentoGridData;
+  device?: DeviceShowcaseData;
+  animated_chart?: AnimatedChartData;
   /** Audio-reactive overlay driven by the slide's narration (default "off"). */
   audio_viz?: "off" | "bars";
   sfx?: SlideSfxCue[];

@@ -1,0 +1,42 @@
+{
+  "id": "dev-launch",
+  "name": "Developer Launch & GitHub Release",
+  "description": "High-energy open-source product launch kit: neon_cyber theme, karaoke captions, punchy slide transitions, and crisp developer narration.",
+  "brand": "RELEASE DEMO",
+  "theme": "neon_cyber",
+  "aspect": "16:9",
+  "caption_style": "karaoke",
+  "burn_captions": true,
+  "transition": {
+    "style": "slide",
+    "frames": 12
+  },
+  "sfx": {
+    "enabled": true,
+    "volume": 0.16
+  },
+  "music": {
+    "enabled": false,
+    "volume": 0.11,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "en": {
+      "engine": "kokoro_v1",
+      "lang": "en",
+      "speaker": "am_michael",
+      "rate": "100%",
+      "ambient_volume": 0.12,
+      "mode": "single"
+    },
+    "ru": {
+      "engine": "edge_tts",
+      "lang": "ru",
+      "speaker": "dmitry",
+      "rate": "100%",
+      "ambient_volume": 0.14,
+      "mode": "single",
+      "fallback_speaker": "eugene"
+    }
+  }
+}

@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.11"
+version: "0.1.12"
 date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.11"
+    description: "Release v0.1.11 — Wave 4A: 6 new MCP tools (27 total), console HTTP/health fixes, CITATION alignment"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.10"
     description: "Release v0.1.10 — update_slide annotated destructive, standalone PyPI/uvx bundle"
@@ -62,4 +65,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.11"
+  version: "0.1.12"

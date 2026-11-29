@@ -1,58 +1,66 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, render and publish narrated slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its MCP server. Use when the user works with deck JSON files, asks for a product or explainer video, a YouTube Short, a thumbnail, Media QA of an MP4, or publish copy and chapters.
+description: Create, validate, edit, audit, render, export (.otio), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 30-tool MCP server. Use when working with deck JSON/Markdown files, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, or OpenTimelineIO (.otio) NLE handoffs.
 ---
 
-# DUP Presenter
+# DUP Presenter — Agent Skill
 
-DUP Presenter turns a deck JSON file into a narrated video. The MCP server (`scripts/mcp_server.py`, stdio) exposes 21 tools, 3 resources and 3 prompts. Work through the MCP tools, not by editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio, `uvx dup-presenter`) exposes **30 tools**, **3 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
-## Pipeline
+## Golden Workflow (run in order; stop on first error)
 
-Run these steps in order. Stop at the first step that fails and report it.
+1. **Discover existing context (read-only)**
+   - `list_decks` — find the exact `decks/<name>.json` path so you never clobber an existing deck.
+   - `list_brands` — inspect reusable Brand Kits in `config/brands/*.json` (`dup-labs`, `investor-clean`, `dev-launch`).
+   - `list_assets` — inspect real `.glb`, image, video, and audio paths in `public/`. **Never invent asset paths.**
 
-1. `list_decks`: find the exact `decks/<name>.json` path.
-2. `deck_doctor`: schema, assets, overwrite risk and time estimates. Do not render while `ok` is false.
-3. `audit_deck_claims` (only for factual decks): verify numbers, symbols and file:line citations against a source repo.
-4. `preview_stills`: check the layout first. Use `only_slide` for one slide. Pass `include_images: true` to see the PNGs inline.
-5. `render_deck`: starts a background render. It returns immediately.
-6. `render_status`: poll until `status` is `finished`. Check `exit_code`.
-7. `run_media_qa`: the fail-closed gate on the MP4. Publish only when `ok` is `true`.
-8. `build_publish_pack`: YouTube chapters, post copy, LinkedIn copy and `metadata.json` in `out/`.
+2. **Author, import, or brand the deck (dry-run before write)**
+   - Brainstorm & scaffold: `generate_ideas` → `idea_to_deck` (dry-run / overwrite-protected).
+   - From Markdown: `import_markdown` (YAML front matter + `## [hero_3d|outro_3d|kpi|timeline] Title`; dry-run unless `write: true`).
+   - Apply Brand Kit defaults: `apply_brand_kit` (`write: false` by default; `override_existing: false` preserves explicit deck keys).
+   - Targeted slide edits (never rewrite an entire deck file to edit one slide):
+     - `get_slide` — read one slide by `slide_id` (e.g. `s5`).
+     - `update_slide` — shallow-merge fields (`null` removes a field; `id` cannot change; dry-run unless `write: true`).
+     - `insert_slide` — insert a complete slide after `after_id` (empty = first).
+     - `remove_slide` — delete a slide (cannot remove the last slide).
+     - `move_slide` — reorder with 0-based `to_index`.
+   - Pronunciation overrides (RU): `pronunciation_dictionary`.
 
-Other tools:
-- `plan_video_pack`: read-only build plan (main video, Short, translation, thumbnail).
-- `make_short_cutdown`: 9:16 Short, 4 slides by default. Dry-run unless `write: true`.
-- `render_thumbnail`: 1280x720 cover PNG only.
-- `critique_deck`, `auto_fix_deck`: quality review and automatic fixes (`auto_fix_deck` previews unless `write: true`).
-- `generate_ideas`, `idea_to_deck`: brainstorm from a topic, then create a deck from an idea.
-- `pronunciation_dictionary`: read or extend the Russian TTS overrides before rendering.
+3. **Audit facts, quality & pre-render gate**
+   - `audit_deck_claims` (mandatory for factual/technical decks) — verify numbers, symbols, and `file:line` citations against a source repo.
+   - `critique_deck` / `auto_fix_deck` — quality review and safe deterministic fixes (dry-run unless `write: true`).
+   - `deck_doctor` — fail-closed schema, asset, Cyrillic-leak, overwrite-risk, and duration check. Do not render while `ok` is `false`.
 
-## Editing slides
+4. **Visual & motion spot-check before full render**
+   - `preview_stills` — render static PNG frames (`only_slide` for one slide; `include_images: true` returns downscaled PNGs inline).
+   - `render_slide_clip` — render one slide into an animated `mp4` or two-pass palette `gif` (`draft: true` default) to verify 3D motion and karaoke timing in seconds.
 
-Use the slide tools instead of rewriting a whole deck file:
+5. **Full render, Media QA, and distribution / NLE handoff**
+   - `render_deck` — starts a background render (`draft: true` first, then `draft: false` for release master).
+   - `render_status` — poll by `slug` until `status` is `finished` and inspect `exit_code`.
+   - `run_media_qa` — mandatory fail-closed gate on the rendered MP4. Publish only when `ok` is `true` and `hard_fails == 0`.
+   - `storyboard_status` — inspect SHA-256 storyboard publish gate for a slug.
+   - `build_publish_pack` — YouTube chapters, post copy, LinkedIn copy, and `metadata.json` in `out/`.
+   - `plan_video_pack` / `make_short_cutdown` / `render_thumbnail` — build plan, 9:16 Short cutdown, and 1280×720 cover PNG.
+   - `translate_deck` — RU ↔ EN translation with fail-closed Cyrillic check on EN output (dry-run unless `write: true`).
+   - `merge_videos` — stitch 2+ rendered `out/<slug>.mp4` files with shifted `.srt`/`.vtt` captions.
+   - `export_otio` — export an OpenTimelineIO `.otio` timeline (video clips, chapter markers, narration WAVs, music bed) for DaVinci Resolve, Premiere Pro, or Kdenlive.
 
-- `get_slide`: read one slide by id (for example `s5`).
-- `update_slide`: shallow-merge fields. A `null` value removes a field. The id cannot change.
-- `insert_slide`: add a complete slide object after `after_id` (empty means first).
-- `remove_slide`: delete a slide. The last slide cannot be removed. The response includes the removed object.
-- `move_slide`: change order with `to_index` (final 0-based position).
+## Resources and Prompts
 
-All of these are dry-run by default (`write` defaults to `false`). Show the returned preview to the user. Set `write: true` only after they agree. Every result must pass `validate_deck`, including asset checks, or the edit is refused and the file is unchanged. Deck paths must be plain `decks/<name>.json`; paths outside `decks/` are refused.
+- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, and one `dup://decks/<file>` per deck. Read `dup://docs/deck-schema` before writing a new deck from scratch.
+- Prompts: `create-product-video`, `audit-and-fix` (needs `repo`), `make-short`.
 
-## Resources and prompts
+## Non-Negotiable Fail-Closed Rules
 
-- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://docs/deck-schema`, and one `dup://decks/<file>` per deck. Read the schema guide before writing a new deck from scratch.
-- Prompts: `create-product-video`, `audit-and-fix` (needs `repo`), `make-short`. Each prompt is the pipeline above for one goal.
+- **Dry-run first**: every mutating tool defaults to `write: false` or `overwrite: false`. Show the preview before setting `write: true` or `overwrite: true`.
+- **No fabricated claims or assets**: only use paths returned by `list_assets` and numbers verified by `audit_deck_claims`.
+- **Never skip Media QA**: never claim a video is ready or published unless `run_media_qa` returned `ok: true` (`hard_fails: 0`) for that exact MP4.
+- **No silent errors**: tool errors return `isError: true` with the exact cause; report it and fix the input instead of retrying an identical failing call.
+- **Render toolchain**: renders need Node.js and Remotion (use a git checkout via `DUP_PRESENTER_HOME` or the `full` Docker image; the `lite` image and standalone PyPI wheel are for non-render MCP workflows).
 
-## Rules
+## Detailed Reference Rules
 
-- Never claim a video is ready or published unless `run_media_qa` returned `ok: true` for that exact MP4. Quote its `hard_fails` count.
-- Never render while `deck_doctor` reports errors. `render_deck` refuses in that case anyway.
-- Do not invent facts in narration. If a claim cannot be verified, use `audit_deck_claims` and fix or remove the slide.
-- Do not overwrite `out/<slug>.mp4` unless the user asked for it (`overwrite: true`).
-- Renders need Node.js and Remotion. The `lite` Docker image has no Node and returns a clear error for render tools. Use the `full` image or a local `npm ci` install.
-
-## Errors
-
-Tool errors come back with `isError: true` and a message that names the cause (for example `deck doctor refused to render: ...` or `slide id 's9' not found`). Report the message as is and fix the input. Do not retry an identical failing call.
+- `rules/deck-schema.md` — 25 slide types, 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
+- `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
+- `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.

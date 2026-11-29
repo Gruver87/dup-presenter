@@ -32,7 +32,7 @@ from dup_presenter import __version__
 ENV_HOME = "DUP_PRESENTER_HOME"
 VERSION_MARKER = ".bundle_version"
 # Code: replaced whenever the installed version changes.
-CODE_DIRS = ("scripts",)
+CODE_DIRS = ("scripts", "skills")
 CODE_FILES = ("docs/DECK_SCHEMA.md",)
 # User data: copied only when missing, and only on a version change (so deleted decks stay deleted).
 DATA_DIRS = ("decks", "config")

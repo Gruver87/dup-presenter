@@ -158,7 +158,7 @@ def symbol_index(facts: dict) -> dict[str, dict]:
 
 # Deck-level settings that assemble_deck does not produce; a revision copies them from the existing deck.
 REVISION_KEPT_KEYS: tuple[str, ...] = (
-    "caption_style", "music", "background", "director_preset", "sfx_enabled", "sfx_volume",
+    "caption_style", "music", "background", "brand", "brand_kit", "director_preset", "sfx_enabled", "sfx_volume",
     "transition_style", "transition_frames",
 )
 

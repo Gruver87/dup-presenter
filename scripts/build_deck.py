@@ -62,6 +62,9 @@ ALLOWED_TYPES = {
     "radar_arena",
     "radar_heart_3d",
     "model_3d",
+    "bento_grid",
+    "device_showcase",
+    "animated_chart",
 }
 ALLOWED_RADAR_ARENA_MODES = frozenset({"core_army", "live_candles", "trap_gauntlet", "integer_vault"})
 ALLOWED_RADAR_HEART_SCENES = frozenset({
@@ -362,6 +365,15 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
         duck_db = float(music["duck_db"])
         if not -24.0 <= duck_db <= 0.0:
             raise DeckValidationError(f"music.duck_db must be in [-24, 0], got {duck_db}")
+
+    if "brand_kit" in deck and deck["brand_kit"] is not None:
+        from brand_kits import BrandKitError, load_brand_kit
+
+        bk_id = str(deck["brand_kit"]).strip()
+        try:
+            load_brand_kit(bk_id)
+        except BrandKitError as exc:
+            raise DeckValidationError(str(exc)) from exc
 
     if "director_preset" in deck and deck["director_preset"] is not None:
         from director_presets import DIRECTOR_PRESETS
@@ -800,6 +812,88 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 val = m3.get(opt_key)
                 if val is not None and (not isinstance(val, str) or not val.strip()):
                     raise DeckValidationError(f"Slide {sid}: model3d.{opt_key} must be a non-empty string")
+
+        if stype == "bento_grid":
+            bg_cfg = slide.get("bento")
+            if not isinstance(bg_cfg, dict):
+                raise DeckValidationError(f"Slide {sid}: bento_grid requires a bento object")
+            cols = bg_cfg.get("columns")
+            if cols is not None and (isinstance(cols, bool) or cols not in (2, 3)):
+                raise DeckValidationError(f"Slide {sid}: bento.columns must be 2 or 3")
+            cards = bg_cfg.get("cards")
+            if not isinstance(cards, list) or not (2 <= len(cards) <= 6):
+                raise DeckValidationError(f"Slide {sid}: bento.cards must be a list of 2..6 cards")
+            for c_idx, card in enumerate(cards):
+                if not isinstance(card, dict) or not isinstance(card.get("title"), str) or not card["title"].strip():
+                    raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}] requires a non-empty title")
+                span = card.get("span")
+                if span is not None and (isinstance(span, bool) or span not in (1, 2)):
+                    raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}].span must be 1 or 2")
+
+        if stype == "device_showcase":
+            dev = slide.get("device")
+            if not isinstance(dev, dict):
+                raise DeckValidationError(f"Slide {sid}: device_showcase requires a device object")
+            dkind = dev.get("kind")
+            if dkind not in {"laptop", "phone", "browser"}:
+                raise DeckValidationError(
+                    f"Slide {sid}: device.kind must be 'laptop', 'phone', or 'browser', got {dkind!r}"
+                )
+            media_rel = _validate_safe_public_rel(dev.get("media_src"), "device.media_src", sid)
+            ext = Path(media_rel).suffix.lower()
+            allowed_dev_exts = ALLOWED_CINEMA_IMAGE_EXTS | ALLOWED_CINEMA_VIDEO_EXTS
+            if ext not in allowed_dev_exts:
+                raise DeckValidationError(
+                    f"Slide {sid}: device.media_src unsupported extension {ext!r}; allowed: {sorted(allowed_dev_exts)}"
+                )
+            if check_assets:
+                m_path = PUBLIC_DIR / media_rel
+                if not m_path.is_file():
+                    raise DeckValidationError(f"Slide {sid}: device.media_src asset not found: {m_path}")
+            tilt = dev.get("tilt_deg")
+            if tilt is not None and (not _is_number(tilt) or not (-25.0 <= float(tilt) <= 25.0)):
+                raise DeckValidationError(f"Slide {sid}: device.tilt_deg must be a number in [-25, 25]")
+            callouts = dev.get("callouts")
+            if callouts is not None:
+                if not isinstance(callouts, list) or len(callouts) > 4:
+                    raise DeckValidationError(f"Slide {sid}: device.callouts must be a list of 0..4 items")
+                for c_idx, co in enumerate(callouts):
+                    if not isinstance(co, dict) or not isinstance(co.get("label"), str) or not co["label"].strip():
+                        raise DeckValidationError(f"Slide {sid}: device.callouts[{c_idx}] requires a non-empty label")
+
+        if stype == "animated_chart":
+            ac = slide.get("animated_chart")
+            if not isinstance(ac, dict):
+                raise DeckValidationError(f"Slide {sid}: animated_chart requires an animated_chart object")
+            akind = ac.get("kind")
+            if akind not in {"area", "grouped_bar"}:
+                raise DeckValidationError(
+                    f"Slide {sid}: animated_chart.kind must be 'area' or 'grouped_bar', got {akind!r}"
+                )
+            x_labels = ac.get("x_labels")
+            if (
+                not isinstance(x_labels, list)
+                or not (2 <= len(x_labels) <= 10)
+                or not all(isinstance(x, str) and x.strip() for x in x_labels)
+            ):
+                raise DeckValidationError(f"Slide {sid}: animated_chart.x_labels must be 2..10 non-empty strings")
+            series = ac.get("series")
+            if not isinstance(series, list) or not (1 <= len(series) <= 4):
+                raise DeckValidationError(f"Slide {sid}: animated_chart.series must be a list of 1..4 series")
+            for s_idx, ser in enumerate(series):
+                if not isinstance(ser, dict) or not isinstance(ser.get("name"), str) or not ser["name"].strip():
+                    raise DeckValidationError(f"Slide {sid}: animated_chart.series[{s_idx}] requires a non-empty name")
+                vals = ser.get("values")
+                if not isinstance(vals, list) or len(vals) != len(x_labels) or not all(_is_number(v) for v in vals):
+                    raise DeckValidationError(
+                        f"Slide {sid}: animated_chart.series[{s_idx}].values must be {len(x_labels)} numbers matching x_labels"
+                    )
+            hi = ac.get("highlight_index")
+            if hi is not None:
+                if isinstance(hi, bool) or not isinstance(hi, int) or not (0 <= hi < len(x_labels)):
+                    raise DeckValidationError(
+                        f"Slide {sid}: animated_chart.highlight_index must be an int in [0, {len(x_labels) - 1}]"
+                    )
 
         # Audio-reactive overlay driven by the slide's own narration WAV (see src/composition/voiceBars.tsx).
         if slide.get("audio_viz") is not None and slide.get("audio_viz") not in ALLOWED_AUDIO_VIZ:
@@ -1518,6 +1612,20 @@ def run_cmd(args: list[str]) -> None:
         raise RuntimeError(f"Command failed (exit={res.returncode}): {' '.join(args)}")
 
 
+def resolve_brand_kit(deck: dict) -> dict:
+    """If deck declares `brand_kit`, apply its defaults without overwriting explicit keys."""
+    bk_id = deck.get("brand_kit")
+    if bk_id is None or not str(bk_id).strip():
+        return deck
+    from brand_kits import BrandKitError, apply_brand_kit
+
+    try:
+        updated, _changes = apply_brand_kit(deck, str(bk_id).strip(), override_existing=False)
+        return updated
+    except BrandKitError as exc:
+        raise DeckValidationError(str(exc)) from exc
+
+
 def resolve_director_preset(deck: dict) -> dict:
     """If deck declares `director_preset`, apply its defaults without overwriting explicit keys."""
     dp_id = deck.get("director_preset")
@@ -1607,6 +1715,7 @@ def main() -> int:
         except StoryboardGateError as exc:
             print(f"[ERROR] {exc}", file=sys.stderr)
             return 2
+    deck = resolve_brand_kit(deck)
     deck = resolve_director_preset(deck)
     try:
         resolve_deck_sfx(deck)  # named SFX cues -> src (generates public/sfx/library/ if needed)
