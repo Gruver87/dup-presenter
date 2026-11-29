@@ -4,7 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.9 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Not tagged yet. There is no `v0.1.7` tag in git: the Glama release 0.1.7 was built from commit `33b965c` (the same code as `v0.1.6`, reporting `serverInfo` 0.1.6).
+Target release: v0.1.10 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Not tagged yet. v0.1.9 is tagged at commit `83cc3e5` (code identical to `62b28bd`). There is no `v0.1.7` tag in git: the Glama release 0.1.7 was built from commit `33b965c` (the same code as `v0.1.6`, reporting `serverInfo` 0.1.6).
+
+### Fixed in 0.1.10: `update_slide` annotation
+
+- **`update_slide` was annotated `destructiveHint: false`**, but its description says that a `null` value removes the field, and with `write=true` that edit is saved. The annotation now says `destructiveHint: true`. The dry-run default (`write=false`) is unchanged. A regression test is in `tests/test_mcp_schema_quality.py`. Found through the Glama tool-quality review, which scored this tool 3.3/5 with behaviour 1/5.
+- Version bumped to 0.1.10 everywhere the version is recorded. The code change is the annotation only; 0.1.9 on PyPI and in the MCP Registry keeps the old annotation.
 
 ### Fixed in 0.1.9: `uvx dup-presenter` works without a checkout
 

@@ -30,6 +30,12 @@ class McpSchemaQualityTests(unittest.TestCase):
             for hint in required_hints:
                 self.assertIsInstance(ann.get(hint), bool, f"{name}: annotations.{hint} must be bool")
 
+    def test_update_slide_null_removal_is_annotated_destructive(self) -> None:
+        """Regression (Glama 1/5 behaviour): update_slide can delete fields when write=true, so it is not non-destructive."""
+        tool = next(t for t in mcp_server.TOOLS if t["name"] == "update_slide")
+        self.assertIn("null value removes that field", tool["description"])
+        self.assertIs(tool["annotations"]["destructiveHint"], True)
+
     def test_every_input_property_has_description(self) -> None:
         for tool in mcp_server.TOOLS:
             name = tool["name"]
