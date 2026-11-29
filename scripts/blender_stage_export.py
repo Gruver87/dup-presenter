@@ -1,0 +1,850 @@
+"""Optional headless Blender (Cycles / EEVEE) backend for DUP Presenter `cinema_stage` slides (Wave 5C).
+
+Exports any validated `cinema_stage` slide (from `decks/<slug>.json` or `src/generated/deck_resolved.json`)
+into a self-contained, reproducible Blender Python script (`scene.py`) + JSON manifest (`scene_manifest.json`)
+using the exact same declarative stage, actor `.glb` files, lighting preset, camera cuts, `lip_envelope`,
+`viseme_frames`, and emotion curves as the local Three.js Remotion renderer.
+
+Fail-closed guarantees:
+  - Exporting `scene.py` works on any machine (pure Python, zero `bpy` dependency at export time).
+  - Live rendering (`render=True` / `--render`) requires a real Blender executable (`DUP_BLENDER_BIN`,
+    `PATH`, or standard OS install directories). Missing Blender or non-zero exit fails closed — never
+    fabricates success.
+  - Generated `scene.py` supports Blender 3.6, 4.x, and 5.x (`BLENDER_EEVEE` / `BLENDER_EEVEE_NEXT` /
+    `CYCLES`, AgX / Filmic color management, glTF 2.0 import, Shape Key animation, and Track-To camera).
+
+Usage:
+    python scripts/blender_stage_export.py decks/cinema-stage-demo.json --slide cs1
+    python scripts/blender_stage_export.py decks/cinema-stage-demo.json --slide cs1 --render --engine cycles --samples 32 --still-frame 55
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from actor_catalog import (  # noqa: E402
+    ALLOWED_STAGE_LIGHTING,
+    DEFAULT_SLOTS_BY_COUNT,
+    ensure_starter_assets,
+)
+from build_deck import DeckValidationError, PUBLIC_DIR, RESOLVED_JSON, prepare_deck  # noqa: E402
+
+WORK_BLENDER_DIR = ROOT / "work" / "blender"
+ALLOWED_ENGINES: frozenset[str] = frozenset({"eevee", "cycles"})
+
+
+class BlenderExportError(ValueError):
+    """Fail-closed error during Blender scene export or validation."""
+
+
+class BlenderNotFoundError(RuntimeError):
+    """Raised when headless Blender rendering is requested but no Blender binary is available."""
+
+
+def find_blender_executable() -> Path | None:
+    """Locate a real Blender executable on disk (DUP_BLENDER_BIN -> PATH -> standard install dirs)."""
+    env_bin = str(os.environ.get("DUP_BLENDER_BIN") or "").strip()
+    if env_bin:
+        p = Path(env_bin).expanduser()
+        if p.is_file():
+            return p.resolve()
+        return None
+
+    which = shutil.which("blender")
+    if which:
+        return Path(which).resolve()
+
+    candidates: list[str] = []
+    if sys.platform.startswith("win"):
+        candidates.extend(sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe"), reverse=True))
+        candidates.extend(sorted(glob.glob(r"C:\Program Files (x86)\Blender Foundation\Blender *\blender.exe"), reverse=True))
+    elif sys.platform == "darwin":
+        candidates.append("/Applications/Blender.app/Contents/MacOS/Blender")
+    else:
+        candidates.extend(["/usr/bin/blender", "/usr/local/bin/blender", "/snap/bin/blender"])
+
+    for cand in candidates:
+        p = Path(cand)
+        if p.is_file():
+            return p.resolve()
+    return None
+
+
+def probe_blender() -> dict[str, Any]:
+    """Return honest availability and version info for Blender on this host."""
+    exe = find_blender_executable()
+    if exe is None:
+        return {"available": False, "executable": None, "version": None}
+    try:
+        out = subprocess.check_output([str(exe), "--version"], text=True, stderr=subprocess.STDOUT, timeout=15)
+        first = next((line.strip() for line in out.splitlines() if line.strip()), "")
+        return {"available": True, "executable": str(exe), "version": first}
+    except Exception as exc:
+        return {"available": False, "executable": str(exe), "version": None, "error": str(exc)}
+
+
+def _load_source_slide(
+    deck_path: Path,
+    slide_id: str | None = None,
+    *,
+    resolved_path: Path = RESOLVED_JSON,
+) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """Load deck + target `cinema_stage` slide, preferring matching `deck_resolved.json` for exact timings."""
+    if not deck_path.is_file():
+        raise BlenderExportError(f"Deck file not found: {deck_path}")
+    raw_deck = json.loads(deck_path.read_text(encoding="utf-8"))
+    try:
+        prepared = prepare_deck(raw_deck, check_assets=True)
+    except DeckValidationError as exc:
+        raise BlenderExportError(f"Deck validation failed: {exc}") from exc
+
+    slug = str(prepared.get("slug") or deck_path.stem)
+    timing_source = "estimated"
+    chosen_deck = prepared
+
+    # Use resolved deck when slug matches and contains synthesized resolved_turns / viseme_frames
+    if resolved_path.is_file():
+        try:
+            res = json.loads(resolved_path.read_text(encoding="utf-8"))
+            if isinstance(res, dict) and str(res.get("slug") or "") == slug and isinstance(res.get("slides"), list):
+                chosen_deck = res
+                timing_source = "resolved"
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    stage_slides = [
+        sl for sl in (chosen_deck.get("slides") or [])
+        if isinstance(sl, dict) and sl.get("type") == "cinema_stage"
+    ]
+    if not stage_slides:
+        raise BlenderExportError(f"Deck {deck_path.name!r} has no 'cinema_stage' slides")
+
+    if slide_id:
+        matches = [sl for sl in stage_slides if str(sl.get("id") or "") == slide_id]
+        if not matches:
+            avail = [str(sl.get("id")) for sl in stage_slides]
+            raise BlenderExportError(f"Slide {slide_id!r} not found among cinema_stage slides: {avail}")
+        slide = matches[0]
+    else:
+        slide = stage_slides[0]
+
+    return chosen_deck, slide, timing_source
+
+
+def _build_scene_manifest(
+    deck: dict[str, Any],
+    slide: dict[str, Any],
+    *,
+    timing_source: str,
+    engine: str,
+    samples: int,
+    still_frame: int | None,
+    out_media: Path,
+) -> dict[str, Any]:
+    """Assemble the complete, absolute-path scene manifest consumed by Blender `scene.py`."""
+    ensure_starter_assets(overwrite_glbs=False)
+    cs = slide.get("cinema_stage") or {}
+    fps = int(deck.get("fps") or 30)
+    aspect = str(deck.get("aspect") or "16:9")
+    width, height = (1080, 1920) if aspect == "9:16" else (1080, 1080) if aspect == "1:1" else (1920, 1080)
+
+    lighting = str(cs.get("lighting") or "studio_3point")
+    if lighting not in ALLOWED_STAGE_LIGHTING:
+        raise BlenderExportError(f"Unsupported lighting preset: {lighting!r}")
+
+    stage_file_rel = cs.get("stage_file")
+    stage_abs: str | None = None
+    if stage_file_rel:
+        p = (PUBLIC_DIR / str(stage_file_rel)).resolve()
+        if not p.is_file():
+            raise BlenderExportError(f"Stage GLB not found: {p}")
+        stage_abs = str(p)
+
+    raw_actors = cs.get("actors") or []
+    if not raw_actors:
+        raise BlenderExportError("cinema_stage.actors is empty")
+    default_slots = DEFAULT_SLOTS_BY_COUNT[min(3, max(1, len(raw_actors)))]
+    actors_manifest: list[dict[str, Any]] = []
+    for i, a in enumerate(raw_actors):
+        rel = str(a.get("model") or "")
+        p = (PUBLIC_DIR / rel).resolve()
+        if not p.is_file():
+            raise BlenderExportError(f"Actor GLB not found: {p}")
+        actors_manifest.append({
+            "id": str(a.get("id") or f"actor_{i}"),
+            "label": str(a.get("label") or a.get("id") or f"Actor {i + 1}"),
+            "slot": str(a.get("slot") or default_slots[i]),
+            "scale": float(a.get("scale") or 1.0),
+            "glb_path": str(p),
+        })
+
+    # Turns: use resolved_turns if present, else estimate 3.0s per turn deterministically
+    turns_in = cs.get("resolved_turns") or cs.get("turns") or []
+    turns_manifest: list[dict[str, Any]] = []
+    cur = 0.0
+    for t in turns_in:
+        s0 = float(t["start_sec"]) if t.get("start_sec") is not None else cur
+        if t.get("end_sec") is not None:
+            s1 = float(t["end_sec"])
+        else:
+            words = max(4, len(str(t.get("text") or "").split()))
+            s1 = s0 + round(max(1.5, words / 2.6), 3)
+        turns_manifest.append({
+            "actor": str(t.get("actor") or actors_manifest[0]["id"]),
+            "label": str(t.get("label") or t.get("actor") or ""),
+            "camera": str(t.get("camera") or "auto"),
+            "emotion": str(t.get("emotion") or "neutral"),
+            "start_sec": round(s0, 3),
+            "end_sec": round(s1, 3),
+        })
+        cur = s1 + 0.25
+
+    duration_sec = float(slide.get("duration_sec") or max(3.0, cur + 0.8))
+    total_frames = max(30, int(round(duration_sec * fps)))
+
+    voice_abs: str | None = None
+    v_rel = slide.get("voice_file") or slide.get("audio_file")
+    if v_rel:
+        vp = (PUBLIC_DIR / str(v_rel)).resolve()
+        if vp.is_file():
+            voice_abs = str(vp)
+
+    return {
+        "schema": "dup-blender-stage/1",
+        "slug": str(deck.get("slug") or "cinema-stage"),
+        "slide_id": str(slide.get("id") or "cs1"),
+        "timing_source": timing_source,
+        "engine": engine,
+        "samples": int(samples),
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "total_frames": total_frames,
+        "still_frame": int(still_frame) if still_frame is not None else None,
+        "out_media": str(out_media.resolve()),
+        "lighting": lighting,
+        "stage_glb": stage_abs,
+        "voice_wav": voice_abs,
+        "actors": actors_manifest,
+        "turns": turns_manifest,
+        "lip_envelope": list(cs.get("lip_envelope") or []),
+        "viseme_frames": dict(cs.get("viseme_frames") or {}),
+    }
+
+
+_BLENDER_SCRIPT_TEMPLATE = r'''"""Auto-generated headless Blender Cycles/EEVEE script for DUP Presenter `cinema_stage` (Wave 5C).
+
+Run via:
+    blender --background --python scene.py -- --manifest scene_manifest.json
+Compatible with Blender 3.6, 4.x, and 5.x (Z-up coordinates matched to DUP Three.js Y-up stage).
+"""
+
+import json
+import math
+import os
+import re
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+# Three.js (X right, Y up, Z front) -> Blender (X right, Y back, Z up):
+#   bl_x =  three_x
+#   bl_y = -three_z
+#   bl_z =  three_y
+SLOT_X = {"left": -1.08, "center": 0.0, "right": 1.08}
+SLOT_YAW = {"left": 0.24, "center": 0.0, "right": -0.24}
+
+EMOTION_POSES = {
+    "neutral": {"smile": 0.0, "browUp": 0.0, "browDown": 0.0, "jawBoost": 1.0},
+    "happy": {"smile": 0.65, "browUp": 0.30, "browDown": 0.0, "jawBoost": 1.06},
+    "serious": {"smile": 0.0, "browUp": 0.0, "browDown": 0.88, "jawBoost": 0.94},
+    "surprised": {"smile": 0.08, "browUp": 0.94, "browDown": 0.0, "jawBoost": 1.22},
+}
+
+
+def three_to_bl(x, y, z):
+    return Vector((x, -z, y))
+
+
+def clamp01(v):
+    return max(0.0, min(1.0, float(v)))
+
+
+def smoothstep(t):
+    x = clamp01(t)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def parse_manifest_path():
+    argv = sys.argv
+    if "--" in argv:
+        extra = argv[argv.index("--") + 1 :]
+        if "--manifest" in extra:
+            idx = extra.index("--manifest")
+            if idx + 1 < len(extra):
+                return Path(extra[idx + 1]).resolve()
+    return Path(__file__).resolve().parent / "scene_manifest.json"
+
+
+def clear_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def configure_render(scene, m):
+    engine_pref = str(m.get("engine") or "eevee").lower()
+    if engine_pref == "cycles":
+        scene.render.engine = "CYCLES"
+        scene.cycles.samples = int(m.get("samples") or 32)
+        scene.cycles.use_denoising = True
+        scene.cycles.device = "CPU"
+    else:
+        # Blender 5.x uses BLENDER_EEVEE; Blender 4.2-4.5 uses BLENDER_EEVEE_NEXT
+        available = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+        if "BLENDER_EEVEE_NEXT" in available:
+            scene.render.engine = "BLENDER_EEVEE_NEXT"
+        else:
+            scene.render.engine = "BLENDER_EEVEE"
+        if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+            scene.eevee.taa_render_samples = int(m.get("samples") or 32)
+
+    scene.render.resolution_x = int(m.get("width") or 1920)
+    scene.render.resolution_y = int(m.get("height") or 1080)
+    scene.render.resolution_percentage = 100
+    scene.render.fps = int(m.get("fps") or 30)
+    scene.frame_start = 1
+    scene.frame_end = int(m.get("total_frames") or 90)
+
+    # Color management: AgX if available, else Filmic
+    try:
+        scene.view_settings.view_transform = "AgX"
+    except Exception:
+        try:
+            scene.view_settings.view_transform = "Filmic"
+        except Exception:
+            pass
+    scene.view_settings.exposure = 0.1
+
+    # Deep midnight broadcast world background (matches Three.js 0x050812)
+    world = bpy.data.worlds.new("DUPStudioWorld")
+    scene.world = world
+    if getattr(world, "node_tree", None) is None and hasattr(world, "use_nodes"):
+        try:
+            world.use_nodes = True
+        except Exception:
+            pass
+    if getattr(world, "node_tree", None):
+        bg = world.node_tree.nodes.get("Background")
+        if bg:
+            bg.inputs[0].default_value = (0.012, 0.018, 0.042, 1.0)
+            bg.inputs[1].default_value = 0.35
+    else:
+        world.color = (0.012, 0.018, 0.042)
+
+
+def add_light(name, ltype, loc_three, target_three, energy, color, spot_deg=42.0):
+    ldata = bpy.data.lights.new(name=name, type=ltype)
+    ldata.energy = energy
+    ldata.color = color
+    if ltype == "AREA":
+        ldata.size = 2.6
+    elif ltype == "SPOT":
+        ldata.spot_size = math.radians(spot_deg)
+        ldata.spot_blend = 0.55
+    lobj = bpy.data.objects.new(name=name, object_data=ldata)
+    bpy.context.scene.collection.objects.link(lobj)
+    lobj.location = three_to_bl(*loc_three)
+    direction = three_to_bl(*target_three) - lobj.location
+    if direction.length > 1e-4:
+        lobj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    return lobj
+
+
+def setup_lights(preset):
+    if preset == "dramatic":
+        add_light("KeyLight", "AREA", (3.2, 4.5, 4.2), (0, 1.1, 0), 420.0, (1.0, 0.94, 0.86))
+        add_light("FillLight", "AREA", (-4.0, 2.0, 2.5), (0, 1.1, 0), 110.0, (0.30, 0.48, 1.0))
+        add_light("RimLight", "AREA", (0.0, 3.5, -4.5), (0, 1.2, 0), 340.0, (1.0, 0.31, 0.85))
+    elif preset == "neon_studio":
+        add_light("KeyLight", "AREA", (2.8, 4.2, 4.8), (0, 1.1, 0), 320.0, (0.93, 0.97, 1.0))
+        add_light("FillLight", "AREA", (-4.2, 2.4, 2.2), (0, 1.1, 0), 185.0, (0.19, 0.84, 1.0))
+        add_light("RimLight", "AREA", (2.4, 3.0, -4.2), (0, 1.2, 0), 310.0, (0.85, 0.27, 0.94))
+    else:
+        add_light("KeyLight", "AREA", (3.4, 4.4, 5.0), (0, 1.1, 0), 360.0, (1.0, 0.96, 0.91))
+        add_light("FillLight", "AREA", (-4.2, 2.5, 3.4), (0, 1.1, 0), 160.0, (0.38, 0.65, 0.98))
+        add_light("RimLight", "AREA", (0.0, 3.4, -4.4), (0, 1.2, 0), 280.0, (0.22, 0.74, 0.97))
+    return add_light("SpeakerSpot", "SPOT", (0.0, 3.9, 2.5), (0, 1.2, 0), 260.0, (1.0, 1.0, 1.0), spot_deg=38.0)
+
+
+def import_glb(filepath):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(filepath))
+    added = [o for o in bpy.data.objects if o not in before]
+    return added
+
+
+def world_bbox(objs):
+    mins = Vector((1e9, 1e9, 1e9))
+    maxs = Vector((-1e9, -1e9, -1e9))
+    found = False
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        for corner in o.bound_box:
+            w = o.matrix_world @ Vector(corner)
+            mins.x = min(mins.x, w.x)
+            mins.y = min(mins.y, w.y)
+            mins.z = min(mins.z, w.z)
+            maxs.x = max(maxs.x, w.x)
+            maxs.y = max(maxs.y, w.y)
+            maxs.z = max(maxs.z, w.z)
+            found = True
+    if not found:
+        return Vector((0, 0, 0)), Vector((0, 0, 1.72))
+    return mins, maxs
+
+
+def collect_shape_key_bindings(objs):
+    bindings = []
+    for o in objs:
+        if o.type != "MESH" or not o.data or not getattr(o.data, "shape_keys", None):
+            continue
+        kbs = o.data.shape_keys.key_blocks
+        b = {
+            "blocks": kbs,
+            "jawOpen": [],
+            "mouthFunnel": [],
+            "mouthSmile": [],
+            "mouthClose": [],
+            "eyeBlink": [],
+            "browUp": [],
+            "browDown": [],
+        }
+        for kb in kbs:
+            k = kb.name
+            if k == "Basis":
+                continue
+            if re.search(r"^(jawopen|mouthopen|viseme_aa|vrc\.v_aa|aa)$", k, re.I) or re.search(r"(jaw.?open|viseme.?aa)", k, re.I):
+                b["jawOpen"].append(kb)
+            elif re.search(r"(mouth.?funnel|mouth.?pucker|viseme_?[ou]|vrc\.v_o[hu]|^(oh|ou)$)", k, re.I):
+                b["mouthFunnel"].append(kb)
+            elif re.search(r"(mouth.?smile|mouth.?stretch|viseme_?[ei]|vrc\.v_[ei]|^(ee|ih|smile|happy)$)", k, re.I):
+                b["mouthSmile"].append(kb)
+            elif re.search(r"(mouth.?close|mouth.?press|viseme_?pp|viseme_?sil)", k, re.I):
+                b["mouthClose"].append(kb)
+            elif re.search(r"(eye.?blink|blink|eyelid|eyeclose)", k, re.I):
+                b["eyeBlink"].append(kb)
+            elif re.search(r"(brow.*up|eyebrow.*up)", k, re.I):
+                b["browUp"].append(kb)
+            elif re.search(r"(brow.*down|eyebrow.*down|frown)", k, re.I):
+                b["browDown"].append(kb)
+        if any(b[k] for k in ("jawOpen", "mouthFunnel", "mouthSmile", "mouthClose", "eyeBlink", "browUp", "browDown")):
+            bindings.append(b)
+    return bindings
+
+
+def resolve_turn(turns, t_sec):
+    if not turns:
+        return None, -1, None, 0.0, 0.0
+    for idx, tr in enumerate(turns):
+        s0, s1 = float(tr["start_sec"]), float(tr["end_sec"])
+        if s0 <= t_sec <= s1:
+            dur = max(0.05, s1 - s0)
+            prev = turns[idx - 1] if idx > 0 else None
+            return tr, idx, prev, clamp01((t_sec - s0) / dur), max(0.0, t_sec - s0)
+    for idx in range(len(turns) - 1, -1, -1):
+        if t_sec > float(turns[idx]["end_sec"]):
+            return None, -1, turns[idx], 1.0, 1.0
+    return None, -1, turns[0], 0.0, 0.0
+
+
+def camera_pose_three(mode, actor, turn_idx, progress, actor_count):
+    wide_z = 5.15 if actor_count >= 3 else (4.45 if actor_count == 2 else 3.9)
+    eff = mode
+    if eff == "auto":
+        if not actor:
+            eff = "wide"
+        elif turn_idx == 0 and progress < 0.34:
+            eff = "wide"
+        elif actor_count >= 2 and turn_idx % 3 == 2:
+            eff = "over_shoulder"
+        else:
+            eff = "closeup"
+
+    if eff == "wide" or not actor:
+        drift = (progress - 0.5) * 0.16
+        return (drift, 1.46, wide_z - progress * 0.18), (0.0, 1.04, 0.0), 35.0
+
+    head_y = actor["head_y"]
+    bx = actor["base_x"]
+    if eff == "closeup":
+        return (bx + bx * 0.14, head_y + 0.04, 2.42 - progress * 0.22), (bx, head_y - 0.14, 0.05), 32.0
+
+    side = -1.0 if bx >= 0 else 1.0
+    return (bx + side * 1.48, head_y + 0.12, 2.9 - progress * 0.2), (bx * 0.72, head_y - 0.14, 0.0), 33.0
+
+
+def sample_arr(arr, idx):
+    if not arr:
+        return 0.0
+    return clamp01(arr[min(idx, len(arr) - 1)])
+
+
+def main():
+    manifest_path = parse_manifest_path()
+    m = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    clear_scene()
+    scene = bpy.context.scene
+    configure_render(scene, m)
+    spot_obj = setup_lights(m.get("lighting") or "studio_3point")
+
+    if m.get("stage_glb"):
+        import_glb(m["stage_glb"])
+
+    # Import & normalize actors to height ~1.72 * scale resting on Z=0
+    rigs = []
+    for i, spec in enumerate(m.get("actors") or []):
+        objs = import_glb(spec["glb_path"])
+        bpy.context.view_layer.update()
+        mins, maxs = world_bbox(objs)
+        raw_h = max(maxs.z - mins.z, 0.01)
+        target_h = 1.72 * float(spec.get("scale") or 1.0)
+        fit = target_h / raw_h
+        cx = 0.5 * (mins.x + maxs.x)
+        cy = 0.5 * (mins.y + maxs.y)
+
+        pivot = bpy.data.objects.new(f"ActorPivot_{spec['id']}", None)
+        scene.collection.objects.link(pivot)
+        top_level = [o for o in objs if o.parent not in objs]
+        for o in top_level:
+            o.parent = pivot
+            o.scale = (o.scale.x * fit, o.scale.y * fit, o.scale.z * fit)
+            o.location = ((o.location.x - cx) * fit, (o.location.y - cy) * fit, (o.location.z - mins.z) * fit)
+
+        slot = spec.get("slot") or "center"
+        bx = SLOT_X.get(slot, 0.0)
+        byaw = SLOT_YAW.get(slot, 0.0)
+        pivot.location = three_to_bl(bx, 0.0, 0.0)
+        pivot.rotation_euler = (0.0, 0.0, byaw)
+
+        rigs.append({
+            "id": spec["id"],
+            "index": i,
+            "base_x": bx,
+            "base_yaw": byaw,
+            "head_y": target_h * 0.84,
+            "pivot": pivot,
+            "bindings": collect_shape_key_bindings(objs),
+        })
+
+    # Setup tracked studio camera (animate `lens` in mm, since `angle` is non-animatable in Blender)
+    cam_data = bpy.data.cameras.new("CinemaStageCam")
+    cam_data.lens_unit = "MILLIMETERS"
+    cam_data.sensor_fit = "HORIZONTAL"
+    cam_data.sensor_width = 36.0
+    cam_obj = bpy.data.objects.new("CinemaStageCam", cam_data)
+    scene.collection.objects.link(cam_obj)
+    scene.camera = cam_obj
+
+    target_empty = bpy.data.objects.new("CameraTarget", None)
+    scene.collection.objects.link(target_empty)
+    track = cam_obj.constraints.new(type="TRACK_TO")
+    track.target = target_empty
+    track.track_axis = "TRACK_NEGATIVE_Z"
+    track.up_axis = "UP_Y"
+
+    turns = m.get("turns") or []
+    lip_env = m.get("lip_envelope") or []
+    vf = m.get("viseme_frames") or {}
+    has_visemes = any(isinstance(vf.get(k), list) and len(vf.get(k)) > 0 for k in ("aa", "ee", "oh", "ou", "pp"))
+    fps = int(m.get("fps") or 30)
+    total_frames = int(m.get("total_frames") or 90)
+    still_frame = m.get("still_frame")
+
+    # Keyframe every frame (or only target still frame when rendering a single preview still)
+    frames_to_bake = [int(still_frame)] if still_frame is not None else list(range(total_frames))
+
+    for f0 in frames_to_bake:
+        bf = f0 + 1  # Blender frames are 1-indexed
+        t_sec = f0 / max(1, fps)
+        active, act_idx, prev, prog, since = resolve_turn(turns, t_sec)
+        act_id = active["actor"] if active else None
+        cur_emo_key = (active.get("emotion") if active else "neutral") or "neutral"
+        prev_emo_key = (prev.get("emotion") if prev else "neutral") or "neutral"
+        e_cur = EMOTION_POSES.get(cur_emo_key, EMOTION_POSES["neutral"])
+        e_prev = EMOTION_POSES.get(prev_emo_key, EMOTION_POSES["neutral"])
+        alpha_e = smoothstep(since / 0.35) if (prev and active and since < 0.35) else 1.0
+        emo = {k: e_prev[k] + (e_cur[k] - e_prev[k]) * alpha_e for k in e_cur}
+
+        lip = sample_arr(lip_env, f0) if (lip_env and act_id) else (0.45 if act_id else 0.0)
+        v_aa = sample_arr(vf.get("aa"), f0) if (has_visemes and act_id) else lip
+        v_ee = sample_arr(vf.get("ee"), f0) if (has_visemes and act_id) else 0.0
+        v_oh = sample_arr(vf.get("oh"), f0) if (has_visemes and act_id) else 0.0
+        v_ou = sample_arr(vf.get("ou"), f0) if (has_visemes and act_id) else 0.0
+        v_pp = sample_arr(vf.get("pp"), f0) if (has_visemes and act_id) else 0.0
+
+        active_rig = None
+        prev_rig = None
+        for rig in rigs:
+            is_spk = rig["id"] == act_id
+            if is_spk:
+                active_rig = rig
+            if prev and rig["id"] == prev["actor"]:
+                prev_rig = rig
+
+            blink_cyc = (t_sec + rig["index"] * 1.45) % 4.3
+            blink_val = math.sin((blink_cyc / 0.16) * math.pi) if blink_cyc < 0.16 else 0.0
+
+            if is_spk:
+                if has_visemes:
+                    bd = 1.0 - v_pp * 0.85
+                    funnel = clamp01((v_oh * 0.85 + v_ou * 1.0) * bd)
+                    jaw = clamp01((v_aa * 0.96 + v_ee * 0.44 + v_oh * 0.34 + v_ou * 0.16) * bd * emo["jawBoost"])
+                    smile = clamp01(emo["smile"] * (1.0 - funnel * 0.65) + v_ee * 0.68 * (1.0 - funnel * 0.7))
+                    close = clamp01(v_pp * 0.95)
+                else:
+                    jaw = clamp01(lip * 0.96 * emo["jawBoost"])
+                    funnel = 0.0
+                    smile = clamp01(emo["smile"])
+                    close = 0.0
+                brow_up = clamp01(emo["browUp"] + (0.0 if emo["browDown"] > 0.2 else lip * 0.12))
+                brow_dn = clamp01(emo["browDown"])
+            else:
+                jaw = funnel = close = 0.0
+                smile = 0.28 if cur_emo_key == "happy" else 0.06
+                brow_up = 0.35 if cur_emo_key == "surprised" else 0.0
+                brow_dn = 0.25 if cur_emo_key == "serious" else 0.0
+
+            vals = {
+                "jawOpen": jaw,
+                "mouthFunnel": funnel,
+                "mouthSmile": smile,
+                "mouthClose": close,
+                "eyeBlink": blink_val,
+                "browUp": brow_up,
+                "browDown": brow_dn,
+            }
+            for b in rig["bindings"]:
+                for key, val in vals.items():
+                    for kb in b[key]:
+                        kb.value = val
+                        kb.keyframe_insert(data_path="value", frame=bf)
+
+            breathe = math.sin(t_sec * 2.1 + rig["index"] * 1.7) * 0.015
+            lift = lip * 0.032 if is_spk else 0.0
+            rig["pivot"].location = three_to_bl(rig["base_x"], breathe + lift, 0.08 if is_spk else 0.0)
+            rig["pivot"].keyframe_insert(data_path="location", frame=bf)
+
+        # Camera keyframe (smooth cut/glide matching Three.js)
+        cur_mode = (active.get("camera") if active else "wide") or "wide"
+        c_pos, c_tgt, c_fov = camera_pose_three(cur_mode, active_rig, max(0, act_idx), prog, len(rigs))
+        if prev and active and since < 0.44:
+            p_mode = prev.get("camera") or "wide"
+            p_pos, p_tgt, p_fov = camera_pose_three(p_mode, prev_rig, max(0, act_idx - 1), 1.0, len(rigs))
+            a = smoothstep(since / 0.44)
+            c_pos = tuple(p_pos[k] + (c_pos[k] - p_pos[k]) * a for k in range(3))
+            c_tgt = tuple(p_tgt[k] + (c_tgt[k] - p_tgt[k]) * a for k in range(3))
+            c_fov = p_fov + (c_fov - p_fov) * a
+
+        cam_obj.location = three_to_bl(*c_pos)
+        target_empty.location = three_to_bl(*c_tgt)
+        # Convert vertical FOV to focal length (mm) for sensor_fit='HORIZONTAL'
+        aspect_r = scene.render.resolution_x / max(1, scene.render.resolution_y)
+        tan_half_h = math.tan(math.radians(c_fov) * 0.5) * aspect_r
+        cam_data.lens = (cam_data.sensor_width * 0.5) / max(1e-4, tan_half_h)
+        cam_obj.keyframe_insert(data_path="location", frame=bf)
+        target_empty.keyframe_insert(data_path="location", frame=bf)
+        cam_data.keyframe_insert(data_path="lens", frame=bf)
+
+        spot_x = active_rig["base_x"] if active_rig else 0.0
+        spot_obj.location = three_to_bl(spot_x * 0.65, 3.9, 2.5)
+        spot_obj.keyframe_insert(data_path="location", frame=bf)
+
+    out_media = Path(m["out_media"])
+    out_media.parent.mkdir(parents=True, exist_ok=True)
+
+    if still_frame is not None:
+        scene.frame_set(int(still_frame) + 1)
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.filepath = str(out_media)
+        bpy.ops.render.render(write_still=True)
+    else:
+        scene.render.image_settings.file_format = "FFMPEG"
+        scene.render.ffmpeg.format = "MPEG4"
+        scene.render.ffmpeg.codec = "H264"
+        scene.render.ffmpeg.constant_rate_factor = "HIGH"
+        scene.render.filepath = str(out_media)
+        if m.get("voice_wav") and Path(m["voice_wav"]).is_file():
+            if not scene.sequence_editor:
+                scene.sequence_editor_create()
+            scene.sequence_editor.sequences.new_sound("Narration", m["voice_wav"], 1, 1)
+            scene.render.ffmpeg.audio_codec = "AAC"
+        bpy.ops.render.render(animation=True)
+
+    print(f"[blender_stage] DONE -> {out_media}")
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+
+def export_blender_stage(
+    deck_path: Path | str,
+    *,
+    slide_id: str | None = None,
+    engine: str = "eevee",
+    samples: int = 32,
+    still_frame: int | None = None,
+    out_dir: Path | None = None,
+    write: bool = True,
+    render: bool = False,
+    resolved_path: Path = RESOLVED_JSON,
+) -> dict[str, Any]:
+    """Export (and optionally headless-render) a `cinema_stage` slide for Blender Cycles/EEVEE.
+
+    When `write=False` (dry-run), validates the slide and returns the exact target paths and manifest
+    summary without writing any files or launching Blender.
+    """
+    eng = str(engine or "eevee").strip().lower()
+    if eng not in ALLOWED_ENGINES:
+        raise BlenderExportError(f"engine must be one of {sorted(ALLOWED_ENGINES)}, got {engine!r}")
+    if isinstance(samples, bool) or not isinstance(samples, int) or not (1 <= samples <= 512):
+        raise BlenderExportError(f"samples must be an integer in [1, 512], got {samples!r}")
+    if still_frame is not None and (isinstance(still_frame, bool) or not isinstance(still_frame, int) or still_frame < 0):
+        raise BlenderExportError(f"still_frame must be a non-negative integer, got {still_frame!r}")
+
+    deck, slide, timing_source = _load_source_slide(Path(deck_path), slide_id=slide_id, resolved_path=resolved_path)
+    slug = str(deck.get("slug") or Path(deck_path).stem)
+    sid = str(slide.get("id") or "cs1")
+
+    target_dir = Path(out_dir).resolve() if out_dir is not None else (WORK_BLENDER_DIR / f"{slug}_{sid}").resolve()
+    script_path = target_dir / "scene.py"
+    manifest_path = target_dir / "scene_manifest.json"
+    out_media = target_dir / (f"frame_{still_frame}.png" if still_frame is not None else f"{slug}_{sid}_{eng}.mp4")
+
+    manifest = _build_scene_manifest(
+        deck,
+        slide,
+        timing_source=timing_source,
+        engine=eng,
+        samples=samples,
+        still_frame=still_frame,
+        out_media=out_media,
+    )
+
+    blender_info = probe_blender()
+    cli_cmd = [
+        blender_info["executable"] or "blender",
+        "--background",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(script_path),
+        "--",
+        "--manifest",
+        str(manifest_path),
+    ]
+
+    result: dict[str, Any] = {
+        "ok": True,
+        "dry_run": not write,
+        "slug": slug,
+        "slide_id": sid,
+        "engine": eng,
+        "samples": samples,
+        "still_frame": still_frame,
+        "timing_source": timing_source,
+        "actors_count": len(manifest["actors"]),
+        "turns_count": len(manifest["turns"]),
+        "has_visemes": bool(manifest["viseme_frames"]),
+        "script_path": str(script_path),
+        "manifest_path": str(manifest_path),
+        "out_media": str(out_media),
+        "blender": blender_info,
+        "command": cli_cmd,
+        "rendered": False,
+    }
+
+    if not write:
+        if render:
+            raise BlenderExportError("render=True requires write=True")
+        return result
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    tmp_m = manifest_path.with_suffix(".json.tmp")
+    tmp_m.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp_m.replace(manifest_path)
+
+    tmp_s = script_path.with_suffix(".py.tmp")
+    tmp_s.write_text(_BLENDER_SCRIPT_TEMPLATE, encoding="utf-8")
+    tmp_s.replace(script_path)
+
+    if render:
+        if not blender_info["available"] or not blender_info["executable"]:
+            raise BlenderNotFoundError(
+                "Blender executable not found (set DUP_BLENDER_BIN or install Blender to render; "
+                f"exported script is ready at {script_path})"
+            )
+        proc = subprocess.run(
+            cli_cmd,
+            cwd=str(target_dir),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=600,
+        )
+        if proc.returncode != 0:
+            tail = (proc.stderr or proc.stdout or "")[-1500:]
+            raise RuntimeError(f"Blender exited with code {proc.returncode}:\n{tail}")
+        if not out_media.is_file() or out_media.stat().st_size == 0:
+            raise RuntimeError(f"Blender finished cleanly but expected output file is missing or empty: {out_media}")
+        result["rendered"] = True
+        result["rendered_bytes"] = out_media.stat().st_size
+
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Export (and optionally render) a DUP cinema_stage slide in headless Blender.")
+    parser.add_argument("deck", help="Path to deck JSON (e.g. decks/cinema-stage-demo.json)")
+    parser.add_argument("--slide", default=None, help="Target cinema_stage slide id (default: first cinema_stage slide)")
+    parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee", help="Blender render engine")
+    parser.add_argument("--samples", type=int, default=32, help="Render samples (1..512, default 32)")
+    parser.add_argument("--still-frame", type=int, default=None, help="Render a single 0-based still frame to PNG")
+    parser.add_argument("--out-dir", default=None, help="Output directory (default: work/blender/<slug>_<slide>)")
+    parser.add_argument("--render", action="store_true", help="Run headless Blender immediately (fails closed if missing)")
+    args = parser.parse_args(argv)
+
+    res = export_blender_stage(
+        args.deck,
+        slide_id=args.slide,
+        engine=args.engine,
+        samples=args.samples,
+        still_frame=args.still_frame,
+        out_dir=Path(args.out_dir) if args.out_dir else None,
+        write=True,
+        render=args.render,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

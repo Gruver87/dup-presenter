@@ -9,13 +9,16 @@
       "default_voice_en": "af_bella",
       "default_voice_ru": "svetlana",
       "default_scale": 1.0,
-      "bytes": 104788,
-      "sha256": "eb11e8be86c26581c8c9fc15e38f8fa512b5124d94f3a1d2addfe596145e0686",
+      "bytes": 129644,
+      "sha256": "73e362d43dd686df7552c1fb3e0cb965960a55af3f36ffc97442a6812ff54756",
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
         "animated",
         "morph_mouth",
+        "morph_visemes",
+        "morph_smile",
+        "morph_brows",
         "morph_blink",
         "head_node"
       ],
@@ -25,7 +28,11 @@
       ],
       "morph_targets": [
         "jawOpen",
-        "eyeBlink"
+        "mouthFunnel",
+        "mouthSmile",
+        "eyeBlink",
+        "browInnerUp",
+        "browDown"
       ]
     },
     {
@@ -36,13 +43,16 @@
       "default_voice_en": "am_michael",
       "default_voice_ru": "dmitry",
       "default_scale": 1.0,
-      "bytes": 104808,
-      "sha256": "a0877c43235707726b79e7fa98717cc887ab80163bca33dbb59cda7a994094e4",
+      "bytes": 129664,
+      "sha256": "0a6a62676219147395beb1602d0264f665f498c0571cf3cf73b242a809b719bc",
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
         "animated",
         "morph_mouth",
+        "morph_visemes",
+        "morph_smile",
+        "morph_brows",
         "morph_blink",
         "head_node"
       ],
@@ -52,7 +62,11 @@
       ],
       "morph_targets": [
         "jawOpen",
-        "eyeBlink"
+        "mouthFunnel",
+        "mouthSmile",
+        "eyeBlink",
+        "browInnerUp",
+        "browDown"
       ]
     }
   ],

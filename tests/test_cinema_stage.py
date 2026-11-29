@@ -85,8 +85,14 @@ class TestStarterActorsAndCatalog(unittest.TestCase):
         self.assertGreaterEqual(info_nova["joint_count"], 2)
         self.assertIn("rigged", info_nova["capabilities"])
         self.assertIn("morph_mouth", info_nova["capabilities"])
+        self.assertIn("morph_visemes", info_nova["capabilities"])
+        self.assertIn("morph_smile", info_nova["capabilities"])
+        self.assertIn("morph_brows", info_nova["capabilities"])
         self.assertEqual(info_nova["animations"], ["Idle", "Talk"])
-        self.assertEqual(info_nova["morph_targets"], ["jawOpen", "eyeBlink"])
+        self.assertEqual(
+            info_nova["morph_targets"],
+            ["jawOpen", "mouthFunnel", "mouthSmile", "eyeBlink", "browInnerUp", "browDown"],
+        )
 
         atlas_raw = starter_actors.STARTER_SPECS["atlas-cohost"]["builder"]()
         info_atlas = actor_catalog.inspect_glb_bytes(atlas_raw)

@@ -67,6 +67,11 @@ from plan_deck import voice_ssml  # noqa: E402
 from research_agent import ResearchAgentError, analyze_topic, solve_problem  # noqa: E402
 from secret_guard import SecretLeakError  # noqa: E402
 from storyboard_gate import StoryboardGateError, approve as sb_approve, gate_status, revoke as sb_revoke  # noqa: E402
+from blender_stage_export import (  # noqa: E402
+    BlenderExportError,
+    BlenderNotFoundError,
+    export_blender_stage as export_blender_stage_scene,
+)
 from studio_3d import (  # noqa: E402
     MAX_GLB_BYTES,
     MAX_IMG_BYTES,
@@ -252,6 +257,39 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(500, {"ok": False, "error": str(exc)})
             return
         h._json(200, {"ok": True, **cat})
+        return
+
+    if path == "/api/actors/export-blender":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        slide_id = str(body.get("slide_id")).strip() if body.get("slide_id") else None
+        engine = str(body.get("engine") or "eevee").strip().lower()
+        samples = int(body.get("samples", 32))
+        raw_sf = body.get("still_frame")
+        still_frame = int(raw_sf) if raw_sf is not None else None
+        do_write = bool(body.get("write", True))
+        do_render = bool(body.get("render", False))
+        try:
+            res = export_blender_stage_scene(
+                deck_path,
+                slide_id=slide_id,
+                engine=engine,
+                samples=samples,
+                still_frame=still_frame,
+                write=do_write,
+                render=do_render,
+            )
+        except (BlenderExportError, BlenderNotFoundError, RuntimeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
         return
 
     if path == "/api/slides/reorder":

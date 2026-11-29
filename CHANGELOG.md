@@ -4,7 +4,31 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.14 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.15 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.15 (Wave 5B + 5C — ARKit/VRM Visemes & Expressive Emotions + Optional Headless Blender Cycles/EEVEE Backend)
+
+- **Optional Headless Blender Cycles/EEVEE Backend (`scripts/blender_stage_export.py`, Wave 5C)**:
+  - Exports any validated `cinema_stage` slide into a self-contained Blender Python script (`scene.py`) + JSON manifest (`scene_manifest.json`) under `work/blender/<slug>_<slide_id>/` using the same `.glb` stage & actors, 3-point studio lighting, smooth camera cuts (`wide`/`closeup`/`over_shoulder`/`auto`), `lip_envelope`, `viseme_frames`, and emotion curves.
+  - Supports Blender 3.6, 4.x, and 5.x (`CYCLES` path-tracing with denoiser + `BLENDER_EEVEE_NEXT`/`BLENDER_EEVEE`, `AgX`/`Filmic`, Z-up transform matching DUP Three.js Y-up, `Camera.lens` animation, Shape Key binding across ARKit/VRM/OVR/starter morphs, and optional VSE narration audio).
+  - Auto-detects local Blender via `DUP_BLENDER_BIN`, `PATH`, or standard OS install folders; always invokes `--python-exit-code 1` and fails closed if Blender is missing or exits non-zero.
+  - Verified live on disk with headless **Blender 5.3.0** rendering 1920×1080 PNG stills in both **Cycles** (`frame_45.png`, 2.19 MB) and **EEVEE** (`frame_180.png`, `frame_320.png` closeup + `browDown`).
+- **MCP surface expanded to 32 tools + Console Blender routes (`scripts/mcp_server.py`, `scripts/console_get_routes.py`, `scripts/console_post_routes.py`)**:
+  - Added `export_blender_stage` MCP tool (dry-run by default: `write=false`, `render=false`, with full `outputSchema`/`structuredContent`).
+  - `list_actors` and `GET /api/actors/catalog` now report honest host `blender` availability (`available`, `executable`, `version`); added `POST /api/actors/export-blender`.
+  - Added `tests/test_blender_stage_export.py` covering dry-run, AST validation of `scene.py`, manifest integrity, fail-closed errors, and MCP contract.
+- **RU + EN Acoustic-Phonetic Viseme Engine (`scripts/viseme_engine.py`, wired into `scripts/build_deck.py` + `SlideTTSCache`, Wave 5B)**:
+  - Combines word-level captions (`build_word_captions`) with the 30 fps WAV energy envelope (`lip_envelope`) to compute 5 deterministic, smoothed per-frame viseme tracks (`aa`, `ee`, `oh`, `ou`, `pp`) stored in `cinema_stage.viseme_frames` and persisted in `SlideTTSCache.extra_meta`.
+  - Enforces a hard acoustic silence gate (`lip_envelope <= 0.04` forces open-mouth visemes to `0.0`) so actors never mouth words during real silence.
+- **6 ARKit-compatible blendshapes on procedural starter hosts (`scripts/starter_actors.py`, `scripts/actor_catalog.py`, `config/actor_catalog.json`)**:
+  - Upgraded `nova-host.glb` and `atlas-cohost.glb` with articulated glowing brows and 6 real morph targets: `jawOpen`, `mouthFunnel`, `mouthSmile`, `eyeBlink`, `browInnerUp`, `browDown`.
+  - Extended `inspect_glb_bytes()` to detect ARKit 52, Ready Player Me, Oculus OVR LipSync (`viseme_*`), and VRM morph conventions (`morph_visemes`, `morph_smile`, `morph_brows`).
+- **Multi-standard Three.js facial animation & emotion blending (`src/types.ts`, `src/composition/cinemaStage.tsx`)**:
+  - Supports paired L/R ARKit blendshapes (`mouthSmileLeft`/`Right`, `eyeBlinkLeft`/`Right`, `browDownLeft`/`Right`), OVR `viseme_*`, VRM, and procedural starter targets with graceful fallback to `lip_envelope` for single-jaw models.
+  - Smooth Hermite emotion blending (`neutral`, `happy`, `serious`, `surprised`) across turn boundaries with subtle empathetic listening reactions on non-speaking actors.
+- **Verification & CI**:
+  - Upgraded `scripts/ci_cinema_stage_smoke.py` to render 3 real 1920×1080 frames (`wide`/`happy` + `ee`, `closeup`/`surprised` + `oh` + `browInnerUp`, `closeup`/`serious` + `aa` + `browDown`) and assert both camera-cut diff and viseme/emotion facial diff (`emo_diff > 1.0`).
+  - Added `tests/test_visemes_and_emotions.py` covering RU/EN grapheme-to-viseme rules, silence gating, external RPM/OVR/ARKit52 classification, and `build_deck` + TTS cache `viseme_frames` persistence.
 
 ### Added in 0.1.14 (Wave 5A — 3D Cinema Stage Studio `cinema_stage` & Actor/Stage Catalog)
 

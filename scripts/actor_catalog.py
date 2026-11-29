@@ -35,7 +35,13 @@ CATALOG_SCHEMA = "dup-actor-catalog/1"
 
 MAX_GLB_BYTES = 50 * 1024 * 1024  # 50 MB (matches studio_3d.py)
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
-_MOUTH_RE = re.compile(r"(jaw|mouth|viseme|lip|talk|speech|aa$|oh$)", re.IGNORECASE)
+_MOUTH_RE = re.compile(r"(jaw|mouth|viseme|lip|talk|speech|vrc\.v_|(^|_)(aa|oh|ou|ee)$)", re.IGNORECASE)
+_VISEME_RE = re.compile(
+    r"(viseme|mouthfunnel|mouthpucker|mouthsmile|mouthstretch|mouthclose|vrc\.v_|(^|_)(aa|ee|ih|oh|ou|pp)$)",
+    re.IGNORECASE,
+)
+_SMILE_RE = re.compile(r"(mouthsmile|smile|grin|happy|joy)", re.IGNORECASE)
+_BROW_RE = re.compile(r"(brow|eyebrow|frown)", re.IGNORECASE)
 _BLINK_RE = re.compile(r"(blink|eyelid|eyeclose)", re.IGNORECASE)
 _HEAD_RE = re.compile(r"(^|[:_.\-\s])(head|neck)($|[:_.\-\s])", re.IGNORECASE)
 
@@ -166,6 +172,9 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
     has_rig = len(skins) > 0 and joint_count > 0
     has_animations = len(anim_names) > 0
     has_mouth_morph = any(_MOUTH_RE.search(m) for m in morph_names)
+    has_viseme_morphs = sum(1 for m in morph_names if _VISEME_RE.search(m)) >= 2
+    has_smile_morph = any(_SMILE_RE.search(m) for m in morph_names)
+    has_brow_morph = any(_BROW_RE.search(m) for m in morph_names)
     has_blink_morph = any(_BLINK_RE.search(m) for m in morph_names)
     has_head_node = any(_HEAD_RE.search(n) for n in node_names)
 
@@ -176,6 +185,12 @@ def inspect_glb_bytes(raw: bytes) -> dict[str, Any]:
         capabilities.append("animated")
     if has_mouth_morph:
         capabilities.append("morph_mouth")
+    if has_viseme_morphs:
+        capabilities.append("morph_visemes")
+    if has_smile_morph:
+        capabilities.append("morph_smile")
+    if has_brow_morph:
+        capabilities.append("morph_brows")
     if has_blink_morph:
         capabilities.append("morph_blink")
     if has_head_node:

@@ -28,6 +28,12 @@ from typing import Callable
 
 from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
 from actor_catalog import list_catalog_with_status as list_actors_catalog  # noqa: E402
+from blender_stage_export import (  # noqa: E402
+    BlenderExportError,
+    BlenderNotFoundError,
+    export_blender_stage as export_blender_stage_scene,
+    probe_blender,
+)
 from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
@@ -73,7 +79,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.14"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.15"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -745,6 +751,31 @@ TOOLS = [
         },
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
+    {
+        "name": "export_blender_stage",
+        "description": "Export a validated cinema_stage slide into a self-contained headless Blender Cycles/EEVEE script (scene.py + scene_manifest.json) with glTF actors, 3-point studio lighting, camera cuts, and ARKit/viseme Shape Key animation. Dry-run by default (write=false, render=false). Set write=true to write scene files into work/blender/, and optionally render=true to run local headless Blender (fails closed if Blender is not installed).",
+        "annotations": {
+            "title": "Export Cinema Stage to Blender",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/cinema-stage-demo.json)"},
+                "slide_id": {"type": "string", "description": "Optional cinema_stage slide id (defaults to the first cinema_stage slide in the deck)"},
+                "engine": {"type": "string", "enum": ["eevee", "cycles"], "default": "eevee", "description": "Blender render engine: eevee (fast) or cycles (path-traced)"},
+                "samples": {"type": "integer", "minimum": 1, "maximum": 512, "default": 32, "description": "Render sample count (1-512)"},
+                "still_frame": {"type": "integer", "minimum": 0, "description": "Optional 0-based frame index to render a single PNG still instead of full MP4"},
+                "write": {"type": "boolean", "default": False, "description": "When true, write scene.py and scene_manifest.json under work/blender/; when false (default), dry-run only"},
+                "render": {"type": "boolean", "default": False, "description": "When true (requires write=true), invoke local headless Blender immediately; fails closed if Blender is unavailable"},
+            },
+            "required": ["deck"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1011,8 +1042,47 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "stages_count": _INT,
             "actors": {"type": "array", "items": _OBJ},
             "stages": {"type": "array", "items": _OBJ},
+            "blender": _OBJ,
         },
         "required": ["schema", "actors_count", "stages_count", "actors", "stages"],
+    },
+    "export_blender_stage": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "dry_run": _BOOL,
+            "slug": _STR,
+            "slide_id": _STR,
+            "engine": _STR,
+            "samples": _INT,
+            "still_frame": {"type": ["integer", "null"]},
+            "timing_source": _STR,
+            "actors_count": _INT,
+            "turns_count": _INT,
+            "has_visemes": _BOOL,
+            "script_path": _STR,
+            "manifest_path": _STR,
+            "out_media": _STR,
+            "blender": _OBJ,
+            "command": _STR_LIST,
+            "rendered": _BOOL,
+        },
+        "required": [
+            "ok",
+            "dry_run",
+            "slug",
+            "slide_id",
+            "engine",
+            "samples",
+            "timing_source",
+            "actors_count",
+            "turns_count",
+            "script_path",
+            "manifest_path",
+            "out_media",
+            "blender",
+            "rendered",
+        ],
     },
 }
 for _tool in TOOLS:
@@ -1226,6 +1296,18 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name == "list_actors":
         return _list_actors()
+
+    if name == "export_blender_stage":
+        raw_sf = arguments.get("still_frame")
+        return _export_blender_stage(
+            deck_arg=str(arguments.get("deck") or ""),
+            slide_id=str(arguments.get("slide_id")).strip() if arguments.get("slide_id") else None,
+            engine=str(arguments.get("engine") or "eevee"),
+            samples=int(arguments.get("samples", 32)),
+            still_frame=int(raw_sf) if raw_sf is not None else None,
+            write=bool(arguments.get("write", False)),
+            render=bool(arguments.get("render", False)),
+        )
 
     raise ValueError(f"Unknown tool: {name}")
 
@@ -1856,7 +1938,35 @@ def _list_actors() -> dict:
         "stages_count": len(cat["stages"]),
         "actors": cat["actors"],
         "stages": cat["stages"],
+        "blender": probe_blender(),
     }
+
+
+def _export_blender_stage(
+    *,
+    deck_arg: str,
+    slide_id: str | None = None,
+    engine: str = "eevee",
+    samples: int = 32,
+    still_frame: int | None = None,
+    write: bool = False,
+    render: bool = False,
+) -> dict:
+    """Export (and optionally headless-render) a cinema_stage slide for Blender Cycles/EEVEE."""
+    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    try:
+        return export_blender_stage_scene(
+            deck_path,
+            slide_id=slide_id,
+            engine=engine,
+            samples=samples,
+            still_frame=still_frame,
+            write=write,
+            render=render,
+            resolved_path=ROOT / "src" / "generated" / "deck_resolved.json",
+        )
+    except (BlenderExportError, BlenderNotFoundError) as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _apply_brand_kit(

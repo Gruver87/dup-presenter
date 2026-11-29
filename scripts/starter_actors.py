@@ -493,36 +493,86 @@ def build_starter_actor_glb(
         ],
     )
 
-    # Face mesh (eyes + mouth) with REAL morph targets: [jawOpen, eyeBlink]
+    # Face mesh (eyes + brows + mouth) with 6 REAL ARKit-compatible morph targets:
+    #   [0] jawOpen      (vertical jaw drop for AA / open speech)
+    #   [1] mouthFunnel  (rounded pursed O/U shape)
+    #   [2] mouthSmile   (wide raised corners for EE/I and happy emotion)
+    #   [3] eyeBlink     (eyelid blink closure)
+    #   [4] browInnerUp  (raised expressive brows + widened eyes for surprised / happy)
+    #   [5] browDown     (furrowed angled brows for serious / focused emotion)
     eye_l_p, eye_l_n, eye_l_i = _make_sphere(0.036, center=(-0.078, 0.235, 0.242), scale=(1.15, 0.95, 0.35), rings=8, sectors=14)
     eye_r_p, eye_r_n, eye_r_i = _make_sphere(0.036, center=(0.078, 0.235, 0.242), scale=(1.15, 0.95, 0.35), rings=8, sectors=14)
-    # Morph deltas for eyes: jawOpen = 0, eyeBlink flattens Y toward eye center (0.235)
-    eye_l_jaw = np.zeros_like(eye_l_p)
-    eye_l_blink = np.zeros_like(eye_l_p)
-    eye_l_blink[:, 1] = -(eye_l_p[:, 1] - 0.235) * 0.88
-    eye_r_jaw = np.zeros_like(eye_r_p)
-    eye_r_blink = np.zeros_like(eye_r_p)
-    eye_r_blink[:, 1] = -(eye_r_p[:, 1] - 0.235) * 0.88
 
-    # Mouth bar: closed = slim glowing line (height 0.016); jawOpen = expands vertically to expressive open mouth (height ~0.078)
+    def _eye_morphs(pts: np.ndarray) -> list[np.ndarray]:
+        z = np.zeros_like(pts)
+        blink = np.zeros_like(pts)
+        blink[:, 1] = -(pts[:, 1] - 0.235) * 0.88
+        widen = np.zeros_like(pts)
+        widen[:, 1] = (pts[:, 1] - 0.235) * 0.22 + 0.006
+        squint = np.zeros_like(pts)
+        squint[:, 1] = -(pts[:, 1] - 0.235) * 0.24
+        return [z, z, z, blink, widen, squint]
+
+    # Expressive glowing brow bars above each eye
+    brow_l_p, brow_l_n, brow_l_i = _make_box(0.078, 0.014, 0.016, center=(-0.078, 0.292, 0.232))
+    brow_r_p, brow_r_n, brow_r_i = _make_box(0.078, 0.014, 0.016, center=(0.078, 0.292, 0.232))
+
+    def _brow_morphs(pts: np.ndarray, side: float) -> list[np.ndarray]:
+        # side = -1.0 for left brow (inner edge is higher X), +1.0 for right brow (inner edge is lower X)
+        z = np.zeros_like(pts)
+        # Inner edge normalized in [0..1] (0 = outer temple, 1 = nose bridge)
+        cx = side * 0.078
+        inner = np.clip(0.5 - side * (pts[:, 0] - cx) / 0.078, 0.0, 1.0)
+        up = np.zeros_like(pts)
+        up[:, 1] = 0.018 + 0.022 * inner  # arched upward lift
+        up[:, 2] = 0.005
+        down = np.zeros_like(pts)
+        down[:, 1] = -0.006 - 0.026 * inner  # strong V-furrow inward toward nose bridge
+        down[:, 2] = 0.006
+        return [z, z, z, z, up, down]
+
+    # Mouth bar: closed = slim glowing line; supports jawOpen, mouthFunnel (O/U), mouthSmile (E/I/happy)
     mouth_p, mouth_n, mouth_i = _make_box(0.115, 0.016, 0.018, center=(0.0, 0.138, 0.238))
-    mouth_jaw = np.zeros_like(mouth_p)
-    # Vertices above mouth center move slightly up; below move significantly down (realistic jaw drop!)
     above = mouth_p[:, 1] >= 0.138
+    outer_x = np.abs(mouth_p[:, 0]) / 0.0575  # 1.0 at left/right corners
+
+    mouth_jaw = np.zeros_like(mouth_p)
     mouth_jaw[above, 1] = 0.012
-    mouth_jaw[~above, 1] = -0.052
-    mouth_jaw[:, 0] = -np.sign(mouth_p[:, 0]) * 0.014  # slight oval rounding when open
-    mouth_jaw[:, 2] = 0.008  # slight forward pop so open mouth reads clearly on camera
-    mouth_blink = np.zeros_like(mouth_p)
+    mouth_jaw[~above, 1] = -0.054
+    mouth_jaw[:, 0] = -np.sign(mouth_p[:, 0]) * 0.012
+    mouth_jaw[:, 2] = 0.008
+
+    mouth_funnel = np.zeros_like(mouth_p)
+    # Narrow X into a balanced rounded O/U oval, modest Y height, protrude +Z
+    mouth_funnel[:, 0] = -mouth_p[:, 0] * 0.36
+    mouth_funnel[above, 1] = 0.012
+    mouth_funnel[~above, 1] = -0.016
+    mouth_funnel[:, 2] = 0.014
+
+    mouth_smile = np.zeros_like(mouth_p)
+    # Widen mouth horizontally and curve corners upward
+    mouth_smile[:, 0] = np.sign(mouth_p[:, 0]) * 0.024 * outer_x
+    mouth_smile[:, 1] = 0.020 * outer_x
+    mouth_smile[:, 2] = 0.004
+
+    mouth_z = np.zeros_like(mouth_p)
 
     face_mesh = b.add_mesh(
         "FaceMesh",
         [
-            b.add_primitive(eye_l_p, eye_l_n, eye_l_i, m_glow, morph_deltas=[eye_l_jaw, eye_l_blink]),
-            b.add_primitive(eye_r_p, eye_r_n, eye_r_i, m_glow, morph_deltas=[eye_r_jaw, eye_r_blink]),
-            b.add_primitive(mouth_p, mouth_n, mouth_i, m_glow, morph_deltas=[mouth_jaw, mouth_blink]),
+            b.add_primitive(eye_l_p, eye_l_n, eye_l_i, m_glow, morph_deltas=_eye_morphs(eye_l_p)),
+            b.add_primitive(eye_r_p, eye_r_n, eye_r_i, m_glow, morph_deltas=_eye_morphs(eye_r_p)),
+            b.add_primitive(brow_l_p, brow_l_n, brow_l_i, m_glow, morph_deltas=_brow_morphs(brow_l_p, -1.0)),
+            b.add_primitive(brow_r_p, brow_r_n, brow_r_i, m_glow, morph_deltas=_brow_morphs(brow_r_p, 1.0)),
+            b.add_primitive(
+                mouth_p,
+                mouth_n,
+                mouth_i,
+                m_glow,
+                morph_deltas=[mouth_jaw, mouth_funnel, mouth_smile, mouth_z, mouth_z, mouth_z],
+            ),
         ],
-        target_names=["jawOpen", "eyeBlink"],
+        target_names=["jawOpen", "mouthFunnel", "mouthSmile", "eyeBlink", "browInnerUp", "browDown"],
     )
 
     # --- Articulated Arms (with rounded shoulder cap so arm connects cleanly to torso) ---

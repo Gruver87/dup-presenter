@@ -293,6 +293,15 @@ export interface CinemaStageTurn {
   end_sec?: number;
 }
 
+/** Deterministic 30 fps per-frame viseme weight tracks [0..1] (Wave 5B, ARKit/VRM/OVR compatible). */
+export interface CinemaStageVisemeFrames {
+  aa?: number[];
+  ee?: number[];
+  oh?: number[];
+  ou?: number[];
+  pp?: number[];
+}
+
 /** `cinema_stage` slide data: 1..3 3D actors on a Three.js studio stage with multi-voice dialogue & lip-sync. */
 export interface CinemaStageData {
   stage?: string | null;
@@ -303,6 +312,8 @@ export interface CinemaStageData {
   resolved_turns?: CinemaStageTurn[];
   /** Deterministic per-frame [0..1] mouth openness envelope computed from WAV at fps. */
   lip_envelope?: number[];
+  /** Deterministic per-frame [0..1] acoustic-phonetic viseme tracks (aa/ee/oh/ou/pp). */
+  viseme_frames?: CinemaStageVisemeFrames;
   headline?: string;
   caption?: string;
 }

@@ -38,6 +38,7 @@ from idea_engine import GENRE_CATALOG  # noqa: E402
 from storyboard_gate import StoryboardGateError, storyboard_view  # noqa: E402
 from studio_3d import configured_provider as studio_3d_provider, list_models as studio_3d_list  # noqa: E402
 from actor_catalog import ActorCatalogError, list_catalog_with_status as actors_catalog_list  # noqa: E402
+from blender_stage_export import probe_blender as blender_probe_host  # noqa: E402
 
 
 def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
@@ -240,7 +241,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         except ActorCatalogError as exc:
             h._json(500, {"ok": False, "error": str(exc)})
             return
-        h._json(200, {"ok": True, **cat})
+        h._json(200, {"ok": True, **cat, "blender": blender_probe_host()})
         return
 
     if path == "/api/internet":

@@ -27,7 +27,7 @@ Unknown `brand_kit` or `director_preset` IDs fail closed during validation.
 
 - **Core & storytelling (20)**: `hero_3d`, `outro_3d`, `code_split`, `screen_split`, `ui_recording`, `arch_flow`, `timeline`, `terminal`, `kpi`, `quote`, `ledger_layers`, `tx_journey`, `mesh_network`, `protocol_cosmos`, `versus_split`, `chart_story`, `stat_burst`, `broll_cinematic`, `cinema_clip`, `model_3d`.
 - **Showcase (3, Wave 4C)**: `bento_grid` (adaptive 2/3-column card grid), `device_showcase` (3D laptop/phone/browser mockup with live image/video & callouts), `animated_chart` (multi-series area & grouped bar visualization).
-- **3D Cinema Stage (1, Wave 5A)**: `cinema_stage` (full-bleed Three.js studio with 1–3 `.glb` actors from `list_actors` / `config/actor_catalog.json`, optional 3D stage environment, multi-voice dialogue `turns`, deterministic `AnimationMixer.setTime`, 30 fps WAV morph lip-sync, 3-point lighting, and camera cuts `wide` / `closeup` / `over_shoulder` / `auto`).
+- **3D Cinema Stage (1, Wave 5A + 5B)**: `cinema_stage` (full-bleed Three.js studio with 1–3 `.glb` actors from `list_actors` / `config/actor_catalog.json`, optional 3D stage environment, multi-voice dialogue `turns`, deterministic `AnimationMixer.setTime`, 30 fps RU/EN acoustic-phonetic ARKit/VRM viseme lip-sync (`aa`/`ee`/`oh`/`ou`/`pp`) + expressive brow/smile emotions, 3-point lighting, and camera cuts `wide` / `closeup` / `over_shoulder` / `auto`).
 - **Specialized 3D (2)**: `radar_arena`, `radar_heart_3d`.
 
 Always confirm exact field names against `docs/DECK_SCHEMA.md` when authoring non-trivial slide types (`cinema_clip`, `model_3d`, `ui_recording`, `code`).

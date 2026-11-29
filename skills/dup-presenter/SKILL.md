@@ -1,11 +1,11 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 31-tool MCP server. Use when working with deck JSON/Markdown files, 3D Cinema Stage actors, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, or OpenTimelineIO (.otio) NLE handoffs.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 32-tool MCP server. Use when working with deck JSON/Markdown files, 3D Cinema Stage actors, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs.
 ---
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio, `uvx dup-presenter`) exposes **31 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio, `uvx dup-presenter`) exposes **32 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Golden Workflow (run in order; stop on first error)
 
@@ -46,6 +46,7 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
    - `translate_deck` — RU ↔ EN translation with fail-closed Cyrillic check on EN output (dry-run unless `write: true`).
    - `merge_videos` — stitch 2+ rendered `out/<slug>.mp4` files with shifted `.srt`/`.vtt` captions.
    - `export_otio` — export an OpenTimelineIO `.otio` timeline (video clips, chapter markers, narration WAVs, music bed) for DaVinci Resolve, Premiere Pro, or Kdenlive.
+   - `export_blender_stage` — export a `cinema_stage` slide into a headless Blender Cycles/EEVEE `scene.py` + `scene_manifest.json` (`write: false`, `render: false` by default; fails closed if `render: true` without local Blender).
 
 ## Resources and Prompts
 

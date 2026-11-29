@@ -238,6 +238,7 @@ from actor_catalog import (  # noqa: E402
     resolve_actor_entry,
     resolve_stage_entry,
 )
+from viseme_engine import compute_viseme_tracks, shift_viseme_tracks
 from audio_profiles import (  # noqa: E402
     AudioProfileError,
     effective_sfx_volume,
@@ -1581,6 +1582,7 @@ def _synthesize_deck_with(
         stage_turn_jobs: list[dict] | None = None
         stage_resolved_turns: list[dict] | None = None
         stage_lip_envelope: list[float] | None = None
+        stage_viseme_frames: dict[str, list[float]] | None = None
         is_cinema_stage = slide.get("type") == "cinema_stage"
 
         if is_cinema_stage:
@@ -1655,7 +1657,11 @@ def _synthesize_deck_with(
         cached = cache.get(cache_key, expected_sr=SR)
         if cached is not None and is_cinema_stage:
             extra_c = (cached[1].get("extra") or {}) if isinstance(cached[1], dict) else {}
-            if not (isinstance(extra_c.get("stage_turns"), list) and isinstance(extra_c.get("lip_envelope_zero"), list)):
+            if not (
+                isinstance(extra_c.get("stage_turns"), list)
+                and isinstance(extra_c.get("lip_envelope_zero"), list)
+                and isinstance(extra_c.get("viseme_frames_zero"), dict)
+            ):
                 cached = None
 
         if cached is not None:
@@ -1679,6 +1685,7 @@ def _synthesize_deck_with(
                     for t in extra_c.get("stage_turns") or []
                 ]
                 stage_lip_envelope = ([0.0] * delay_frames) + list(extra_c.get("lip_envelope_zero") or [])
+                stage_viseme_frames = shift_viseme_tracks(extra_c.get("viseme_frames_zero"), delay_frames)
             print(f"[tts:cache] {sid} ({speaker_a}{'+' + speaker_b if mode == 'podcast' else ''}): {dur:.2f}s -> slide {scene_s}s (hit {cache_key[:10]})")
         else:
             extra_cache_meta: dict | None = None
@@ -1721,8 +1728,10 @@ def _synthesize_deck_with(
                 dur = len(audio) / float(SR)
                 scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
                 lip_env_zero = compute_lip_envelope(audio, SR, fps=fps, voice_delay_sec=0.0)
+                viseme_zero = compute_viseme_tracks(captions_zero, lip_env_zero, fps=fps)
                 delay_frames = max(0, int(round(voice_delay_sec * fps)))
                 stage_lip_envelope = ([0.0] * delay_frames) + lip_env_zero
+                stage_viseme_frames = shift_viseme_tracks(viseme_zero, delay_frames)
                 stage_resolved_turns = [
                     {
                         **t,
@@ -1731,7 +1740,11 @@ def _synthesize_deck_with(
                     }
                     for t in stage_turns_zero
                 ]
-                extra_cache_meta = {"stage_turns": stage_turns_zero, "lip_envelope_zero": lip_env_zero}
+                extra_cache_meta = {
+                    "stage_turns": stage_turns_zero,
+                    "lip_envelope_zero": lip_env_zero,
+                    "viseme_frames_zero": viseme_zero,
+                }
                 voices_str = "+".join(sorted({j["voice"] for j in (stage_turn_jobs or [])}))
                 print(f"[tts] {sid} (cinema_stage {voices_str}): {dur:.2f}s ({len(stage_turns_zero)} turns) -> slide {scene_s}s")
             elif mode == "podcast":
@@ -1808,6 +1821,7 @@ def _synthesize_deck_with(
                     **(slide.get("cinema_stage") or {}),
                     "resolved_turns": stage_resolved_turns,
                     "lip_envelope": stage_lip_envelope or [],
+                    "viseme_frames": stage_viseme_frames or {},
                 },
             }
 

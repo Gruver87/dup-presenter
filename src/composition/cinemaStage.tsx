@@ -10,6 +10,7 @@ import type {
   CinemaStageLighting,
   CinemaStageSlot,
   CinemaStageTurn,
+  CinemaStageVisemeFrames,
   ResolvedSlide,
 } from "../types";
 import { FONT_MONO, FONT_SANS } from "../fonts";
@@ -28,8 +29,40 @@ const SLOT_YAW: Record<CinemaStageSlot, number> = {
 
 interface MorphTargetBinding {
   mesh: THREE.Mesh;
-  mouthIndex: number | null;
-  blinkIndex: number | null;
+  jawOpen: number[];
+  mouthFunnel: number[];
+  mouthSmile: number[];
+  mouthClose: number[];
+  eyeBlink: number[];
+  browUp: number[];
+  browDown: number[];
+  fallbackMouth: number[];
+}
+
+interface EmotionPose {
+  smile: number;
+  browUp: number;
+  browDown: number;
+  jawBoost: number;
+  headPitch: number;
+}
+
+const EMOTION_POSES: Record<CinemaStageEmotion, EmotionPose> = {
+  neutral: { smile: 0.0, browUp: 0.0, browDown: 0.0, jawBoost: 1.0, headPitch: 0.0 },
+  happy: { smile: 0.65, browUp: 0.30, browDown: 0.0, jawBoost: 1.06, headPitch: -0.04 },
+  serious: { smile: 0.0, browUp: 0.0, browDown: 0.88, jawBoost: 0.94, headPitch: 0.06 },
+  surprised: { smile: 0.08, browUp: 0.94, browDown: 0.0, jawBoost: 1.22, headPitch: -0.09 },
+};
+
+function blendEmotionPose(a: EmotionPose, b: EmotionPose, t: number): EmotionPose {
+  const k = smoothstep(t);
+  return {
+    smile: a.smile + (b.smile - a.smile) * k,
+    browUp: a.browUp + (b.browUp - a.browUp) * k,
+    browDown: a.browDown + (b.browDown - a.browDown) * k,
+    jawBoost: a.jawBoost + (b.jawBoost - a.jawBoost) * k,
+    headPitch: a.headPitch + (b.headPitch - a.headPitch) * k,
+  };
 }
 
 interface ActorRig {
@@ -59,6 +92,7 @@ interface CinemaStageRuntime {
   actors: ActorRig[];
   turns: CinemaStageTurn[];
   lipEnvelope: number[];
+  visemeFrames: CinemaStageVisemeFrames | null;
   dispose: () => void;
 }
 
@@ -230,22 +264,65 @@ function collectMorphBindings(root: THREE.Object3D): {
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
       const dict = mesh.morphTargetDictionary;
-      let mouthIndex: number | null = null;
-      let blinkIndex: number | null = null;
+      const binding: MorphTargetBinding = {
+        mesh,
+        jawOpen: [],
+        mouthFunnel: [],
+        mouthSmile: [],
+        mouthClose: [],
+        eyeBlink: [],
+        browUp: [],
+        browDown: [],
+        fallbackMouth: [],
+      };
       for (const [k, idx] of Object.entries(dict)) {
-        if (mouthIndex === null && /(jaw|mouth|viseme|lip|talk|speech)/i.test(k)) {
-          mouthIndex = idx;
-        }
-        if (blinkIndex === null && /(blink|eyelid|eyeclose)/i.test(k)) {
-          blinkIndex = idx;
+        if (/^(jawopen|mouthopen|viseme_aa|vrc\.v_aa|aa)$/i.test(k) || /(jaw.?open|viseme.?aa)/i.test(k)) {
+          binding.jawOpen.push(idx);
+        } else if (/(mouth.?funnel|mouth.?pucker|viseme_?[ou]|vrc\.v_o[hu]|^(oh|ou)$)/i.test(k)) {
+          binding.mouthFunnel.push(idx);
+        } else if (/(mouth.?smile|mouth.?stretch|viseme_?[ei]|vrc\.v_[ei]|^(ee|ih|smile|happy)$)/i.test(k)) {
+          binding.mouthSmile.push(idx);
+        } else if (/(mouth.?close|mouth.?press|viseme_?pp|viseme_?sil)/i.test(k)) {
+          binding.mouthClose.push(idx);
+        } else if (/(eye.?blink|blink|eyelid|eyeclose)/i.test(k)) {
+          binding.eyeBlink.push(idx);
+        } else if (/(brow.*up|eyebrow.*up)/i.test(k)) {
+          binding.browUp.push(idx);
+        } else if (/(brow.*down|eyebrow.*down|frown)/i.test(k)) {
+          binding.browDown.push(idx);
+        } else if (/(jaw|mouth|viseme|lip|talk|speech)/i.test(k)) {
+          binding.fallbackMouth.push(idx);
         }
       }
-      if (mouthIndex !== null || blinkIndex !== null) {
-        morphs.push({ mesh, mouthIndex, blinkIndex });
+      const total =
+        binding.jawOpen.length +
+        binding.mouthFunnel.length +
+        binding.mouthSmile.length +
+        binding.mouthClose.length +
+        binding.eyeBlink.length +
+        binding.browUp.length +
+        binding.browDown.length +
+        binding.fallbackMouth.length;
+      if (total > 0) {
+        morphs.push(binding);
       }
     }
   });
   return { morphs, headNode };
+}
+
+function setIndices(inf: number[], indices: number[], val: number): void {
+  const v = clamp01(val);
+  for (const idx of indices) {
+    if (idx < inf.length) {
+      inf[idx] = v;
+    }
+  }
+}
+
+function sampleTrack(arr: number[] | undefined, frame: number): number {
+  if (!arr || arr.length === 0) return 0;
+  return clamp01(arr[Math.min(frame, arr.length - 1)] ?? 0);
 }
 
 function loadGlbAsync(loader: GLTFLoader, relPath: string): Promise<THREE.Group & { _animations?: THREE.AnimationClip[] }> {
@@ -267,7 +344,12 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
   const tSec = frame / Math.max(1, fps);
   const { active, activeIndex, prev, turnProgress, sinceStart } = resolveTurnWindow(rt.turns, tSec);
   const activeActorId = active?.actor ?? null;
-  const activeEmotion: CinemaStageEmotion = (active?.emotion as CinemaStageEmotion) || "neutral";
+  const curEmoKey: CinemaStageEmotion = (active?.emotion as CinemaStageEmotion) || "neutral";
+  const prevEmoKey: CinemaStageEmotion = (prev?.emotion as CinemaStageEmotion) || "neutral";
+  const blendedEmo =
+    prev && active && sinceStart < 0.35
+      ? blendEmotionPose(EMOTION_POSES[prevEmoKey] ?? EMOTION_POSES.neutral, EMOTION_POSES[curEmoKey] ?? EMOTION_POSES.neutral, sinceStart / 0.35)
+      : EMOTION_POSES[curEmoKey] ?? EMOTION_POSES.neutral;
 
   // Deterministic lip openness from precomputed Python envelope (fallback gentle sinusoid if envelope absent)
   const rawLip =
@@ -277,6 +359,22 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
         ? 0.35 + 0.35 * Math.abs(Math.sin(tSec * 14.0))
         : 0;
   const lip = activeActorId ? clamp01(rawLip) : 0;
+
+  // Deterministic ARKit/VRM visemes from Python viseme_engine (aa / ee / oh / ou / pp)
+  const vf = rt.visemeFrames;
+  const hasVisemes = Boolean(
+    vf &&
+      ((vf.aa && vf.aa.length > 0) ||
+        (vf.ee && vf.ee.length > 0) ||
+        (vf.oh && vf.oh.length > 0) ||
+        (vf.ou && vf.ou.length > 0) ||
+        (vf.pp && vf.pp.length > 0))
+  );
+  const vAA = hasVisemes && activeActorId ? sampleTrack(vf?.aa, frame) : lip;
+  const vEE = hasVisemes && activeActorId ? sampleTrack(vf?.ee, frame) : 0;
+  const vOH = hasVisemes && activeActorId ? sampleTrack(vf?.oh, frame) : 0;
+  const vOU = hasVisemes && activeActorId ? sampleTrack(vf?.ou, frame) : 0;
+  const vPP = hasVisemes && activeActorId ? sampleTrack(vf?.pp, frame) : 0;
 
   let activeActorRig: ActorRig | null = null;
   let prevActorRig: ActorRig | null = null;
@@ -299,19 +397,51 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
       rig.mixer.setTime(tSec + rig.index * 0.73);
     }
 
-    // 2. Morph targets: jawOpen lip-sync + periodic deterministic eye blink
+    // 2. ARKit/VRM Morph targets: visemes (jawOpen/mouthFunnel/mouthSmile/mouthClose) + expressive brows + eyeBlink
     const blinkCycle = (tSec + rig.index * 1.45) % 4.3;
     const blinkAmt = blinkCycle < 0.16 ? Math.sin((blinkCycle / 0.16) * Math.PI) : 0;
-    const emoBoost = activeEmotion === "surprised" ? 1.18 : activeEmotion === "happy" ? 1.08 : 1.0;
-    const mouthVal = isSpeaking ? clamp01(lip * 0.96 * emoBoost) : 0;
+
+    let jawVal = 0;
+    let funnelVal = 0;
+    let smileVal = 0;
+    let closeVal = 0;
+    let browUpVal = 0;
+    let browDownVal = 0;
+
+    if (isSpeaking) {
+      if (hasVisemes) {
+        const bilabialDamp = 1.0 - vPP * 0.85;
+        funnelVal = clamp01((vOH * 0.85 + vOU * 1.0) * bilabialDamp);
+        jawVal = clamp01((vAA * 0.96 + vEE * 0.44 + vOH * 0.34 + vOU * 0.16) * bilabialDamp * blendedEmo.jawBoost);
+        smileVal = clamp01(blendedEmo.smile * (1.0 - funnelVal * 0.65) + vEE * 0.68 * (1.0 - funnelVal * 0.7));
+        closeVal = clamp01(vPP * 0.95);
+      } else {
+        jawVal = clamp01(lip * 0.96 * blendedEmo.jawBoost);
+        smileVal = clamp01(blendedEmo.smile);
+      }
+      // Subtle expressive brow pulse with speech energy on top of base emotion
+      const accentBrow = blendedEmo.browDown > 0.2 ? 0 : lip * 0.12;
+      browUpVal = clamp01(blendedEmo.browUp + accentBrow);
+      browDownVal = clamp01(blendedEmo.browDown);
+    } else {
+      // Listening actor shows subtle empathetic reaction (never freezes blankly)
+      smileVal = curEmoKey === "happy" ? 0.28 : 0.06;
+      browUpVal = curEmoKey === "surprised" ? 0.35 : 0.0;
+      browDownVal = curEmoKey === "serious" ? 0.25 : 0.0;
+    }
+
     for (const mb of rig.morphs) {
       const inf = mb.mesh.morphTargetInfluences;
       if (!inf) continue;
-      if (mb.mouthIndex !== null && mb.mouthIndex < inf.length) {
-        inf[mb.mouthIndex] = mouthVal;
-      }
-      if (mb.blinkIndex !== null && mb.blinkIndex < inf.length) {
-        inf[mb.blinkIndex] = clamp01(blinkAmt);
+      setIndices(inf, mb.jawOpen, jawVal);
+      setIndices(inf, mb.mouthFunnel, funnelVal);
+      setIndices(inf, mb.mouthSmile, smileVal);
+      setIndices(inf, mb.mouthClose, closeVal);
+      setIndices(inf, mb.eyeBlink, blinkAmt);
+      setIndices(inf, mb.browUp, browUpVal);
+      setIndices(inf, mb.browDown, browDownVal);
+      if (mb.jawOpen.length === 0 && mb.fallbackMouth.length > 0) {
+        setIndices(inf, mb.fallbackMouth, isSpeaking ? clamp01(Math.max(jawVal, funnelVal * 0.8)) : 0);
       }
     }
 
@@ -323,8 +453,12 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
     const listenTurn = !isSpeaking && activeActorRig ? Math.sign(activeActorRig.baseX - rig.baseX) * 0.12 : 0;
     rig.pivot.rotation.y = rig.baseYaw + speakYaw + listenTurn;
     rig.pivot.rotation.z = isSpeaking ? Math.sin(tSec * 4.5) * 0.025 * (0.4 + lip) : 0;
-    if (rig.headNode && !rig.mixer) {
-      rig.headNode.rotation.x = isSpeaking ? -0.05 - lip * 0.12 : 0.02;
+    if (rig.headNode) {
+      if (!rig.mixer) {
+        rig.headNode.rotation.x = (isSpeaking ? -0.05 - lip * 0.12 : 0.02) + (isSpeaking ? blendedEmo.headPitch : 0);
+      } else if (isSpeaking && Math.abs(blendedEmo.headPitch) > 0.001) {
+        rig.headNode.rotation.x += blendedEmo.headPitch;
+      }
     }
   }
 
@@ -417,6 +551,7 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
     const actorsSpec: CinemaStageActor[] = cfg.actors;
     const turns = cfg.resolved_turns && cfg.resolved_turns.length ? cfg.resolved_turns : cfg.turns || [];
     const lipEnvelope = cfg.lip_envelope || [];
+    const visemeFrames = cfg.viseme_frames || null;
 
     const loadAll = async () => {
       if (cfg.stage_file) {
@@ -501,6 +636,7 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
         actors: actorRigs,
         turns,
         lipEnvelope,
+        visemeFrames,
         dispose: () => {
           envTex.dispose();
           pmrem.dispose();

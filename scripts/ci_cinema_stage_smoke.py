@@ -83,7 +83,7 @@ def _resolved_stage_deck() -> dict:
                     "stage_file": "stages/neon-studio-stage.glb",
                     "lighting": "studio_3point",
                     "headline": "DUP Cinema Stage · CI Smoke",
-                    "caption": "2 Actors · 3-Point Light · Camera Cuts",
+                    "caption": "ARKit Visemes · Brows · Camera Cuts",
                     "actors": [
                         {
                             "id": "nova-host",
@@ -108,18 +108,27 @@ def _resolved_stage_deck() -> dict:
                             "label": "Nova",
                             "camera": "wide",
                             "emotion": "happy",
-                            "text": "Wide establishing shot with Nova speaking.",
+                            "text": "Wide establishing shot with Nova smiling.",
                             "start_sec": 0.0,
-                            "end_sec": 1.4,
+                            "end_sec": 1.0,
+                        },
+                        {
+                            "actor": "atlas-cohost",
+                            "label": "Atlas",
+                            "camera": "closeup",
+                            "emotion": "surprised",
+                            "text": "Whoa! Rounded OH viseme with raised brows!",
+                            "start_sec": 1.1,
+                            "end_sec": 2.05,
                         },
                         {
                             "actor": "atlas-cohost",
                             "label": "Atlas",
                             "camera": "closeup",
                             "emotion": "serious",
-                            "text": "Close-up shot cutting to Atlas speaking.",
-                            "start_sec": 1.5,
-                            "end_sec": 2.9,
+                            "text": "Deterministic jaw open with focused brows.",
+                            "start_sec": 2.15,
+                            "end_sec": 2.95,
                         },
                     ],
                     "resolved_turns": [
@@ -128,21 +137,37 @@ def _resolved_stage_deck() -> dict:
                             "label": "Nova",
                             "camera": "wide",
                             "emotion": "happy",
-                            "text": "Wide establishing shot with Nova speaking.",
+                            "text": "Wide establishing shot with Nova smiling.",
                             "start_sec": 0.0,
-                            "end_sec": 1.4,
+                            "end_sec": 1.0,
+                        },
+                        {
+                            "actor": "atlas-cohost",
+                            "label": "Atlas",
+                            "camera": "closeup",
+                            "emotion": "surprised",
+                            "text": "Whoa! Rounded OH viseme with raised brows!",
+                            "start_sec": 1.1,
+                            "end_sec": 2.05,
                         },
                         {
                             "actor": "atlas-cohost",
                             "label": "Atlas",
                             "camera": "closeup",
                             "emotion": "serious",
-                            "text": "Close-up shot cutting to Atlas speaking.",
-                            "start_sec": 1.5,
-                            "end_sec": 2.9,
+                            "text": "Deterministic jaw open with focused brows.",
+                            "start_sec": 2.15,
+                            "end_sec": 2.95,
                         },
                     ],
                     "lip_envelope": lip_env,
+                    "viseme_frames": {
+                        "aa": [0.35 if f < 30 else (0.95 if f >= 66 else 0.0) for f in range(90)],
+                        "ee": [0.85 if f < 30 else 0.0 for f in range(90)],
+                        "oh": [0.95 if 33 <= f < 62 else 0.0 for f in range(90)],
+                        "ou": [0.45 if 33 <= f < 62 else 0.0 for f in range(90)],
+                        "pp": [0.0] * 90,
+                    },
                 },
             }
         ],
@@ -176,7 +201,8 @@ def main() -> int:
     props_path = work_dir / "props.json"
     job_path = work_dir / "job.json"
     frame_wide = work_dir / "frame_12_wide.png"
-    frame_closeup = work_dir / "frame_65_closeup.png"
+    frame_surprised = work_dir / "frame_55_surprised_oh.png"
+    frame_serious = work_dir / "frame_80_serious_aa.png"
 
     try:
         _write_tone_wav(bg_wav, sec=3.0, freq=220.0, amp=0.05)
@@ -192,7 +218,8 @@ def main() -> int:
                     "gl": gl,
                     "stills": [
                         {"frame": 12, "output": str(frame_wide)},
-                        {"frame": 65, "output": str(frame_closeup)},
+                        {"frame": 55, "output": str(frame_surprised)},
+                        {"frame": 80, "output": str(frame_serious)},
                     ],
                 },
                 indent=2,
@@ -214,16 +241,23 @@ def main() -> int:
             raise RuntimeError(f"remotion_runner failed with exit {proc.returncode}")
 
         a = _check_png(frame_wide)
-        b = _check_png(frame_closeup)
+        b = _check_png(frame_surprised)
+        c = _check_png(frame_serious)
         mean_diff = float(np.mean(np.abs(a - b)))
+        emo_diff = float(np.mean(np.abs(b - c)))
         if mean_diff < 3.0:
             raise RuntimeError(
-                f"cinema_stage smoke: wide frame (12) and closeup frame (65) barely differ (mean_diff={mean_diff:.2f}); "
+                f"cinema_stage smoke: wide frame (12) and closeup frame (55) barely differ (mean_diff={mean_diff:.2f}); "
                 "camera cut or actor animation did not advance"
             )
+        if emo_diff < 1.0:
+            raise RuntimeError(
+                f"cinema_stage smoke: surprised/OH frame (55) and serious/AA frame (80) barely differ "
+                f"(emo_diff={emo_diff:.2f}); viseme/emotion blendshapes did not update"
+            )
         print(
-            f"[ci_cinema_stage_smoke] OK | 1920x1080 | std_wide={a.std():.1f} std_closeup={b.std():.1f} | "
-            f"mean_diff={mean_diff:.2f}"
+            f"[ci_cinema_stage_smoke] OK | 1920x1080 | std_wide={a.std():.1f} std_surprised={b.std():.1f} "
+            f"std_serious={c.std():.1f} | cam_diff={mean_diff:.2f} emo_diff={emo_diff:.2f}"
         )
         return 0
     finally:
