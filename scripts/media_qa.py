@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 from audio_fx import AudioFXError, find_ffmpeg, find_ffprobe
+from audio_profiles import loudness_within_target
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -236,8 +237,13 @@ def run_media_qa(
     max_silence_sec: float = 4.5,
     expected_scale: float = 1.0,
     draft: bool = False,
+    target_lufs: float = -16.0,
 ) -> dict:
-    """Run fail-closed Media QA checks on a rendered MP4. Returns structured QA report."""
+    """Run fail-closed Media QA checks on a rendered MP4. Returns structured QA report.
+
+    ``target_lufs`` is the loudness profile target (default -16.0 = broadcast). The +/- 2.5 LU
+    tolerance applies around that target when loudnorm was applied.
+    """
     if not mp4_path.is_file():
         raise MediaQAError(f"MP4 file not found: {mp4_path}")
     if expected_scale <= 0.0 or expected_scale > 2.0:
@@ -284,7 +290,11 @@ def run_media_qa(
 
     if lufs is not None:
         if expect_loudnorm:
-            add("loudness_broadcast", -18.5 <= lufs <= -13.5, f"{lufs} LUFS (target -16.0 +/- 2.5)")
+            add(
+                "loudness_broadcast",
+                loudness_within_target(lufs, target_lufs),
+                f"{lufs} LUFS (target {target_lufs} +/- 2.5)",
+            )
         else:
             add("loudness_audible", -28.0 <= lufs <= -8.0, f"{lufs} LUFS")
     else:

@@ -4,8 +4,13 @@ Speaker ids select the adapter, so a deck never needs an extra engine flag:
   - ``openai:<voice>``        OpenAI /v1/audio/speech (key: OPENAI_API_KEY, model: DUP_OPENAI_TTS_MODEL)
   - ``elevenlabs:<voice_id>`` ElevenLabs text-to-speech (key: ELEVENLABS_API_KEY, model: DUP_ELEVENLABS_MODEL)
   - ``qwen3:<name>``          Qwen3-TTS local weights (DUP_QWEN3_MODEL_DIR, requires CUDA torch)
+  - ``local:<voice>``         Any local OpenAI-compatible ``/v1/audio/speech`` server (Kokoro-FastAPI,
+                              OpenedAI-Speech, Piper HTTP, ...). URL: DUP_LOCAL_TTS_URL, model: DUP_LOCAL_TTS_MODEL.
 
 Rules enforced here:
+  - ``local:`` is refused unless its URL points at a loopback host (127.0.0.1, localhost, ::1). A remote
+    host would be a cloud voice and must not hide behind the local label. It sends no API key and needs
+    no egress approval, because no text leaves this machine.
   - Cloud adapters send text to a third party, so every request needs a human-granted egress approval
     for the provider host (``scripts/egress_approve.py``). The urllib egress guard enforces this too.
   - Secrets come only from environment variables and are bound to their provider host in secret_guard.
@@ -21,6 +26,7 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 import wave
 from pathlib import Path
@@ -55,7 +61,14 @@ ELEVEN_SPEED_RANGE = (0.7, 1.2)  # ElevenLabs voice_settings.speed bounds; out-o
 
 QWEN3_PREFIX = "qwen3:"
 CLOUD_PROVIDERS: frozenset[str] = frozenset({"openai", "elevenlabs"})
-ADAPTER_PROVIDERS: frozenset[str] = CLOUD_PROVIDERS | frozenset({"qwen3"})
+ADAPTER_PROVIDERS: frozenset[str] = CLOUD_PROVIDERS | frozenset({"qwen3", "local"})
+
+LOCAL_URL_ENV = "DUP_LOCAL_TTS_URL"
+LOCAL_MODEL_ENV = "DUP_LOCAL_TTS_MODEL"
+LOCAL_DEFAULT_URL = "http://127.0.0.1:8880/v1/audio/speech"
+LOCAL_DEFAULT_MODEL = "kokoro"
+LOCAL_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+_LOCAL_VOICE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 
 TIMEOUT_SEC = 60.0
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
@@ -80,6 +93,9 @@ def parse_speaker(speaker: str) -> tuple[str, str]:
     elif provider == "openai":
         if voice not in OPENAI_VOICES:
             raise TTSAdapterError(f"unknown OpenAI voice {voice!r}; allowed: {sorted(OPENAI_VOICES)}")
+    elif provider == "local":
+        if not _LOCAL_VOICE_RE.match(voice):
+            raise TTSAdapterError("local voice must be 1..64 characters: letters, digits, '_', '.', '-'")
     elif not _VOICE_NAME_RE.match(voice):
         raise TTSAdapterError("qwen3 speaker name must be lowercase letters or underscores")
     return provider, voice
@@ -127,9 +143,15 @@ def _require_approval(host: str) -> None:
         )
 
 
-def _post_json(url: str, host: str, headers: dict[str, str], body: dict) -> bytes:
-    """POST JSON through the guarded urllib opener. Response bodies are never echoed into errors."""
-    _require_approval(host)
+def _post_json(
+    url: str, host: str, headers: dict[str, str], body: dict, *, require_approval: bool = True
+) -> bytes:
+    """POST JSON through the guarded urllib opener. Response bodies are never echoed into errors.
+
+    ``require_approval=False`` is used only for loopback servers (``local:``), where no data leaves the machine.
+    """
+    if require_approval:
+        _require_approval(host)
     payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -156,7 +178,7 @@ def _post_json(url: str, host: str, headers: dict[str, str], body: dict) -> byte
     return data
 
 
-def _wav_to_mono(data: bytes, sr: int) -> np.ndarray:
+def _wav_to_mono(data: bytes, sr: int, provider: str = "OpenAI") -> np.ndarray:
     try:
         with wave.open(io.BytesIO(data), "rb") as wf:
             channels = wf.getnchannels()
@@ -164,13 +186,13 @@ def _wav_to_mono(data: bytes, sr: int) -> np.ndarray:
             rate = wf.getframerate()
             frames = wf.readframes(wf.getnframes())
     except (wave.Error, EOFError) as exc:
-        raise TTSAdapterError("OpenAI did not return a WAV payload") from exc
+        raise TTSAdapterError(f"{provider} did not return a WAV payload") from exc
     if sampwidth != 2:
         raise TTSAdapterError(f"unsupported WAV sample width {sampwidth} bytes (expected 16-bit)")
     samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
-    return _finish(samples, rate, sr, "OpenAI")
+    return _finish(samples, rate, sr, provider)
 
 
 def _finish(samples: np.ndarray, src_sr: int, sr: int, provider: str) -> np.ndarray:
@@ -215,6 +237,41 @@ def synth_elevenlabs(voice_id: str, text: str, sr: int, rate: str) -> np.ndarray
         raise TTSAdapterError("ElevenLabs returned an invalid PCM payload")
     samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
     return _finish(samples, ELEVEN_NATIVE_SR, sr, "ElevenLabs")
+
+
+def resolve_local_url() -> tuple[str, str]:
+    """Return (url, host) for the local OpenAI-compatible server. Refuses any non-loopback or non-HTTP URL."""
+    raw = os.environ.get(LOCAL_URL_ENV, "").strip() or LOCAL_DEFAULT_URL
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme not in ("http", "https"):
+        raise TTSAdapterError(f"{LOCAL_URL_ENV} must be an http(s) URL, got scheme {parsed.scheme!r}")
+    host = (parsed.hostname or "").lower()
+    if host not in LOCAL_HOSTS:
+        raise TTSAdapterError(
+            f"{LOCAL_URL_ENV} host {host!r} is not loopback; local: voices must stay on this machine "
+            f"(allowed: {sorted(LOCAL_HOSTS)}). Use a cloud provider id for remote services."
+        )
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise TTSAdapterError(f"{LOCAL_URL_ENV} must not carry credentials, query or fragment")
+    return raw, host
+
+
+def synth_local(voice: str, text: str, sr: int, rate: str) -> np.ndarray:
+    """Synthesize one utterance with a local OpenAI-compatible server. Fail-closed: no key, no fallback voice."""
+    url, host = resolve_local_url()
+    model = os.environ.get(LOCAL_MODEL_ENV, "").strip() or LOCAL_DEFAULT_MODEL
+    body = {
+        "model": model,
+        "voice": voice,
+        "input": _check_text(text),
+        "response_format": "wav",
+        "speed": _speed(rate),
+    }
+    try:
+        data = _post_json(url, host, {}, body, require_approval=False)
+    except TTSAdapterError as exc:
+        raise TTSAdapterError(f"local TTS server at {host} failed: {exc}") from exc
+    return _wav_to_mono(data, sr, provider="local TTS")
 
 
 _QWEN3_CACHE: dict[str, object] = {}
@@ -287,4 +344,6 @@ def synth_adapter_speaker(speaker: str, text: str, sr: int, rate: str = "100%") 
         return synth_openai(voice, text, sr, rate)
     if provider == "elevenlabs":
         return synth_elevenlabs(voice, text, sr, rate)
+    if provider == "local":
+        return synth_local(voice, text, sr, rate)
     return synth_qwen3(voice, text, sr, rate)

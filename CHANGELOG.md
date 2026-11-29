@@ -4,7 +4,24 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.12 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.13 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.13 (Wave 4D — local OpenAI-compatible TTS, loudness and SFX profiles)
+
+- **Local OpenAI-compatible TTS adapter (`local:<voice>`, `scripts/tts_adapters.py`)**: speaks `POST /v1/audio/speech` (WAV) to any local server, so Kokoro-FastAPI, OpenedAI-Speech or Piper HTTP can be used as a voice. Fail-closed rules:
+  - The URL host must be loopback (`127.0.0.1`, `localhost`, `::1`). Any other host is refused, because a remote host is a cloud voice and needs egress approval.
+  - No API key is sent, and no egress approval is requested, because no text leaves the machine. It is allowed under `--offline-only` (Privacy Lock).
+  - A server error, a non-WAV reply or an unreachable server raises `TTSAdapterError`. The error text carries no response body, and the build never switches to another voice.
+  - Config: `DUP_LOCAL_TTS_URL` (default `http://127.0.0.1:8880/v1/audio/speech`), `DUP_LOCAL_TTS_MODEL` (default `kokoro`).
+- **Loudness profile `audio.loudness_profile`** (`scripts/audio_profiles.py`): `broadcast` (default, -16 LUFS / -1.5 dBTP, unchanged) or `streaming` (-14 LUFS / -1.0 dBTP). The normalize step and Media QA both use the profile target. Unknown names fail validation.
+- **SFX gain preset `sfx.profile`**: `subtle` (x0.6), `standard` (x1.0, default), `punchy` (x1.4) on the global transition/pop bus. A result above `0.5` is refused rather than clamped.
+- `run_media_qa(..., target_lufs=...)`: the loudness window follows the profile target (+/- 2.5 LU). The default stays -16.0.
+- Tests: `tests/test_wave4d_local_tts_profiles.py` (25 offline tests). The local adapter is tested against a real loopback HTTP server that speaks the OpenAI protocol.
+
+**Verification (real runs, not mocks):**
+- Local adapter, real synthesis: a throwaway loopback shim over the real `models/kokoro` weights (Kokoro-82M ONNX, not shipped) returned 4.1 s of speech through `synth_local('af_bella', ...)` at 48 kHz. Peak 0.574, all samples finite, no `Authorization` header received.
+- Streaming profile on a real MP4 (`out/studio-universal-demo-v2_s1_draft.mp4`, copy): normalize -16.42 -> -14.06 LUFS, TP -1.0 dBTP. Media QA with target -14: `hard_fails=0`; `loudness_broadcast` passed at -14.47 LUFS; `no_clipping` passed at -0.99 dBTP.
+- Not verified in this wave: a full master render with a `local:` voice in a deck, and perceptual quality of the `punchy`/`subtle` presets. The shipped code has no bundled TTS server; the user runs one.
 
 ### Added in 0.1.12 (Wave 4B + 4C — OpenTimelineIO, Brand Kits, Agent Skills, 3 Showcase Slide Templates)
 

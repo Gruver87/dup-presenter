@@ -71,7 +71,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 | Group | Scripts |
 |-------|---------|
 | **Core build & validation** | `build_deck.py`, `remotion_runner.mjs`, `ci_render_smoke.py`, `deck_doctor.py`, `claim_audit.py`, `storyboard_gate.py`, `theme_catalog.py`, `broadcast_encode.py`, `media_qa.py`, `publish_pack.py` |
-| **Speech, cache & audio DSP** | `tts_engines.py`, `tts_cache.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `sfx_library.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py`, `pacing.py`, `speech_phrasing.py` |
+| **Speech, cache & audio DSP** | `tts_engines.py`, `tts_adapters.py` (cloud + local OpenAI-compatible `local:`), `tts_cache.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `audio_profiles.py` (loudness/SFX profiles), `sfx_library.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py`, `pacing.py`, `speech_phrasing.py` |
 | **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
 | **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |

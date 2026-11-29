@@ -106,7 +106,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 
 Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`) и 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`) — всего 25 типов.
 
-Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU и локальные веса; реализован, но проверен только на mock-модели, не на реальном GPU). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
+Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU и локальные веса; реализован, но проверен только на mock-модели, не на реальном GPU), или `local:<voice>` (любой локальный OpenAI-совместимый сервер `/v1/audio/speech` на loopback, без ключа и без egress, разрешён под `--offline-only`). Целевая громкость `audio.loudness_profile` (`broadcast` -16 / `streaming` -14 LUFS) и усиление SFX `sfx.profile` (`subtle` / `standard` / `punchy`). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
 ## Новые инструменты студии (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 

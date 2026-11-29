@@ -108,7 +108,7 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 
 Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`) and 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`) are also supported in `ALLOWED_TYPES` (25 total).
 
-Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
+Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware), or `local:<voice>` (any loopback OpenAI-compatible `/v1/audio/speech` server, no key, no egress, allowed under `--offline-only`). Loudness targets `audio.loudness_profile` (`broadcast` -16 / `streaming` -14 LUFS) and SFX gain `sfx.profile` (`subtle` / `standard` / `punchy`). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
 ## New studio tools (Idea Engine, Presets, Thumbnail Studio, Video Pack)
 

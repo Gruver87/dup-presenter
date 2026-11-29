@@ -12,6 +12,9 @@
 | `theme` | One of 12 themes (`scripts/theme_catalog.py`): Dark: `neon_cyber`, `quantum_ledger`, `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`; Light: `minimal_light`, `paper_warm`, `corporate_blue` |
 | `aspect` | `"16:9"`, `"9:16"`, or `"1:1"` |
 | `caption_style` | `"box"`, `"karaoke"`, or `"bold"` (`burn_captions: true|false`) |
+| `audio.loudness_profile` | `"broadcast"` (default, -16 LUFS) or `"streaming"` (-14 LUFS); Media QA follows the profile target |
+| `sfx.profile` | `"subtle"`, `"standard"` (default), or `"punchy"`; gain on the global transition/pop bus, result must stay <= 0.5 |
+| `voice.speaker` | Also `local:<voice>` for a loopback OpenAI-compatible TTS server (`DUP_LOCAL_TTS_URL`); set `voice.lang` explicitly |
 
 **Resolution precedence** in `build_deck.py`:
 1. Explicit keys in `decks/<slug>.json` always win.

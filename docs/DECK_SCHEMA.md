@@ -78,6 +78,7 @@ Playback is automatically ducked under speech.
 |---|---|---|---|
 | `openai:<voice>` | OpenAI `/v1/audio/speech` | `OPENAI_API_KEY`; optional `DUP_OPENAI_TTS_MODEL` (default `gpt-4o-mini-tts`); voice in `alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse` | Sends narration text to `api.openai.com`. Needs a per-host egress approval (`python scripts/egress_approve.py --host api.openai.com`). |
 | `elevenlabs:<voice_id>` | ElevenLabs text-to-speech | `ELEVENLABS_API_KEY`; optional `DUP_ELEVENLABS_MODEL` (default `eleven_multilingual_v2`) | Sends text to `api.elevenlabs.io`. Egress approval required. Deck rate must be within 70%..120% (provider speed range). |
+| `local:<voice>` | Any local OpenAI-compatible `/v1/audio/speech` server (Kokoro-FastAPI, OpenedAI-Speech, Piper HTTP, ...) | `DUP_LOCAL_TTS_URL` (default `http://127.0.0.1:8880/v1/audio/speech`), optional `DUP_LOCAL_TTS_MODEL` (default `kokoro`). Voice: 1..64 chars `[A-Za-z0-9_.-]`. The server must answer with WAV. | URL host must be loopback (`127.0.0.1`, `localhost`, `::1`), otherwise refused. Sends **no API key** and needs **no egress approval**: no text leaves the machine. Allowed under `--offline-only`. Set `voice.lang` explicitly. Verified end-to-end against real Kokoro-82M weights (Wave 4D). |
 | `qwen3:<name>` | Qwen3-TTS, local GPU | `DUP_QWEN3_MODEL_DIR` (weights dir), `torch` with CUDA, `qwen-tts` | Fail-closed preflight + `Qwen3TTSModel.from_pretrained(..., device_map="cuda:0", local_files_only=True)` and `generate_custom_voice`. Covered by mocked unit tests; **not verified on live GPU hardware in this environment** (no NVIDIA GPU/weights present). Never downloads or falls back silently. |
 
 Rules: `--offline-only` (Privacy Lock) refuses any `openai:` / `elevenlabs:` voice before a request is made. A failed cloud call fails the build; it does not switch voices silently. Keys live only in environment variables and are bound to their provider host in `scripts/secret_guard.py`.
@@ -87,6 +88,15 @@ Language: adapter voices are language-neutral. Set `voice.lang` explicitly; with
 ## Cinema Video Engine (`media_engine`)
 
 Optional top-level field. `"offthread"` (default) keeps Remotion `OffthreadVideo` for cinema clip shots. `"media"` uses `@remotion/media` (`Video`) with `disallowFallbackToOffthreadVideo` set, so a decode failure fails the render instead of switching engines silently. Measured on the same deck (`big-bang-cinema-real`, 12 frames, 0–170 s): the two engines produce the same scene and layout but are **not bit-identical**: PSNR 20–26 dB, differences in fine nebula texture (mean abs diff 5.8–13.3 on a 0–255 scale). Full-resolution check (1920x1080 stills, 8 frames, first two cinema slides, `work/ab2_analyze.py`, dev tool): same timing (source index advances 1:1 with film time), mean RGB delta media−offthread = (−0.34, +0.28, +1.39) on 0–255, laplacian mean |L| offthread 15.76 vs media 16.38 (+3.9%), and media is further from the bicubic-scaled source in every frame (MAE 19.2 vs 17.6). The higher high-frequency energy cannot be attributed to better detail without a reference; it may equally be sharpening or noise. Decision: **keep `offthread` as the default for masters**. `media` stays an opt-in path with fallback disabled and has no measured quality advantage here.
+
+## Audio Profiles (Wave 4D, `scripts/audio_profiles.py`)
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `audio.loudness_profile` | `"broadcast"` \| `"streaming"` | `"broadcast"` | `broadcast` = -16.0 LUFS / -1.5 dBTP (unchanged pre-4D behaviour). `streaming` = -14.0 LUFS / -1.0 dBTP. Media QA checks integrated loudness within the profile target +/- 2.5 LU, and True Peak <= -0.2 dBTP. |
+| `sfx.profile` | `"subtle"` \| `"standard"` \| `"punchy"` | `"standard"` | Gain on the **global** transition/pop SFX bus: `subtle` x0.6, `standard` x1.0, `punchy` x1.4. The result must stay within `[0, 0.5]`; a value above that is **refused**, not clamped. Per-slide `sfx[]` cues keep their own `volume`. |
+
+Unknown profile names fail validation. Decks that do not set these keys render the same as before.
 
 ## Named SFX Library (`scripts/sfx_library.py`)
 

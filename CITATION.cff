@@ -33,7 +33,7 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.12"
+version: "0.1.13"
 date-released: "2026-11-29"
 identifiers:
   - type: url
@@ -65,4 +65,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.12"
+  version: "0.1.13"

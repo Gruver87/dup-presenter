@@ -225,6 +225,12 @@ from audio_fx import (  # noqa: E402
     normalize_mp4_loudness,
 )
 from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES, SfxLibraryError, resolve_deck_sfx  # noqa: E402
+from audio_profiles import (  # noqa: E402
+    AudioProfileError,
+    effective_sfx_volume,
+    resolve_loudness_profile,
+    resolve_sfx_profile,
+)
 from voice_clean import deess  # noqa: E402
 from ru_speech import get_latin_ru, normalize_ru_ssml  # noqa: E402
 from tts_cache import (  # noqa: E402
@@ -397,6 +403,13 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
         sv = float(sfx["volume"])
         if not 0.0 <= sv <= 0.5:
             raise DeckValidationError(f"sfx.volume must be in [0, 0.5], got {sv}")
+    # Wave 4D: named SFX gain preset and loudness target. Unknown names fail closed.
+    try:
+        resolve_sfx_profile(sfx)
+        effective_sfx_volume(sfx, float(sfx.get("volume", 0.22)))
+        resolve_loudness_profile(deck.get("audio") or {})
+    except AudioProfileError as exc:
+        raise DeckValidationError(str(exc)) from exc
 
     # Video engine for cinema clips. "offthread" (default, unchanged) or "media" (@remotion/media, opt-in).
     media_engine = deck.get("media_engine")
@@ -1363,7 +1376,7 @@ def _synthesize_deck_with(
     tr_frames = 0 if (tr_style == "none" or total_slides < 2) else int(transition.get("frames", 12))
     sfx_cfg = deck.get("sfx") or {}
     sfx_enabled = bool(sfx_cfg.get("enabled", True))
-    sfx_volume = float(sfx_cfg.get("volume", 0.22))
+    sfx_volume = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
     sfx_files = ensure_sfx_files(SR) if sfx_enabled else {}
 
     synther = VoiceSynth(rate)
@@ -1804,7 +1817,7 @@ def main() -> int:
         sfx_cfg = deck.get("sfx") or {}
         if sfx_cfg:
             resolved["sfx_enabled"] = bool(sfx_cfg.get("enabled", True))
-            resolved["sfx_volume"] = float(sfx_cfg.get("volume", 0.22))
+            resolved["sfx_volume"] = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
             if resolved["sfx_enabled"]:
                 sf = ensure_sfx_files(SR)
                 resolved["sfx_transition_file"] = sf["transition"]
@@ -1882,8 +1895,13 @@ def main() -> int:
         else:
             print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/12M, crf={effective_crf})")
         loudnorm_applied = False
+        loudness_profile = resolve_loudness_profile(deck.get("audio") or {})
         if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):
-            lufs = normalize_mp4_loudness(out_mp4, target_lufs=-16.0, true_peak=-1.5)
+            lufs = normalize_mp4_loudness(
+                out_mp4,
+                target_lufs=loudness_profile.target_lufs,
+                true_peak=loudness_profile.true_peak_dbtp,
+            )
             loudnorm_applied = True
             print(
                 f"[audio] loudnorm: {lufs['input_lufs']} LUFS (TP {lufs['input_tp_db']} dB) "
@@ -1900,6 +1918,7 @@ def main() -> int:
                 expect_loudnorm=loudnorm_applied,
                 expected_scale=(DRAFT_RENDER_SCALE if args.draft else 1.0),
                 draft=args.draft,
+                target_lufs=loudness_profile.target_lufs,
             )
             qa_path = out_mp4.parent / f"{out_stem}_qa.json"
             qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")
