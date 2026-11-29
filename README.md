@@ -81,6 +81,21 @@ Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.
 
 ---
 
+## Two-Stage Workflow: Max Out Free Resources → Upgrade on Top
+
+DUP Presenter is built so you do not burn paid API tokens on trial-and-error drafts — paid credits go strictly into upgrading an already approved cut:
+
+1. **Stage 1 — Extract 100% from Free & Local Tools ($0\*):**
+   - Build and direct the entire video end-to-end on free/local tools: local Ollama or Markdown scripts, free neural voices (Edge TTS online, or fully offline Silero / Kokoro), Wikimedia / NASA / Openverse media, built-in 3D templates & `cinema_stage` preview in Three.js, word-level captions, and `−16 LUFS` mastering.
+   - At this point, the deck structure, theme colors, layout rules, and camera cuts are deterministically locked in code.
+2. **Stage 2 — Targeted High-End Upgrade on Top (Single Pass):**
+   - Once the cut is approved, layer upgrades directly onto the locked foundation in a single pass: swap in premium voices (ElevenLabs, OpenAI), add AI-generated 3D assets (Tripo3D / Fal.ai), render photorealistic `cinema_stage` scenes via headless Blender Cycles/EEVEE (`export_blender_stage`), or export the `.otio` timeline to DaVinci Resolve / Premiere Pro.
+   - Deck structure, theme colors, and layout rules stay intact from the first frame to the last (when swapping narration voices, slide durations and word captions automatically re-sync to the new voice without manual re-editing).
+
+<sub>\*Free for individuals and teams of up to 3 under Remotion's license terms (see Licenses below); Silero/Kokoro run fully offline, Edge TTS uses Microsoft's online endpoint.</sub>
+
+---
+
 ## 20 slide templates (`type`) + 2 specialized 3D radar templates
 
 | Template | Description |

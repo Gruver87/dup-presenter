@@ -83,6 +83,73 @@ def _synth_ding(sr: int, duration: float = 1.4) -> np.ndarray:
     return _fade(_normalize(bell + partial, 0.6), sr)
 
 
+def _synth_click(sr: int, duration: float = 0.04) -> np.ndarray:
+    n = int(sr * duration)
+    t = np.arange(n) / sr
+    rng = np.random.default_rng(RNG_SEED + 3)
+    body = np.sin(2.0 * np.pi * 2400.0 * t) * np.exp(-t * 220.0)
+    snap = rng.standard_normal(n) * np.exp(-t * 350.0) * 0.45
+    return _fade(_normalize(body + snap, 0.65), sr, fade_in=0.001, fade_out=0.008)
+
+
+def _synth_terminal(sr: int, duration: float = 0.34) -> np.ndarray:
+    n = int(sr * duration)
+    out = np.zeros(n, dtype=np.float64)
+    rng = np.random.default_rng(RNG_SEED + 4)
+    # 4 crisp mechanical keystrokes spaced unevenly like real terminal typing.
+    offsets = (0.005, 0.085, 0.16, 0.245)
+    freqs = (2100.0, 2450.0, 1950.0, 2600.0)
+    key_n = int(sr * 0.032)
+    tk = np.arange(key_n) / sr
+    for off, freq in zip(offsets, freqs):
+        i0 = int(sr * off)
+        i1 = min(n, i0 + key_n)
+        ln = i1 - i0
+        if ln <= 0:
+            continue
+        pulse = (
+            np.sin(2.0 * np.pi * freq * tk[:ln]) * np.exp(-tk[:ln] * 190.0)
+            + rng.standard_normal(ln) * np.exp(-tk[:ln] * 320.0) * 0.55
+        )
+        out[i0:i1] += pulse
+    return _fade(_normalize(out, 0.65), sr, fade_in=0.002, fade_out=0.015)
+
+
+def _synth_error(sr: int, duration: float = 0.36) -> np.ndarray:
+    n = int(sr * duration)
+    t = np.arange(n) / sr
+    # Two-step descending dissonant buzz (warning / fail-closed alert).
+    half = n // 2
+    out = np.zeros(n, dtype=np.float64)
+    t1 = t[:half]
+    out[:half] = (
+        np.sin(2.0 * np.pi * 240.0 * t1)
+        + 0.45 * np.sin(2.0 * np.pi * 255.0 * t1)
+        + 0.25 * np.sin(2.0 * np.pi * 480.0 * t1)
+    ) * np.exp(-t1 * 8.0)
+    t2 = t[half:] - t[half]
+    out[half:] = (
+        np.sin(2.0 * np.pi * 175.0 * t2)
+        + 0.45 * np.sin(2.0 * np.pi * 188.0 * t2)
+        + 0.25 * np.sin(2.0 * np.pi * 350.0 * t2)
+    ) * np.exp(-t2 * 7.0)
+    return _fade(_normalize(out, 0.72), sr, fade_in=0.004, fade_out=0.02)
+
+
+def _synth_success(sr: int, duration: float = 0.95) -> np.ndarray:
+    n = int(sr * duration)
+    t = np.arange(n) / sr
+    # Bright major triad chime (C5 -> E5 -> G5 arpeggiated entry).
+    notes = ((0.0, 523.25), (0.06, 659.25), (0.12, 783.99))
+    out = np.zeros(n, dtype=np.float64)
+    for start, freq in notes:
+        mask = t >= start
+        dt = t[mask] - start
+        env = np.minimum(1.0, dt / 0.008) * np.exp(-dt * 3.6)
+        out[mask] += (np.sin(2.0 * np.pi * freq * dt) + 0.35 * np.sin(2.0 * np.pi * 2.0 * freq * dt)) * env
+    return _fade(_normalize(out, 0.65), sr, fade_in=0.004, fade_out=0.04)
+
+
 # name -> (synthesizer(sr) -> samples, description)
 LIBRARY: dict[str, tuple[Callable[[int], np.ndarray], str]] = {
     "whoosh": (_synth_whoosh, "transition whoosh (same as the built-in transition sound)"),
@@ -91,6 +158,10 @@ LIBRARY: dict[str, tuple[Callable[[int], np.ndarray], str]] = {
     "tick": (_synth_tick, "short high tick for counters, bullets and list steps"),
     "riser": (_synth_riser, "rising sweep that leads into a reveal (use before the slide ends)"),
     "ding": (_synth_ding, "bell chime for a finished point or a KPI reveal"),
+    "click": (_synth_click, "crisp UI / button click accent"),
+    "terminal": (_synth_terminal, "short mechanical terminal keystroke burst for code/CLI slides"),
+    "error": (_synth_error, "two-tone fail-closed warning buzz for alert/error moments"),
+    "success": (_synth_success, "bright major triad chord for passing gates or victory moments"),
 }
 LIBRARY_NAMES: frozenset[str] = frozenset(LIBRARY)
 

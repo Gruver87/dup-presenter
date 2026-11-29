@@ -226,6 +226,7 @@ from audio_fx import (  # noqa: E402
     normalize_mp4_loudness,
 )
 from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES, SfxLibraryError, resolve_deck_sfx  # noqa: E402
+from music_director import MusicDirectorError, render_music_score, validate_music_cue  # noqa: E402
 from actor_catalog import (  # noqa: E402
     ALLOWED_STAGE_CAMERAS,
     ALLOWED_STAGE_EMOTIONS,
@@ -1148,6 +1149,20 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     cd = cue["duration_sec"]
                     if not _is_number(cd) or float(cd) <= 0.0:
                         raise DeckValidationError(f"Slide {sid}: sfx[{q_idx}].duration_sec must be > 0")
+        if slide.get("music_cue") is not None:
+            if not music.get("enabled"):
+                raise DeckValidationError(
+                    f"Slide {sid}: music_cue requires deck.music.enabled=true (refusing silently ignored cue)"
+                )
+            try:
+                validate_music_cue(
+                    slide["music_cue"],
+                    f"Slide {sid}",
+                    music_dir=MUSIC_DIR,
+                    check_files=check_assets,
+                )
+            except MusicDirectorError as exc:
+                raise DeckValidationError(str(exc)) from exc
         if stype == "kpi":
             kpis = slide.get("kpis") or []
             if not (1 <= len(kpis) <= 4):
@@ -1310,7 +1325,7 @@ def attach_stock_media(deck: dict, resolved_slides: list[dict]) -> list[dict]:
 
 
 def attach_music(deck: dict, resolved: dict) -> None:
-    """Copy one royalty-free track from assets/music into public/music; fail if enabled but missing."""
+    """Attach background music or render a pre-mixed per-slide score WAV; fail closed if missing."""
     import shutil
 
     m = deck.get("music") or {}
@@ -1327,10 +1342,34 @@ def attach_music(deck: dict, resolved: dict) -> None:
         chosen = files[0]
     dest_dir = PUBLIC_DIR / "music"
     dest_dir.mkdir(parents=True, exist_ok=True)
+    resolved_slides = resolved.get("slides") or []
+    has_cues = any(isinstance(sl, dict) and sl.get("music_cue") is not None for sl in resolved_slides)
+    if has_cues and float(resolved.get("total_seconds") or 0.0) > 0.0:
+        dest = dest_dir / f"{deck['slug']}_score.wav"
+        try:
+            score_info = render_music_score(
+                resolved_slides,
+                float(resolved["total_seconds"]),
+                chosen,
+                dest,
+                music_dir=MUSIC_DIR,
+            )
+        except MusicDirectorError as exc:
+            raise DeckValidationError(f"music_director: {exc}") from exc
+        resolved["music_file"] = f"music/{dest.name}"
+        resolved["music_volume"] = float(m.get("volume", 0.12))
+        resolved["music_tracks_used"] = score_info["tracks_used"]
+        resolved["music_score_sha256"] = score_info["sha256"]
+        print(
+            f"[music] directed score -> {dest.name} (tracks={len(score_info['tracks_used'])}, "
+            f"cues={len(score_info['cues_applied'])}, volume={resolved['music_volume']})"
+        )
+        return
     dest = dest_dir / f"{deck['slug']}{chosen.suffix.lower()}"
     shutil.copyfile(chosen, dest)
     resolved["music_file"] = f"music/{dest.name}"
     resolved["music_volume"] = float(m.get("volume", 0.12))
+    resolved["music_tracks_used"] = [chosen.name]
     print(f"[music] {chosen.name} -> {dest.name} (volume={resolved['music_volume']})")
 
 

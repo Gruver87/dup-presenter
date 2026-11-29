@@ -75,6 +75,56 @@ def visual_credit_lines(
     return lines
 
 
+def music_credit_lines(
+    resolved: dict,
+    catalog_path: Path | None = None,
+) -> list[str]:
+    """Attribution lines for CC BY / CC BY-SA music tracks referenced by the deck.
+
+    Looks up tracks from ``resolved['music_tracks_used']``, ``resolved['music']['file']``, and
+    per-slide ``music_cue.track`` inside ``assets/music/catalog.json``. CC0 / PDM / own tracks
+    without CC-BY licensing are omitted.
+    """
+    from music_library import CREDIT_LICENSES, LICENSE_LABELS, MUSIC_DIR, find_track_entry, load_music_catalog
+
+    cpath = catalog_path if catalog_path is not None else (MUSIC_DIR / "catalog.json")
+    if not cpath.is_file():
+        return []
+    catalog = load_music_catalog(cpath.parent, catalog_path=cpath)
+
+    refs: list[str] = []
+    for t in resolved.get("music_tracks_used") or []:
+        if isinstance(t, str) and t.strip():
+            refs.append(t.strip())
+    music_cfg = resolved.get("music") or {}
+    if isinstance(music_cfg, dict) and music_cfg.get("file"):
+        refs.append(str(music_cfg["file"]).strip())
+    for sl in resolved.get("slides") or []:
+        if isinstance(sl, dict):
+            cue = sl.get("music_cue")
+            if isinstance(cue, dict) and cue.get("track"):
+                refs.append(str(cue["track"]).strip())
+
+    lines: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for ref in refs:
+        entry = find_track_entry(catalog, ref)
+        if not entry or entry.get("license") not in CREDIT_LICENSES:
+            continue
+        title = str(entry.get("title") or entry.get("file") or "Untitled").strip()
+        creator = str(entry.get("creator") or "Unknown").strip()
+        page_url = str(entry.get("page_url") or "").strip()
+        key = (title, page_url)
+        if key in seen:
+            continue
+        seen.add(key)
+        label = LICENSE_LABELS.get(str(entry["license"]), str(entry["license"]))
+        lic_url = entry.get("license_url") or "no licence URL"
+        src_part = f" — source: {page_url}" if page_url else ""
+        lines.append(f'- "{title}" by {creator} — {label} — {lic_url}{src_part}')
+    return lines
+
+
 def _fmt_chapter_ts(sec: float) -> str:
     total = max(0, int(round(sec)))
     h, rem = divmod(total, 3600)
@@ -168,6 +218,10 @@ def build_publish_pack(
     if credit_lines:
         credits_hdr = "## Источники визуалов" if lang == "ru" else "## Visual credits"
         md_lines += [credits_hdr, ""] + credit_lines + [""]
+    music_credits = music_credit_lines(resolved)
+    if music_credits:
+        music_hdr = "## Источники музыки" if lang == "ru" else "## Music credits"
+        md_lines += [music_hdr, ""] + music_credits + [""]
     md_lines += [chap_hdr, "", "```text", chapters_txt.strip(), "```", "", tags, "", disclaimer, ""]
 
     copy_path = dest / f"{slug}_post_copy.md"

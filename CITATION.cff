@@ -33,9 +33,12 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.19"
+version: "0.1.20"
 date-released: "2026-11-29"
 identifiers:
+  - type: url
+    value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.20"
+    description: "Release v0.1.20 — Wave 8: Music & SFX Director (DSP catalog, per-slide music_cue score pre-mixer, 10 procedural SFX, CC-BY credits, 34 MCP tools), PyPI OIDC Trusted Publishing workflow & Two-Stage README guide"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.19"
     description: "Release v0.1.19 — Wave 7: real VRM 0.x/1.0 import tests, spring-bone hair/cloth physics (Three.js + Blender), web render farm queue (multi-worker), interactive 3D charts (render_mode 3d)"
@@ -86,4 +89,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.19"
+  version: "0.1.20"

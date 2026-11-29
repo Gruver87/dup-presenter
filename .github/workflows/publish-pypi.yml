@@ -1,0 +1,125 @@
+name: Publish to PyPI (OIDC)
+
+on:
+  release:
+    types: [published]
+  # Manual dry-run to verify package build + wheel cleanliness without uploading to PyPI.
+  workflow_dispatch: {}
+
+# Least-privilege default: only the dedicated publish job gets id-token: write.
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install build and check tools
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Verify version alignment and release tag (fail-closed)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'PY'
+          import json, os, re, sys, tomllib
+          from pathlib import Path
+
+          pyproj = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          ver = str(pyproj["project"]["version"])
+          pkg_ver = str(json.loads(Path("package.json").read_text(encoding="utf-8"))["version"])
+          srv = json.loads(Path("server.json").read_text(encoding="utf-8"))
+          init_txt = Path("dup_presenter/__init__.py").read_text(encoding="utf-8")
+          m_init = re.search(r'^__version__\s*=\s*"([^"]+)"', init_txt, re.M)
+          init_ver = m_init.group(1) if m_init else ""
+          cff = Path("CITATION.cff").read_text(encoding="utf-8")
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+
+          errors = []
+          if pkg_ver != ver:
+              errors.append(f"package.json ({pkg_ver}) != pyproject.toml ({ver})")
+          if init_ver != ver:
+              errors.append(f"dup_presenter/__init__.py ({init_ver}) != pyproject.toml ({ver})")
+          if srv.get("version") != ver:
+              errors.append(f"server.json ({srv.get('version')}) != pyproject.toml ({ver})")
+          if f'\nversion: "{ver}"' not in cff or f'  version: "{ver}"' not in cff:
+              errors.append(f"CITATION.cff missing version {ver}")
+          if f"Target release: v{ver}" not in changelog:
+              errors.append(f"CHANGELOG.md missing 'Target release: v{ver}'")
+
+          if os.environ.get("EVENT_NAME") == "release":
+              tag = os.environ.get("RELEASE_TAG", "")
+              expected = f"v{ver}"
+              if tag != expected:
+                  errors.append(f"Release tag {tag!r} != expected {expected!r}")
+
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}", file=sys.stderr)
+              sys.exit(1)
+          print(f"[OK] Version alignment verified: v{ver}")
+          PY
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Check distributions with twine
+        run: python -m twine check dist/*
+
+      - name: Verify wheel hygiene (no secrets, binaries, or cache)
+        run: |
+          python - <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+
+          wheels = list(Path("dist").glob("*.whl"))
+          if len(wheels) != 1:
+              sys.exit(f"Expected 1 wheel in dist/, found {len(wheels)}")
+
+          forbidden_ext = (".env", ".pem", ".key", ".glb", ".vrm", ".mp4", ".mp3", ".wav")
+          forbidden_parts = ("/.cache/", "/secrets/", "/work/", "/out/", "/assets/music/")
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+          bad = [
+              n for n in names
+              if n.lower().endswith(forbidden_ext)
+              or any(p in f"/{n}" for p in forbidden_parts)
+          ]
+          if bad:
+              sys.exit(f"Refusing wheel with forbidden files: {bad[:10]}")
+          print(f"[OK] Wheel hygiene verified: {wheels[0].name} ({len(names)} files)")
+          PY
+
+      - name: Upload verified distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+          retention-days: 5
+
+  publish-pypi:
+    name: Publish to PyPI via OIDC Trusted Publishing
+    needs: build-and-verify
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/dup-presenter
+    permissions:
+      id-token: write  # Required for PyPI OIDC Trusted Publishing & PEP 740 Verified Provenance
+    steps:
+      - name: Download verified distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

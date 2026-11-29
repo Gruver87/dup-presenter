@@ -63,9 +63,29 @@ Every slide requires `id`, `type`, `title`, and `voice_text` (or explicit timing
 
 Any slide may declare `sfx: [{ src | name, at_sec, volume?, duration_sec? }]` (0..8 cues). Each cue has **exactly one** of:
 - `src`: a safe relative audio path under `public/` (`.wav`, `.mp3`, `.ogg`, `.m4a`, `.flac`) that must exist on disk;
-- `name`: an effect from the named SFX library (`scripts/sfx_library.py`): `whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`. Library files are synthesized locally and deterministically into `public/sfx/library/` (gitignored, with `manifest.json` sha256s); `build_deck` resolves `name` to `src` before validation. Unknown names are refused.
+- `name`: an effect from the named SFX library (`scripts/sfx_library.py`): `whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`, `click`, `terminal`, `error`, `success`. Library files are synthesized locally and deterministically into `public/sfx/library/` (gitignored, with `manifest.json` sha256s); `build_deck` resolves `name` to `src` before validation. Unknown names are refused.
 
 Playback is automatically ducked under speech.
+
+### Per-Slide Music Direction (`music_cue`, any slide type)
+
+Any slide may declare `music_cue` (requires `deck.music.enabled: true`; refused otherwise so cues are never silently ignored):
+```json
+{
+  "action": "continue | mute | boost | switch",
+  "track": "filename.mp3 or catalog id (required ONLY for switch)",
+  "start_offset_sec": 24.5,
+  "fade_sec": 0.8,
+  "gain_db": 3.5
+}
+```
+- `action: "mute"` — smooth raised-cosine fade to silence for a dramatic pause (`gain_db` is refused on `mute`).
+- `action: "boost"` — smooth gain surge on hooks/reveals (default `+3.5 dB`, range `-12..+6 dB`).
+- `action: "switch"` — equal-power crossfade to another track inside `assets/music/`. `start_offset_sec` accepts either a number `>= 0` or `"drop"` (resolved to the track's DSP-measured climax point from `assets/music/catalog.json` / `scripts/music_library.py`).
+- `action: "continue"` — keep current track playing continuously with speech ducking.
+- `fade_sec`: optional float in `[0.2, 3.0]` (default `0.8`).
+
+When any slide declares `music_cue`, `build_deck.py` calls `scripts/music_director.py` to pre-mix a single deterministic, peak-safe 48 kHz stereo score WAV (`public/music/<slug>_score.wav`), which Remotion plays through its existing frame-level speech-ducking bus before final `-16 LUFS` / `-14 LUFS` mastering. CC BY / CC BY-SA tracks from `assets/music/catalog.json` are automatically credited in `out/<slug>_post_copy.md`.
 
 ## Audio-Reactive Bars (`audio_viz`, any slide)
 

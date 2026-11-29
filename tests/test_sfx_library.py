@@ -60,12 +60,15 @@ class SfxLibraryTests(unittest.TestCase):
     # synthesis / manifest -------------------------------------------------
 
     def test_library_has_the_documented_six_effects(self) -> None:
-        self.assertEqual(sfx.LIBRARY_NAMES, frozenset({"whoosh", "pop", "impact", "tick", "riser", "ding"}))
+        self.assertEqual(
+            sfx.LIBRARY_NAMES,
+            frozenset({"whoosh", "pop", "impact", "tick", "riser", "ding", "click", "terminal", "error", "success"}),
+        )
 
     def test_ensure_library_writes_files_and_manifest_hashes(self) -> None:
         manifest = sfx.ensure_library()
         self.assertEqual(manifest["schema"], sfx.MANIFEST_SCHEMA)
-        self.assertEqual(len(manifest["items"]), 6)
+        self.assertEqual(len(manifest["items"]), len(sfx.LIBRARY_NAMES))
         for item in manifest["items"]:
             path = self.lib_dir / f"{item['name']}.wav"
             self.assertTrue(path.is_file(), item["name"])

@@ -1,11 +1,11 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 33-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 34-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs.
 ---
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **33 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **34 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Golden Workflow (run in order; stop on first error)
 
@@ -14,6 +14,7 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
    - `list_brands` — inspect reusable Brand Kits in `config/brands/*.json` (`dup-labs`, `investor-clean`, `dev-launch`).
    - `list_assets` — inspect real `.glb`, image, video, and audio paths in `public/`. **Never invent asset paths.**
    - `list_actors` — inspect registered 3D Cinema Stage actors & stages (`config/actor_catalog.json`: starter hosts `nova-host`, `atlas-cohost`, stage `neon-studio-stage`, plus promoted/imported `.glb` assets with capability tiers).
+   - `list_music_catalog` — inspect local music tracks in `assets/music/` with DSP passports (`duration_sec`, `bpm_est`, `energy`, `drop_sec`, `mood`, `license`), valid `music_cue` actions (`continue`/`mute`/`boost`/`switch`), and procedural `slide.sfx` library names (`whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`, `click`, `terminal`, `error`, `success`).
 
 2. **Author, import, or brand the deck (dry-run before write)**
    - Brainstorm & scaffold: `generate_ideas` → `idea_to_deck` (dry-run / overwrite-protected).

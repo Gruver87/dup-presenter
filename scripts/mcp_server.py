@@ -29,6 +29,9 @@ from typing import Callable
 from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
 from actor_catalog import list_catalog_with_status as list_actors_catalog  # noqa: E402
 from batch_factory import BatchFactoryError, run_batch_factory as run_batch_factory_pipeline  # noqa: E402
+from music_director import MUSIC_CUE_ACTIONS  # noqa: E402
+from music_library import ALLOWED_MOODS as MUSIC_MOODS, MUSIC_DIR, scan_music_library  # noqa: E402
+from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES  # noqa: E402
 from blender_stage_export import (  # noqa: E402
     BlenderExportError,
     BlenderNotFoundError,
@@ -81,7 +84,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.19"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.20"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -809,6 +812,27 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "list_music_catalog",
+        "description": "Read-only inspection of local music tracks in assets/music/ with DSP passports (duration_sec, bpm_est, energy, drop_sec, mood, license) plus available procedural slide.sfx library names and valid music_cue actions. Call before directing per-slide music_cue (mute / boost / switch / continue) or slide.sfx accents.",
+        "annotations": {
+            "title": "List Music Catalog & SFX Library",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mood": {
+                    "type": "string",
+                    "description": "Optional mood filter (epic, calm, cyber, comedy, tension, corporate, cinematic)",
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1149,6 +1173,25 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "artifacts_count",
         ],
     },
+    "list_music_catalog": {
+        "type": "object",
+        "properties": {
+            "schema": _STR,
+            "tracks_count": _INT,
+            "tracks": {"type": "array", "items": _OBJ},
+            "allowed_moods": _STR_LIST,
+            "music_cue_actions": _STR_LIST,
+            "sfx_library": _STR_LIST,
+        },
+        "required": [
+            "schema",
+            "tracks_count",
+            "tracks",
+            "allowed_moods",
+            "music_cue_actions",
+            "sfx_library",
+        ],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1392,6 +1435,10 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             render=bool(arguments.get("render", False)),
             dry_run=bool(arguments.get("dry_run", True)),
         )
+
+    if name == "list_music_catalog":
+        raw_mood = arguments.get("mood")
+        return _list_music_catalog(mood=str(raw_mood).strip().lower() if raw_mood else None)
 
     raise ValueError(f"Unknown tool: {name}")
 
@@ -2023,6 +2070,24 @@ def _list_actors() -> dict:
         "actors": cat["actors"],
         "stages": cat["stages"],
         "blender": probe_blender(),
+    }
+
+
+def _list_music_catalog(*, mood: str | None = None) -> dict:
+    """Read-only inspection of local music tracks (assets/music/) and procedural SFX library."""
+    if mood is not None and mood not in MUSIC_MOODS:
+        raise ValueError(f"Unsupported mood {mood!r}; allowed: {sorted(MUSIC_MOODS)}")
+    cat = scan_music_library(MUSIC_DIR, write=False)
+    tracks = list(cat.get("tracks") or [])
+    if mood is not None:
+        tracks = [t for t in tracks if str(t.get("mood") or "").lower() == mood]
+    return {
+        "schema": str(cat.get("schema") or "dup-music-catalog/1"),
+        "tracks_count": len(tracks),
+        "tracks": tracks,
+        "allowed_moods": sorted(MUSIC_MOODS),
+        "music_cue_actions": sorted(MUSIC_CUE_ACTIONS),
+        "sfx_library": sorted(SFX_LIBRARY_NAMES),
     }
 
 

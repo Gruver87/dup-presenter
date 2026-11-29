@@ -4,7 +4,31 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.19 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.20 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.20 (Wave 8 — Music & SFX Director, PyPI OIDC Trusted Publishing & Two-Stage Workflow Docs)
+
+- **PyPI OIDC Trusted Publishing workflow (`.github/workflows/publish-pypi.yml`, `tests/test_publish_workflow.py`)**:
+  - Two-job least-privilege pipeline (`build-and-verify` → `publish-pypi`) triggered once on `release: [published]` (+ manual dry-run `workflow_dispatch`).
+  - Fail-closed gates before publish: tag-to-version match (`v<pyproject.version>`), cross-manifest version alignment, `python -m build`, `twine check dist/*`, and wheel hygiene check (rejects `.env`, `.glb`, `.vrm`, `.mp3`, `.wav`, `.cache`, `assets/music/`).
+  - `id-token: write` scoped exclusively to `publish-pypi` (`environment: pypi`) using `pypa/gh-action-pypi-publish@release/v1` with no long-lived API tokens.
+- **Music & SFX Director (`scripts/music_library.py`, `scripts/music_director.py`, `scripts/sfx_library.py`, `scripts/build_deck.py`, `scripts/publish_pack.py`, `scripts/idea_engine.py`, `scripts/mcp_server.py`)**:
+  - Local music library scanner & deterministic DSP analyzer (`numpy`/`scipy` + `ffmpeg`): measures `duration_sec`, `rms_energy`, `energy_tier`, `brightness`, `bpm_est` + confidence, `drop_sec`, and `mood` (preserving `mood_source: "manual"` across rescans) into gitignored `assets/music/catalog.json`.
+  - Legal CC0 / PDM / CC BY / CC BY-SA audio fetcher for Openverse Audio and Wikimedia Commons (fail-closed license whitelist refusing `NC`/`ND`/unknown, TLS verify on, 80 MB cap, audio magic-byte validation).
+  - Per-slide `music_cue` (`continue` | `mute` | `boost` | `switch`, `start_offset_sec` or `"drop"`, `fade_sec` `0.2..3.0`, `gain_db` `-12..+6`) pre-mixed into a deterministic, peak-safe 48 kHz stereo score WAV (`public/music/<slug>_score.wav`) before Remotion frame-level speech ducking and final `-16 / -14 LUFS` mastering.
+  - Expanded procedural `slide.sfx[]` library from 6 to 10 deterministic effects (`+click`, `terminal`, `error`, `success`).
+  - Automatic CC BY / CC BY-SA music attribution (`music_credit_lines`) in `out/<slug>_post_copy.md`.
+  - Idea Engine attaches dramatic `mute` / `boost` cues automatically (never fabricating missing switch tracks); MCP server exposes read-only tool #34 `list_music_catalog` (documented in `skills/dup-presenter/SKILL.md` and `docs/DECK_SCHEMA.md`).
+- **Two-Stage Workflow guide (`README.md`, `README.ru.md`)**:
+  - Documented the "$0 free/local Stage 1 → targeted single-pass Stage 2 upgrade" workflow after Pipeline architecture with honest notes on voice re-syncing, Blender `cinema_stage` scope, and Remotion licensing.
+
+### Verification (Wave 8 release gate, 2026-11-29)
+
+- `ruff check --select F scripts dup_presenter tests`: All checks passed.
+- `DUP_REQUIRE_VRM_SAMPLES=1 python -m pytest tests -q`: 841 passed, 159 subtests passed.
+- `python -m unittest discover -s tests`: Ran 834 tests, OK.
+- Live DSP scan on 6 real local MP3s in `assets/music/` + live real-MP3 score pre-mix (`mute` RMS `0.0`, `boost` lift, `switch` at measured `drop_sec=56.2s`, peak `0.96`).
+- Not run: live network Openverse/Wikimedia download test, full Remotion MP4 render with `music_cue`, or 48-hour soak.
 
 ### Added in 0.1.19 (Wave 7 — Real VRM Models, Spring-Bone Physics, Render Farm & Interactive 3D Charts)
 

@@ -1379,6 +1379,10 @@ def idea_to_deck(
             }
         slides.append(slide)
 
+    # Music Director cues: dramatic silence on key takeaway / quote, boost on hook & climax.
+    # Never fabricates non-existent switch filenames (fail-closed).
+    _attach_director_music_cues(slides)
+
     deck: dict[str, Any] = {
         "slug": final_slug,
         "lang": lang,
@@ -1407,6 +1411,32 @@ def idea_to_deck(
     # Fail-closed verification against build_deck schema!
     validate_deck(deck)
     return deck
+
+
+def _attach_director_music_cues(slides: list[dict[str, Any]]) -> None:
+    """Attach deterministic dramatic music cues (mute on key takeaway, boost on hook/climax).
+
+    Never overwrites an explicit ``music_cue`` and never invents external track filenames for
+    ``switch`` (so generated decks always pass fail-closed validation on any machine).
+    """
+    n = len(slides)
+    if n < 3:
+        return
+    muted_assigned = False
+    for idx, sl in enumerate(slides):
+        if sl.get("music_cue") is not None:
+            continue
+        stype = str(sl.get("type") or "")
+        if stype == "stat_burst" or (idx > 0 and idx < n - 1 and stype in {"chart_story", "animated_chart", "versus_split"}):
+            sl["music_cue"] = {"action": "boost", "gain_db": 3.5, "fade_sec": 0.6}
+        elif not muted_assigned and idx > 0 and idx < n - 1 and stype in {"quote", "kpi"}:
+            sl["music_cue"] = {"action": "mute", "fade_sec": 0.8}
+            muted_assigned = True
+    # Ensure at least one dramatic pause before the outro if no quote/kpi took it.
+    if not muted_assigned and n >= 4:
+        penultimate = slides[n - 2]
+        if penultimate.get("music_cue") is None and penultimate.get("type") != "outro_3d":
+            penultimate["music_cue"] = {"action": "mute", "fade_sec": 0.8}
 
 
 def write_idea_deck(
