@@ -1,0 +1,13 @@
+{
+  "name": "showreel-console",
+  "url": "http://127.0.0.1:8790/",
+  "viewport": {"width": 1920, "height": 1080},
+  "steps": [
+    {"action": "goto", "url": "http://127.0.0.1:8790/"},
+    {"action": "wait", "ms": 2500},
+    {"action": "scroll", "dy": 300},
+    {"action": "wait", "ms": 2000},
+    {"action": "scroll", "dy": -300},
+    {"action": "wait", "ms": 2000}
+  ]
+}

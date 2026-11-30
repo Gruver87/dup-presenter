@@ -1,0 +1,300 @@
+{
+  "slug": "dup-presenter-showreel",
+  "title": "ONE JSON. ONE FILM. — DUP Presenter Showreel",
+  "brand": "DUP LABS",
+  "lang": "en",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.18,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-business-635572.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s01",
+      "type": "stat_burst",
+      "tag": "COLD OPEN",
+      "title": "One JSON. One film.",
+      "voice_text": "One JSON file. No timeline. No editor. This film was built by DUP Presenter, about DUP Presenter.",
+      "stat_burst": {
+        "headline": "ONE JSON.",
+        "kicker": "NO EDITOR",
+        "caption": "One declarative file becomes a finished 3D film.",
+        "chips": ["26 slide types", "12 themes", "34 MCP tools"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "cinema_clip",
+      "tag": "EPISODE 1",
+      "title": "The Big Bang",
+      "voice_text": "Every film starts with a bang. Ours starts with a file.",
+      "cinema": {
+        "src": "cinema/bb_01_explosion.mp4",
+        "badge": "EPISODE 1 · THE BIG BANG",
+        "grade": "vivid",
+        "zoom": 1.05
+      }
+    },
+    {
+      "id": "s03",
+      "type": "hero_3d",
+      "tag": "DUP PRESENTER",
+      "title": "A declarative 3D video engine",
+      "subtitle": "You describe the film. The engine directs it.",
+      "voice_text": "DUP Presenter. A declarative 3D video engine. You describe the film, and the engine directs it.",
+      "pills": ["JSON IN", "MP4 OUT", "−16 LUFS"],
+      "cube_faces": ["DUP", "JSON", "MP4", "3D", "LUFS", "MCP"]
+    },
+    {
+      "id": "s04",
+      "type": "cinema_stage",
+      "tag": "THE HOSTS",
+      "title": "Meet the hosts",
+      "voice_text": "Hi, I'm Nova. You are watching a film that never touched an editor.",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "studio_3point",
+        "headline": "Two 3D hosts, one deck",
+        "caption": "Deterministic frames · morph lip-sync · camera cuts",
+        "actors": [
+          { "id": "nova-host", "label": "Nova", "slot": "left", "voice": "af_bella", "scale": 1.0 },
+          { "id": "atlas-cohost", "label": "Atlas", "slot": "right", "voice": "am_michael", "scale": 1.0 }
+        ],
+        "turns": [
+          { "actor": "nova-host", "camera": "wide", "emotion": "happy", "text": "Hi, I'm Nova. You are watching a film that never touched an editor." },
+          { "actor": "atlas-cohost", "camera": "closeup", "emotion": "serious", "text": "Atlas here. Every frame is deterministic. Same deck, same bytes. The mouth follows the voice, and the camera cuts to whoever is speaking." },
+          { "actor": "nova-host", "camera": "over_shoulder", "emotion": "surprised", "text": "And your own character? Drop in a glb or VRM model, and it speaks the same way." },
+          { "actor": "atlas-cohost", "camera": "wide", "emotion": "happy", "text": "So let's show you what the engine can do." }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "code_split",
+      "tag": "THE SCRIPT IS CODE",
+      "title": "Fail-closed by design",
+      "voice_text": "The script is code. Every field is typed. An unknown key does not get ignored. It stops the build, with a precise message.",
+      "bullets": [
+        { "title": "Typed", "desc": "Every slide is a typed object" },
+        { "title": "Unknown field", "desc": "The build refuses, it never guesses" },
+        { "title": "Missing file", "desc": "The build refuses before any render" },
+        { "title": "No silent fallback", "desc": "No green lies, no quiet substitutions" }
+      ],
+      "code": {
+        "filename": "scripts/music_director.py",
+        "lines": [
+          { "text": "def validate_music_cue(raw, where, *, music_dir=None, check_files=False):", "color": "#7dd3fc" },
+          { "text": "    if not isinstance(raw, dict):", "color": "#e2e8f0" },
+          { "text": "        raise MusicDirectorError(f\"{where}: music_cue must be an object\")", "color": "#fca5a5" },
+          { "text": "    unknown = set(raw) - allowed_keys", "color": "#e2e8f0" },
+          { "text": "    if unknown:", "color": "#e2e8f0" },
+          { "text": "        raise MusicDirectorError(f\"{where}: music_cue has unknown field(s): {sorted(unknown)}\")", "color": "#fca5a5" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "timeline",
+      "tag": "THE ENGINE",
+      "title": "Six stages, one command",
+      "voice_text": "Six stages. Validate, narrate, render, master, check, publish. One command does all of it.",
+      "bullets": [
+        { "title": "Deck", "desc": "JSON validated fail-closed" },
+        { "title": "Voice", "desc": "Narration with word-level captions" },
+        { "title": "Render", "desc": "Remotion 4 · 3D slides" },
+        { "title": "Master", "desc": "Two-pass loudnorm to −16 LUFS" },
+        { "title": "QA", "desc": "Media QA gate · loudness, true peak, dead air" },
+        { "title": "Publish", "desc": "SRT, VTT, chapters, post copy" }
+      ]
+    },
+    {
+      "id": "s07",
+      "type": "chart_story",
+      "tag": "BY THE NUMBERS",
+      "title": "Counted in the repository",
+      "voice_text": "Thirty four MCP tools. Twenty six slide types. Twelve visual themes. Ten synthesized sound effects. These numbers are counted in the code, not written on a slide.",
+      "chart": {
+        "kind": "bar",
+        "render_mode": "3d",
+        "series": [
+          { "label": "MCP tools", "value": 34 },
+          { "label": "Slide types", "value": 26 },
+          { "label": "Themes", "value": 12 },
+          { "label": "Sound effects", "value": 10 }
+        ],
+        "source_note": "Counted in the repository at v0.1.20"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "versus_split",
+      "tag": "WHY A DECK",
+      "title": "Manual edit vs. one JSON",
+      "voice_text": "Manual editing means re-cutting every change and checking loudness by ear. A deck is one line, and the gate checks the rest.",
+      "versus": {
+        "left": { "label": "Manual edit", "points": ["Re-cut on every change", "Captions synced by hand", "Loudness checked by ear"] },
+        "right": { "label": "DUP deck", "points": ["Change one JSON line", "Captions re-timed by the engine", "Gate checks −16 LUFS"] },
+        "verdict": "Same film. Fewer hands."
+      }
+    },
+    {
+      "id": "s09",
+      "type": "bento_grid",
+      "tag": "INSIDE",
+      "title": "What is under the hood",
+      "voice_text": "Voices, captions, music, sound, and safety. Each card is a real feature with a real limit.",
+      "bento": {
+        "columns": 3,
+        "cards": [
+          { "title": "Voices", "value": "Local + cloud", "subtitle": "Kokoro, Silero, Edge TTS, and cloud voices only with explicit approval", "accent": "cyan" },
+          { "title": "Captions", "value": "Word-level", "subtitle": "Karaoke highlight from real word timings", "accent": "violet" },
+          { "title": "Music", "value": "Director", "subtitle": "Mute, boost and switch on the drop, with CC licence checks", "accent": "amber", "span": 2 },
+          { "title": "Sound", "value": "10 SFX", "subtitle": "Synthesized locally, deterministic", "accent": "green" },
+          { "title": "Safety", "value": "Fail-closed", "subtitle": "Refuses instead of guessing", "accent": "red", "span": 2 }
+        ],
+        "footnote": "Counts and behaviours are checked against the repository."
+      }
+    },
+    {
+      "id": "s10",
+      "type": "cinema_clip",
+      "tag": "EPISODE 2",
+      "title": "The presenter",
+      "voice_text": "Scenes are not slides on a stick. Each one can be a graded film clip, looped to the narration, with its own audio ducking.",
+      "cinema": {
+        "src": "cinema/dup_02_presenter_hd.mp4",
+        "badge": "EPISODE 2 · THE PRESENTER",
+        "grade": "cinema_warm",
+        "zoom": 1.05
+      }
+    },
+    {
+      "id": "s11",
+      "type": "screen_split",
+      "tag": "REAL SCREENS",
+      "title": "Real screenshots, virtual camera",
+      "voice_text": "Real screen captures, not mock-ups. The virtual camera zooms into the detail that matters.",
+      "bullets": [
+        { "title": "Real captures", "desc": "Screenshots from a real interface, not mock-ups" },
+        { "title": "Virtual camera", "desc": "Zooms into the detail that matters" }
+      ],
+      "screens": [
+        { "src": "screens/radar_live_watchlist.png", "caption": "Market Radar · live watchlist", "focus": { "x": 0.5, "y": 0.4, "zoom": 1.6 } },
+        { "src": "screens/radar_ops.png", "caption": "Ops panel" }
+      ]
+    },
+    {
+      "id": "s12",
+      "type": "ui_recording",
+      "tag": "LIVE UI",
+      "title": "The interface, recorded",
+      "voice_text": "The interface is recorded by a browser automation run, not captured by hand.",
+      "recording": {
+        "src": "ui_recordings/showreel-console-clip.mp4",
+        "caption": "Live recording of the studio console · Playwright"
+      }
+    },
+    {
+      "id": "s13",
+      "type": "model_3d",
+      "tag": "BRING YOUR OWN 3D",
+      "title": "Any glb becomes a stage prop",
+      "voice_text": "Any glb model becomes a turntable. The rotation is deterministic, frame by frame.",
+      "model3d": {
+        "model": "models3d/nova-host.glb",
+        "scale": 1.6,
+        "rotate_deg_per_sec": 25,
+        "headline": "Any glb becomes a stage prop",
+        "caption": "Deterministic turntable"
+      }
+    },
+    {
+      "id": "s14",
+      "type": "device_showcase",
+      "tag": "SAME DECK, ANY SCREEN",
+      "title": "One interface, locked to localhost",
+      "voice_text": "The studio console runs on your own machine, on 127.0.0.1 only. Nothing leaves it unless you approve it.",
+      "device": {
+        "kind": "laptop",
+        "media_src": "screens/radar_markets.png",
+        "url_bar": "127.0.0.1:8790",
+        "caption": "Studio console",
+        "tilt_deg": 8,
+        "callouts": [
+          { "label": "Bind", "value": "127.0.0.1 only" },
+          { "label": "Egress", "value": "approval per host" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "kpi",
+      "tag": "AUDIO",
+      "title": "Broadcast-ready audio",
+      "voice_text": "Broadcast minus sixteen LUFS. Streaming minus fourteen. The media gate checks loudness and true peak before you publish.",
+      "kpis": [
+        { "value": "−16.0 LUFS", "label": "Broadcast target" },
+        { "value": "−14.0 LUFS", "label": "Streaming target" },
+        { "value": "−1.5 dBTP", "label": "Broadcast true-peak limit" }
+      ]
+    },
+    {
+      "id": "s16",
+      "type": "stat_burst",
+      "tag": "THE DROP",
+      "title": "The drop",
+      "voice_text": "The music knows the drop. The director switches the track and starts it at the measured climax, with an equal power crossfade.",
+      "sfx": [
+        { "name": "impact", "at_sec": 0.0 }
+      ],
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 1.2
+      },
+      "stat_burst": {
+        "headline": "THE DROP",
+        "kicker": "music cue · switch",
+        "caption": "Equal-power crossfade, started at the measured climax",
+        "chips": ["switch", "drop", "−16 LUFS"]
+      }
+    },
+    {
+      "id": "s17",
+      "type": "quote",
+      "tag": "DESIGN NOTE",
+      "title": "A film is a deck that agreed to be honest.",
+      "subtitle": "DUP Presenter · design note",
+      "voice_text": "A film is a deck that agreed to be honest."
+    },
+    {
+      "id": "s18",
+      "type": "outro_3d",
+      "tag": "DUP PRESENTER",
+      "title": "Make your own film",
+      "subtitle": "Open source · MIT",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "uvx dup-presenter · one JSON, one film",
+      "badges": ["MIT", "MCP 2025-11-25", "Offline mode"],
+      "cube_faces": ["DUP", "JSON", "MP4", "3D", "LUFS", "MCP"],
+      "voice_text": "Open source, MIT licence. Install with uvx dup-presenter. Your next film is one JSON away."
+    }
+  ]
+}

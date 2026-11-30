@@ -1,0 +1,401 @@
+{
+  "slug": "dup-presenter-ultimate-showcase",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.18,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.13,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "92%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "u01",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · DUP PRESENTER v0.1.20 · КИНОСТУДИЯ КАК КОД",
+      "title": "Рождение оптического ядра",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 1.1 }
+      ],
+      "cinema": {
+        "badge": "ПРОЛОГ · DUP PRESENTER v0.1.20 · AUTONOMOUS 3D CINEMA ENGINE",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_02_presenter_hd.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/a3_01_byzantine_lens.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/bz_01_unfolding_core.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Забудьте о ручном монтаже и плоских слайдах. Перед вами ДАП Презентер — автономная 3D-киностудия, где весь фильм описывается чистым кодом. Двенадцать золотых лепестков оптики раскрываются, и один файл превращается в живое кино."
+    },
+    {
+      "id": "u02",
+      "type": "radar_heart_3d",
+      "tag": "THREE.JS WEBGL2 · КАМЕРА ВНУТРИ 3D-ЯДРА 360°",
+      "title": "Живой 3D-реактор внутри браузера",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 7.5 }
+      ],
+      "heart3d": {
+        "scene": "presenter_core",
+        "bg_video": "cinema/dup_02_presenter_hd.mp4",
+        "bg_tint": "rgba(6, 14, 22, 0.42)",
+        "bg_opacity": 0.85,
+        "world_title": "Three.js PBR + 4K Портал · Реальный облет камеры 360°",
+        "emblem_label": "DUP Presenter · Автономный Кинореактор",
+        "headline": "Камера летит прямо внутри живой 3D-сцены",
+        "repo_caption": "Three.js PBR · DevicePixelRatio 2x · Antialias",
+        "repo_url": "https://github.com/Gruver87/dup-presenter",
+        "chips": ["360° Orbital Camera", "PBR Shaders + Bloom", "Zero Pre-Bake Required"],
+        "disclaimer": "Real-time Three.js WebGL2 camera rendered deterministically frame-by-frame"
+      },
+      "voice_text": "Прямо сейчас камера летит внутри живой трёхмерной сцены на движке Три Джей Эс с физическими материалами и сглаживанием. Никакой склейки вручную: траектория камеры, свет и отражения просчитываются покадрово из вашего сценария."
+    },
+    {
+      "id": "u03",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 01 · ПРОЛЁТ СКВОЗЬ ПОРТАЛЫ И ОБЛЁТ 360°",
+      "title": "Шесть порталов и византийские колонны",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 8.0 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 01 · 360° CAMERA FLYTHROUGH · 6 PORTALS & DATA COLUMNS",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/bz_03_fantasy_tunnel.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/bz_02_byzantine_columns.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/a3_03_json_to_cinema.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Камера пролетает сквозь шесть световых порталов конвейера и облетает византийские колонны данных на триста шестьдесят градусов. Так одна строка Джейсон или Маркдаун превращается в динамичный кинематографический пролёт."
+    },
+    {
+      "id": "u04",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 02 · ЧЁРНЫЙ ОБСИДИАН · РЕАЛЬНЫЕ МЕТРИКИ v0.1.20",
+      "title": "Обсидиановые монолиты и 34 MCP-инструмента",
+      "sfx": [
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/pop_bubble.mp3", "at_sec": 9.5 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 02 · OBSIDIAN 3D MONOLITHS (2x PNG) · 34 MCP TOOLS",
+        "grade": "none",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_metrics.mp4", "duration_sec": 9.5, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/a3_04_mcp_34_swarm.mp4", "duration_sec": 9.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Ни одной выдуманной цифры. Внутри исходного кода версии ноль один двадцать работают тридцать четыре инструмента Эм Си Пи для ИИ-агентов, двадцать шесть типов сцен, двенадцать тем и десять кинематографических звуковых эффектов."
+    },
+    {
+      "id": "u05",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 03 · ОБСИДИАНОВЫЙ ПОРТАЛ И 6 СТАНЦИЙ",
+      "title": "Живая консоль и шесть станций",
+      "sfx": [
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 9.5 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 03 · OBSIDIAN CONSOLE PORTAL & 6 GLOWING STATIONS",
+        "grade": "none",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_console_portal.mp4", "duration_sec": 9.5, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/obsidian_six_station.mp4", "duration_sec": 9.5, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Зеркальный пол, чёрный глянцевый обсидиан и шесть станций движка: строгая схема, нейронная озвучка с караоке, генеративный рендер, музыкальный режиссёр, агентский Эм Си Пи и вещательный контроль качества."
+    },
+    {
+      "id": "u06",
+      "type": "cinema_stage",
+      "tag": "ГЛАВА 04 · CINEMA STAGE · ЖИВЫЕ VRM-ВЕДУЩИЕ И СМЕНА КАМЕР",
+      "title": "Два живых 3D-персонажа на одной сцене",
+      "voice_text": "Два живых 3D-ведущих ведут диалог прямо на сцене с автоматической сменой камер.",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "Cinema Stage · VRM-персонажи, липсинк, взгляд и физика",
+        "caption": "Авто-выход из T-позы · Жесты по речи · Камеры wide / closeup / over-shoulder · Blender",
+        "actors": [
+          { "id": "alicia-director", "label": "Алисия", "slot": "left", "voice": "kseniya", "scale": 1.0 },
+          { "id": "vrm-architect", "label": "Ария", "slot": "right", "voice": "eugene", "scale": 1.0 }
+        ],
+        "turns": [
+          {
+            "actor": "alicia-director",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Привет! Мы находимся прямо внутри 3D-сцены ДАП Презентер. Движок сам добавляет дыхание, естественные жесты, взгляд в камеру и синхронизирует губы с речью."
+          },
+          {
+            "actor": "vrm-architect",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "Камера сама переключается между общим планом, крупным планом и ракурсом из-за плеча. А любую сцену можно отправить прямо в Блендер."
+          },
+          {
+            "actor": "alicia-director",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "И вы можете загрузить своего собственного персонажа Ви Эр Эм или Джи Эл Би одной командой."
+          }
+        ]
+      }
+    },
+    {
+      "id": "u07",
+      "type": "protocol_cosmos",
+      "tag": "ГЛАВА 05 · ВОГНУТАЯ 3D-АРХИТЕКТУРА",
+      "title": "Шесть вогнутых 3D-станций вокруг ядра",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 }
+      ],
+      "cosmos": {
+        "core_title": "DUP PRESENTER",
+        "core_subtitle": "ONE JSON → 3D CINEMA",
+        "core_badges": ["1080p / 9:16", "−16 LUFS", "FAIL-CLOSED"],
+        "stations": [
+          { "id": "st1", "side": "left", "badge": "СЦЕНАРИЙ", "title": "Декларативный JSON", "detail": "Строгая схема, Markdown, Idea Engine", "metric": "26 типов", "color": "#00f5d4" },
+          { "id": "st2", "side": "left", "badge": "ГОЛОС", "title": "Нейронный голос", "detail": "Silero, Kokoro, Edge, ElevenLabs", "metric": "Караоке", "color": "#38bdf8" },
+          { "id": "st3", "side": "left", "badge": "ГРАФИКА", "title": "3D + Blender + Gen-4", "detail": "Three.js, живые VRM, Runway AI", "metric": "12 тем", "color": "#a855f7" },
+          { "id": "st4", "side": "right", "badge": "АУДИО", "title": "Музыкальный режиссёр", "detail": "Mute, Boost, Switch точно на Drop", "metric": "Eleven SFX", "color": "#f59e0b" },
+          { "id": "st5", "side": "right", "badge": "АГЕНТЫ", "title": "MCP-сервер", "detail": "Полное управление из Cursor и Claude", "metric": "34 tools", "color": "#22c55e" },
+          { "id": "st6", "side": "right", "badge": "ЗАЩИТА", "title": "Media QA Gate", "detail": "LUFS, True Peak, тишина, Lanczos+CAS", "metric": "−16 LUFS", "color": "#f43f5e" }
+        ]
+      },
+      "voice_text": "Вся архитектура работает как единый орбитальный механизм. Шесть вогнутых станций вокруг центрального ядра связывают сценарий, голос, трёхмерный рендер, музыку, ИИ-агентов и вещательный контроль качества."
+    },
+    {
+      "id": "u08",
+      "type": "ui_recording",
+      "tag": "ГЛАВА 06 · ЖИВАЯ ЗАПИСЬ КОНСОЛИ · 127.0.0.1",
+      "title": "Локальная студия в вашем браузере",
+      "sfx": [
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 0.2 }
+      ],
+      "recording": {
+        "src": "ui_recordings/showreel-console-clip.mp4",
+        "caption": "Живая запись локальной студии DUP Presenter · Playwright 127.0.0.1"
+      },
+      "voice_text": "Вот живая запись локальной веб-консоли студии. Генератор идей, редактор сцен, просмотр 3D-моделей, утверждение раскадровки и запуск рендера — и ни один ключ не покидает компьютер без вашего подтверждения в терминале."
+    },
+    {
+      "id": "u09",
+      "type": "code_split",
+      "tag": "ГЛАВА 07 · СЦЕНАРИЙ КАК КОД",
+      "title": "Строгая проверка без тихих подмен",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.15 }
+      ],
+      "bullets": [
+        { "title": "Типизация", "desc": "Каждый слайд, камера и музыкальный cue валидируется до рендера" },
+        { "title": "Авто-апскейл Lanczos + CAS", "desc": "Любой слабый клип ниже 1080p автоматически подтягивается до Full HD" },
+        { "title": "Детерминизм", "desc": "Один и тот же JSON даёт воспроизводимый результат кадр в кадр" }
+      ],
+      "code": {
+        "filename": "scripts/broadcast_encode.py",
+        "lines": [
+          { "text": "DEFAULT_CRF = 16  # libx264 slow, yuv420p, BT.709, 14M maxrate", "color": "#7dd3fc" },
+          { "text": "DEFAULT_CAS_STRENGTH = 0.35  # Contrast Adaptive Sharpening", "color": "#a7f3d0" },
+          { "text": "def broadcast_encode(mp4_path, *, crf=16, preset='slow', sharpen_cas=0.35):", "color": "#e2e8f0" },
+          { "text": "    if not mp4_path.is_file():", "color": "#e2e8f0" },
+          { "text": "        raise BroadcastEncodeError(f'MP4 not found: {mp4_path}')", "color": "#fca5a5" }
+        ]
+      },
+      "voice_text": "Сценарий и пайплайн — это строгий инженерный код. Потерянный файл или ошибка в схеме честно останавливают сборку, а любой исходник ниже Full HD автоматически проходит апскейл Ланцоша и адаптивную резкость."
+    },
+    {
+      "id": "u10",
+      "type": "ledger_layers",
+      "tag": "ГЛАВА 08 · ДВУХЭТАПНАЯ СТРАТЕГИЯ",
+      "title": "От $0 черновика к голливудскому финалу",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.15 }
+      ],
+      "layers": [
+        {
+          "id": "l1",
+          "name": "Этап 1 · $0 Локально",
+          "tech": "JSON / Markdown · Silero / Kokoro · Three.js · Blender",
+          "desc": "Полная сборка режиссуры, камер, титров и 3D-сцен без платных токенов",
+          "guarantee": "Весь каркас фильма фиксируется в коде",
+          "accent": "#00f5d4"
+        },
+        {
+          "id": "l2",
+          "name": "Раскадровка и Claim Audit",
+          "tech": "Storyboard Gate · Проверка фактов по исходному коду",
+          "desc": "Каждая цифра сверяется с репозиторием до финального рендера",
+          "guarantee": "Ноль выдуманных чисел в эфире",
+          "accent": "#38bdf8"
+        },
+        {
+          "id": "l3",
+          "name": "Этап 2 · Апгрейд в 1 проход",
+          "tech": "ElevenLabs TTS + SFX v3 · Runway Gen-4 · PNG → Slow CRF 16",
+          "desc": "Премиальный голос, звуковые эффекты и кинокадры поверх утверждённого монтажа",
+          "guarantee": "Тайминги и караоке пересинхронизируются сами",
+          "accent": "#a855f7"
+        },
+        {
+          "id": "l4",
+          "name": "Пакет публикации",
+          "tech": "MP4 −16 LUFS · SRT/VTT · Главы · .OTIO · Обложка",
+          "desc": "Готовые файлы для YouTube, Shorts, DaVinci Resolve и GitHub Releases",
+          "guarantee": "Автоматическая атрибуция лицензий и Media QA Gate",
+          "accent": "#f59e0b"
+        }
+      ],
+      "voice_text": "Двухэтапный конвейер экономит бюджет. Сначала вы собираете весь монтаж и 3D локально за ноль долларов, и только после утверждения в один проход подключаете премиальный голос, эффекты Илэвен Лабс и кинокадры Ранвей."
+    },
+    {
+      "id": "u11",
+      "type": "bento_grid",
+      "tag": "ГЛАВА 09 · ВСЁ ПОД КАПОТОМ",
+      "title": "Полный стек инструментов в одном репозитории",
+      "sfx": [
+        { "src": "sfx/eleven/pop_bubble.mp3", "at_sec": 0.15 }
+      ],
+      "bento": {
+        "columns": 3,
+        "cards": [
+          { "title": "Мультиформат", "value": "16:9 + 9:16", "subtitle": "Полнометражный фильм и вертикальный Shorts из одной деки", "accent": "cyan" },
+          { "title": "ИИ-Агенты", "value": "34 MCP", "subtitle": "Cursor и Claude управляют сборкой напрямую через stdio и HTTP", "accent": "violet" },
+          { "title": "Музыкальный режиссёр", "value": "DSP Drop", "subtitle": "Анализ BPM, паузы тишины и переключение точно на кульминацию", "accent": "amber", "span": 2 },
+          { "title": "Экспорт монтажа", "value": ".OTIO", "subtitle": "Перенос таймлайна в DaVinci Resolve и Premiere Pro", "accent": "green" },
+          { "title": "Мастер-качество", "value": "PNG + CAS", "subtitle": "Lossless PNG кадры, Lanczos 1080p апскейл, Slow CRF 16 и Media QA", "accent": "red", "span": 2 }
+        ],
+        "footnote": "Каждая функция проверена автотестами и реальным рендером."
+      },
+      "voice_text": "Широкий экран и вертикальные шортсы из одного файла. Тридцать четыре инструмента для ИИ-агентов. Музыкальный режиссёр с расчётом дропа, экспорт в ДаВинчи и мастер-кодирование без мыла и артефактов."
+    },
+    {
+      "id": "u12",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 10 · ЗАКОН FAIL-CLOSED · ТИШИНА",
+      "title": "Бракованный кадр в эфир не попадёт",
+      "sfx": [
+        { "src": "sfx/eleven/error_alarm.mp3", "at_sec": 0.2 }
+      ],
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.45
+      },
+      "cinema": {
+        "badge": "ГЛАВА 10 · SILENCE CUE · FAIL-CLOSED MEDIA QA GATE",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_06_media_qa_prism.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/a3_07_obsidian_monolith.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Послушайте эту тишину. Музыкальный режиссёр убрал оркестр ради главного закона системы: если просел звук, завис кадр или не хватает файла — шлюз качества немедленно останавливает выпуск."
+    },
+    {
+      "id": "u13",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 11 · ОРКЕСТРОВЫЙ ДРОП И ЖИВОЙ КОНВЕЙЕР",
+      "title": "Кульминация точно на дроп",
+      "sfx": [
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 14.0 }
+      ],
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 0.35,
+        "gain_db": 2.0
+      },
+      "cinema": {
+        "badge": "ГЛАВА 11 · MUSIC DIRECTOR DROP · −16 LUFS BROADCAST MASTER",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_05_music_drop_hall.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/a3_08_six_station_pipeline.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/a3_02_living_director.mp4", "duration_sec": 7.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "И вот — кульминация ровно на оркестровый дроп. Громкость ровно минус шестнадцать люфс, чистые пики, ни одной мёртвой паузы. Шесть станций работают синхронно как единый живой оркестр."
+    },
+    {
+      "id": "u14",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ · КОНВЕРГЕНЦИЯ КИНО И ИНЖЕНЕРИИ",
+      "title": "Все технологии сливаются в один фильм",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 1.2 }
+      ],
+      "cinema": {
+        "badge": "ФИНАЛ · CONVERGENCE · FULL HD · SHORTS · 3D · VRM · MCP",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_09_convergence_supernova.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_09_finale_hd.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Трёхмерный облет камеры, живые персонажи, чёрный обсидиан, генеративный кинорендер, оркестровый дроп и вещательный контроль сливаются в один поток. Будущее кино — это декларативный код, который умеет быть честным."
+    },
+    {
+      "id": "u15",
+      "type": "outro_3d",
+      "tag": "DUP PRESENTER · v0.1.20",
+      "title": "Создайте свою вселенную",
+      "subtitle": "Открытый код · MIT · 34 MCP-инструмента · Three.js + Blender + Runway",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "uvx dup-presenter · Один JSON — один легендарный фильм",
+      "badges": ["MIT", "v0.1.20", "34 MCP Tools", "Living VRM", "−16 LUFS"],
+      "cube_faces": ["DUP", "JSON", "3D", "VRM", "LUFS", "MCP"],
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 3.0,
+        "fade_sec": 0.6
+      },
+      "sfx": [
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 0.2 }
+      ],
+      "voice_text": "Весь этот фильм собран автономно в ДАП Презентер. Устанавливайте пакет из Пай Пи Ай, открывайте репозиторий на Гитхаб и создавайте свои фильмы прямо из кода."
+    }
+  ]
+}

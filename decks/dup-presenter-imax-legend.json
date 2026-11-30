@@ -1,0 +1,389 @@
+{
+  "slug": "dup-presenter-imax-legend",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 18,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.13,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "elevenlabs:onwK4e9ZLuTAKqWW03F9",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "m01",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · DUP PRESENTER · КИНОСТУДИЯ КАК КОД",
+      "title": "Рождение оптического ядра",
+      "sfx": [
+        {
+          "name": "riser",
+          "at_sec": 0.1
+        },
+        {
+          "name": "impact",
+          "at_sec": 1.1
+        }
+      ],
+      "cinema": {
+        "badge": "ПРОЛОГ · DUP PRESENTER v0.1.20 · AUTONOMOUS CINEMA ENGINE",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_02_presenter_hd.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/u_02_presenter_action.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Забудьте о ручном монтаже и скучных плоских слайдах. Перед вами ДАП Презентер — автономная киностудия, где весь фильм описывается чистым кодом. Золотая оптика раскрывается, и один сценарий превращается в живое кино с нейронным голосом, объёмной графикой и вещательным мастерингом."
+    },
+    {
+      "id": "m02",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 01 · ОТ ИДЕИ ДО 3D-МИРА",
+      "title": "Декларативный сценарий",
+      "sfx": [
+        {
+          "name": "whoosh",
+          "at_sec": 0.15
+        }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 01 · JSON & MARKDOWN → FULL HD CINEMA",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u_00_genesis_pulse.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_00_solar_intro_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Всё начинается с одного файла Джейсон или Маркдаун. Вы задаёте ритм, сцены, камеры и звуковые акценты — а движок детерминированно собирает каждый кадр. Никакой магии на словах: один и тот же сценарий всегда даёт воспроизводимый результат с точностью до миллисекунды."
+    },
+    {
+      "id": "m03",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 02 · РЕАЛЬНАЯ АРХИТЕКТУРА v0.1.20",
+      "title": "Хрустальный собор метрик",
+      "sfx": [
+        {
+          "name": "ding",
+          "at_sec": 0.2
+        }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 02 · WEBGL2 GLASS-BLOOM 3D · VERIFIED SOURCE COUNTS",
+        "grade": "none",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/imax_metrics_holo.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Ни одной выдуманной цифры. Внутри исходного кода версии ноль один двадцать работают тридцать четыре инструмента Эм Си Пи для ИИ-агентов, двадцать шесть типов сцен, двенадцать визуальных тем и десять синтезированных звуковых эффектов. Релиз уже опубликован в Пай Пи Ай и реестре Эм Си Пи."
+    },
+    {
+      "id": "m04",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 03 · СТУДИЙНАЯ КОНСОЛЬ И 6 СТАНЦИЙ",
+      "title": "Вогнутый 3D-портал управления",
+      "sfx": [
+        {
+          "name": "whoosh",
+          "at_sec": 0.15
+        }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 03 · LIVE STUDIO CONSOLE · 6 ORBITAL ENGINE STATIONS",
+        "grade": "none",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/imax_console_portal.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "В центре студии — живая веб-консоль управления, окружённая шестью орбитальными модулями: строгая схема, нейронная озвучка с караоке, трёхмерный рендер, музыкальный режиссёр, агентский интерфейс и контроль качества. Управляйте фильмом в браузере или напрямую из Курсора и Клода."
+    },
+    {
+      "id": "m05",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 04 · ЗАПУСК ОДНОЙ КОМАНДОЙ",
+      "title": "Локальный старт за ноль долларов",
+      "sfx": [
+        {
+          "name": "riser",
+          "at_sec": 0.15
+        }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 04 · TWO-STAGE PIPELINE · $0 DRAFT → HOLLYWOOD UPGRADE",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_05_dup_lab_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/u_05_lab_action.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Хрустальный лотос раскрывает двухэтапную стратегию. На первом этапе вы полностью собираете монтаж, ритм и трёхмерные сцены локально за ноль долларов. И только когда сценарий утверждён, в один проход подключаете премиальные голоса Илэвен Лабс и кинокадры Ранвей."
+    },
+    {
+      "id": "m06",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 05 · ЗАЩИТА СЕКРЕТОВ И EGRESS GATE",
+      "title": "Ни один ключ не уйдёт без разрешения",
+      "sfx": [
+        {
+          "name": "click",
+          "at_sec": 0.25
+        },
+        {
+          "name": "impact",
+          "at_sec": 0.9
+        }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 05 · SECRET GUARD & HUMAN EGRESS GATE · FAIL-CLOSED",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_04_trust_plane_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/u_04_trust_action.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Безопасность встроена в фундамент. Аметистовое хранилище держит все ключи локально: ни один внешний запрос к облачному голосу или генератору видео не уйдёт без вашего явного подтверждения в терминале. Скрипт всегда защищает бюджет и приватность."
+    },
+    {
+      "id": "m07",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 06 · ЗАКОН FAIL-CLOSED",
+      "title": "Ноль тихих подмен и фальшивых галочек",
+      "sfx": [
+        {
+          "name": "impact",
+          "at_sec": 0.15
+        }
+      ],
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.45
+      },
+      "cinema": {
+        "badge": "ГЛАВА 06 · STRICT VALIDATION · ZERO SILENT FALLBACKS",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_06_policy_gate_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/u_06_policy_action.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Послушайте эту тишину. Музыкальный режиссёр намеренно убрал оркестр, чтобы подчеркнуть главный закон системы. Если не хватает файла, битый кадр или опечатка в схеме — титановый затвор мгновенно останавливает сборку, а не красит ошибку в зелёный цвет."
+    },
+    {
+      "id": "m08",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 07 · ВЕЩАТЕЛЬНЫЙ ЩИТ MEDIA QA",
+      "title": "Минус шестнадцать LUFS и проверка каждого факта",
+      "sfx": [
+        {
+          "name": "riser",
+          "at_sec": 0.1
+        },
+        {
+          "name": "impact",
+          "at_sec": 1.1
+        }
+      ],
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 0.35,
+        "gain_db": 2.0
+      },
+      "cinema": {
+        "badge": "ГЛАВА 07 · MUSIC DIRECTOR DROP · −16 LUFS & CLAIM AUDIT",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_08_evidence_graph_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/u_08_evidence_action.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "И вот — кульминация ровно на оркестровый дроп. Золотая астролябия Медиа Кью Эй проверяет готовый фильм по стандарту телевещания: громкость ровно минус шестнадцать люфс, чистые пики, отсутствие чёрных экранов и зависаний. Ни один бракованный ролик не попадёт в эфир."
+    },
+    {
+      "id": "m09",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ · КОНВЕРГЕНЦИЯ КИНО И ИНЖЕНЕРИИ",
+      "title": "Будущее кино — честный код",
+      "sfx": [
+        {
+          "name": "riser",
+          "at_sec": 0.1
+        },
+        {
+          "name": "success",
+          "at_sec": 1.2
+        }
+      ],
+      "cinema": {
+        "badge": "ФИНАЛ · DUP PRESENTER · FULL HD · SHORTS · OTIO · MCP",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u_09_convergence_supernova.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_09_finale_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Полнометражное кино шестнадцать на девять, вертикальные шортсы, экспорт таймлайна в ДаВинчи Резолв и тридцать четыре инструмента для ИИ-агентов сливаются в единый луч. Будущее кино — это декларативный код, который умеет быть честным."
+    },
+    {
+      "id": "m10",
+      "type": "cinema_clip",
+      "tag": "СОЗДАНО НА ДВИЖКЕ DUP-PRESENTER",
+      "title": "github.com/Gruver87/dup-presenter",
+      "sfx": [
+        {
+          "name": "ding",
+          "at_sec": 0.2
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u11_created_with_presenter.mp4",
+            "duration_sec": 9.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Весь этот фильм — от сценария и голоса до трёхмерных сцен, оркестрового дропа и контроля качества — собран автономно в ДАП Презентер. Устанавливайте из Пай Пи Ай и открывайте репозиторий прямо сейчас."
+    }
+  ]
+}

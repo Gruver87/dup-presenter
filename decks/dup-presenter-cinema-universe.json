@@ -1,0 +1,366 @@
+{
+  "slug": "dup-presenter-cinema-universe",
+  "title": "DUP PRESENTER — Внутри 3D-Вселенной Киностудии",
+  "brand": "DUP LABS",
+  "lang": "ru",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 15,
+  "sfx_enabled": true,
+  "sfx_volume": 0.18,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.12,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "speaker_b": "kseniya",
+    "rate": "90%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "p01",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · ЗА ГРАНЬЮ ВИДИМОГО",
+      "title": "Код становится режиссёром",
+      "sfx": [
+        { "name": "riser", "at_sec": 0.2, "volume": 0.28 }
+      ],
+      "cinema": {
+        "badge": "ПРОЛОГ · DUP PRESENTER · АВТОНОМНАЯ 3D-КИНОСТУДИЯ",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_00_genesis_pulse.mp4", "duration_sec": 9.0, "zoom": 1.04 },
+          { "src": "cinema/dup_02_presenter_hd.mp4", "duration_sec": 10.0, "zoom": 1.04 }
+        ]
+      },
+      "voice_text": "Обычное видео собирают руками неделями. Таймлайны, ручной монтаж, рассинхрон звука и тысячи правок. Но что, если сам код станет режиссёром? Добро пожаловать в мир ДАП Презентер — автономной трёхмерной киностудии, где один файл Джейсон превращается в полнометражную фантастику."
+    },
+    {
+      "id": "p02",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 01 · КАМЕРА ВНУТРИ 3D-МИРА",
+      "title": "Полёт в сердце оптического реактора",
+      "sfx": [
+        { "name": "whoosh", "at_sec": 0.1, "volume": 0.24 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 01 · BLENDER 5.3 EEVEE · 360° ОБЛЁТ ИЗНУТРИ",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dp_01_inside_camera_world.mp4", "duration_sec": 8.0, "playback_rate": 0.75, "zoom": 1.02 },
+          { "src": "cinema/u_02_presenter_action.mp4", "duration_sec": 10.0, "zoom": 1.03 }
+        ]
+      },
+      "voice_text": "Взгляните изнутри. Камера не просто смотрит на плоский слайд — она пролетает сквозь оптический реактор в самую глубину трёхмерного мира. Вогнутые голографические экраны, сапфировые кольца, зеркальная бездна и свет, рассчитанный с точностью до каждого кадра."
+    },
+    {
+      "id": "p03",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 02 · ВНУТРИ КОНВЕЙЕРА",
+      "title": "Шесть квантовых ступеней движка",
+      "music_cue": {
+        "action": "switch",
+        "track": "gr0za-background-music-background-637356.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 1.4
+      },
+      "sfx": [
+        { "name": "impact", "at_sec": 0.1, "volume": 0.30 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 02 · JSON → TTS → 3D → MUSIC → −16 LUFS → QA",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dp_03_pipeline_reactor.mp4", "duration_sec": 9.0, "playback_rate": 0.68, "zoom": 1.02 },
+          { "src": "cinema/dp_03_pipeline_reactor.mp4", "duration_sec": 9.0, "playback_rate": 0.72, "zoom": 1.05 }
+        ]
+      },
+      "voice_text": "Вот что происходит внутри, когда вы запускаете одну команду. Шесть квантовых ступеней: строгая проверка схемы, нейронная озвучка с таймингом каждого слова, трёхмерный рендер, умный музыкальный режиссёр, вещательный мастеринг минус шестнадцать люфс и неумолимый контроль качества."
+    },
+    {
+      "id": "p04",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 03 · ВЫПУКЛЫЕ И ВОГНУТЫЕ 3D-КОЛОННЫ",
+      "title": "Архитектура объёмных данных",
+      "sfx": [
+        { "name": "impact", "at_sec": 0.15, "volume": 0.28 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 03 · ВЫПУКЛЫЕ КРИСТАЛЛЫ И ВОГНУТЫЕ КУПОЛА 360°",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dp_02_volumetric_columns.mp4", "duration_sec": 9.0, "playback_rate": 0.68, "zoom": 1.02 },
+          { "src": "cinema/dp_02_volumetric_columns.mp4", "duration_sec": 9.0, "playback_rate": 0.72, "zoom": 1.04 }
+        ]
+      },
+      "voice_text": "Данные здесь не прячутся в скучных таблицах. Они вырастают в объёмные выпуклые кристаллические колонны в окружении вогнутых голографических куполов. Камера обходит их со всех сторон на триста шестьдесят градусов, превращая цифры репозитория в архитектуру будущего."
+    },
+    {
+      "id": "p05",
+      "type": "chart_story",
+      "tag": "МАСШТАБ ДВИЖКА · 3D THREE.JS",
+      "title": "Проверенные цифры в коде",
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 3.0,
+        "fade_sec": 0.8
+      },
+      "chart": {
+        "kind": "bar",
+        "render_mode": "3d",
+        "series": [
+          { "label": "MCP tools", "value": 34, "color": "#00f5d4" },
+          { "label": "Slide types", "value": 26, "color": "#22c55e" },
+          { "label": "Themes", "value": 12, "color": "#f59e0b" },
+          { "label": "SFX library", "value": 10, "color": "#f43f5e" }
+        ],
+        "source_note": "Подсчитано напрямую в репозитории v0.1.20"
+      },
+      "voice_text": "И за этой картинкой стоят реальные цифры, проверенные в исходном коде. Тридцать четыре инструмента Эм Си Пи для ИИ-агентов. Двадцать шесть трёхмерных шаблонов слайдов. Двенадцать тем оформления и десять процедурных звуковых эффектов. Ни одной выдуманной метрики."
+    },
+    {
+      "id": "p06",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 04 · ЖИВЫЕ 3D-ПЕРСОНАЖИ",
+      "title": "Реальные VRM-герои вместо роботов",
+      "cinema": {
+        "badge": "ГЛАВА 04 · VRM 0.X & VRM 1.0 · BLENDER 5.3 HOLOGRAPHIC STAGE",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dp_04_vrm_hologram_stage.mp4", "duration_sec": 9.0, "playback_rate": 0.68, "zoom": 1.02 },
+          { "src": "cinema/dp_04_vrm_hologram_stage.mp4", "duration_sec": 9.0, "playback_rate": 0.72, "zoom": 1.04 }
+        ]
+      },
+      "voice_text": "Никаких безликих роботов. Движок напрямую загружает настоящих гуманоидных персонажей формата Ви Эр Эм с лицевой мимикой, липсинком под русскую и английскую речь, физикой волос и кинематографическим облётом камеры."
+    },
+    {
+      "id": "p07",
+      "type": "cinema_stage",
+      "tag": "CINEMA STAGE · ЖИВОЙ ДИАЛОГ",
+      "title": "Два 3D-персонажа на одной сцене",
+      "voice_text": "Привет! Мы находимся прямо внутри сцены ДАП Презентер.",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "VRM 0.x & 1.0 · Многоголосая 3D-студия",
+        "caption": "Липсинк · Эмоции · Авто-смена камер · Экспорт в Blender",
+        "actors": [
+          {
+            "id": "alicia-director",
+            "label": "Алисия",
+            "slot": "left",
+            "voice": "kseniya",
+            "scale": 1.0
+          },
+          {
+            "id": "vrm-architect",
+            "label": "Ария",
+            "slot": "right",
+            "voice": "eugene",
+            "scale": 1.0
+          }
+        ],
+        "turns": [
+          {
+            "actor": "alicia-director",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Привет! Мы находимся прямо внутри сцены ДАП Презентер. Каждая реплика синхронизирует губы, взгляд и эмоции автоматически."
+          },
+          {
+            "actor": "vrm-architect",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "А камера сама переключается между общим планом, крупным планом и ракурсом из-за плеча. Нужен фотореализм? Одна команда переносит сцену в Блендер."
+          },
+          {
+            "actor": "alicia-director",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "И всё это работает локально на вашем компьютере, без облачной зависимости."
+          }
+        ]
+      }
+    },
+    {
+      "id": "p08",
+      "type": "protocol_cosmos",
+      "tag": "АРХИТЕКТУРА КИНОСТУДИИ",
+      "title": "Шесть вогнутых 3D-станций вокруг ядра",
+      "cosmos": {
+        "core_title": "DUP PRESENTER",
+        "core_subtitle": "v0.1.20 · ONE JSON → FILM",
+        "core_badges": ["1080p / 9:16", "−16 LUFS", "FAIL-CLOSED"],
+        "stations": [
+          { "id": "st1", "side": "left", "badge": "СЦЕНАРИЙ", "title": "Декларативный JSON", "detail": "Строгая схема, Markdown, Idea Engine", "metric": "26 типов", "color": "#00f5d4" },
+          { "id": "st2", "side": "left", "badge": "ГОЛОС", "title": "Нейронный голос", "detail": "Silero, Kokoro, Edge, ElevenLabs", "metric": "Караоке", "color": "#38bdf8" },
+          { "id": "st3", "side": "left", "badge": "ГРАФИКА", "title": "3D + Blender 5", "detail": "Three.js, VRM-герои, 3D-графики", "metric": "12 тем", "color": "#a855f7" },
+          { "id": "st4", "side": "right", "badge": "АУДИО", "title": "Музыкальный режиссёр", "detail": "Mute, Boost, Switch точно на Drop", "metric": "10 SFX", "color": "#f59e0b" },
+          { "id": "st5", "side": "right", "badge": "АГЕНТЫ", "title": "MCP-сервер", "detail": "Управление из Cursor и Claude", "metric": "34 tools", "color": "#22c55e" },
+          { "id": "st6", "side": "right", "badge": "ЗАЩИТА", "title": "Media QA Gate", "detail": "LUFS, True Peak, тишина, стоп-кадры", "metric": "−16 LUFS", "color": "#f43f5e" }
+        ]
+      },
+      "voice_text": "В центре системы — единый реактор управления. Шесть вогнутых трёхмерных станций работают синхронно: сценарий, голос, графика, музыкальный режиссёр, интерфейс для ИИ-агентов и финальный щит проверки качества."
+    },
+    {
+      "id": "p09",
+      "type": "ledger_layers",
+      "tag": "ДВУХЭТАПНЫЙ ПРИНЦИП",
+      "title": "От $0 черновика к топ-продакшну",
+      "layers": [
+        {
+          "id": "l1",
+          "name": "Этап 1 · $0 Локально",
+          "tech": "Ollama / Markdown · Silero / Kokoro · Three.js",
+          "desc": "Полная сборка сценария, камер, титров и звука без траты платных токенов",
+          "guarantee": "Детерминированный каркас фильма фиксируется в коде",
+          "accent": "#00f5d4"
+        },
+        {
+          "id": "l2",
+          "name": "Раскадровка и аудит",
+          "tech": "Storyboard Gate · Claim Audit",
+          "desc": "Проверка каждого кадра и факта против реального репозитория до мастера",
+          "guarantee": "Ни один непроверенный факт не попадёт в финал",
+          "accent": "#38bdf8"
+        },
+        {
+          "id": "l3",
+          "name": "Этап 2 · Апгрейд в 1 проход",
+          "tech": "ElevenLabs · VRM · Blender EEVEE/Cycles · OTIO",
+          "desc": "Подмена голоса и рендер 3D-сцен поверх утверждённого монтажа",
+          "guarantee": "Титры и тайминги пересинхронизируются сами",
+          "accent": "#a855f7"
+        },
+        {
+          "id": "l4",
+          "name": "Пакет публикации",
+          "tech": "MP4 −16 LUFS · SRT/VTT · Главы · Пост · Обложка",
+          "desc": "Готовые файлы для YouTube, Shorts, Reels и GitHub Releases",
+          "guarantee": "Автоматические титры лицензий CC BY / CC BY-SA",
+          "accent": "#f59e0b"
+        }
+      ],
+      "voice_text": "Главное преимущество для создателей — двухэтапный принцип. Сначала вы выжимаете сто процентов из бесплатных и локальных инструментов: ноль затрат на черновики. А когда монтаж утверждён, в один проход подключаете премиальные голоса, три-дэ модели или рендер в Блендер поверх готового каркаса."
+    },
+    {
+      "id": "p10",
+      "type": "ui_recording",
+      "tag": "ЖИВАЯ КОНСОЛЬ · 127.0.0.1",
+      "title": "Локальная студия в браузере",
+      "recording": {
+        "src": "ui_recordings/showreel-console-clip.mp4",
+        "caption": "Живая запись локальной студии DUP Presenter · Playwright"
+      },
+      "voice_text": "Для полного контроля есть собственная веб-консоль, работающая строго на вашем локальном адресе. Генератор идей, редактор таймлайна, превью три-дэ моделей и утверждение раскадровки — и ни один ключ не покидает компьютер без вашего явного подтверждения."
+    },
+    {
+      "id": "p11",
+      "type": "versus_split",
+      "tag": "СРАВНЕНИЕ",
+      "title": "Ручной монтаж против DUP Presenter",
+      "versus": {
+        "left": {
+          "label": "Ручной монтаж",
+          "points": [
+            "Любая правка ломает весь таймлайн",
+            "Ручная синхронизация субтитров и музыки",
+            "Громкость и пики проверяются на слух"
+          ]
+        },
+        "right": {
+          "label": "DUP Presenter",
+          "points": [
+            "Одна строка JSON — полный пересбор фильма",
+            "Авто-караоке, дакинг и переключение на Drop",
+            "Fail-closed Media QA Gate перед публикацией"
+          ]
+        },
+        "verdict": "Точность кода. Масштаб кино."
+      },
+      "voice_text": "Сравните сами. В ручном монтаже любая правка текста ломает таймлайн, субтитры и громкость. В ДАП Презентер вы меняете одну строку Джейсон — и весь фильм пересобирается детерминированно, с идеальным балансом звука и пакетом для публикации."
+    },
+    {
+      "id": "p12",
+      "type": "kpi",
+      "tag": "ЗАКОН FAIL-CLOSED · ВЕЩАТЕЛЬНЫЙ СТАНДАРТ",
+      "title": "Никаких фальшивых зелёных статусов",
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.9
+      },
+      "kpis": [
+        { "value": "−16.0 LUFS", "label": "Эфирный стандарт (Broadcast)" },
+        { "value": "−14.0 LUFS", "label": "Стриминговый стандарт" },
+        { "value": "−1.5 dBTP", "label": "Предел истинного пика" },
+        { "value": "0", "label": "Тихих отказов и подмен" }
+      ],
+      "voice_text": "И главный закон: никаких фальшивых зелёных галочек. Если потерян файл, просел звук или есть чёрный кадр — сборка честно остановится. Выходит только проверенный вещательный стандарт: минус шестнадцать люфс для эфира и минус четырнадцать для стриминга."
+    },
+    {
+      "id": "p13",
+      "type": "cinema_clip",
+      "tag": "КУЛЬМИНАЦИЯ · МУЗЫКАЛЬНЫЙ ДРОП",
+      "title": "Все лучи сливаются в единый фильм",
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-corporate-epic-639618.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 1.1
+      },
+      "sfx": [
+        { "name": "impact", "at_sec": 0.05, "volume": 0.34 }
+      ],
+      "cinema": {
+        "badge": "ФИНАЛ · MUSIC DIRECTOR DROP · КОНВЕРГЕНЦИЯ",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_09_convergence_supernova.mp4", "duration_sec": 9.0, "zoom": 1.04 },
+          { "src": "cinema/dup_09_finale_hd.mp4", "duration_sec": 10.0, "zoom": 1.04 }
+        ]
+      },
+      "voice_text": "Музыкальный режиссёр чувствует кульминацию трека и переключает саундтрек точно на дроп. Все лучи — код, голос, три-дэ миры, живые персонажи и звук — сливаются в единый фильм, который вы только что увидели своими глазами."
+    },
+    {
+      "id": "p14",
+      "type": "outro_3d",
+      "tag": "DUP PRESENTER · v0.1.20",
+      "title": "Создайте свою вселенную",
+      "subtitle": "Открытый код · MIT · 34 MCP-инструмента",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "uvx dup-presenter · Один JSON — один легендарный фильм",
+      "badges": ["MIT", "v0.1.20", "34 MCP Tools", "Offline Ready"],
+      "cube_faces": ["DUP", "JSON", "3D", "VRM", "LUFS", "MCP"],
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 3.5,
+        "fade_sec": 0.8
+      },
+      "sfx": [
+        { "name": "success", "at_sec": 0.2, "volume": 0.26 }
+      ],
+      "voice_text": "Открытый исходный код под лицензией Эм Ай Ти. Установите одной командой и запустите свою автономную киностудию уже сегодня. ДАП Презентер. Один файл Джейсон — один легендарный фильм."
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+{
+  "slug": "dup-presenter-imax-master",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 6,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.13,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "elevenlabs:onwK4e9ZLuTAKqWW03F9",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "v01",
+      "type": "cinema_clip",
+      "tag": "DUP PRESENTER",
+      "title": "Фильм из кода",
+      "sfx": [
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_01_byzantine_lens.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Фильм из кода. Один сценарий, один движок, ноль тихих подмен."
+    },
+    {
+      "id": "v02",
+      "type": "cinema_clip",
+      "tag": "ЧЁРНЫЙ МОНОЛИТ",
+      "title": "Автономная киностудия",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_07_obsidian_monolith.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "DUP Presenter — киностудия, которая описывает фильм кодом."
+    },
+    {
+      "id": "v03",
+      "type": "cinema_clip",
+      "tag": "СЦЕНАРИЙ",
+      "title": "Строгая схема",
+      "sfx": [
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_02_living_director.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Сценарий — это код. Строгая схема, двадцать шесть типов сцен."
+    },
+    {
+      "id": "v04",
+      "type": "cinema_clip",
+      "tag": "ЦИФРЫ ИЗ КОДА",
+      "title": "Тридцать четыре инструмента",
+      "sfx": [
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/obsidian_metrics.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Тридцать четыре инструмента для агентов. Двенадцать тем. Десять звуков."
+    },
+    {
+      "id": "v05",
+      "type": "cinema_clip",
+      "tag": "ДВИЖОК",
+      "title": "Из JSON в кино",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_03_json_to_cinema.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "JSON превращается в кино за один проход рендера."
+    },
+    {
+      "id": "v06",
+      "type": "cinema_clip",
+      "tag": "СТУДИЙНАЯ КОНСОЛЬ",
+      "title": "Всё в одном окне",
+      "sfx": [
+        {
+          "src": "sfx/eleven/ui_click_hi.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/obsidian_console_portal.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Живая консоль студии: сценарий, голос, сцены и рендер."
+    },
+    {
+      "id": "v07",
+      "type": "cinema_clip",
+      "tag": "АГЕНТЫ",
+      "title": "MCP для Курсора и Клода",
+      "sfx": [
+        {
+          "src": "sfx/eleven/pop_bubble.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_04_mcp_34_swarm.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Тридцать четыре MCP-инструмента собирают фильм прямо из Курсора и Клода."
+    },
+    {
+      "id": "v08",
+      "type": "cinema_clip",
+      "tag": "МУЗЫКАЛЬНЫЙ РЕЖИССЁР",
+      "title": "Точный дроп",
+      "sfx": [
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 0.35,
+        "gain_db": 2.0
+      },
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_05_music_drop_hall.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Музыкальный режиссёр ставит тишину и точный дроп на кульминацию."
+    },
+    {
+      "id": "v09",
+      "type": "cinema_clip",
+      "tag": "ШЕСТЬ СТАНЦИЙ",
+      "title": "Конвейер",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/obsidian_six_station.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Шесть станций: сценарий, голос, графика, музыка, агенты, контроль."
+    },
+    {
+      "id": "v10",
+      "type": "cinema_clip",
+      "tag": "КОНТРОЛЬ КАЧЕСТВА",
+      "title": "Минус шестнадцать LUFS",
+      "sfx": [
+        {
+          "src": "sfx/eleven/error_alarm.mp3",
+          "at_sec": 0.2
+        }
+      ],
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.45
+      },
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_06_media_qa_prism.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Media QA проверяет громкость. Бракованный кадр в эфир не попадёт."
+    },
+    {
+      "id": "v11",
+      "type": "cinema_clip",
+      "tag": "ДВА ЭТАПА",
+      "title": "Ноль долларов и премиум",
+      "sfx": [
+        {
+          "src": "sfx/eleven/success_chord.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/a3_08_six_station_pipeline.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Черновик локально за ноль долларов. Премиум-голос и кино одним проходом."
+    },
+    {
+      "id": "v12",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ",
+      "title": "Честный код",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "vivid",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u_09_convergence_supernova.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Будущее кино — декларативный код, который умеет быть честным."
+    },
+    {
+      "id": "v13",
+      "type": "cinema_clip",
+      "tag": "ССЫЛКА",
+      "title": "github.com/Gruver87/dup-presenter",
+      "sfx": [
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 6,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u11_created_with_presenter.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.25,
+            "zoom": 1.0,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Весь фильм собран DUP Presenter. Ссылка на экране."
+    }
+  ],
+  "width": 1920,
+  "height": 1080
+}
