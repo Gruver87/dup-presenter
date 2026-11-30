@@ -18,6 +18,7 @@
 [![Node 22](https://img.shields.io/badge/Node-22-339933.svg)](package.json)
 [![DUP Presenter MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter/badges/score.svg)](https://glama.ai/mcp/servers/Gruver87/dup-presenter)
 [![DUP Presenter MCP server – card on Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-presenter)
+[![DUP Presenter MCP on mcprush](https://mcprush.com/badge/dup-presenter-mcp/score.svg)](https://mcprush.com/to/dup-presenter-mcp?ref=badge)
 
 **Declarative 3D Product Presentation Engine** by **DUP Labs** (JSON/Markdown deck → neural TTS + STFT de-esser + dynamic music ducking + word-level karaoke captions → Remotion 4 3D slides & cosmic themes → broadcast `−16 LUFS` 1080p/9:16 MP4 + fail-closed Media QA Gate + Publish Pack).
 
