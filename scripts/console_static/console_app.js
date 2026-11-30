@@ -836,6 +836,7 @@ async function loadDeck(slug) {
   const d = await r.json();
   if (!d.ok) return;
   const deck = d.deck;
+  if (typeof syncSlideSelectors === "function") syncSlideSelectors(deck);
   const spk = String((deck.voice && deck.voice.speaker) || "");
   const enSpeaker = /^(en_|af_|am_|bf_|bm_)/.test(spk);
   CURRENT_LANG = deck.lang || (deck.voice && deck.voice.lang) || (enSpeaker ? "en" : "ru");
@@ -845,7 +846,7 @@ async function loadDeck(slug) {
   LOADED_ASPECT = deck.aspect || "16:9";
   $("editVoiceModeSelect").value = (deck.voice && deck.voice.mode) || "single";
   $("editCaptionsCheck").checked = deck.burn_captions !== false;
-  $("editCaptionStyleSelect").value = ["box", "karaoke", "bold"].includes(deck.caption_style) ? deck.caption_style : "box";
+  $("editCaptionStyleSelect").value = ["box", "karaoke", "bold", "minimal", "highlight"].includes(deck.caption_style) ? deck.caption_style : "box";
   $("editBgCheck").checked = !!(deck.background && deck.background.enabled);
   $("editBgProvider").value = (deck.background && deck.background.provider) || "pixabay";
   $("editMusicCheck").checked = !!(deck.music && deck.music.enabled);
@@ -1347,7 +1348,16 @@ async function poll() {
 
   if (LAST_JOB_STATUS === "running" && job.status === "ok" && job.slug) {
     if (job.step === "merge") showMergedPreview(job.slug);
-    else loadDeck(job.slug);
+    else {
+      loadDeck(job.slug);
+      loadQaVideos().then(() => {
+        const qaSel = $("qaVideoSel");
+        if (qaSel && Array.from(qaSel.options).some((o) => o.value === job.slug)) {
+          qaSel.value = job.slug;
+          loadQaFrames();
+        }
+      });
+    }
   }
   if (busy) {
     ["sbBuildBtn", "sbApproveBtn", "sbRevokeBtn", "sbMasterBtn"].forEach((id) => { $(id).disabled = true; });
@@ -2263,7 +2273,67 @@ async function loadQaVideos() {
     sel.innerHTML = list.map((v) => `<option value="${esc(v)}">${esc(v)}.mp4</option>`).join("");
     if (prev && list.includes(prev)) sel.value = prev;
     else if (list.includes("dup-presenter-director-cut")) sel.value = "dup-presenter-director-cut";
+    const cmp = $("qaCompareSel");
+    if (cmp) {
+      const prevCmp = cmp.value;
+      cmp.innerHTML = list.map((v) => `<option value="${esc(v)}">${esc(v)}.mp4</option>`).join("");
+      if (prevCmp && list.includes(prevCmp)) cmp.value = prevCmp;
+      else if (list.length > 1) cmp.value = list.find((v) => v !== sel.value) || list[0];
+    }
   } catch (_) {}
+}
+
+function syncSlideSelectors(deck) {
+  const slides = (deck && Array.isArray(deck.slides)) ? deck.slides : [];
+  const html = slides.map((s, idx) => `<option value="${esc(s.id)}">#${idx + 1} · ${esc(s.id)} (${esc(s.type)})</option>`).join("")
+    || `<option value="">Нет слайдов</option>`;
+  ["mhSlideSel", "phSlideSel"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = html;
+    if (prev && slides.some((s) => s.id === prev)) el.value = prev;
+  });
+}
+
+async function compareQaBeforeAfter() {
+  const before = ($("qaVideoSel")?.value || "").trim();
+  const after = ($("qaCompareSel")?.value || "").trim();
+  const sec = Number($("qaCompareSec")?.value || 3.0);
+  const box = $("qaCompareBox");
+  if (!box) return;
+  if (!before || !after) {
+    box.innerHTML = `<div style="font-size:0.77rem;color:var(--muted);">Нужны два MP4 для сравнения.</div>`;
+    return;
+  }
+  box.innerHTML = `<div style="font-size:0.77rem;color:var(--muted);">Извлекаю полноразмерные кадры и считаю резкость...</div>`;
+  try {
+    const r = await fetch(`/api/qa/compare?before=${encodeURIComponent(before)}&after=${encodeURIComponent(after)}&sec=${encodeURIComponent(sec)}`);
+    const d = await r.json();
+    if (!d.ok) {
+      box.innerHTML = `<div style="font-size:0.77rem;color:var(--err);">Ошибка: ${esc(d.error || r.status)}</div>`;
+      return;
+    }
+    const sign = d.sharpness_delta_pct >= 0 ? "+" : "";
+    box.innerHTML = `
+      <div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap;font-size:0.76rem;">
+        <span class="pill">До: ${esc(before)} (${d.before.size_mb} МБ · резкость ${d.before.sharpness})</span>
+        <span class="pill ok">После: ${esc(after)} (${d.after.size_mb} МБ · резкость ${d.after.sharpness})</span>
+        <span class="pill ${d.sharpness_delta_pct >= 0 ? "ok" : "warn"}">Δ резкости: ${sign}${d.sharpness_delta_pct}%</span>
+      </div>
+      <div style="position:relative;max-width:720px;overflow:hidden;border:1px solid var(--line);border-radius:8px;user-select:none;">
+        <img src="${esc(d.before.url)}?t=${Date.now()}" alt="Before" style="display:block;width:100%;height:auto;"/>
+        <img id="qaCmpAfterImg" src="${esc(d.after.url)}?t=${Date.now()}" alt="After" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 0 0 50%);"/>
+        <input id="qaCmpSlider" type="range" min="0" max="100" value="50" style="position:relative;display:block;width:100%;margin:4px 0 2px;"/>
+      </div>`;
+    const slider = $("qaCmpSlider");
+    const afterImg = $("qaCmpAfterImg");
+    if (slider && afterImg) {
+      slider.oninput = () => { afterImg.style.clipPath = `inset(0 0 0 ${slider.value}%)`; };
+    }
+  } catch (err) {
+    box.innerHTML = `<div style="font-size:0.77rem;color:var(--err);">Ошибка сети: ${esc(err.message || err)}</div>`;
+  }
 }
 
 async function loadQaFrames() {
@@ -2370,6 +2440,7 @@ document.addEventListener("keydown", (ev) => {
 
 if ($("qaExtractBtn")) $("qaExtractBtn").onclick = () => loadQaFrames();
 if ($("qaSafeZoneSel")) $("qaSafeZoneSel").onchange = () => applyQaSafeZoneClass();
+if ($("qaCompareBtn")) $("qaCompareBtn").onclick = () => compareQaBeforeAfter();
 
 async function searchMediaHub() {
   const q = ($("mhQuery")?.value || "").trim();
@@ -2393,13 +2464,57 @@ async function searchMediaHub() {
     const items = d.items || [];
     if (status) status.textContent = `Найдено: ${items.length} (${src})`;
     if (grid) {
-      grid.innerHTML = items.map((it) => {
+      grid.innerHTML = items.map((it, idx) => {
         const thumb = it.thumb_url || it.asset_url || "";
-        const url = it.source_url || it.asset_url || "";
+        const url = it.source_url || it.page_url || it.asset_url || "";
+        const assetUrl = it.asset_url || "";
         const lic = it.license || "open";
         const dim = (it.width && it.height) ? `${it.width}x${it.height}` : "";
-        return `<div class="media-card">${thumb ? `<img src="${esc(thumb)}" alt=""/>` : ""}<b>${esc((it.title || "").slice(0, 60))}</b><div class="row" style="gap:5px;"><span class="pill ok">${esc(lic)}</span>${dim ? `<span class="pill">${esc(dim)}</span>` : ""}</div>${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>` : ""}</div>`;
+        return `<div class="media-card">${thumb ? `<img src="${esc(thumb)}" alt=""/>` : ""}<b>${esc((it.title || "").slice(0, 60))}</b><div class="row" style="gap:5px;"><span class="pill ok">${esc(lic)}</span>${dim ? `<span class="pill">${esc(dim)}</span>` : ""}</div><div class="row" style="gap:5px;flex-wrap:wrap;">${assetUrl ? `<button class="btn sm primary" data-mh-idx="${idx}">Вставить в слайд</button>` : ""}${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>` : ""}</div></div>`;
       }).join("");
+      grid.querySelectorAll("button[data-mh-idx]").forEach((btn) => {
+        btn.onclick = async () => {
+          const item = items[Number(btn.getAttribute("data-mh-idx"))];
+          const slug = (CURRENT_SLUG || $("deckSelect")?.value || "").trim();
+          const slideId = ($("mhSlideSel")?.value || "").trim();
+          if (!slug || !slideId) {
+            if (status) status.textContent = "Сначала выбери деку и целевой слайд.";
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Вставляю...";
+          try {
+            const ir = await fetch("/api/media/insert-slide", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slug,
+                slide_id: slideId,
+                asset_url: item.asset_url || "",
+                kind: item.kind || kind,
+                title: item.title || "",
+                creator: item.creator || "",
+                license: item.license || "",
+                source: item.source || src,
+                page_url: item.source_url || item.page_url || "",
+              }),
+            });
+            const idata = await ir.json();
+            btn.textContent = idata.ok ? "Вставлено" : "Ошибка";
+            if (status) {
+              status.textContent = idata.ok
+                ? `Слайд ${idata.slide_id} → ${idata.attached_field} = ${idata.public_path}${idata.credit_line ? ` · титры: ${idata.credit_line}` : ""}`
+                : `Ошибка вставки: ${idata.error || ir.status}`;
+            }
+            if (idata.ok) loadDeck(slug);
+          } catch (e) {
+            btn.textContent = "Ошибка";
+            if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+      });
     }
   } catch (err) {
     if (status) status.textContent = `Ошибка сети: ${err}`;
@@ -2424,7 +2539,7 @@ async function searchPolyHaven() {
     if (status) status.textContent = `Найдено CC0 ассетов: ${items.length} · локально скачано: ${(d.local || []).length}`;
     if (grid) {
       grid.innerHTML = items.map((it) => (
-        `<div class="media-card"><img src="${esc(it.thumb_url || "")}" alt=""/><b>${esc(it.name || it.id)}</b><div class="row" style="gap:5px;"><span class="pill ok">CC0</span><button class="btn sm primary" data-ph-id="${esc(it.id)}" data-ph-kind="${esc(it.kind)}">Скачать 1k</button></div></div>`
+        `<div class="media-card"><img src="${esc(it.thumb_url || "")}" alt=""/><b>${esc(it.name || it.id)}</b><div class="row" style="gap:5px;flex-wrap:wrap;"><span class="pill ok">CC0</span><button class="btn sm" data-ph-id="${esc(it.id)}" data-ph-kind="${esc(it.kind)}">Скачать 1k</button><button class="btn sm primary" data-ph-insert-id="${esc(it.id)}" data-ph-insert-kind="${esc(it.kind)}" data-ph-name="${esc(it.name || it.id)}">Вставить в слайд</button></div></div>`
       )).join("");
       grid.querySelectorAll("button[data-ph-id]").forEach((btn) => {
         btn.onclick = async () => {
@@ -2444,6 +2559,63 @@ async function searchPolyHaven() {
           } catch (e) {
             btn.textContent = "Ошибка";
             if (status) status.textContent = `Ошибка сети: ${e}`;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+      });
+      grid.querySelectorAll("button[data-ph-insert-id]").forEach((btn) => {
+        btn.onclick = async () => {
+          const aid = btn.getAttribute("data-ph-insert-id");
+          const akind = btn.getAttribute("data-ph-insert-kind") || "hdris";
+          const aname = btn.getAttribute("data-ph-name") || aid;
+          const slug = (CURRENT_SLUG || $("deckSelect")?.value || "").trim();
+          const slideId = ($("phSlideSel")?.value || "").trim();
+          if (!slug || !slideId) {
+            if (status) status.textContent = "Сначала выбери деку и целевой слайд.";
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Качаю и вставляю...";
+          try {
+            const fr = await fetch("/api/polyhaven/fetch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: aid, kind: akind, resolution: "1k" }),
+            });
+            const fd = await fr.json();
+            if (!fd.ok) {
+              btn.textContent = "Ошибка";
+              if (status) status.textContent = `Ошибка скачивания: ${fd.error || fr.status}`;
+              return;
+            }
+            const ir = await fetch("/api/media/insert-slide", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slug,
+                slide_id: slideId,
+                local_path: fd.file,
+                title: aname,
+                creator: "Poly Haven",
+                license: fd.license || "CC0-1.0",
+                source: "Poly Haven",
+                page_url: fd.source_url || "",
+              }),
+            });
+            const idata = await ir.json();
+            btn.textContent = idata.ok ? "Вставлено" : "Ошибка";
+            if (status) {
+              status.textContent = idata.ok
+                ? `Слайд ${idata.slide_id} → ${idata.attached_field} = ${idata.public_path} (CC0)`
+                : `Ошибка вставки: ${idata.error || ir.status}`;
+            }
+            if (idata.ok) loadDeck(slug);
+          } catch (e) {
+            btn.textContent = "Ошибка";
+            if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+          } finally {
+            btn.disabled = false;
           }
         };
       });
@@ -2533,6 +2705,105 @@ if ($("rfWindows")) $("rfWindows").addEventListener("click", (ev) => {
   const btn = ev.target.closest("[data-rf-start]");
   if (btn) renderReframeWindow(btn);
 });
+
+async function uploadVoiceToDeck() {
+  const fileEl = $("v2dFile");
+  const status = $("v2dStatus");
+  const btn = $("v2dRunBtn");
+  const file = fileEl && fileEl.files && fileEl.files[0];
+  const slug = ($("v2dSlug")?.value || "").trim().toLowerCase();
+  const title = ($("v2dTitle")?.value || "Live Voice Deck").trim();
+  const lang = ($("v2dLang")?.value || "").trim();
+  const trim = $("v2dTrim")?.checked ? "1" : "0";
+  if (!file) { if (status) status.textContent = "Выбери аудиофайл (WAV/MP3/M4A/FLAC/OGG)."; return; }
+  if (!slug) { if (status) status.textContent = "Укажи slug будущей деки (латиница, цифры, дефис)."; return; }
+  if (btn) { btn.disabled = true; btn.textContent = "Обработка..."; }
+  if (status) status.textContent = "Загружаю запись, режу паузы и запускаю локальный faster-whisper...";
+  try {
+    const qs = `slug=${encodeURIComponent(slug)}&title=${encodeURIComponent(title)}&lang=${encodeURIComponent(lang)}&trim=${trim}&filename=${encodeURIComponent(file.name)}`;
+    const r = await fetch(`/api/voice-to-deck/upload?${qs}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const d = await r.json();
+    if (d.ok) {
+      if (status) status.textContent = `Готово: дека ${d.slug} (${d.slides} слайдов, живая аудиодорожка подключена).`;
+      await poll();
+      loadDeck(d.slug);
+    } else {
+      if (status) status.textContent = `Ошибка: ${d.error || r.status}`;
+    }
+  } catch (e) {
+    if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Создать деку из записи"; }
+  }
+}
+if ($("v2dRunBtn")) $("v2dRunBtn").onclick = () => uploadVoiceToDeck();
+
+async function searchMusicHub() {
+  const q = ($("musHubQuery")?.value || "").trim();
+  const src = ($("musHubSource")?.value || "freepd").trim();
+  const status = $("musHubStatus");
+  const grid = $("musHubResults");
+  if (status) status.textContent = `Ищу CC0 треки в ${src}...`;
+  try {
+    const r = await fetch(`/api/music/hub?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}&limit=8`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `Ошибка: ${d.error || r.status}`;
+      if (grid) grid.innerHTML = "";
+      return;
+    }
+    const items = d.items || [];
+    if (status) status.textContent = `Найдено CC0 треков: ${items.length} (${src})`;
+    if (grid) {
+      grid.innerHTML = items.map((it, idx) => (
+        `<div class="music-card"><b>${esc((it.title || it.filename || "").slice(0, 56))}</b><div class="row" style="gap:5px;"><span class="pill ok">${esc(it.license || "CC0")}</span><button class="btn sm primary" data-mh-mus-idx="${idx}">Скачать + DSP</button></div></div>`
+      )).join("") || `<div style="color:var(--muted);">Ничего не найдено.</div>`;
+      grid.querySelectorAll("button[data-mh-mus-idx]").forEach((btn) => {
+        btn.onclick = async () => {
+          const item = items[Number(btn.getAttribute("data-mh-mus-idx"))];
+          btn.disabled = true;
+          btn.textContent = "Качаю...";
+          try {
+            const fr = await fetch("/api/music/fetch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                asset_url: item.asset_url,
+                filename: item.filename || "",
+                source: item.source || src,
+                license: item.license || "CC0-1.0",
+                creator: item.creator || "",
+                title: item.title || "",
+              }),
+            });
+            const fd = await fr.json();
+            if (fd.ok) {
+              btn.textContent = "В каталоге";
+              const p = fd.passport || {};
+              if (status) status.textContent = `Скачано: ${fd.file} · BPM ~${p.bpm_est} · drop ${p.drop_sec}s · mood ${p.mood}`;
+              if (typeof loadMusicCatalog === "function") loadMusicCatalog();
+            } else {
+              btn.textContent = "Ошибка";
+              if (status) status.textContent = `Ошибка: ${fd.error || fr.status}`;
+            }
+          } catch (e) {
+            btn.textContent = "Ошибка";
+            if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+      });
+    }
+  } catch (e) {
+    if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+  }
+}
+if ($("musHubSearchBtn")) $("musHubSearchBtn").onclick = () => searchMusicHub();
 
 async function loadMusicCatalog() {
   const grid = $("musicCatalogGrid");

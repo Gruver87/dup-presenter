@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from build_deck import validate_deck  # noqa: E402
+from pacing import ISO_MAX_RATE_FACTOR, ISO_MIN_RATE_FACTOR, extract_reference_timings  # noqa: E402
 from plan_deck import ollama_chat, openai_compatible_chat  # noqa: E402
 
 CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
@@ -101,8 +102,11 @@ def translate_deck(
     offline_only: bool = False,
     ollama_model: str = "qwen2.5:7b",
     ollama_host: str = "http://127.0.0.1:11434",
+    *,
+    isochronous: bool = True,
+    reference_resolved: dict | None = None,
 ) -> dict:
-    """Translate a deck into target_lang ('en' or 'ru') and validate fail-closed."""
+    """Translate a deck into target_lang ('en' or 'ru') with optional isochronous timing lock."""
     if target_lang not in {"en", "ru"}:
         raise DeckTranslationError(f"Unsupported target language {target_lang!r}; use 'en' or 'ru'")
 
@@ -171,6 +175,30 @@ def translate_deck(
             "ambient_volume": float((deck.get("voice") or {}).get("ambient_volume", 0.14)),
         }
 
+    if isochronous:
+        ref = extract_reference_timings(deck, resolved_deck=reference_resolved)
+        slide_durs = ref["slide_durations"]
+        for s in out["slides"]:
+            sid = str(s.get("id") or "")
+            if sid in slide_durs:
+                target_d = max(1.0, min(120.0, float(slide_durs[sid])))
+                s["target_duration_sec"] = round(target_d, 2)
+                # Keep original timeline floor so shorter translated lines do not shift music drops early
+                prev_min = float(s.get("min_duration_sec") or 0.0)
+                s["min_duration_sec"] = round(max(prev_min, target_d), 2)
+        dub_meta: dict[str, object] = {
+            "isochronous": True,
+            "source_slug": ref["source_slug"],
+            "source_lang": ref["source_lang"],
+            "min_rate_factor": ISO_MIN_RATE_FACTOR,
+            "max_rate_factor": ISO_MAX_RATE_FACTOR,
+            "reference_total_sec": ref["total_duration_sec"],
+            "from_resolved": ref["from_resolved"],
+        }
+        if ref["preserved_drop_sec"] is not None:
+            dub_meta["preserved_drop_sec"] = ref["preserved_drop_sec"]
+        out["dubbing"] = dub_meta
+
     validate_deck(out)
     return out
 
@@ -181,6 +209,8 @@ def main() -> int:
     parser.add_argument("--to", required=True, choices=["en", "ru"], help="Target language")
     parser.add_argument("--out", default="", help="Output path (defaults to decks/<slug>-<lang>.json)")
     parser.add_argument("--offline-only", action="store_true", help="Force local Ollama only (no cloud LLM)")
+    parser.add_argument("--no-isochronous", action="store_true", help="Disable isochronous timing lock (0.92x..1.12x)")
+    parser.add_argument("--reference-resolved", default="", help="Optional resolved deck JSON for exact slide durations")
     parser.add_argument("--ollama-model", default=os.environ.get("OLLAMA_MODEL", "qwen2.5:7b"))
     parser.add_argument("--ollama-host", default=os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"))
     args = parser.parse_args()
@@ -189,6 +219,12 @@ def main() -> int:
     if not src_p.is_absolute():
         src_p = ROOT / src_p
     deck = json.loads(src_p.read_text(encoding="utf-8"))
+    ref_resolved = None
+    if args.reference_resolved:
+        rp = Path(args.reference_resolved)
+        if not rp.is_absolute():
+            rp = ROOT / rp
+        ref_resolved = json.loads(rp.read_text(encoding="utf-8"))
     try:
         translated = translate_deck(
             deck,
@@ -196,6 +232,8 @@ def main() -> int:
             offline_only=args.offline_only,
             ollama_model=args.ollama_model,
             ollama_host=args.ollama_host,
+            isochronous=not args.no_isochronous,
+            reference_resolved=ref_resolved,
         )
     except Exception as exc:
         print(f"[ERROR] Translation failed: {exc}", file=sys.stderr)

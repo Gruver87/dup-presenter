@@ -28,7 +28,9 @@ CACHE_DIR = ROOT / "work" / "stock"
 PUBLIC_STOCK_DIR = ROOT / "public" / "stock"
 
 PEXELS_SEARCH = "https://api.pexels.com/v1/videos/search"
+PEXELS_PHOTO_SEARCH = "https://api.pexels.com/v1/search"
 PIXABAY_SEARCH = "https://pixabay.com/api/videos/"
+PIXABAY_PHOTO_SEARCH = "https://pixabay.com/api/"
 MAX_DOWNLOAD_BYTES = 80 * 1024 * 1024
 QUERY_RE = re.compile(r"^[A-Za-z][A-Za-z \-]{1,59}$")
 PROVIDERS = ("pexels", "pixabay")
@@ -160,6 +162,132 @@ def search_clip(provider: str, query: str, aspect: str) -> dict[str, Any]:
     except httpx.HTTPError as exc:
         raise StockMediaError(f"{provider} search failed for {q!r}: {type(exc).__name__}") from exc
     raise StockMediaError(f"No {orientation} HD clip found on {provider} for {q!r}")
+
+
+def search_stock_items(
+    provider: str,
+    query: str,
+    *,
+    kind: str = "image",
+    limit: int = 8,
+) -> list[dict[str, Any]]:
+    """Search Pexels or Pixabay (image or video) for Media Hub cards. Fails closed if API key is absent."""
+    import httpx
+
+    prov = (provider or "").strip().lower()
+    if prov not in {"pexels", "pixabay"}:
+        raise StockMediaError(f"Unsupported stock provider: {provider!r}")
+    want = "video" if str(kind).strip().lower() == "video" else "image"
+    q = validate_query(query)
+    key = _key_for(prov)
+    lim = max(1, min(12, int(limit)))
+    out: list[dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=25.0) as client:
+            if prov == "pexels" and want == "video":
+                r = client.get(
+                    PEXELS_SEARCH,
+                    params={"query": q, "per_page": lim},
+                    headers={"Authorization": key},
+                )
+                r.raise_for_status()
+                for v in (r.json() or {}).get("videos") or []:
+                    f = _pick_pexels_file(v, portrait=False) or next(
+                        ({"link": x["link"], "width": x.get("width", 0), "height": x.get("height", 0)}
+                         for x in (v.get("video_files") or []) if x.get("link")),
+                        None,
+                    )
+                    if not f:
+                        continue
+                    out.append({
+                        "source": "pexels",
+                        "source_id": str(v.get("id") or ""),
+                        "kind": "video",
+                        "title": f"Pexels Video #{v.get('id', '')}",
+                        "creator": (v.get("user") or {}).get("name", "Pexels"),
+                        "license": "Pexels License",
+                        "source_url": v.get("url") or "https://www.pexels.com",
+                        "asset_url": f["link"],
+                        "thumb_url": v.get("image") or "",
+                        "width": int(f.get("width") or 0),
+                        "height": int(f.get("height") or 0),
+                    })
+            elif prov == "pexels":
+                r = client.get(
+                    PEXELS_PHOTO_SEARCH,
+                    params={"query": q, "per_page": lim},
+                    headers={"Authorization": key},
+                )
+                r.raise_for_status()
+                for p in (r.json() or {}).get("photos") or []:
+                    src_map = p.get("src") or {}
+                    asset_url = src_map.get("large2x") or src_map.get("original") or src_map.get("large") or ""
+                    if not asset_url:
+                        continue
+                    out.append({
+                        "source": "pexels",
+                        "source_id": str(p.get("id") or ""),
+                        "kind": "image",
+                        "title": p.get("alt") or f"Pexels Photo #{p.get('id', '')}",
+                        "creator": p.get("photographer") or "Pexels",
+                        "license": "Pexels License",
+                        "source_url": p.get("url") or "https://www.pexels.com",
+                        "asset_url": asset_url,
+                        "thumb_url": src_map.get("medium") or src_map.get("small") or asset_url,
+                        "width": int(p.get("width") or 0),
+                        "height": int(p.get("height") or 0),
+                    })
+            elif want == "video":
+                r = client.get(
+                    PIXABAY_SEARCH,
+                    params={"key": key, "q": q, "per_page": lim, "safesearch": "true"},
+                )
+                r.raise_for_status()
+                for hit in (r.json() or {}).get("hits") or []:
+                    f = _pick_pixabay_file(hit, portrait=False)
+                    if not f:
+                        continue
+                    out.append({
+                        "source": "pixabay",
+                        "source_id": str(hit.get("id") or ""),
+                        "kind": "video",
+                        "title": str(hit.get("tags") or f"Pixabay Video #{hit.get('id', '')}"),
+                        "creator": hit.get("user") or "Pixabay",
+                        "license": "Pixabay License",
+                        "source_url": hit.get("pageURL") or "https://pixabay.com",
+                        "asset_url": f["link"],
+                        "thumb_url": ((hit.get("videos") or {}).get("small") or {}).get("thumbnail") or "",
+                        "width": int(f.get("width") or 0),
+                        "height": int(f.get("height") or 0),
+                    })
+            else:
+                r = client.get(
+                    PIXABAY_PHOTO_SEARCH,
+                    params={"key": key, "q": q, "image_type": "photo", "per_page": lim, "safesearch": "true"},
+                )
+                r.raise_for_status()
+                for hit in (r.json() or {}).get("hits") or []:
+                    asset_url = hit.get("largeImageURL") or hit.get("webformatURL") or ""
+                    if not asset_url:
+                        continue
+                    out.append({
+                        "source": "pixabay",
+                        "source_id": str(hit.get("id") or ""),
+                        "kind": "image",
+                        "title": str(hit.get("tags") or f"Pixabay Photo #{hit.get('id', '')}"),
+                        "creator": hit.get("user") or "Pixabay",
+                        "license": "Pixabay License",
+                        "source_url": hit.get("pageURL") or "https://pixabay.com",
+                        "asset_url": asset_url,
+                        "thumb_url": hit.get("previewURL") or hit.get("webformatURL") or asset_url,
+                        "width": int(hit.get("imageWidth") or 0),
+                        "height": int(hit.get("imageHeight") or 0),
+                    })
+    except httpx.HTTPStatusError as exc:
+        raise StockMediaError(f"{prov} search HTTP {exc.response.status_code} for {q!r}") from exc
+    except httpx.HTTPError as exc:
+        raise StockMediaError(f"{prov} search failed for {q!r}: {type(exc).__name__}") from exc
+    return out[:lim]
 
 
 def download_clip(clip: dict[str, Any]) -> Path:

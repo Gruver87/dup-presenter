@@ -4,7 +4,30 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.23 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Version 0.1.22 was never tagged or published; its entries below ship in 0.1.23.
+Target release: v0.1.24 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Added in 0.1.24 (Audit Plan Stages A–E complete)
+
+- **Stage A — 1-click Media Hub / Poly Haven slide insertion, auto `credits_lines` & Visual QA Before/After (`scripts/media_hub_insert.py`, `scripts/stock_media.py`, `scripts/visual_qa_frames.py`, `POST /api/media/insert-slide`, `GET /api/qa/compare`)**:
+  - Media Hub now supports Pexels and Pixabay (API key, fail-closed) alongside NASA/Wikimedia/Openverse/Archive.org, with a target slide selector and 1-click "Вставить в слайд" button that downloads HTTPS media into `public/assets/<slug>/`, attaches it to the slide's canonical field, validates via `prepare_deck`, and deduplicates attribution into both `deck["credits_lines"]` and `out/<slug>_visual_credits.txt`.
+  - Poly Haven cards add 1-click download + slide insertion (copies into `public/assets/<slug>/` for Remotion).
+  - Visual QA auto-refreshes after a render completes in the console and adds an interactive Before / After (`--hq`) split-slider comparison with real Laplacian-variance sharpness delta %.
+- **Stage B — Isochronous Auto-Dubbing (`scripts/pacing.py`, `scripts/translate_deck.py`, `scripts/build_deck.py`)**:
+  - `translate_deck(..., isochronous=True)` extracts per-slide reference durations (from a resolved deck or source estimates), locks `target_duration_sec` + `min_duration_sec`, and preserves `music.drop_sec` in `deck["dubbing"]`.
+  - `build_deck._paced_synth` converges translated narration to `target_duration_sec` within safe `[0.92x, 1.12x]` rate bounds (`isochronous_rate`) and records `dub_drift_sec` per slide.
+- **Stage C — Cinematic `glitch-cut`, Lower Thirds, `before_after` slide & 5 caption styles (`src/BeforeAfterSlide.tsx`, `src/Composition.tsx`, `src/composition/captions.tsx`, `src/types.ts`, `scripts/build_deck.py`)**:
+  - Added `glitch-cut` transition paired with `impact` auto-SFX; `LowerThirdOverlay` broadcast chyron on any slide (`slide.lower_third`); 27th slide type `before_after` with animated wipe divider (images or bullet comparison cards); and `minimal` + `highlight` caption styles (joining `box`, `karaoke`, `bold`).
+- **Stage D — Real Live Voice Audio Track (`scripts/voice_to_deck.py`, `scripts/build_deck.py`, `POST /api/voice-to-deck/upload`)**:
+  - `voice_to_deck` slices the trimmed recording per slide into `public/voice_live/<slug>/sNN.wav` and stores slide-local word timings (`voice_words`).
+  - `build_deck.synthesize_deck` loads `slide.voice_audio` directly (bypassing TTS) and builds karaoke/highlight captions from real word timestamps (`voice_rate_used: "live"`). Console adds binary audio upload panel.
+- **Stage E — Unified Multi-Provider AI Router & Extra CC0 Sources (`scripts/cinema_router.py`, `scripts/archive_sources.py`, `scripts/music_hub.py`)**:
+  - `cinema_router` routes across local `comfyui` ($0 loopback), `runway` (budgeted), and registered fail-closed cloud adapters (`kling`, `luma`, `veo` — explicitly refused without vendor keys/verified transport); `/api/studio/status` exposes `ai_router`.
+  - Added Smithsonian Open Access (`CC0`) to `archive_sources.py` and Media Hub.
+  - Added `scripts/music_hub.py` (`GET /api/music/hub`, `POST /api/music/fetch`) for FreePD / Freesound CC0 music downloads with strict HTTPS host allowlist and immediate BPM/`drop_sec`/mood DSP passport analysis.
+
+## [0.1.23] - 2026-11-30
+
+Tagged at `d243769`, published to PyPI (`dup-presenter==0.1.23`) via OIDC Trusted Publishing (run `46500887192`). Version 0.1.22 was never tagged or published; its entries shipped in 0.1.23.
 
 ### Added in 0.1.23 (Studio console, Visual QA, Media Hubs, Auto-Reframe)
 

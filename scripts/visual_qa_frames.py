@@ -268,3 +268,75 @@ def extract_qa_frames(
         **meta,
         "frames": frames,
     }
+
+
+def _laplacian_sharpness(jpeg_path: Path) -> float:
+    """Compute Laplacian variance sharpness score on a grayscale image (numpy + PIL, deterministic)."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(jpeg_path) as im:
+        arr = np.asarray(im.convert("L"), dtype=np.float32)
+    if arr.shape[0] < 3 or arr.shape[1] < 3:
+        return 0.0
+    lap = (
+        arr[:-2, 1:-1] + arr[2:, 1:-1] + arr[1:-1, :-2] + arr[1:-1, 2:]
+        - 4.0 * arr[1:-1, 1:-1]
+    )
+    return round(float(np.var(lap)), 2)
+
+
+def compare_qa_videos(
+    before_slug: str,
+    after_slug: str,
+    sec: float,
+    *,
+    out_dir: Path = OUT_DIR,
+    work_dir: Path = WORK_DIR,
+) -> dict[str, Any]:
+    """Compare two rendered MP4s (e.g. standard vs --hq) at timestamp ``sec`` (fail-closed).
+
+    Returns full-res frame URLs for both videos, file sizes, dimensions, Laplacian-variance
+    sharpness scores, and percentage sharpness delta.
+    """
+    b_clean = (before_slug or "").strip()
+    a_clean = (after_slug or "").strip()
+    if not SLUG_RE.match(b_clean) or not SLUG_RE.match(a_clean):
+        raise VisualQAError(f"Invalid slugs for comparison: {before_slug!r}, {after_slug!r}")
+    b_mp4 = out_dir / f"{b_clean}.mp4"
+    a_mp4 = out_dir / f"{a_clean}.mp4"
+    b_meta = probe_video_meta(b_mp4)
+    a_meta = probe_video_meta(a_mp4)
+    max_t = min(float(b_meta["duration"]), float(a_meta["duration"]))
+    try:
+        t = float(sec)
+    except (TypeError, ValueError) as exc:
+        raise VisualQAError(f"Invalid comparison timestamp: {sec!r}") from exc
+    if not (0.0 <= t <= max_t):
+        raise VisualQAError(f"Timestamp {t}s exceeds shared duration 0..{max_t}s")
+
+    b_frame = extract_full_frame(b_clean, t, out_dir=out_dir, work_dir=work_dir)
+    a_frame = extract_full_frame(a_clean, t, out_dir=out_dir, work_dir=work_dir)
+    ms = int(round(t * 1000))
+    b_jpg = work_dir / b_clean / "qa_frames" / f"full_{ms:08d}.jpg"
+    a_jpg = work_dir / a_clean / "qa_frames" / f"full_{ms:08d}.jpg"
+    b_sharp = _laplacian_sharpness(b_jpg)
+    a_sharp = _laplacian_sharpness(a_jpg)
+    delta_pct = round(((a_sharp - b_sharp) / b_sharp) * 100.0, 2) if b_sharp > 0 else 0.0
+
+    return {
+        "ok": True,
+        "sec": round(t, 3),
+        "before": {
+            **b_frame,
+            "size_mb": round(b_mp4.stat().st_size / (1024 * 1024), 2),
+            "sharpness": b_sharp,
+        },
+        "after": {
+            **a_frame,
+            "size_mb": round(a_mp4.stat().st_size / (1024 * 1024), 2),
+            "sharpness": a_sharp,
+        },
+        "sharpness_delta_pct": delta_pct,
+    }
+

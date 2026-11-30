@@ -18,6 +18,7 @@ Every network failure raises `ArchiveSourceError`; callers record it. Nothing is
 from __future__ import annotations
 
 import html
+import os
 import re
 from typing import Any, Callable
 from urllib.parse import quote, urlsplit
@@ -258,6 +259,62 @@ def search_wikimedia(query: str, kind: str, limit: int) -> list[dict[str, Any]]:
             )
         )
     return out
+
+
+# --------------------------------------------------------------------------- Smithsonian Open Access
+
+
+SMITHSONIAN_API = "https://api.si.edu/openaccess/api/v1.0/search"
+
+
+def search_smithsonian(query: str, kind: str, limit: int) -> list[dict[str, Any]]:
+    """Search Smithsonian Open Access API (CC0 public domain media, uses SMITHSONIAN_API_KEY or DEMO_KEY)."""
+    if kind == "video":
+        return []  # Smithsonian Open Access media records are predominantly still images
+    api_key = os.environ.get("SMITHSONIAN_API_KEY", "").strip() or "DEMO_KEY"
+    params = {
+        "q": f"{query} AND online_media_type:Images",
+        "rows": max(1, min(16, int(limit))),
+        "api_key": api_key,
+    }
+    data = http_json(SMITHSONIAN_API, params)
+    rows = ((data or {}).get("response") or {}).get("rows") or []
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        content = row.get("content") or {}
+        dnr = content.get("descriptiveNonRepeating") or {}
+        media_list = ((dnr.get("online_media") or {}).get("media")) or []
+        img_url = ""
+        thumb_url = ""
+        for m in media_list:
+            if not isinstance(m, dict):
+                continue
+            cand = str(m.get("content") or "")
+            if cand.startswith("https://"):
+                img_url = cand
+                thumb_url = str(m.get("thumbnail") or cand)
+                break
+        if not img_url:
+            continue
+        title = str(row.get("title") or (dnr.get("title") or {}).get("content") or "Smithsonian CC0")
+        cand_dict = _candidate(
+            source="smithsonian",
+            source_id=str(row.get("id") or title),
+            kind="image",
+            title=title,
+            description=str(dnr.get("data_source") or "Smithsonian Open Access"),
+            keywords=[],
+            creator=str(dnr.get("data_source") or "Smithsonian Institution"),
+            license_key="cc0",
+            license_url="https://creativecommons.org/publicdomain/zero/1.0/",
+            page_url=str(dnr.get("record_link") or "https://www.si.edu/openaccess"),
+            asset_url=img_url,
+            width=None,
+            height=None,
+        )
+        cand_dict["thumb_url"] = thumb_url
+        out.append(cand_dict)
+    return out[:limit]
 
 
 # --------------------------------------------------------------------------- Internet Archive

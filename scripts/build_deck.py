@@ -66,6 +66,7 @@ ALLOWED_TYPES = {
     "device_showcase",
     "animated_chart",
     "cinema_stage",
+    "before_after",
 }
 ALLOWED_RADAR_ARENA_MODES = frozenset({"core_army", "live_candles", "trap_gauntlet", "integer_vault"})
 ALLOWED_RADAR_HEART_SCENES = frozenset({
@@ -280,10 +281,13 @@ from tts_cache import (  # noqa: E402
 )
 from speech_phrasing import assemble, split_phrases  # noqa: E402
 from pacing import (  # noqa: E402
+    ISO_MAX_RATE_FACTOR,
+    ISO_MIN_RATE_FACTOR,
     MAX_PASSES,
     PacingError,
     PacingSpec,
     format_rate,
+    isochronous_rate,
     next_rate,
     parse_pacing,
     rate_pct,
@@ -300,16 +304,16 @@ from tts_engines import (  # noqa: E402
 )
 
 ALLOWED_THEMES = set(THEME_IDS)
-ALLOWED_TRANSITIONS = {"fade", "slide", "wipe", "none", "whip-pan", "light-leak", "zoom-blur", "flash-cut"}
+ALLOWED_TRANSITIONS = {"fade", "slide", "wipe", "none", "whip-pan", "light-leak", "zoom-blur", "flash-cut", "glitch-cut"}
 CINEMATIC_TRANSITION_SFX: dict[str, str] = {
     "whip-pan": "whoosh",
     "zoom-blur": "whoosh",
     "light-leak": "riser",
     "flash-cut": "impact",
+    "glitch-cut": "impact",
 }
-# box: current boxed cue (default, unchanged output). karaoke: word-by-word highlight from word timings.
-# bold: large text without a box, for short-form/vertical videos.
-ALLOWED_CAPTION_STYLES = {"box", "karaoke", "bold"}
+# box: boxed cue; karaoke: word glow; bold: large no-box; minimal: clean strip; highlight: viral active-word pill.
+ALLOWED_CAPTION_STYLES = {"box", "karaoke", "bold", "minimal", "highlight"}
 ALLOWED_MEDIA_ENGINES = frozenset({"offthread", "media"})
 ASPECT_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
 ALLOWED_SPEAKERS_BY_LANG = {
@@ -423,6 +427,17 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
     except PacingError as exc:
         raise DeckValidationError(f"pacing: {exc}") from exc
 
+    dubbing = deck.get("dubbing")
+    if dubbing is not None:
+        if not isinstance(dubbing, dict):
+            raise DeckValidationError("dubbing must be an object")
+        min_f = float(dubbing.get("min_rate_factor", ISO_MIN_RATE_FACTOR))
+        max_f = float(dubbing.get("max_rate_factor", ISO_MAX_RATE_FACTOR))
+        if not (0.75 <= min_f <= 1.0 <= max_f <= 1.35):
+            raise DeckValidationError(
+                f"dubbing rate bounds must satisfy 0.75 <= min <= 1.0 <= max <= 1.35, got {min_f}..{max_f}"
+            )
+
     bg = deck.get("background") or {}
     if bg.get("enabled"):
         if bg.get("provider", "pixabay") not in {"pexels", "pixabay"}:
@@ -517,6 +532,10 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
             md = slide["min_duration_sec"]
             if not _is_number(md) or not (1 <= float(md) <= 120):
                 raise DeckValidationError(f"Slide {sid}: min_duration_sec must be a number in 1..120")
+        if slide.get("target_duration_sec") is not None:
+            td = slide["target_duration_sec"]
+            if not _is_number(td) or not (1 <= float(td) <= 120):
+                raise DeckValidationError(f"Slide {sid}: target_duration_sec must be a number in 1..120")
         if slide.get("background_query") is not None:
             from stock_media import StockMediaError, validate_query  # noqa: E402
 
@@ -531,8 +550,21 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
             and isinstance(slide.get("cinema_stage"), dict)
             and bool(slide["cinema_stage"].get("turns"))
         )
-        if not slide.get("voice_ssml") and not slide.get("voice_text") and not slide.get("dialogue") and not has_stage_turns:
-            raise DeckValidationError(f"Slide {sid}: missing voice_ssml, voice_text, or dialogue")
+        has_live_audio = isinstance(slide.get("voice_audio"), str) and bool(slide["voice_audio"].strip())
+        if slide.get("voice_audio") is not None:
+            va_rel = _validate_safe_public_rel(slide["voice_audio"], "voice_audio", sid)
+            if Path(va_rel).suffix.lower() not in {".wav", ".mp3", ".m4a", ".flac", ".ogg"}:
+                raise DeckValidationError(f"Slide {sid}: voice_audio unsupported extension: {va_rel}")
+            if check_assets and not (PUBLIC_DIR / va_rel).is_file():
+                raise DeckValidationError(f"Slide {sid}: voice_audio asset not found: {PUBLIC_DIR / va_rel}")
+        if (
+            not slide.get("voice_ssml")
+            and not slide.get("voice_text")
+            and not slide.get("dialogue")
+            and not has_stage_turns
+            and not has_live_audio
+        ):
+            raise DeckValidationError(f"Slide {sid}: missing voice_ssml, voice_text, voice_audio, or dialogue")
         if stype == "screen_split":
             screens = slide.get("screens") or []
             if not screens:
@@ -1141,6 +1173,33 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 f"Slide {sid}: transition must be one of {sorted(ALLOWED_TRANSITIONS)}, got {slide.get('transition')!r}"
             )
 
+        if stype == "before_after":
+            ba = slide.get("before_after")
+            if not isinstance(ba, dict):
+                raise DeckValidationError(f"Slide {sid}: before_after slide requires a before_after object")
+            if not str(ba.get("before_label") or "").strip() or not str(ba.get("after_label") or "").strip():
+                raise DeckValidationError(f"Slide {sid}: before_after requires non-empty before_label and after_label")
+            for img_key in ("before_image", "after_image"):
+                rel = ba.get(img_key)
+                if rel is not None:
+                    clean_rel = _validate_safe_public_rel(rel, f"before_after.{img_key}", sid)
+                    if check_assets and not (PUBLIC_DIR / clean_rel).is_file():
+                        raise DeckValidationError(f"Slide {sid}: before_after.{img_key} not found: {PUBLIC_DIR / clean_rel}")
+            has_imgs = bool(ba.get("before_image") and ba.get("after_image"))
+            has_pts = bool(ba.get("before_points") or ba.get("after_points"))
+            if not has_imgs and not has_pts:
+                raise DeckValidationError(
+                    f"Slide {sid}: before_after requires either before_image+after_image or before_points/after_points"
+                )
+
+        if slide.get("lower_third") is not None:
+            lt = slide["lower_third"]
+            if not isinstance(lt, dict) or not str(lt.get("name") or "").strip():
+                raise DeckValidationError(f"Slide {sid}: lower_third must be an object with non-empty 'name'")
+            if lt.get("duration_sec") is not None:
+                if not _is_number(lt["duration_sec"]) or not (1.0 <= float(lt["duration_sec"]) <= 30.0):
+                    raise DeckValidationError(f"Slide {sid}: lower_third.duration_sec must be in 1..30")
+
         if slide.get("sfx") is not None:
             slide_sfx = slide["sfx"]
             if not isinstance(slide_sfx, list) or len(slide_sfx) > 8:
@@ -1459,6 +1518,51 @@ class VoiceSynth:
         return audio
 
 
+def _load_live_voice_mono(path: Path, sr: int = SR) -> np.ndarray:
+    """Load a user live-voice recording as mono float32 at ``sr`` Hz (fail-closed)."""
+    if not path.is_file():
+        raise DeckValidationError(f"Live voice audio not found: {path}")
+    if path.suffix.lower() == ".wav":
+        with wave.open(str(path), "rb") as wf:
+            if wf.getsampwidth() == 2 and wf.getframerate() == sr:
+                raw = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+                if wf.getnchannels() > 1:
+                    raw = raw.reshape(-1, wf.getnchannels()).mean(axis=1)
+                if raw.size > 0:
+                    return raw
+    from media_qa import MediaQAError, _find_video_qa_ffmpeg
+    try:
+        ffmpeg = _find_video_qa_ffmpeg()
+    except MediaQAError as exc:
+        raise DeckValidationError(f"ffmpeg required to decode live audio {path.name}: {exc}") from exc
+    r = subprocess.run(
+        [ffmpeg, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
+        capture_output=True, timeout=60,
+    )
+    if r.returncode != 0 or not r.stdout:
+        raise DeckValidationError(f"Failed to decode live audio {path.name}: {r.stderr.decode('utf-8', 'replace')[:200]}")
+    return np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+
+
+def _captions_from_live_words(words: list[dict], *, chunk_words: int = 8) -> list[dict]:
+    """Group slide-local word timings [{w, start, end}] into CaptionCue dicts for karaoke/highlight."""
+    clean = [
+        {"w": str(w.get("w") or w.get("word") or "").strip(), "start": float(w["start"]), "end": float(w["end"])}
+        for w in words
+        if isinstance(w, dict) and str(w.get("w") or w.get("word") or "").strip()
+    ]
+    cues: list[dict] = []
+    for i in range(0, len(clean), chunk_words):
+        grp = clean[i : i + chunk_words]
+        cues.append({
+            "start_sec": round(grp[0]["start"], 3),
+            "end_sec": round(max(grp[-1]["end"], grp[0]["start"] + 0.2), 3),
+            "text": " ".join(w["w"] for w in grp),
+            "words": grp,
+        })
+    return cues
+
+
 def _paced_synth(
     synther: "VoiceSynth",
     speaker: str,
@@ -1467,8 +1571,10 @@ def _paced_synth(
     spec: "PacingSpec | None",
     base_rate: str,
     sid: str,
+    *,
+    dubbing: dict | None = None,
 ) -> tuple[np.ndarray, list[dict], str, float | None]:
-    """Synthesize one single-speaker slide; with a pacing spec, correct the rate in bounded passes (item 5).
+    """Synthesize one single-speaker slide; with pacing or isochronous dubbing, adjust rate in bounded passes.
 
     Returns (audio, bounds, rate_used, measured_wpm). Slides with voice_ssml keep their own prosody rate.
     The synther rate is restored to the deck base rate on return, so other slides are unaffected.
@@ -1482,23 +1588,47 @@ def _paced_synth(
         print(f"[phrasing] {sid}: {len(phrases)} phrases, {len(raw) / float(SR):.2f}s")
         return raw, [], base_rate, None
     raw, bounds = synther.synth_with_timings(speaker, plain, slide.get("voice_ssml") or None)
-    if spec is None:
+    target_dur_raw = slide.get("target_duration_sec")
+    use_iso = target_dur_raw is not None and (dubbing is None or dubbing.get("isochronous", True))
+    if spec is None and not use_iso:
         return raw, bounds, base_rate, None
     if slide.get("voice_ssml"):
         print(f"[pacing] {sid}: voice_ssml fixes its own prosody rate; automatic pacing not applied")
         return raw, bounds, base_rate, None
-    cur = rate_pct(base_rate)
-    wpm = words_per_minute(plain, len(raw) / float(SR))
-    print(f"[pacing] {sid}: {wpm:.0f} wpm at rate {format_rate(cur)} (target {spec.target_wpm:g})")
-    for pass_no in range(1, MAX_PASSES + 1):
-        new_pct = next_rate(cur, wpm, spec)
-        if new_pct is None:
-            break
-        synther.rate = format_rate(new_pct)
-        raw, bounds = synther.synth_with_timings(speaker, plain)
-        cur = float(round(new_pct))
-        wpm = words_per_minute(plain, len(raw) / float(SR))
-        print(f"[pacing] {sid}: pass {pass_no} -> rate {format_rate(cur)}, {wpm:.0f} wpm")
+
+    base_pct = rate_pct(base_rate)
+    cur = base_pct
+    dur_sec = len(raw) / float(SR)
+    wpm = words_per_minute(plain, dur_sec) if dur_sec > 0 else 0.0
+    if use_iso:
+        target_speech = max(0.8, float(target_dur_raw) - 1.3)
+        min_f = float((dubbing or {}).get("min_rate_factor", ISO_MIN_RATE_FACTOR))
+        max_f = float((dubbing or {}).get("max_rate_factor", ISO_MAX_RATE_FACTOR))
+        print(f"[iso-dub] {sid}: {dur_sec:.2f}s at rate {format_rate(cur)} (target speech {target_speech:.2f}s)")
+        for pass_no in range(1, MAX_PASSES + 1):
+            new_pct = isochronous_rate(
+                cur, dur_sec, target_speech, base_pct=base_pct, min_factor=min_f, max_factor=max_f,
+            )
+            if new_pct is None:
+                break
+            synther.rate = format_rate(new_pct)
+            raw, bounds = synther.synth_with_timings(speaker, plain)
+            cur = float(round(new_pct))
+            dur_sec = len(raw) / float(SR)
+            wpm = words_per_minute(plain, dur_sec) if dur_sec > 0 else 0.0
+            print(f"[iso-dub] {sid}: pass {pass_no} -> rate {format_rate(cur)}, {dur_sec:.2f}s")
+    else:
+        assert spec is not None
+        print(f"[pacing] {sid}: {wpm:.0f} wpm at rate {format_rate(cur)} (target {spec.target_wpm:g})")
+        for pass_no in range(1, MAX_PASSES + 1):
+            new_pct = next_rate(cur, wpm, spec)
+            if new_pct is None:
+                break
+            synther.rate = format_rate(new_pct)
+            raw, bounds = synther.synth_with_timings(speaker, plain)
+            cur = float(round(new_pct))
+            wpm = words_per_minute(plain, len(raw) / float(SR))
+            print(f"[pacing] {sid}: pass {pass_no} -> rate {format_rate(cur)}, {wpm:.0f} wpm")
     synther.rate = base_rate
     return raw, bounds, format_rate(cur), wpm
 
@@ -1544,6 +1674,11 @@ def collect_credits_lines(slug: str, resolved: dict) -> list[str]:
     """Collect deduplicated CC BY / CC BY-SA visual and music attribution lines for on-screen closing overlay."""
     lines: list[str] = []
     seen: set[str] = set()
+    for raw in (resolved.get("credits_lines") or []):
+        line = str(raw).strip()
+        if line and line not in seen:
+            seen.add(line)
+            lines.append(line)
     credits_file = ROOT / "out" / f"{slug}_visual_credits.txt"
     if credits_file.is_file():
         for raw in credits_file.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -1723,8 +1858,34 @@ def _synthesize_deck_with(
         stage_lip_envelope: list[float] | None = None
         stage_viseme_frames: dict[str, list[float]] | None = None
         is_cinema_stage = slide.get("type") == "cinema_stage"
+        live_voice_rel = str(slide.get("voice_audio") or "").strip()
 
-        if is_cinema_stage:
+        if live_voice_rel:
+            raw_live = _load_live_voice_mono(PUBLIC_DIR / live_voice_rel, SR)
+            audio = postprocess_voice(raw_live)
+            dur = len(audio) / float(SR)
+            if dur <= 0.1:
+                raise DeckValidationError(f"Slide {sid}: live voice_audio is empty ({live_voice_rel})")
+            pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
+            with wave.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(SR)
+                wf.writeframes(pcm)
+            speech_windows_zero = detect_speech_windows(audio, SR)
+            raw_words = slide.get("voice_words") if isinstance(slide.get("voice_words"), list) else []
+            if raw_words:
+                captions_zero = _captions_from_live_words(raw_words)
+            else:
+                events = _word_events_for_clip(audio, lang, sid, [])
+                captions_zero = build_word_captions(plain or slide.get("title") or "", dur, boundaries=events, offset_sec=0.0)
+            captions = shift_captions(captions_zero, voice_delay_sec)
+            speech_windows = shift_speech_windows(speech_windows_zero, voice_delay_sec)
+            slide_rate_used = "live"
+            slide_wpm = words_per_minute(plain, dur) if plain else None
+            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
+            print(f"[live-voice] {sid} ({live_voice_rel}): {dur:.2f}s -> slide {scene_s}s")
+        elif is_cinema_stage:
             cs = slide.get("cinema_stage") or {}
             actor_map = {str(a["id"]): a for a in (cs.get("actors") or []) if isinstance(a, dict)}
             stage_turn_jobs = []
@@ -1794,7 +1955,7 @@ def _synthesize_deck_with(
                 pacing_spec=pacing_spec,
             )
 
-        cached = cache.get(cache_key, expected_sr=SR)
+        cached = None if live_voice_rel else cache.get(cache_key, expected_sr=SR)
         if cached is not None and is_cinema_stage:
             extra_c = (cached[1].get("extra") or {}) if isinstance(cached[1], dict) else {}
             if not (
@@ -1804,7 +1965,9 @@ def _synthesize_deck_with(
             ):
                 cached = None
 
-        if cached is not None:
+        if live_voice_rel:
+            pass
+        elif cached is not None:
             cached_wav, meta = cached
             shutil.copyfile(cached_wav, wav_path)
             dur = float(meta["dur"])
@@ -1917,7 +2080,8 @@ def _synthesize_deck_with(
                 print(f"[tts] {sid} (podcast {speaker_a}+{speaker_b}): {dur:.2f}s -> slide {scene_s}s")
             else:
                 raw_audio, bounds, slide_rate_used, slide_wpm = _paced_synth(
-                    synther, speaker_a, plain, slide, pacing_spec, rate, sid
+                    synther, speaker_a, plain, slide, pacing_spec, rate, sid,
+                    dubbing=deck.get("dubbing") if isinstance(deck.get("dubbing"), dict) else None,
                 )
                 audio = postprocess_voice(raw_audio)
                 dur = len(audio) / float(SR)
@@ -2003,6 +2167,9 @@ def _synthesize_deck_with(
         item["voice_delay_sec"] = voice_delay_sec
         item["voice_rate_used"] = slide_rate_used  # audit trail for automatic pacing (item 5)
         item["measured_wpm"] = round(slide_wpm, 1) if slide_wpm is not None else None
+        if slide.get("target_duration_sec") is not None:
+            item["target_duration_sec"] = round(float(slide["target_duration_sec"]), 2)
+            item["dub_drift_sec"] = round(float(scene_s) - float(slide["target_duration_sec"]), 2)
         item["speech_windows"] = speech_windows
         item["num"] = slide.get("_override_num") or f"{idx:02d} / {total_slides:02d}"
         item.pop("_override_num", None)
@@ -2360,6 +2527,8 @@ def main() -> int:
 
     if not args.skip_tts:
         resolved = synthesize_deck(deck, offline_only=args.offline_only, use_tts_cache=not args.no_tts_cache)
+        if deck.get("credits_lines"):
+            resolved["credits_lines"] = list(deck.get("credits_lines") or [])
         credits_lines = collect_credits_lines(str(deck["slug"]), resolved)
         if credits_lines:
             resolved["credits_lines"] = credits_lines

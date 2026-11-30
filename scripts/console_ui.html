@@ -231,7 +231,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
     <div id="studioHeaderBar" class="studio-bar">
       <div class="studio-bar-title">DUP Studio Control · Broadcast &amp; Cinema Engine</div>
       <div class="studio-pills">
-        <span id="stVerPill" class="pill">v0.1.23</span>
+        <span id="stVerPill" class="pill">v0.1.24</span>
         <span id="stQaPill" class="pill ok">QA 16M / 24M HQ</span>
         <span id="stEsrganPill" class="pill">Real-ESRGAN: ...</span>
         <span id="stBlenderPill" class="pill">Blender: ...</span>
@@ -488,6 +488,8 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <option value="box" data-i18n="opt_cap_box">Субтитры: рамка</option>
               <option value="karaoke" data-i18n="opt_cap_karaoke">Караоке (подсветка слов)</option>
               <option value="bold" data-i18n="opt_cap_bold">Крупные (bold)</option>
+              <option value="minimal">Минимал (Broadcast)</option>
+              <option value="highlight">Highlight (Shorts pill)</option>
             </select>
             <label class="check" style="margin:0;">
               <input type="checkbox" id="editBgCheck"/>
@@ -551,6 +553,18 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </div>
         <div id="sfxLibraryRow" class="row" style="gap:6px;margin-bottom:8px;"></div>
         <div id="musicCatalogGrid" class="music-grid"></div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+          <div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <input type="text" id="musHubQuery" placeholder="Поиск CC0 музыки (ambient, synth, cinematic...)" style="flex:1;min-width:180px;"/>
+            <select id="musHubSource" style="width:auto;">
+              <option value="freepd">FreePD (CC0, без ключа)</option>
+              <option value="freesound">Freesound (CC0, FREESOUND_API_KEY)</option>
+            </select>
+            <button class="btn sm primary" id="musHubSearchBtn">Найти CC0 треки</button>
+          </div>
+          <div id="musHubStatus" style="font-size:0.76rem;color:var(--muted);">Скачивает в assets/music/ и сразу считает DSP-паспорт (BPM, энергия, drop_sec).</div>
+          <div id="musHubResults" class="music-grid"></div>
+        </div>
       </div>
 
       <div class="panel" style="margin-bottom:14px;">
@@ -569,6 +583,34 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <div id="qaFramesMeta" style="font-size:0.77rem;color:var(--muted);">Выбери готовое видео из списка справа и нажми «Снять кадры QA» — ниже появятся 8 стоп-кадров и автоматические флаги дефектов.</div>
         <div id="qaFlagsBox" style="margin-top:10px;"></div>
         <div id="qaFramesGrid" class="qa-frame-grid"></div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">
+          <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;">
+            <strong style="font-size:0.8rem;">Сравнение До / После (--hq):</strong>
+            <select id="qaCompareSel" style="width:auto;max-width:220px;padding:4px 8px;font-size:0.76rem;"></select>
+            <label style="font-size:0.76rem;">сек <input type="number" id="qaCompareSec" value="3.0" min="0" step="0.5" style="width:64px;"/></label>
+            <button class="btn sm" id="qaCompareBtn">Сравнить кадры</button>
+          </div>
+          <div id="qaCompareBox" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Живой голос / Подкаст → Дека (Descript-режим, 100% локально)</h3>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+          <input type="file" id="v2dFile" accept=".wav,.mp3,.m4a,.flac,.ogg" style="max-width:240px;"/>
+          <input type="text" id="v2dSlug" placeholder="slug-деки (напр. my-podcast)" style="width:180px;"/>
+          <input type="text" id="v2dTitle" placeholder="Название выпуска" style="flex:1;min-width:160px;"/>
+          <select id="v2dLang" style="width:auto;">
+            <option value="">Авто-язык</option>
+            <option value="ru">RU</option>
+            <option value="en">EN</option>
+          </select>
+          <label style="font-size:0.78rem;"><input type="checkbox" id="v2dTrim" checked/> Вырезать паузы</label>
+          <button class="btn sm primary" id="v2dRunBtn">Создать деку из записи</button>
+        </div>
+        <div id="v2dStatus" style="font-size:0.77rem;color:var(--muted);">Режет тишину через FFmpeg, распознаёт слова через локальный faster-whisper и прикрепляет реальную живую дорожку (voice_audio) к слайдам.</div>
       </div>
 
       <div class="panel" style="margin-bottom:14px;">
@@ -596,11 +638,15 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <option value="nasa">NASA Images/Video</option>
             <option value="openverse">Openverse (CC)</option>
             <option value="archive_org">Internet Archive</option>
+            <option value="smithsonian">Smithsonian Open Access (CC0)</option>
+            <option value="pexels">Pexels (API key)</option>
+            <option value="pixabay">Pixabay (API key)</option>
           </select>
           <select id="mhKind" style="width:auto;">
             <option value="image">Фото</option>
             <option value="video">Видео</option>
           </select>
+          <select id="mhSlideSel" title="В какой слайд вставить" style="width:auto;max-width:190px;"></select>
           <button class="btn sm primary" id="mhSearchBtn">Искать</button>
         </div>
         <div id="mhStatus" style="font-size:0.77rem;color:var(--muted);">Поиск по открытым архивам (CC0 / CC BY / NASA) — без API-ключей.</div>
@@ -957,6 +1003,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <option value="hdris">HDRI Освещение</option>
             <option value="models">3D Модели (glTF)</option>
           </select>
+          <select id="phSlideSel" title="В какой слайд вставить" style="width:auto;max-width:190px;"></select>
           <button class="btn sm primary" id="phSearchBtn">Поиск Poly Haven</button>
         </div>
         <div id="phStatus" style="font-size:0.77rem;color:var(--muted);">Официальный бесплатный API Poly Haven (CC0). Скачанные HDRI можно передавать в Blender как hdri_path.</div>
