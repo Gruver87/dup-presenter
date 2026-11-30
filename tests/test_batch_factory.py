@@ -108,13 +108,13 @@ class TestBatchFactory(unittest.TestCase):
         code = (
             "import builtins, sys\n"
             "real_import = builtins.__import__\n"
-            "def block_pil(name, *a, **kw):\n"
-            "    if name == 'PIL' or name.startswith('PIL.'):\n"
-            "        raise ModuleNotFoundError(\"No module named 'PIL'\")\n"
+            "def block_optional(name, *a, **kw):\n"
+            "    if name in ('PIL', 'httpx') or name.startswith(('PIL.', 'httpx.')):\n"
+            "        raise ModuleNotFoundError(f\"No module named '{name}'\")\n"
             "    return real_import(name, *a, **kw)\n"
-            "builtins.__import__ = block_pil\n"
+            "builtins.__import__ = block_optional\n"
             "sys.path.insert(0, 'scripts')\n"
-            "import mcp_server, batch_factory\n"
+            "import mcp_server, batch_factory, music_library\n"
             "assert len(mcp_server.TOOLS) == 34\n"
             "from pathlib import Path\n"
             "try:\n"
@@ -122,7 +122,12 @@ class TestBatchFactory(unittest.TestCase):
             "    raise SystemExit('expected BatchFactoryError')\n"
             "except batch_factory.BatchFactoryError as e:\n"
             "    assert 'Pillow' in str(e)\n"
-            "print('OK_NO_PIL')\n"
+            "try:\n"
+            "    music_library._require_httpx()\n"
+            "    raise SystemExit('expected MusicLibraryError')\n"
+            "except music_library.MusicLibraryError as e:\n"
+            "    assert 'httpx' in str(e)\n"
+            "print('OK_NO_PIL_NO_HTTPX')\n"
         )
         proc = subprocess.run(
             [sys.executable, "-c", code],
@@ -132,7 +137,7 @@ class TestBatchFactory(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, f"stdout={proc.stdout}\nstderr={proc.stderr}")
-        self.assertIn("OK_NO_PIL", proc.stdout)
+        self.assertIn("OK_NO_PIL_NO_HTTPX", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import httpx
 import numpy as np
 from scipy.signal import butter, filtfilt
 
@@ -72,6 +71,17 @@ _SAFE_TRACK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 class MusicLibraryError(ValueError):
     """Fail-closed error in music library scanning, validation, analysis, or download."""
+
+
+def _require_httpx() -> Any:
+    """Import httpx lazily so MCP startup and offline catalog scans work without httpx."""
+    try:
+        import httpx
+    except ImportError as exc:
+        raise MusicLibraryError(
+            "httpx is required for online music search/download. Install it with: pip install httpx"
+        ) from exc
+    return httpx
 
 
 def catalog_path_for(music_dir: Path = MUSIC_DIR) -> Path:
@@ -453,6 +463,7 @@ def search_openverse_audio(query: str, *, limit: int = 8) -> list[dict[str, Any]
         "license_type": "commercial",
         "page_size": str(max(1, min(limit * 2, 20))),
     }
+    httpx = _require_httpx()
     with httpx.Client(timeout=HTTP_TIMEOUT_SEC, headers={"User-Agent": USER_AGENT}, follow_redirects=True) as client:
         resp = client.get(OPENVERSE_AUDIO_API, params=params)
         resp.raise_for_status()
@@ -504,6 +515,7 @@ def search_wikimedia_audio(query: str, *, limit: int = 8) -> list[dict[str, Any]
         "prop": "imageinfo",
         "iiprop": "url|extmetadata|mime|size",
     }
+    httpx = _require_httpx()
     with httpx.Client(timeout=HTTP_TIMEOUT_SEC, headers={"User-Agent": USER_AGENT}, follow_redirects=True) as client:
         resp = client.get(WIKIMEDIA_API, params=params)
         resp.raise_for_status()
@@ -584,6 +596,7 @@ def download_music_track(
     tmp = music_dir / f".{safe_name}.part"
     try:
         total = 0
+        httpx = _require_httpx()
         with httpx.Client(timeout=HTTP_TIMEOUT_SEC * 2, headers={"User-Agent": USER_AGENT}, follow_redirects=True) as client:
             with client.stream("GET", url) as resp:
                 resp.raise_for_status()
