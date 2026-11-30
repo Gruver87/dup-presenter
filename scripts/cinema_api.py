@@ -36,6 +36,7 @@ from secret_guard import (
     guard_status,
     install_egress_guard,
     redact_secrets,
+    signed_media_download_scope,
 )
 
 install_egress_guard()
@@ -327,8 +328,10 @@ def _download_file(url: str, out_path: Path, *, timeout: float = 60.0) -> Path:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "DUP-Presenter/1.3"}, method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            blob = resp.read()
+        # Narrow scope: lets the guard accept the provider's own signed CDN URL for this one GET download only.
+        with signed_media_download_scope():
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                blob = resp.read()
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise CinemaApiError(f"Failed to download generated media: {exc}") from exc
     if not blob:

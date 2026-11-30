@@ -24,6 +24,8 @@ Mechanism:
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import hmac
 import json
@@ -35,7 +37,7 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from credstore import CredStoreError, get_secret, set_secret
 
@@ -533,6 +535,52 @@ def revoke_egress_approval(approval_id: str) -> bool:
         return True
 
 
+_SIGNED_MEDIA_SCOPE: contextvars.ContextVar[bool] = contextvars.ContextVar("dup_signed_media_scope", default=False)
+_SIGNED_MEDIA_HOST_SUFFIX = ".cloudfront.net"
+
+
+@contextlib.contextmanager
+def signed_media_download_scope() -> Iterator[None]:
+    """Narrow exemption scope for downloading a generated media file from a provider's signed CDN URL.
+
+    Only active inside this context manager (used by cinema_api._download_file for Runway task outputs).
+    Signed CDN URLs carry a JWT-shaped query token that is the file's own read capability, not an API key.
+    """
+    token = _SIGNED_MEDIA_SCOPE.set(True)
+    try:
+        yield
+    finally:
+        _SIGNED_MEDIA_SCOPE.reset(token)
+
+
+def _is_signed_media_download(
+    url: str,
+    host: str,
+    *,
+    method: str,
+    has_auth: bool,
+    req_data: Any,
+    url_hit: str,
+    env_secrets: dict[str, str],
+) -> bool:
+    """True only for: scoped media download, GET, no auth header, no body, CloudFront host, and the sole hit is the
+    JWT-shaped signed-URL token (no real environment secret appears anywhere in the URL)."""
+    if not _SIGNED_MEDIA_SCOPE.get():
+        return False
+    if url_hit != "pattern:jwt_token":
+        return False
+    if method != "GET" or has_auth or req_data is not None:
+        return False
+    if not host.endswith(_SIGNED_MEDIA_HOST_SUFFIX):
+        return False
+    if not url.startswith("https://"):
+        return False
+    for val in env_secrets.values():
+        if val and val in url:
+            return False
+    return True
+
+
 def inspect_outbound_request(url_or_req: Any, data: bytes | None = None) -> None:
     """Inspect an outbound urllib request before it hits the network. Raises SecretLeakError on violation."""
     method = "GET"
@@ -560,7 +608,10 @@ def inspect_outbound_request(url_or_req: Any, data: bytes | None = None) -> None
     url_hit = _find_secret_in_text(url, env_secrets)
     if url_hit:
         if not (url_hit == "env:PIXABAY_API_KEY" and host == "pixabay.com"):
-            raise SecretLeakError(f"Blocked secret ({url_hit}) in outbound URL to {host!r}")
+            if not _is_signed_media_download(
+                url, host, method=method, has_auth=has_auth, req_data=req_data, url_hit=url_hit, env_secrets=env_secrets
+            ):
+                raise SecretLeakError(f"Blocked secret ({url_hit}) in outbound URL to {host!r}")
 
     bindings = _secret_bindings()
 
