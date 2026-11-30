@@ -483,7 +483,6 @@ def build_bz_01(scene: bpy.types.Scene, frames: int) -> None:
     mat_sapphire = _mat_jewel_column("PetalSapphire", (0.02, 0.10, 0.32), (0.06, 0.85, 1.0))
     mat_cyan = _mat_emissive("SymCyan", (0.06, 0.94, 1.0), 12.0)
     mat_gold_glow = _mat_emissive("SymGoldGlow", (1.0, 0.76, 0.20), 11.0)
-    mat_ruby = _mat_emissive("SymRuby", (1.0, 0.22, 0.58), 9.5)
 
     mat_stained_a = _mat_byzantine_stained_glass("StainedSapphire", (0.02, 0.14, 0.42), (0.28, 0.08, 0.52), gold_glow=2.2)
     mat_stained_b = _mat_byzantine_stained_glass("StainedImperial", (0.22, 0.05, 0.36), (0.03, 0.34, 0.42), gold_glow=2.2)

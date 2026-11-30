@@ -102,6 +102,38 @@ class TestBatchFactory(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertTrue(res["dry_run"])
 
+    def test_mcp_server_imports_without_pillow_and_cover_fails_closed(self) -> None:
+        import subprocess
+
+        code = (
+            "import builtins, sys\n"
+            "real_import = builtins.__import__\n"
+            "def block_pil(name, *a, **kw):\n"
+            "    if name == 'PIL' or name.startswith('PIL.'):\n"
+            "        raise ModuleNotFoundError(\"No module named 'PIL'\")\n"
+            "    return real_import(name, *a, **kw)\n"
+            "builtins.__import__ = block_pil\n"
+            "sys.path.insert(0, 'scripts')\n"
+            "import mcp_server, batch_factory\n"
+            "assert len(mcp_server.TOOLS) == 34\n"
+            "from pathlib import Path\n"
+            "try:\n"
+            "    batch_factory.render_cover_card_png({'title': 'T'}, Path('unused.png'))\n"
+            "    raise SystemExit('expected BatchFactoryError')\n"
+            "except batch_factory.BatchFactoryError as e:\n"
+            "    assert 'Pillow' in str(e)\n"
+            "print('OK_NO_PIL')\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"stdout={proc.stdout}\nstderr={proc.stderr}")
+        self.assertIn("OK_NO_PIL", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,8 +34,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
-
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -111,7 +109,19 @@ def _hex_to_rgb(color: str, fallback: tuple[int, int, int]) -> tuple[int, int, i
     return fallback
 
 
-def _load_font(size: int, bold: bool = False) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+def _require_pillow() -> tuple[Any, Any, Any]:
+    """Import Pillow lazily so non-cover workflows (and MCP startup) do not crash without PIL."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError as exc:
+        raise BatchFactoryError(
+            "Pillow (PIL) is required to render offline PNG cover cards. Install it with: pip install pillow"
+        ) from exc
+    return Image, ImageDraw, ImageFont
+
+
+def _load_font(size: int, bold: bool = False) -> Any:
+    _, _, ImageFont = _require_pillow()
     candidates = [
         "C:/Windows/Fonts/segoeuib.ttf" if bold else "C:/Windows/Fonts/segoeui.ttf",
         "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
@@ -127,7 +137,7 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.ImageFont | ImageFont
     return ImageFont.load_default()
 
 
-def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int, max_lines: int) -> list[str]:
+def _wrap_text(draw: Any, text: str, font: Any, max_width: int, max_lines: int) -> list[str]:
     words = str(text or "").split()
     if not words:
         return []
@@ -149,6 +159,7 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int, 
 
 def render_cover_card_png(props: dict[str, str], out_path: Path, *, size: tuple[int, int] = (1280, 720)) -> Path:
     """Render a deterministic offline broadcast cover PNG (16:9 or 9:16) with Pillow."""
+    Image, ImageDraw, _ = _require_pillow()
     w, h = size
     pal = _cover_palette(props.get("theme") or "quantum_ledger")
     bg_a = _hex_to_rgb(pal.get("bg_deep", "#060916"), (6, 9, 22))
