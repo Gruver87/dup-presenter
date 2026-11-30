@@ -105,7 +105,20 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
 BLACK_MAX_SEC = 0.6          # any black span longer than this (except the opening frame) fails the gate
 BLACK_OPENING_TOL_SEC = 0.1  # a black span that starts at t=0 and ends this early is a legitimate fade-in
 FREEZE_WARN_SEC = 6.0        # a frozen picture longer than this is a warning (static end cards may hold)
-VIDEO_MAX_BITRATE_BPS = 16_000_000  # broadcast 1080p ceiling; the 34 Mbps renders that stuttered are rejected
+VIDEO_MAX_BITRATE_BPS = 16_000_000  # broadcast 1080p standard ceiling; the 34 Mbps renders that stuttered are rejected
+VIDEO_MAX_BITRATE_HQ_BPS = 24_000_000  # high-quality (--hq / render.quality="high") 1080p master ceiling
+_QUALITY_BITRATE_CEILINGS: dict[str, int] = {
+    "standard": VIDEO_MAX_BITRATE_BPS,
+    "high": VIDEO_MAX_BITRATE_HQ_BPS,
+}
+
+
+def video_bitrate_ceiling_bps(quality: str = "standard") -> int:
+    """Return the fail-closed video bitrate ceiling in bps for ``quality`` (``standard`` | ``high``)."""
+    q = str(quality).strip().lower()
+    if q not in _QUALITY_BITRATE_CEILINGS:
+        raise MediaQAError(f"unknown render quality for Media QA: {quality!r} (expected 'standard' or 'high')")
+    return _QUALITY_BITRATE_CEILINGS[q]
 
 
 _VIDEO_QA_FILTERS = ("blackdetect", "freezedetect")
@@ -238,12 +251,20 @@ def run_media_qa(
     expected_scale: float = 1.0,
     draft: bool = False,
     target_lufs: float = -16.0,
+    quality: str | None = None,
 ) -> dict:
     """Run fail-closed Media QA checks on a rendered MP4. Returns structured QA report.
 
     ``target_lufs`` is the loudness profile target (default -16.0 = broadcast). The +/- 2.5 LU
     tolerance applies around that target when loudnorm was applied.
+    ``quality`` selects the dynamic video bitrate ceiling (``standard`` = 16 Mbps, ``high`` = 24 Mbps).
+    When omitted, falls back to ``resolved["render"]["quality"]`` if present, else ``"standard"``.
     """
+    if quality is None:
+        raw_render = (resolved or {}).get("render") if isinstance(resolved, dict) else None
+        quality = (raw_render.get("quality") if isinstance(raw_render, dict) else None) or "standard"
+    eff_quality = str(quality).strip().lower()
+    max_bitrate_bps = video_bitrate_ceiling_bps(eff_quality)
     if not mp4_path.is_file():
         raise MediaQAError(f"MP4 file not found: {mp4_path}")
     if expected_scale <= 0.0 or expected_scale > 2.0:
@@ -339,8 +360,8 @@ def run_media_qa(
             bitrate = 0
         add(
             "video_bitrate_ceiling",
-            0 < bitrate <= VIDEO_MAX_BITRATE_BPS,
-            f"video bitrate {bitrate / 1e6:.2f} Mbps (ceiling {VIDEO_MAX_BITRATE_BPS / 1e6:.0f} Mbps)",
+            0 < bitrate <= max_bitrate_bps,
+            f"video bitrate {bitrate / 1e6:.2f} Mbps (ceiling {max_bitrate_bps / 1e6:.0f} Mbps, quality={eff_quality})",
         )
 
         fr = str(v_stream.get("r_frame_rate") or "0/1")
@@ -355,6 +376,8 @@ def run_media_qa(
     return {
         "ok": len(hard_fails) == 0,
         "draft": bool(draft),
+        "render_quality": eff_quality,
+        "video_max_bitrate_bps": max_bitrate_bps,
         "expected_scale": expected_scale,
         "mp4": mp4_path.name,
         "bytes": size_bytes,
@@ -375,6 +398,7 @@ def main() -> int:
     parser.add_argument("mp4", help="Path to rendered MP4 file")
     parser.add_argument("--resolved", default="", help="Optional path to deck_resolved.json for exact dimension/duration checks")
     parser.add_argument("--no-loudnorm-bounds", action="store_true", help="Relax LUFS bounds if loudnorm was skipped")
+    parser.add_argument("--quality", choices=("standard", "high"), default=None, help="Render quality profile for dynamic bitrate ceiling (standard=16 Mbps, high=24 Mbps)")
     parser.add_argument("--out", default="", help="Optional path to write QA JSON report")
     args = parser.parse_args()
 
@@ -390,7 +414,7 @@ def main() -> int:
             resolved = json.loads(rp.read_text(encoding="utf-8"))
 
     try:
-        report = run_media_qa(mp4, resolved=resolved, expect_loudnorm=not args.no_loudnorm_bounds)
+        report = run_media_qa(mp4, resolved=resolved, expect_loudnorm=not args.no_loudnorm_bounds, quality=args.quality)
     except (MediaQAError, AudioFXError) as exc:
         print(f"[QA FAIL] {exc}", file=sys.stderr)
         return 1

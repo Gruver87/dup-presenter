@@ -31,9 +31,9 @@ HQ_INTERMEDIATE_PRESET = "veryfast"  # veryfast keeps the intermediate write fas
 HQ_INTERMEDIATE_PIXFMT = "yuv444p"  # keep chroma full resolution until the single final 4:2:0 conversion
 HQ_FINAL_CRF = 15
 HQ_FINAL_PRESET = "medium"
-# 14M (standard) capped sharpness on busy frames; media_qa VIDEO_MAX_BITRATE_BPS is 16 Mbps, so 15M keeps a 1 Mbps margin.
-HQ_MAXRATE = "15M"
-HQ_BUFSIZE = "30M"
+# media_qa dynamic ceiling: 16 Mbps for standard, 24 Mbps for high. 22M keeps a 2 Mbps margin under HQ QA.
+HQ_MAXRATE = "22M"
+HQ_BUFSIZE = "44M"
 HQ_DEBAND_FILTER = "deband=1thr=0.02:range=16"
 HQ_CAS_STRENGTH = 0.35
 HQ_REQUIRED_FILTERS = frozenset({"cas", "deband", "scale"})

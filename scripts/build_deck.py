@@ -2495,6 +2495,7 @@ def main() -> int:
                 expected_scale=(DRAFT_RENDER_SCALE if args.draft else 1.0),
                 draft=args.draft,
                 target_lufs=loudness_profile.target_lufs,
+                quality=render_quality,
             )
             qa_path = out_mp4.parent / f"{out_stem}_qa.json"
             qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")

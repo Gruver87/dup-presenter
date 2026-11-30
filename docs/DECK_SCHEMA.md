@@ -144,7 +144,7 @@ Optional top-level field. Absent means `standard`. Unknown keys and unknown valu
 | `render.quality` | Master chain (`scripts/render_quality.py`) |
 |---|---|
 | `"standard"` (default, unchanged) | Remotion PNG frames, CRF 16, x264 `slow`, 14M maxrate, one final CAS pass (`cas=0.35`). Weak sources are upscaled with Lanczos only. |
-| `"high"` (1080p Sharp) | Remotion writes a **near-lossless** intermediate (`crf 1`, `yuv444p`, PNG frames; Remotion refuses `crf 0`). Then **one** final pass: Lanczos scale (only when `--scale > 1`) → `deband=1thr=0.02:range=16` → `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 15M`, `bufsize 30M`, `yuv420p`, BT.709. Media QA's 16 Mbps ceiling still applies (15M keeps a 1 Mbps margin). Standard keeps 14M. |
+| `"high"` (1080p Sharp) | Remotion writes a **near-lossless** intermediate (`crf 1`, `yuv444p`, PNG frames; Remotion refuses `crf 0`). Then **one** final pass: Lanczos scale (only when `--scale > 1`) → `deband=1thr=0.02:range=16` → `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 22M`, `bufsize 44M`, `yuv420p`, BT.709. Media QA uses a dynamic ceiling: 16 Mbps for `standard`, 24 Mbps for `high` (22M keeps a 2 Mbps margin). Standard keeps 14M. |
 
 Precedence: `--hq` (CLI) forces `high`; otherwise the deck value; `--draft` always uses `standard` and reports it. `--hq` cannot be combined with `--no-sharpen` or `--legacy-reencode`.
 

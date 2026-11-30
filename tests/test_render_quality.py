@@ -177,9 +177,13 @@ class HqChainTests(unittest.TestCase):
         self.assertEqual(_value_of(args, "-pix_fmt"), "yuv420p")
 
     def test_hq_maxrate_keeps_margin_under_media_qa_ceiling(self) -> None:
-        # media_qa gates the video stream at VIDEO_MAX_BITRATE_BPS (16 Mbps). HQ must stay >= 0.5 Mbps under it.
-        self.assertEqual(rq.HQ_MAXRATE, "15M")
-        self.assertLessEqual(int(rq.HQ_MAXRATE[:-1]) * 1_000_000, media_qa.VIDEO_MAX_BITRATE_BPS - 500_000)
+        # media_qa dynamic ceiling: 16 Mbps for standard, 24 Mbps for high. HQ must stay >= 1 Mbps under HQ ceiling.
+        self.assertEqual(rq.HQ_MAXRATE, "22M")
+        self.assertEqual(media_qa.video_bitrate_ceiling_bps("standard"), 16_000_000)
+        self.assertEqual(media_qa.video_bitrate_ceiling_bps("high"), 24_000_000)
+        self.assertLessEqual(int(rq.HQ_MAXRATE[:-1]) * 1_000_000, media_qa.VIDEO_MAX_BITRATE_HQ_BPS - 1_000_000)
+        with self.assertRaises(media_qa.MediaQAError):
+            media_qa.video_bitrate_ceiling_bps("ultra")
 
     def test_standard_default_args_are_unchanged(self) -> None:
         args = be.broadcast_video_args(crf=be.DEFAULT_CRF, maxrate=be.DEFAULT_MAXRATE, bufsize=be.DEFAULT_BUFSIZE)

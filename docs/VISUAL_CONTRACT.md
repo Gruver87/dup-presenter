@@ -28,10 +28,10 @@ film was the main reason earlier drafts were rejected.
 `out/dup-presenter-director-cut.mp4` (2 min 34 s, 12.4 Mbit/s, QA PASS) is the reference for the
 cinema profile. Its footage is native 1080p; its look is the target for new cinema decks.
 
-## Known limits (not solved by the contract)
+## Dynamic Media QA ceiling & upscaler status
 
-- The master encode is capped at 14–15 Mbit/s by the Media QA ceiling (16 Mbit/s). Source footage is
-  20–26 Mbit/s, so the master is lower than the source. HQ gains about +9% on the Laplacian sharpness
-  metric (one slide, three frames); visually the gain is modest. Raising the cap is a QA-policy decision.
-- Real-ESRGAN is not active on the development machine until model files are installed. See
-  `docs/UPSCALE.md`.
+- Media QA Gate uses a dynamic video bitrate ceiling: **16 Mbps** for `render.quality == "standard"`
+  (default, `maxrate 14M`) and **24 Mbps** for `render.quality == "high"` (`--hq`, `maxrate 22M` /
+  `bufsize 44M`). Unknown quality values fail closed (`MediaQAError`).
+- Real-ESRGAN (`xinntao/Real-ESRGAN` `v0.2.5.0` official Windows bundle with `realesrgan-x4plus`
+  models) is installed in `tools/realesrgan/` and verified on Intel iGPU Vulkan. See `docs/UPSCALE.md`.

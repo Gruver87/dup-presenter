@@ -30,7 +30,7 @@ REALESRGAN_ENV = "DUP_REALESRGAN_BIN"
 # Project-local install (see docs/UPSCALE.md). Searched after the env var and before PATH.
 REALESRGAN_LOCAL_BIN = (
     Path(__file__).resolve().parent.parent
-    / "tools" / "realesrgan" / "realesrgan-ncnn-vulkan-v0.2.0-windows" / "realesrgan-ncnn-vulkan.exe"
+    / "tools" / "realesrgan" / "realesrgan-ncnn-vulkan-20220424-windows" / "realesrgan-ncnn-vulkan.exe"
 )
 # Photo/screenshot model. The binary default (realesr-animevideov3) is for anime video and is not used here.
 REALESRGAN_MODEL = "realesrgan-x4plus"
