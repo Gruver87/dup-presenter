@@ -231,7 +231,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
     <div id="studioHeaderBar" class="studio-bar">
       <div class="studio-bar-title">DUP Studio Control · Broadcast &amp; Cinema Engine</div>
       <div class="studio-pills">
-        <span id="stVerPill" class="pill">v0.1.22</span>
+        <span id="stVerPill" class="pill">v0.1.23</span>
         <span id="stQaPill" class="pill ok">QA 16M / 24M HQ</span>
         <span id="stEsrganPill" class="pill">Real-ESRGAN: ...</span>
         <span id="stBlenderPill" class="pill">Blender: ...</span>
@@ -569,6 +569,20 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <div id="qaFramesMeta" style="font-size:0.77rem;color:var(--muted);">Выбери готовое видео из списка справа и нажми «Снять кадры QA» — ниже появятся 8 стоп-кадров и автоматические флаги дефектов.</div>
         <div id="qaFlagsBox" style="margin-top:10px;"></div>
         <div id="qaFramesGrid" class="qa-frame-grid"></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Auto-Reframe 9:16 (Shorts / Reels / TikTok)</h3>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:8px;">
+          <label style="font-size:0.8rem;">Длина клипа, с <input type="number" id="rfLength" value="45" min="30" max="60" style="width:70px;"/></label>
+          <label style="font-size:0.8rem;">Клипов <input type="number" id="rfClips" value="3" min="1" max="6" style="width:60px;"/></label>
+          <label style="font-size:0.8rem;"><input type="checkbox" id="rfTrack"/> Трекинг лица (OpenCV Haar, офлайн)</label>
+          <button class="btn sm primary" id="rfFindBtn">Найти вирусные окна</button>
+        </div>
+        <div id="rfStatus" style="font-size:0.77rem;color:var(--muted);">Берёт видео, выбранное в блоке Visual QA. Окна ищутся по энергии звука (RMS) — это прокси, не семантика.</div>
+        <div id="rfWindows" class="music-grid"></div>
       </div>
 
       <div class="panel" style="margin-bottom:14px;">

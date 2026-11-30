@@ -4,7 +4,25 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.22 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.23 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`). Version 0.1.22 was never tagged or published; its entries below ship in 0.1.23.
+
+### Added in 0.1.23 (Studio console, Visual QA, Media Hubs, Auto-Reframe)
+
+- **Studio status bar and console redesign (`scripts/console_ui.html`, `scripts/console_static/console_app.js`, `GET /api/studio/status`)**: live pills for version, QA, Real-ESRGAN, Blender, ComfyUI, faster-whisper and anti-reuse. Offline font stack only (the Google Fonts link was removed).
+- **Visual QA (`scripts/visual_qa_frames.py`, `GET /api/qa/videos|frames|flags|frame-full`)**: extracts 8 contact-sheet frames (width ≤ 640) from a finished MP4, shows Safe Zones (YouTube 16:9, TikTok / Reels 9:16) and opens any frame at full resolution in a lightbox (`full_<ms>.jpg`, `-q:v 2`). Frames are cached by source stamp.
+- **Automatic defect flags**: reuses `media_qa._measure_video_qa` (`blackdetect` / `freezedetect`) and returns `PASS` or `FAIL` with timestamped flags. Flagged frames are marked in the grid. Text-overlap detection is not implemented (needs OCR).
+- **Media Hub (`scripts/asset_store.py` `search_free_archives`, `GET /api/media/hub`)**: search across NASA, Wikimedia Commons, Openverse and Internet Archive. No API keys required.
+- **Poly Haven CC0 assets (`scripts/polyhaven_catalog.py`, `GET /api/polyhaven/search|local`, `POST /api/polyhaven/fetch`)**: HTTPS only, host allowlist (`dl.polyhaven.org`, `cdn.polyhaven.com`), 60 MB cap, SHA-256 manifest per asset. Fails closed on any other host.
+- **Cinematic transitions with auto SFX (`scripts/build_deck.py`, `src/Composition.tsx`, `src/types.ts`)**: `whip-pan`, `zoom-blur`, `light-leak` and `flash-cut` join `fade`, `slide`, `wipe` and `none`. Each cinematic transition pairs with a library SFX (`whoosh`, `riser`, `impact`) when audio is enabled.
+- **Blender HDRI world (`scripts/blender_stage_export.py`)**: uses `hdri_path` / `hdri_strength` when the file exists, otherwise falls back to the midnight colour.
+- **Local ComfyUI adapter (`scripts/comfyui_adapter.py`, `GET /api/studio/status`)**: loopback-only (`127.0.0.1`, `localhost`, `::1`). Queues a workflow, polls `/history` and downloads outputs into `public/cinema/generated/`. Not yet verified against a live ComfyUI server.
+- **Voice-to-deck (`scripts/voice_to_deck.py`)**: silence trim (ffmpeg `silenceremove`), faster-whisper transcription with word timestamps, and slide generation (`hero_3d`, `quote`, `kpi`, `timeline`, `outro_3d`). Covered by unit tests only; not yet run on real speech with a loaded Whisper model.
+- **Auto-Reframe 9:16 (`scripts/reframe_viral.py`, `GET /api/reframe/windows`, `POST /api/reframe/render`)**:
+  - v1: finds the top energy windows (RMS envelope, 30–60 s clips) and renders a static 1080x1920 crop. Refuses non-16:9 and silent sources. Energy is a proxy, not semantic analysis.
+  - v2: `--track` / `track=true` follows the largest detected face (OpenCV Haar frontal cascade bundled with `opencv-python-headless`, no model download), with smoothed interpolation. Stability gate: tracking engages only with at least 3 detections and at least 20% of samples; otherwise the result reports `tracking.mode = "static_no_face"` with `reason` `no_face` or `face_too_sparse` and uses the static `focus_x` crop. The gate exists because a real run on `dup-presenter-director-cut` produced one Haar false positive on a 3D object in 24 samples, which steered the whole crop without it. Haar is weaker than DNN detectors, and tracking on human faces is not yet verified.
+  - Console panel "Auto-Reframe 9:16" lists windows and renders each one in place.
+- **Idea engine anti-reuse and pre-production visual research (`scripts/idea_engine.py`, `skills/dup-presenter/SKILL.md`, `docs/VISUAL_CONTRACT.md`)**: a deck cannot repeat a previous visual concept; research is recorded before production.
+- **Dependencies**: `opencv-python-headless==4.12.0.88` added to `requirements.txt` and `requirements-dev.txt`; new `vision` extra in `pyproject.toml`.
 
 ### Added and fixed after 0.1.21
 

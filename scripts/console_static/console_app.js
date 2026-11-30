@@ -2454,6 +2454,86 @@ async function searchPolyHaven() {
 }
 if ($("phSearchBtn")) $("phSearchBtn").onclick = () => searchPolyHaven();
 
+async function findReframeWindows() {
+  const slug = ($("qaVideoSel")?.value || "").trim();
+  const status = $("rfStatus");
+  const box = $("rfWindows");
+  if (!slug) {
+    if (status) status.textContent = "Сначала выбери видео в блоке Visual QA.";
+    return;
+  }
+  const length = Number($("rfLength")?.value || 45);
+  const clips = Number($("rfClips")?.value || 3);
+  if (status) status.textContent = "Считаю энергию звука...";
+  try {
+    const r = await fetch(`/api/reframe/windows?slug=${encodeURIComponent(slug)}&length=${length}&clips=${clips}`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `Ошибка: ${d.error}`;
+      if (box) box.innerHTML = "";
+      return;
+    }
+    if (status) status.textContent = `${d.width}x${d.height}, ${d.duration.toFixed(1)} с · метод: ${d.method}. Нажми окно, чтобы отрендерить 1080x1920.`;
+    if (box) {
+      box.innerHTML = d.windows.map((w) => `
+        <div class="music-card">
+          <div><b>${w.start.toFixed(1)}–${w.end.toFixed(1)} с</b></div>
+          <div style="font-size:0.75rem;color:var(--muted);">энергия ${Number(w.energy).toFixed(4)}</div>
+          <button class="btn sm primary" data-rf-start="${w.start}" data-rf-dur="${(w.end - w.start).toFixed(2)}">Рендер 9:16</button>
+        </div>`).join("") || `<div style="color:var(--muted);">Окон не найдено.</div>`;
+    }
+  } catch (e) {
+    if (status) status.textContent = `Ошибка сети: ${e.message}`;
+  }
+}
+
+async function renderReframeWindow(btn) {
+  const slug = ($("qaVideoSel")?.value || "").trim();
+  const status = $("rfStatus");
+  const track = Boolean($("rfTrack")?.checked);
+  btn.disabled = true;
+  btn.textContent = track ? "Трекинг..." : "Рендер...";
+  try {
+    const r = await fetch("/api/reframe/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug,
+        start: Number(btn.getAttribute("data-rf-start")),
+        duration: Number(btn.getAttribute("data-rf-dur")),
+        track,
+      }),
+    });
+    const d = await r.json();
+    if (d.ok) {
+      btn.textContent = "Готово";
+      const t = d.tracking || {};
+      const mode = t.mode === "face_tracking"
+        ? `трекинг лица (лиц в выборке: ${t.faces_detected})`
+        : t.mode === "static_no_face"
+          ? (t.reason === "face_too_sparse"
+              ? `лицо нестабильно детектируется (${t.faces_detected} из нужных ${t.min_face_samples}) → статичный кроп`
+              : "лиц не найдено → статичный кроп")
+          : "статичный кроп";
+      if (status) status.textContent = `Файл: ${d.out} · ${d.width}x${d.height} · ${mode}`;
+    } else {
+      btn.textContent = "Ошибка";
+      if (status) status.textContent = `Ошибка: ${d.error}`;
+    }
+  } catch (e) {
+    btn.textContent = "Ошибка";
+    if (status) status.textContent = `Ошибка сети: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+if ($("rfFindBtn")) $("rfFindBtn").onclick = () => findReframeWindows();
+if ($("rfWindows")) $("rfWindows").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-rf-start]");
+  if (btn) renderReframeWindow(btn);
+});
+
 async function loadMusicCatalog() {
   const grid = $("musicCatalogGrid");
   const sfxRow = $("sfxLibraryRow");

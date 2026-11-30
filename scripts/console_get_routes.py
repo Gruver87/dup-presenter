@@ -108,6 +108,24 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h._json(200, {"ok": True, "videos": videos})
         return
 
+    if path == "/api/reframe/windows":
+        slug = (qs.get("slug") or [""])[0]
+        try:
+            clean = _valid_slug(slug)
+            length = float((qs.get("length") or ["45"])[0])
+            clips = int((qs.get("clips") or ["3"])[0])
+        except (ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": f"invalid reframe query: {exc}"})
+            return
+        try:
+            from reframe_viral import ReframeError, find_viral_windows
+            h._json(200, find_viral_windows(OUT_DIR / f"{clean}.mp4", clip_sec=length, top_n=clips))
+        except ReframeError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/qa/flags":
         slug = (qs.get("slug") or [""])[0]
         try:
