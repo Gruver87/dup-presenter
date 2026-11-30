@@ -69,15 +69,26 @@ function blendEmotionPose(a: EmotionPose, b: EmotionPose, t: number): EmotionPos
 
 interface HumanoidRigNodes {
   headNode: THREE.Object3D | null;
+  spineNode: THREE.Object3D | null;
+  chestNode: THREE.Object3D | null;
   leftArmNode: THREE.Object3D | null;
   rightArmNode: THREE.Object3D | null;
+  leftLowerArmNode: THREE.Object3D | null;
+  rightLowerArmNode: THREE.Object3D | null;
   leftEyeNode: THREE.Object3D | null;
   rightEyeNode: THREE.Object3D | null;
   baseHead: THREE.Euler | null;
+  baseSpine: THREE.Euler | null;
+  baseChest: THREE.Euler | null;
   baseLeftArm: THREE.Euler | null;
   baseRightArm: THREE.Euler | null;
+  baseLeftLowerArm: THREE.Euler | null;
+  baseRightLowerArm: THREE.Euler | null;
   baseLeftEye: THREE.Euler | null;
   baseRightEye: THREE.Euler | null;
+  /** Auto-detected T-pose relaxation: Z-rotation delta (rad) to lower each upper arm to a natural stance. */
+  leftArmDropZ: number;
+  rightArmDropZ: number;
 }
 
 interface ActorRig {
@@ -363,6 +374,37 @@ function clampRange(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function computeArmDropZ(
+  root: THREE.Object3D,
+  upperArm: THREE.Object3D | null,
+  lowerArm: THREE.Object3D | null
+): number {
+  if (!upperArm || !lowerArm) return 0;
+  root.updateMatrixWorld(true);
+  const pUp = new THREE.Vector3();
+  const pLow = new THREE.Vector3();
+  upperArm.getWorldPosition(pUp);
+  lowerArm.getWorldPosition(pLow);
+  const dx = Math.abs(pLow.x - pUp.x);
+  const dy = pLow.y - pUp.y;
+  // Already lowered (A-pose / resting arms): do not over-rotate
+  if (dy < -dx * 0.75) return 0;
+  // Probe +0.25 vs -0.25 rad around local Z to prove which sign lowers the elbow in world -Y
+  const savedZ = upperArm.rotation.z;
+  const pPlus = new THREE.Vector3();
+  const pMinus = new THREE.Vector3();
+  upperArm.rotation.z = savedZ + 0.25;
+  root.updateMatrixWorld(true);
+  lowerArm.getWorldPosition(pPlus);
+  upperArm.rotation.z = savedZ - 0.25;
+  root.updateMatrixWorld(true);
+  lowerArm.getWorldPosition(pMinus);
+  upperArm.rotation.z = savedZ;
+  root.updateMatrixWorld(true);
+  const sign = pPlus.y < pMinus.y ? 1 : -1;
+  return sign * 1.08; // ~62 deg natural broadcast stance
+}
+
 function collectActorBindings(
   root: THREE.Object3D,
   humanoidBones?: Record<string, string>
@@ -373,8 +415,12 @@ function collectActorBindings(
   const morphs: MorphTargetBinding[] = [];
   const byName = new Map<string, THREE.Object3D>();
   let headNode: THREE.Object3D | null = null;
+  let spineNode: THREE.Object3D | null = null;
+  let chestNode: THREE.Object3D | null = null;
   let leftArmNode: THREE.Object3D | null = null;
   let rightArmNode: THREE.Object3D | null = null;
+  let leftLowerArmNode: THREE.Object3D | null = null;
+  let rightLowerArmNode: THREE.Object3D | null = null;
   let leftEyeNode: THREE.Object3D | null = null;
   let rightEyeNode: THREE.Object3D | null = null;
 
@@ -384,11 +430,23 @@ function collectActorBindings(
     if (!headNode && /(^|[:_.\-\s])head($|[:_.\-\s])/i.test(nm)) {
       headNode = obj;
     }
+    if (!spineNode && /(^|[:_.\-\s])spine($|[:_.\-\s])/i.test(nm)) {
+      spineNode = obj;
+    }
+    if (!chestNode && /(^|[:_.\-\s])chest($|[:_.\-\s])/i.test(nm)) {
+      chestNode = obj;
+    }
     if (!leftArmNode && /(arm.?left|left.?upper.?arm|left.?arm|l.?upper.?arm|upperarm.?l)/i.test(nm)) {
       leftArmNode = obj;
     }
     if (!rightArmNode && /(arm.?right|right.?upper.?arm|right.?arm|r.?upper.?arm|upperarm.?r)/i.test(nm)) {
       rightArmNode = obj;
+    }
+    if (!leftLowerArmNode && /(left.?fore.?arm|left.?lower.?arm|l.?lower.?arm|lowerarm.?l)/i.test(nm)) {
+      leftLowerArmNode = obj;
+    }
+    if (!rightLowerArmNode && /(right.?fore.?arm|right.?lower.?arm|r.?lower.?arm|lowerarm.?r)/i.test(nm)) {
+      rightLowerArmNode = obj;
     }
     if (!leftEyeNode && /(eye.?left|left.?eye|l.?faceeye|eye.?l($|[:_.\-\s]))/i.test(nm)) {
       leftEyeNode = obj;
@@ -447,25 +505,42 @@ function collectActorBindings(
   // Prefer explicit VRM / catalog humanoid_bones mapping when present
   if (humanoidBones) {
     if (humanoidBones.head && byName.has(humanoidBones.head)) headNode = byName.get(humanoidBones.head)!;
+    if (humanoidBones.spine && byName.has(humanoidBones.spine)) spineNode = byName.get(humanoidBones.spine)!;
+    if (humanoidBones.chest && byName.has(humanoidBones.chest)) chestNode = byName.get(humanoidBones.chest)!;
     if (humanoidBones.leftUpperArm && byName.has(humanoidBones.leftUpperArm)) leftArmNode = byName.get(humanoidBones.leftUpperArm)!;
     if (humanoidBones.rightUpperArm && byName.has(humanoidBones.rightUpperArm)) rightArmNode = byName.get(humanoidBones.rightUpperArm)!;
+    if (humanoidBones.leftLowerArm && byName.has(humanoidBones.leftLowerArm)) leftLowerArmNode = byName.get(humanoidBones.leftLowerArm)!;
+    if (humanoidBones.rightLowerArm && byName.has(humanoidBones.rightLowerArm)) rightLowerArmNode = byName.get(humanoidBones.rightLowerArm)!;
     if (humanoidBones.leftEye && byName.has(humanoidBones.leftEye)) leftEyeNode = byName.get(humanoidBones.leftEye)!;
     if (humanoidBones.rightEye && byName.has(humanoidBones.rightEye)) rightEyeNode = byName.get(humanoidBones.rightEye)!;
   }
+
+  const leftArmDropZ = computeArmDropZ(root, leftArmNode, leftLowerArmNode);
+  const rightArmDropZ = computeArmDropZ(root, rightArmNode, rightLowerArmNode);
 
   return {
     morphs,
     humanoid: {
       headNode,
+      spineNode,
+      chestNode,
       leftArmNode,
       rightArmNode,
+      leftLowerArmNode,
+      rightLowerArmNode,
       leftEyeNode,
       rightEyeNode,
       baseHead: headNode ? headNode.rotation.clone() : null,
+      baseSpine: spineNode ? spineNode.rotation.clone() : null,
+      baseChest: chestNode ? chestNode.rotation.clone() : null,
       baseLeftArm: leftArmNode ? leftArmNode.rotation.clone() : null,
       baseRightArm: rightArmNode ? rightArmNode.rotation.clone() : null,
+      baseLeftLowerArm: leftLowerArmNode ? leftLowerArmNode.rotation.clone() : null,
+      baseRightLowerArm: rightLowerArmNode ? rightLowerArmNode.rotation.clone() : null,
       baseLeftEye: leftEyeNode ? leftEyeNode.rotation.clone() : null,
       baseRightEye: rightEyeNode ? rightEyeNode.rotation.clone() : null,
+      leftArmDropZ,
+      rightArmDropZ,
     },
   };
 }
@@ -703,19 +778,45 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
       h.rightEyeNode.rotation.set(h.baseRightEye.x + eyePitch, h.baseRightEye.y + eyeYaw, h.baseRightEye.z);
     }
 
-    // Speech-modulated arm gestures (subtle, expressive, non-accumulating)
-    const gestureAmp = isSpeaking ? 0.12 + lip * 0.22 : 0.025;
-    const leftArmLift = Math.sin(tSec * 3.1 + rig.index * 1.3) * gestureAmp;
-    const rightArmLift = Math.sin(tSec * 3.1 + Math.PI * 0.85 + rig.index * 1.3) * gestureAmp;
+    // Living torso breathing, weight sway & expressive speech-modulated arm/elbow gestures (Wave 9)
+    const torsoBreath = Math.sin(tSec * 2.1 + rig.index * 1.1) * 0.024;
+    const sway = Math.sin(tSec * 1.15 + rig.index * 1.7) * (isSpeaking ? 0.035 : 0.018);
+    const speakLean = isSpeaking ? 0.045 + lip * 0.04 : 0.0;
+    if (h.spineNode && !rig.mixer && h.baseSpine) {
+      h.spineNode.rotation.set(
+        h.baseSpine.x + speakLean * 0.5 + torsoBreath * 0.6,
+        h.baseSpine.y + sway * 0.8,
+        h.baseSpine.z + sway * 0.5
+      );
+    }
+    if (h.chestNode && !rig.mixer && h.baseChest) {
+      h.chestNode.rotation.set(
+        h.baseChest.x + speakLean * 0.5 + torsoBreath,
+        h.baseChest.y + Math.sin(tSec * 1.7 + rig.index) * (isSpeaking ? 0.04 : 0.012),
+        h.baseChest.z - sway * 0.3
+      );
+    }
+
+    const gestureAmp = isSpeaking ? 0.22 + lip * 0.34 : 0.035;
+    const leftWave = Math.sin(tSec * 2.8 + rig.index * 1.3);
+    const rightWave = Math.sin(tSec * 2.8 + Math.PI * 0.78 + rig.index * 1.3);
+    const leftArmLift = leftWave * gestureAmp;
+    const rightArmLift = rightWave * gestureAmp;
+    const leftDropSign = h.leftArmDropZ !== 0 ? Math.sign(h.leftArmDropZ) : 1;
+    const rightDropSign = h.rightArmDropZ !== 0 ? Math.sign(h.rightArmDropZ) : -1;
+
     if (h.leftArmNode) {
       if (rig.mixer) {
         h.leftArmNode.rotation.x -= Math.abs(leftArmLift) * 0.65;
         h.leftArmNode.rotation.z += leftArmLift * 0.35;
       } else if (h.baseLeftArm) {
+        // Auto-relax T-pose downward via leftArmDropZ, then layer expressive presenter gestures
+        const liftOut = isSpeaking ? -leftDropSign * (0.14 + Math.max(0, leftWave) * (0.18 + lip * 0.24)) : 0;
+        const forwardReach = isSpeaking ? 0.14 + Math.abs(leftArmLift) * 0.75 : 0.04 + torsoBreath;
         h.leftArmNode.rotation.set(
-          h.baseLeftArm.x - Math.abs(leftArmLift) * 0.75,
+          h.baseLeftArm.x - forwardReach,
           h.baseLeftArm.y,
-          h.baseLeftArm.z + leftArmLift * 0.35
+          h.baseLeftArm.z + h.leftArmDropZ + liftOut + leftArmLift * 0.18
         );
       }
     }
@@ -724,12 +825,30 @@ function drawCinemaStage(rt: CinemaStageRuntime, frame: number, fps: number): vo
         h.rightArmNode.rotation.x -= Math.abs(rightArmLift) * 0.65;
         h.rightArmNode.rotation.z -= rightArmLift * 0.35;
       } else if (h.baseRightArm) {
+        const liftOut = isSpeaking ? -rightDropSign * (0.14 + Math.max(0, rightWave) * (0.18 + lip * 0.24)) : 0;
+        const forwardReach = isSpeaking ? 0.14 + Math.abs(rightArmLift) * 0.75 : 0.04 + torsoBreath;
         h.rightArmNode.rotation.set(
-          h.baseRightArm.x - Math.abs(rightArmLift) * 0.75,
+          h.baseRightArm.x - forwardReach,
           h.baseRightArm.y,
-          h.baseRightArm.z - rightArmLift * 0.35
+          h.baseRightArm.z + h.rightArmDropZ + liftOut - rightArmLift * 0.18
         );
       }
+    }
+    if (h.leftLowerArmNode && !rig.mixer && h.baseLeftLowerArm) {
+      const elbowBend = isSpeaking ? 0.34 + Math.max(0, leftWave) * (0.36 + lip * 0.32) : 0.14 + torsoBreath * 0.8;
+      h.leftLowerArmNode.rotation.set(
+        h.baseLeftLowerArm.x - elbowBend * 0.75,
+        h.baseLeftLowerArm.y + leftDropSign * elbowBend * 0.45,
+        h.baseLeftLowerArm.z
+      );
+    }
+    if (h.rightLowerArmNode && !rig.mixer && h.baseRightLowerArm) {
+      const elbowBend = isSpeaking ? 0.34 + Math.max(0, rightWave) * (0.36 + lip * 0.32) : 0.14 + torsoBreath * 0.8;
+      h.rightLowerArmNode.rotation.set(
+        h.baseRightLowerArm.x - elbowBend * 0.75,
+        h.baseRightLowerArm.y + rightDropSign * elbowBend * 0.45,
+        h.baseRightLowerArm.z
+      );
     }
   }
 
@@ -784,7 +903,8 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
       alpha: false,
       preserveDrawingBuffer: true,
     });
-    renderer.setPixelRatio(1);
+    const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+    renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;

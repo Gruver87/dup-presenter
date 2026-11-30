@@ -35,7 +35,8 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
     const handle = delayRender(`model-3d-${slide.id}`);
     let disposed = false;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(1);
+    const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+    renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x000000, 0);
 

@@ -511,8 +511,9 @@ function buildSceneStage(
     premultipliedAlpha: true,
     powerPreference: "high-performance",
   });
+  const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+  renderer.setPixelRatio(dpr);
   renderer.setSize(width, height, false);
-  renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.24;

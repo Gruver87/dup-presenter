@@ -87,7 +87,8 @@ function material(st: GLState, color: string, highlighted: boolean, opacity = 1)
 
 function initState(gl: HTMLCanvasElement, overlayCanvas: HTMLCanvasElement, accent: string, width: number, height: number): GLState {
   const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(1);
+  const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+  renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
