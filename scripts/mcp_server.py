@@ -11,6 +11,7 @@ Run over stdio:
 from __future__ import annotations
 
 import base64
+import importlib
 import io
 import json
 import os
@@ -20,31 +21,16 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from typing import Callable
-
 from brand_kits import apply_brand_kit as apply_brand_kit_obj, list_brand_kits  # noqa: E402
-from actor_catalog import list_catalog_with_status as list_actors_catalog  # noqa: E402
-from batch_factory import BatchFactoryError, run_batch_factory as run_batch_factory_pipeline  # noqa: E402
-from music_director import MUSIC_CUE_ACTIONS  # noqa: E402
-from music_library import ALLOWED_MOODS as MUSIC_MOODS, MUSIC_DIR, scan_music_library  # noqa: E402
-from sfx_library import LIBRARY_NAMES as SFX_LIBRARY_NAMES  # noqa: E402
-from blender_stage_export import (  # noqa: E402
-    BlenderExportError,
-    BlenderNotFoundError,
-    export_blender_stage as export_blender_stage_scene,
-    probe_blender,
-)
 from mcp_http import McpHttpSecurityError, serve_mcp_http  # noqa: E402
-from build_deck import ALLOWED_TYPES, validate_deck  # noqa: E402
 from claim_audit import audit_deck  # noqa: E402
 from deck_doctor import load_and_diagnose  # noqa: E402
 from export_otio import export_otio as export_otio_timeline  # noqa: E402
-from idea_engine import auto_fix_deck, critique_deck, generate_ideas, write_idea_deck  # noqa: E402
-from make_cutdown import build_short_cutdown  # noqa: E402
 from md_deck import parse_markdown_deck, write_deck_from_markdown  # noqa: E402
 from mcp_tasks import (  # noqa: E402
     TaskManager,
@@ -53,27 +39,27 @@ from mcp_tasks import (  # noqa: E402
     make_progress_notification,
     valid_progress_token,
 )
-from media_qa import run_media_qa  # noqa: E402
 from merge_videos import find_bin as find_ffmpeg_bin, merge_videos as merge_mp4_videos  # noqa: E402
 from publish_pack import build_publish_pack  # noqa: E402
 from ru_speech import get_latin_ru, load_pronunciation_overrides, save_pronunciation_overrides  # noqa: E402
-from slide_edit import (  # noqa: E402
-    SlideEditError,
-    get_slide,
-    insert_slide,
-    load_deck_file,
-    move_slide,
-    remove_slide,
-    resolve_deck_file,
-    slide_ids,
-    update_slide,
-    write_deck_atomic,
-)
 from storyboard_gate import storyboard_view  # noqa: E402
 from theme_catalog import THEME_CATALOG  # noqa: E402
 from thumbnail_studio import build_thumbnail_props, render_thumbnail  # noqa: E402
-from translate_deck import translate_deck as translate_deck_obj  # noqa: E402
-from video_pack import plan_video_pack  # noqa: E402
+
+
+def _lazy_import(module_name: str, *, feature: str = "") -> Any:
+    """Import a local script lazily; fail closed with an actionable hint if a runtime dep is missing."""
+    try:
+        return importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        missing = exc.name or "unknown"
+        if missing == module_name:
+            raise
+        label = feature or module_name
+        raise RuntimeError(
+            f"Missing optional dependency '{missing}' required by '{label}'. "
+            "Install runtime dependencies with: pip install -r requirements.txt"
+        ) from exc
 
 PREVIEW_TIMEOUT_SEC = 900
 DECKS_DIR = ROOT / "decks"
@@ -1227,13 +1213,14 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
     if name == "audit_deck_claims":
         dp = _resolve_path(arguments["deck"])
         deck = json.loads(dp.read_text(encoding="utf-8"))
-        validate_deck(deck)
+        _lazy_import("build_deck", feature="audit_deck_claims").validate_deck(deck)
         return audit_deck(deck, repo_root=Path(arguments["repo"]))
 
     if name == "make_short_cutdown":
         dp = _resolve_path(arguments["deck"])
         deck = json.loads(dp.read_text(encoding="utf-8"))
-        short = build_short_cutdown(deck, max_slides=int(arguments.get("max_slides", 4)))
+        mc = _lazy_import("make_cutdown", feature="make_short_cutdown")
+        short = mc.build_short_cutdown(deck, max_slides=int(arguments.get("max_slides", 4)))
         saved = None
         if arguments.get("write"):
             out_p = ROOT / "decks" / f"{short['slug']}.json"
@@ -1243,7 +1230,8 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name == "run_media_qa":
         mp4 = _resolve_path(arguments["mp4"])
-        return run_media_qa(mp4, expect_loudnorm=bool(arguments.get("expect_loudnorm", True)))
+        mqa = _lazy_import("media_qa", feature="run_media_qa")
+        return mqa.run_media_qa(mp4, expect_loudnorm=bool(arguments.get("expect_loudnorm", True)))
 
     if name == "pronunciation_dictionary":
         add_map = arguments.get("add")
@@ -1286,7 +1274,8 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         return _handle_slide_tool(name, arguments)
 
     if name == "generate_ideas":
-        return generate_ideas(
+        ie = _lazy_import("idea_engine", feature="generate_ideas")
+        return ie.generate_ideas(
             str(arguments["topic"]),
             lang=str(arguments.get("lang") or "ru"),
             genre=str(arguments.get("genre") or "all"),
@@ -1295,7 +1284,8 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         )
 
     if name == "idea_to_deck":
-        deck, deck_path = write_idea_deck(
+        ie = _lazy_import("idea_engine", feature="idea_to_deck")
+        deck, deck_path = ie.write_idea_deck(
             arguments["idea"],
             ROOT / "decks",
             slug=str(arguments.get("slug") or ""),
@@ -1304,19 +1294,22 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         return {"ok": True, "slug": deck["slug"], "path": str(deck_path), "slides": len(deck["slides"])}
 
     if name == "critique_deck":
+        ie = _lazy_import("idea_engine", feature="critique_deck")
         deck = json.loads(_resolve_path(arguments["deck"]).read_text(encoding="utf-8"))
-        return critique_deck(deck, lang=str(arguments.get("lang") or ""))
+        return ie.critique_deck(deck, lang=str(arguments.get("lang") or ""))
 
     if name == "auto_fix_deck":
+        ie = _lazy_import("idea_engine", feature="auto_fix_deck")
         dp = _resolve_path(arguments["deck"])
         deck = json.loads(dp.read_text(encoding="utf-8"))
-        fixed, changes = auto_fix_deck(deck)
+        fixed, changes = ie.auto_fix_deck(deck)
         if bool(arguments.get("write", False)):
             dp.write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return {"ok": True, "changes": changes, "critique": critique_deck(fixed), "written": bool(arguments.get("write", False))}
+        return {"ok": True, "changes": changes, "critique": ie.critique_deck(fixed), "written": bool(arguments.get("write", False))}
 
     if name == "plan_video_pack":
-        return plan_video_pack(
+        vp = _lazy_import("video_pack", feature="plan_video_pack")
+        return vp.plan_video_pack(
             _resolve_path(arguments["deck"]),
             include_short=bool(arguments.get("include_short", True)),
             include_thumbnail=bool(arguments.get("include_thumbnail", True)),
@@ -1444,7 +1437,8 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
 
 def _slide_edit_response(path: Path, deck: dict, *, written: bool, **extra) -> dict:
-    ids = slide_ids(deck)
+    se = _lazy_import("slide_edit", feature="slide_edit")
+    ids = se.slide_ids(deck)
     return {
         "ok": True,
         "written": written,
@@ -1457,36 +1451,37 @@ def _slide_edit_response(path: Path, deck: dict, *, written: bool, **extra) -> d
 
 def _handle_slide_tool(name: str, arguments: dict) -> dict:
     """Slide tools. Every mutation is validated by slide_edit before anything is written."""
-    path = resolve_deck_file(DECKS_DIR, str(arguments.get("deck") or ""))
-    deck = load_deck_file(path)
+    se = _lazy_import("slide_edit", feature=name)
+    path = se.resolve_deck_file(DECKS_DIR, str(arguments.get("deck") or ""))
+    deck = se.load_deck_file(path)
     slide_id = str(arguments.get("slide_id") or "")
     write = bool(arguments.get("write", False))
 
     if name == "get_slide":
-        got = get_slide(deck, slide_id)
-        return {"ok": True, "path": f"decks/{path.name}", **got, "slide_ids": slide_ids(deck)}
+        got = se.get_slide(deck, slide_id)
+        return {"ok": True, "path": f"decks/{path.name}", **got, "slide_ids": se.slide_ids(deck)}
 
     if name == "update_slide":
         patch = arguments.get("patch")
-        new_deck = update_slide(deck, slide_id, patch if isinstance(patch, dict) else {})
+        new_deck = se.update_slide(deck, slide_id, patch if isinstance(patch, dict) else {})
         changed = sorted(str(k) for k in patch)
     elif name == "insert_slide":
         slide = arguments.get("slide")
-        new_deck = insert_slide(deck, slide if isinstance(slide, dict) else {}, str(arguments.get("after_id") or ""))
+        new_deck = se.insert_slide(deck, slide if isinstance(slide, dict) else {}, str(arguments.get("after_id") or ""))
         slide_id = str(slide.get("id", "")) if isinstance(slide, dict) else ""
         changed = []
     elif name == "remove_slide":
-        removed = get_slide(deck, slide_id)["slide"]
-        new_deck = remove_slide(deck, slide_id)
+        removed = se.get_slide(deck, slide_id)["slide"]
+        new_deck = se.remove_slide(deck, slide_id)
         changed = []
     else:  # move_slide
         if "to_index" not in arguments:
-            raise SlideEditError("to_index is required")
-        new_deck = move_slide(deck, slide_id, arguments.get("to_index"))
+            raise se.SlideEditError("to_index is required")
+        new_deck = se.move_slide(deck, slide_id, arguments.get("to_index"))
         changed = []
 
     if write:
-        write_deck_atomic(path, new_deck)
+        se.write_deck_atomic(path, new_deck)
 
     if name == "update_slide":
         return _slide_edit_response(path, new_deck, written=write, slide_id=slide_id, changed_fields=changed)
@@ -1594,10 +1589,12 @@ def _read_resource(uri: str) -> dict:
         text = json.dumps(THEME_CATALOG, ensure_ascii=False, indent=2)
         mime = "application/json"
     elif uri == RESOURCE_TEMPLATES:
-        text = json.dumps(sorted(ALLOWED_TYPES), ensure_ascii=False, indent=2)
+        bd = _lazy_import("build_deck", feature=RESOURCE_TEMPLATES)
+        text = json.dumps(sorted(bd.ALLOWED_TYPES), ensure_ascii=False, indent=2)
         mime = "application/json"
     elif uri == RESOURCE_ACTORS:
-        text = json.dumps(list_actors_catalog(ensure_starters=True), ensure_ascii=False, indent=2)
+        ac = _lazy_import("actor_catalog", feature=RESOURCE_ACTORS)
+        text = json.dumps(ac.list_catalog_with_status(ensure_starters=True), ensure_ascii=False, indent=2)
         mime = "application/json"
     elif uri == RESOURCE_DECK_SCHEMA:
         if not DECK_SCHEMA_DOC.is_file():
@@ -1605,9 +1602,10 @@ def _read_resource(uri: str) -> dict:
         text = DECK_SCHEMA_DOC.read_text(encoding="utf-8")
         mime = "text/markdown"
     elif uri.startswith(DECK_URI_PREFIX):
+        se = _lazy_import("slide_edit", feature=uri)
         try:
-            path = resolve_deck_file(DECKS_DIR, uri[len(DECK_URI_PREFIX):])
-        except SlideEditError as exc:
+            path = se.resolve_deck_file(DECKS_DIR, uri[len(DECK_URI_PREFIX):])
+        except se.SlideEditError as exc:
             raise ResourceNotFound(uri) from exc
         text = path.read_text(encoding="utf-8")
         mime = "application/json"
@@ -1701,7 +1699,7 @@ def _render_status(slug: str) -> dict:
 
 def _preview_stills(deck_path: Path, *, only_slide: str, skip_tts: bool, include_images: bool = False) -> dict:
     _require_render_toolchain()
-    validate_deck(json.loads(deck_path.read_text(encoding="utf-8")))
+    _lazy_import("build_deck", feature="preview_stills").validate_deck(json.loads(deck_path.read_text(encoding="utf-8")))
     if only_slide and not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", only_slide):
         raise ValueError(f"invalid only_slide {only_slide!r}")
     cmd = [sys.executable, str(ROOT / "scripts" / "build_deck.py"), str(deck_path), "--preview-stills"]
@@ -1816,7 +1814,7 @@ def _import_markdown(*, markdown: str, write: bool = False, overwrite: bool = Fa
         slug = str(deck.get("slug", ""))
         if not DECK_SLUG_RE.match(slug):
             raise MarkdownImportError(f"unsafe or empty slug {slug!r} (use letters, digits, '_' or '-')")
-        validate_deck(deck, check_assets=False)
+        _lazy_import("build_deck", feature="import_markdown").validate_deck(deck, check_assets=False)
         target = DECKS_DIR / f"{slug}.json"
         if target.exists() and not overwrite:
             raise MarkdownDeckExists(f"deck {slug!r} already exists; pass overwrite=true or change slug")
@@ -1828,7 +1826,7 @@ def _import_markdown(*, markdown: str, write: bool = False, overwrite: bool = Fa
         "slug": slug,
         "path": f"decks/{slug}.json",
         "slides": len(deck.get("slides") or []),
-        "slide_ids": slide_ids(deck),
+        "slide_ids": [str(s.get("id", "")) for s in (deck.get("slides") or []) if isinstance(s, dict)],
     }
 
 
@@ -1843,17 +1841,19 @@ def _translate_deck(
     """Translate a deck between RU and EN via translate_deck.py; fails closed before LLM on overwrite conflict."""
     if target_lang not in {"en", "ru"}:
         raise ValueError(f"unsupported target_lang {target_lang!r}; use 'en' or 'ru'")
-    src_path = resolve_deck_file(DECKS_DIR, deck_arg)
-    deck = load_deck_file(src_path)
+    se = _lazy_import("slide_edit", feature="translate_deck")
+    td = _lazy_import("translate_deck", feature="translate_deck")
+    src_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
+    deck = se.load_deck_file(src_path)
     base_slug = re.sub(r"-(en|ru)$", "", str(deck["slug"]))
     out_slug = _safe_slug(f"{base_slug}-{target_lang}")
     out_path = DECKS_DIR / f"{out_slug}.json"
     if write and out_path.exists() and not overwrite:
         raise ValueError(f"translated deck {out_path.name!r} already exists; pass overwrite=true to replace")
 
-    translated = translate_deck_obj(deck, target_lang=target_lang, offline_only=offline_only)
+    translated = td.translate_deck(deck, target_lang=target_lang, offline_only=offline_only)
     if write:
-        write_deck_atomic(out_path, translated)
+        se.write_deck_atomic(out_path, translated)
     return {
         "ok": True,
         "written": write,
@@ -1971,8 +1971,8 @@ def _render_slide_clip(
     if not slide_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", slide_id):
         raise ValueError(f"invalid slide_id {slide_id!r}")
     deck = json.loads(deck_path.read_text(encoding="utf-8"))
-    validate_deck(deck)
-    ids = slide_ids(deck)
+    _lazy_import("build_deck", feature="render_slide_clip").validate_deck(deck)
+    ids = [str(s.get("id", "")) for s in (deck.get("slides") or []) if isinstance(s, dict)]
     if slide_id not in ids:
         raise ValueError(f"slide_id {slide_id!r} not found in deck; available: {ids}")
     if fmt == "gif":
@@ -2039,7 +2039,7 @@ def _export_otio(
     include_music: bool = True,
 ) -> dict:
     """Export a deck to OpenTimelineIO (.otio), confining output to ROOT/out when relative."""
-    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    deck_path = _lazy_import("slide_edit", feature="export_otio").resolve_deck_file(DECKS_DIR, deck_arg)
     out_dir = ROOT / "out"
     out_path = _resolve_path(out_arg) if out_arg else None
     return export_otio_timeline(
@@ -2062,22 +2062,27 @@ def _list_brands() -> dict:
 
 def _list_actors() -> dict:
     """List all registered 3D actors and studio stages from config/actor_catalog.json."""
-    cat = list_actors_catalog(ensure_starters=True)
+    ac = _lazy_import("actor_catalog", feature="list_actors")
+    bse = _lazy_import("blender_stage_export", feature="list_actors")
+    cat = ac.list_catalog_with_status(ensure_starters=True)
     return {
         "schema": cat["schema"],
         "actors_count": len(cat["actors"]),
         "stages_count": len(cat["stages"]),
         "actors": cat["actors"],
         "stages": cat["stages"],
-        "blender": probe_blender(),
+        "blender": bse.probe_blender(),
     }
 
 
 def _list_music_catalog(*, mood: str | None = None) -> dict:
     """Read-only inspection of local music tracks (assets/music/) and procedural SFX library."""
-    if mood is not None and mood not in MUSIC_MOODS:
-        raise ValueError(f"Unsupported mood {mood!r}; allowed: {sorted(MUSIC_MOODS)}")
-    cat = scan_music_library(MUSIC_DIR, write=False)
+    ml = _lazy_import("music_library", feature="list_music_catalog")
+    md = _lazy_import("music_director", feature="list_music_catalog")
+    sfx = _lazy_import("sfx_library", feature="list_music_catalog")
+    if mood is not None and mood not in ml.ALLOWED_MOODS:
+        raise ValueError(f"Unsupported mood {mood!r}; allowed: {sorted(ml.ALLOWED_MOODS)}")
+    cat = ml.scan_music_library(ml.MUSIC_DIR, write=False)
     tracks = list(cat.get("tracks") or [])
     if mood is not None:
         tracks = [t for t in tracks if str(t.get("mood") or "").lower() == mood]
@@ -2085,9 +2090,9 @@ def _list_music_catalog(*, mood: str | None = None) -> dict:
         "schema": str(cat.get("schema") or "dup-music-catalog/1"),
         "tracks_count": len(tracks),
         "tracks": tracks,
-        "allowed_moods": sorted(MUSIC_MOODS),
-        "music_cue_actions": sorted(MUSIC_CUE_ACTIONS),
-        "sfx_library": sorted(SFX_LIBRARY_NAMES),
+        "allowed_moods": sorted(ml.ALLOWED_MOODS),
+        "music_cue_actions": sorted(md.MUSIC_CUE_ACTIONS),
+        "sfx_library": sorted(sfx.LIBRARY_NAMES),
     }
 
 
@@ -2106,9 +2111,11 @@ def _export_blender_stage(
     burn_captions: bool = True,
 ) -> dict:
     """Export (and optionally headless-render + broadcast-master) a cinema_stage slide for Blender."""
-    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    se = _lazy_import("slide_edit", feature="export_blender_stage")
+    bse = _lazy_import("blender_stage_export", feature="export_blender_stage")
+    deck_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
     try:
-        return export_blender_stage_scene(
+        return bse.export_blender_stage(
             deck_path,
             slide_id=slide_id,
             engine=engine,
@@ -2122,7 +2129,7 @@ def _export_blender_stage(
             burn_captions=burn_captions,
             resolved_path=ROOT / "src" / "generated" / "deck_resolved.json",
         )
-    except (BlenderExportError, BlenderNotFoundError) as exc:
+    except (bse.BlenderExportError, bse.BlenderNotFoundError) as exc:
         raise ValueError(str(exc)) from exc
 
 
@@ -2139,9 +2146,11 @@ def _run_batch_factory(
     dry_run: bool = True,
 ) -> dict:
     """Run or plan the Multi-Lang Batch Factory for a validated deck inside decks/."""
-    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
+    se = _lazy_import("slide_edit", feature="run_batch_factory")
+    bf = _lazy_import("batch_factory", feature="run_batch_factory")
+    deck_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
     try:
-        return run_batch_factory_pipeline(
+        return bf.run_batch_factory(
             deck_path,
             langs=langs,
             include_short=include_short,
@@ -2153,7 +2162,7 @@ def _run_batch_factory(
             dry_run=dry_run,
             decks_dir=DECKS_DIR,
         )
-    except BatchFactoryError as exc:
+    except bf.BatchFactoryError as exc:
         raise ValueError(str(exc)) from exc
 
 
@@ -2165,17 +2174,19 @@ def _apply_brand_kit(
     write: bool = False,
 ) -> dict:
     """Apply a Brand Kit to a deck inside decks/ (dry-run unless write=True)."""
-    deck_path = resolve_deck_file(DECKS_DIR, deck_arg)
-    deck = load_deck_file(deck_path)
+    se = _lazy_import("slide_edit", feature="apply_brand_kit")
+    bd = _lazy_import("build_deck", feature="apply_brand_kit")
+    deck_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
+    deck = se.load_deck_file(deck_path)
     updated, changes = apply_brand_kit_obj(
         deck,
         brand_kit,
         override_existing=override_existing,
         brands_dir=ROOT / "config" / "brands",
     )
-    validate_deck(updated, check_assets=False)
+    bd.validate_deck(updated, check_assets=False)
     if write:
-        write_deck_atomic(deck_path, updated)
+        se.write_deck_atomic(deck_path, updated)
     return {
         "ok": True,
         "written": write,

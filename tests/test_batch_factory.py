@@ -139,6 +139,47 @@ class TestBatchFactory(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, f"stdout={proc.stdout}\nstderr={proc.stderr}")
         self.assertIn("OK_NO_PIL_NO_HTTPX", proc.stdout)
 
+    def test_mcp_server_starts_and_lists_tools_without_heavy_third_party_deps(self) -> None:
+        import subprocess
+
+        code = (
+            "import builtins, sys\n"
+            "real_import = builtins.__import__\n"
+            "BLOCKED = ('numpy', 'scipy', 'PIL', 'httpx')\n"
+            "def block_heavy(name, *a, **kw):\n"
+            "    top = name.split('.')[0]\n"
+            "    if top in BLOCKED:\n"
+            "        raise ModuleNotFoundError(f\"No module named '{top}'\", name=top)\n"
+            "    return real_import(name, *a, **kw)\n"
+            "builtins.__import__ = block_heavy\n"
+            "sys.path.insert(0, 'scripts')\n"
+            "import mcp_server\n"
+            "init_res = mcp_server.handle_rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', "
+            "'params': {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': 't', 'version': '1'}}})\n"
+            "assert init_res['result']['serverInfo']['name'] == 'dup-presenter-mcp'\n"
+            "tools_res = mcp_server.handle_rpc({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'})\n"
+            "assert len(tools_res['result']['tools']) == 34\n"
+            "decks_res = mcp_server.handle_tool_call('list_decks', {})\n"
+            "assert isinstance(decks_res.get('decks'), list) and len(decks_res['decks']) > 0\n"
+            "brands_res = mcp_server.handle_tool_call('list_brands', {})\n"
+            "assert brands_res['count'] >= 1\n"
+            "try:\n"
+            "    mcp_server.handle_tool_call('list_music_catalog', {})\n"
+            "    raise SystemExit('expected RuntimeError for missing numpy/scipy')\n"
+            "except RuntimeError as exc:\n"
+            "    assert 'pip install -r requirements.txt' in str(exc), str(exc)\n"
+            "print('OK_STDLIB_MCP')\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"stdout={proc.stdout}\nstderr={proc.stderr}")
+        self.assertIn("OK_STDLIB_MCP", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
