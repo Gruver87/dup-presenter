@@ -1830,6 +1830,12 @@ def _import_markdown(*, markdown: str, write: bool = False, overwrite: bool = Fa
     }
 
 
+def translate_deck_obj(deck: dict, *, target_lang: str, offline_only: bool = False) -> dict:
+    """Lazy wrapper around translate_deck.translate_deck (keeps mcp_server startup stdlib-only and patchable)."""
+    td = _lazy_import("translate_deck", feature="translate_deck")
+    return td.translate_deck(deck, target_lang=target_lang, offline_only=offline_only)
+
+
 def _translate_deck(
     *,
     deck_arg: str,
@@ -1842,7 +1848,6 @@ def _translate_deck(
     if target_lang not in {"en", "ru"}:
         raise ValueError(f"unsupported target_lang {target_lang!r}; use 'en' or 'ru'")
     se = _lazy_import("slide_edit", feature="translate_deck")
-    td = _lazy_import("translate_deck", feature="translate_deck")
     src_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
     deck = se.load_deck_file(src_path)
     base_slug = re.sub(r"-(en|ru)$", "", str(deck["slug"]))
@@ -1851,7 +1856,7 @@ def _translate_deck(
     if write and out_path.exists() and not overwrite:
         raise ValueError(f"translated deck {out_path.name!r} already exists; pass overwrite=true to replace")
 
-    translated = td.translate_deck(deck, target_lang=target_lang, offline_only=offline_only)
+    translated = translate_deck_obj(deck, target_lang=target_lang, offline_only=offline_only)
     if write:
         se.write_deck_atomic(out_path, translated)
     return {
