@@ -340,6 +340,59 @@ class UpscaleFallbackAndCacheTests(RequiresFfmpeg):
         self.assertIsNone(binary)
         self.assertIn(ui.REALESRGAN_ENV, reason or "")
 
+    def _binary_with_models(self, *, with_models: bool) -> Path:
+        """A binary in its own folder, optionally with the model pair the release ships in ``models/``."""
+        folder = self.tmp / ("bin_with_models" if with_models else "bin_no_models")
+        folder.mkdir(parents=True, exist_ok=True)
+        binary = folder / "realesrgan-ncnn-vulkan.exe"
+        binary.write_bytes(b"MZ")
+        if with_models:
+            (folder / "models").mkdir(exist_ok=True)
+            (folder / "models" / f"{ui.REALESRGAN_MODEL}.param").write_text("x", encoding="utf-8")
+            (folder / "models" / f"{ui.REALESRGAN_MODEL}.bin").write_bytes(b"x")
+        return binary
+
+    def test_binary_without_model_files_is_refused_with_reason(self) -> None:
+        binary = self._binary_with_models(with_models=False)
+        with mock.patch.dict(os.environ, {ui.REALESRGAN_ENV: str(binary)}):
+            found, reason = ui.find_realesrgan()
+        self.assertIsNone(found)
+        self.assertIn("model files are missing", reason or "")
+        self.assertIn(ui.REALESRGAN_MODEL, reason or "")
+
+    def test_binary_with_model_files_is_accepted(self) -> None:
+        binary = self._binary_with_models(with_models=True)
+        with mock.patch.dict(os.environ, {ui.REALESRGAN_ENV: str(binary)}):
+            found, reason = ui.find_realesrgan()
+        self.assertEqual(found, binary)
+        self.assertIsNone(reason)
+
+    def test_project_local_install_is_used_when_env_unset(self) -> None:
+        binary = self._binary_with_models(with_models=True)
+        env = {k: v for k, v in os.environ.items() if k != ui.REALESRGAN_ENV}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(ui, "REALESRGAN_LOCAL_BIN", binary):
+            found, reason = ui.find_realesrgan()
+        self.assertEqual(found, binary)
+        self.assertIsNone(reason)
+
+    def test_realesrgan_argv_pins_photo_model_and_model_dir(self) -> None:
+        binary = self._binary_with_models(with_models=True)
+        src = self.tmp / "slide.png"
+        src.write_bytes(b"x")
+        dst = self.tmp / "out.png"
+        def _fake_run(cmd, *, timeout, label):  # create the output file the real process would write
+            out = Path(cmd[cmd.index("-o") + 1]) if "-o" in cmd else Path(cmd[-1])
+            out.write_bytes(b"png")
+
+        with mock.patch.object(ui, "_run_checked", side_effect=_fake_run) as run:
+            ui._upscale_realesrgan(binary, src, dst, 1920, 1080, "ffmpeg")
+        first_cmd = run.call_args_list[0].args[0]
+        self.assertEqual(first_cmd[first_cmd.index("-n") + 1], "realesrgan-x4plus")
+        self.assertEqual(first_cmd[first_cmd.index("-m") + 1], str(binary.parent / "models"))
+        self.assertEqual(first_cmd[first_cmd.index("-s") + 1], str(ui.REALESRGAN_SCALE))
+        self.assertIsInstance(first_cmd, list)
+
     def test_subprocess_is_never_run_with_shell(self) -> None:
         source = (ROOT / "scripts" / "upscale_images.py").read_text(encoding="utf-8")
         self.assertNotIn("shell=True", source)

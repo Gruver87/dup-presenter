@@ -27,6 +27,13 @@ from broadcast_encode import _find_encoder_ffmpeg
 
 REALESRGAN_BIN = "realesrgan-ncnn-vulkan"
 REALESRGAN_ENV = "DUP_REALESRGAN_BIN"
+# Project-local install (see docs/UPSCALE.md). Searched after the env var and before PATH.
+REALESRGAN_LOCAL_BIN = (
+    Path(__file__).resolve().parent.parent
+    / "tools" / "realesrgan" / "realesrgan-ncnn-vulkan-v0.2.0-windows" / "realesrgan-ncnn-vulkan.exe"
+)
+# Photo/screenshot model. The binary default (realesr-animevideov3) is for anime video and is not used here.
+REALESRGAN_MODEL = "realesrgan-x4plus"
 REALESRGAN_SCALE = 2
 REALESRGAN_TIMEOUT_SEC = 900
 FFMPEG_TIMEOUT_SEC = 600
@@ -59,18 +66,35 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _model_files_present(binary: Path) -> tuple[bool, Path]:
+    """The ncnn binary needs ``<model>.param`` and ``<model>.bin`` in a ``models`` folder next to it."""
+    model_dir = binary.parent / "models"
+    ok = (model_dir / f"{REALESRGAN_MODEL}.param").is_file() and (model_dir / f"{REALESRGAN_MODEL}.bin").is_file()
+    return ok, model_dir
+
+
 def find_realesrgan() -> tuple[Path | None, str | None]:
-    """Return ``(binary, None)`` when realesrgan is available, else ``(None, reason)``."""
+    """Return ``(binary, None)`` when realesrgan is usable (binary and model files), else ``(None, reason)``.
+
+    A binary without its model files is refused here, so the run never starts and the reason is logged.
+    """
     env_value = os.environ.get(REALESRGAN_ENV, "").strip()
     if env_value:
         candidate = Path(env_value)
-        if candidate.is_file():
-            return candidate, None
-        return None, f"{REALESRGAN_ENV} is set but the file does not exist: {env_value}"
-    found = shutil.which(REALESRGAN_BIN)
-    if found:
-        return Path(found), None
-    return None, f"{REALESRGAN_BIN} not found (set {REALESRGAN_ENV} or put it on PATH)"
+        if not candidate.is_file():
+            return None, f"{REALESRGAN_ENV} is set but the file does not exist: {env_value}"
+    elif REALESRGAN_LOCAL_BIN.is_file():
+        candidate = REALESRGAN_LOCAL_BIN
+    else:
+        found = shutil.which(REALESRGAN_BIN)
+        if not found:
+            return None, f"{REALESRGAN_BIN} not found (set {REALESRGAN_ENV}, install to tools/realesrgan, or put it on PATH)"
+        candidate = Path(found)
+    ok, model_dir = _model_files_present(candidate)
+    if not ok:
+        return None, (f"{candidate.name} found but model files are missing: expected "
+                      f"{model_dir / (REALESRGAN_MODEL + '.param')} and .bin")
+    return candidate, None
 
 
 def _lanczos_args(ffmpeg: str, src: Path, dst: Path, target_w: int, target_h: int) -> list[str]:
@@ -98,7 +122,8 @@ def _upscale_realesrgan(binary: Path, src: Path, dst: Path, target_w: int, targe
     raw = dst.with_name(dst.stem + "_x2_tmp.png")
     try:
         _run_checked(
-            [str(binary), "-i", str(src), "-o", str(raw), "-s", str(REALESRGAN_SCALE)],
+            [str(binary), "-i", str(src), "-o", str(raw), "-s", str(REALESRGAN_SCALE),
+             "-n", REALESRGAN_MODEL, "-m", str(binary.parent / "models")],
             timeout=REALESRGAN_TIMEOUT_SEC,
             label="realesrgan-ncnn-vulkan",
         )
