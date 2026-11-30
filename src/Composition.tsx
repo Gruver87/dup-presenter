@@ -287,6 +287,37 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             });
           })()
         )}
+        {DECK.credits_lines && DECK.credits_lines.length > 0 && DURATION > 0 && (
+          <Sequence
+            from={Math.max(0, DURATION - Math.min(DURATION, Math.round(4 * FPS)))}
+            durationInFrames={Math.min(DURATION, Math.round(4 * FPS))}
+          >
+            <div
+              style={{
+                position: "absolute",
+                right: 28,
+                bottom: 24,
+                maxWidth: IS_PORTRAIT ? WIDTH - 56 : Math.round(WIDTH * 0.48),
+                padding: "8px 14px",
+                borderRadius: 8,
+                backgroundColor: "rgba(6, 9, 22, 0.78)",
+                border: "1px solid rgba(148, 163, 184, 0.28)",
+                color: "rgba(226, 232, 240, 0.92)",
+                fontFamily: "Inter, sans-serif",
+                fontSize: IS_PORTRAIT ? 15 : 13,
+                lineHeight: 1.4,
+                pointerEvents: "none",
+              }}
+            >
+              <div style={{ fontWeight: 600, marginBottom: 2, opacity: 0.85 }}>Credits / Attribution</div>
+              {DECK.credits_lines.slice(0, 6).map((line, i) => (
+                <div key={i} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {line}
+                </div>
+              ))}
+            </div>
+          </Sequence>
+        )}
         <ProgressBar />
       </AbsoluteFill>
     </DeckProvider>

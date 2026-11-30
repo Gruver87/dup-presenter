@@ -4,15 +4,24 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.21 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.22 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
 
-### Fixed and added in 0.1.21 (wheel bundle, render quality)
+### Added and fixed after 0.1.21
+
+- **Stdlib-only MCP server startup (`scripts/mcp_server.py`, `scripts/batch_factory.py`, `scripts/music_library.py`)**: moved heavy third-party imports (`numpy`, `scipy`, `PIL`, `httpx`) and 13 script imports behind lazy loaders so `mcp_server.py` starts and serves `initialize` / `tools/list` (34 tools) on pure Python 3.12+ stdlib without `requirements.txt` (fixes Glama.ai scanner startup). Heavy tools fail closed with an actionable `pip install -r requirements.txt` hint when dependencies are absent.
+- **CI fixes**: removed unused local/import in experimental render scripts (`ruff --select F`) and pinned `setuptools==82.0.0` in `requirements-dev.txt` for `tests/test_bundle_setup.py` on Python 3.12 CI.
+- **Docs alignment**: synchronized tool counts (34), slide types (26), catalog resources (4), `--http` transport, dynamic Media QA ceiling (16/24 Mbps), and `SECURITY.md` supported version across `README.md`, `README.ru.md`, `docs/ARCHITECTURE.md`, `SECURITY.md`, and `docs/VISUAL_CONTRACT.md`.
+
+## [0.1.21] - 2026-11-30
+
+Tagged at `ae9a475`, published to PyPI (`dup-presenter==0.1.21`) via OIDC Trusted Publishing (run `46457178328`).
+
+### Fixed and added in 0.1.21 (wheel bundle, render quality, dynamic QA, Real-ESRGAN)
 
 - **Wheel bundle missed new code modules (`setup.py`)**: the bundle copied only `git ls-files` output, so a module that was new but not yet committed (`scripts/render_quality.py`, `scripts/upscale_images.py`, `scripts/media_upscale.py`) was left out. The wheel built fine and then failed on import. Code (`scripts/`, `skills/`, `docs/DECK_SCHEMA.md`) now includes tracked files and new files that git does not ignore. Decks and config still ship only when tracked, so local drafts never enter the package.
 - **Secret guard in the bundle hook**: the build refuses `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.kdb`, and secret or credential JSON/TXT files instead of copying them. Code whose name contains "secret" (`scripts/secret_guard.py`) is allowed. Tests: `tests/test_bundle_setup.py`.
-- **Render quality `render.quality: "standard" | "high"` (`scripts/render_quality.py`, `scripts/build_deck.py`, `docs/DECK_SCHEMA.md`)**: `standard` is the unchanged default. `high` (`--hq` or `render.quality`) writes a near-lossless intermediate (`crf 1`, `yuv444p`) and makes one final pass: `deband` then `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 15M` / `bufsize 30M`. Media QA's 16 Mbps video ceiling still applies. Measured on one slide: high is about 9% sharper than standard on the Laplacian-variance metric (3 frames), at 33.9 MB against 31.8 MB. Scope limit: Remotion refuses `crf 0` for H.264, so the intermediate is `crf 1`. Real-ESRGAN is optional (`DUP_REALESRGAN_BIN`); without it, weak sources use logged Lanczos upscaling.
-
-- **Upscaler needs model files (`scripts/upscale_images.py`, `docs/UPSCALE.md`)**: Real-ESRGAN is used only when the binary and `models/realesrgan-x4plus.{param,bin}` are both present. It is pinned to the photo model (`-n realesrgan-x4plus`, `-m <models>`), since the binary default is the anime-video model. Without model files the run falls back to Lanczos and logs the reason. The official Windows archives do not include models, so Lanczos is what runs until a verified model pair is installed.
+- **Render quality `render.quality: "standard" | "high"` & dynamic Media QA ceiling (`scripts/render_quality.py`, `scripts/media_qa.py`, `scripts/build_deck.py`, `docs/DECK_SCHEMA.md`)**: `standard` is the unchanged default (`maxrate 14M`, QA ceiling `16 Mbps`). `high` (`--hq` or `render.quality`) writes a near-lossless intermediate (`crf 1`, `yuv444p`) and makes one final pass: `deband` then `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 22M` / `bufsize 44M`, with a dynamic Media QA ceiling of `24 Mbps` (unknown quality values fail closed with `MediaQAError`). Measured on full `dup-presenter-director-cut`: +7.16% sharper than standard on Laplacian-variance (3 frames), 368.5 MB at 19.1 Mbps, QA PASS (`hard_fails=0`). Scope limit: Remotion refuses `crf 0` for H.264, so the intermediate is `crf 1`.
+- **Real-ESRGAN official v0.2.5.0 bundle (`scripts/upscale_images.py`, `docs/UPSCALE.md`)**: Real-ESRGAN is used only when both the binary and `models/realesrgan-x4plus.{param,bin}` are present, pinned to `-n realesrgan-x4plus -m <models>`. Verified on Intel iGPU Vulkan with official `xinntao/Real-ESRGAN` `v0.2.5.0` Windows bundle (`tools/realesrgan/`, gitignored). Without binary or models, falls back to Lanczos and logs the reason.
 - **Visual contract (`docs/VISUAL_CONTRACT.md`)**: cinema and presentation profiles are not mixed in one deck; a 3D change is checked on one frame first; the reference is `dup-presenter-director-cut`.
 
 ### Added in 0.1.20 (Wave 8 — Music & SFX Director, PyPI OIDC Trusted Publishing & Two-Stage Workflow Docs)

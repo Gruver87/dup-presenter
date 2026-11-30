@@ -1529,6 +1529,32 @@ def skip_tts_source_error(resolved: dict, raw_deck_sha: str) -> str | None:
     return None
 
 
+def collect_credits_lines(slug: str, resolved: dict) -> list[str]:
+    """Collect deduplicated CC BY / CC BY-SA visual and music attribution lines for on-screen closing overlay."""
+    lines: list[str] = []
+    seen: set[str] = set()
+    credits_file = ROOT / "out" / f"{slug}_visual_credits.txt"
+    if credits_file.is_file():
+        for raw in credits_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or line.startswith("Visual credits"):
+                continue
+            if line not in seen:
+                seen.add(line)
+                lines.append(line)
+    try:
+        from publish_pack import music_credit_lines
+
+        for line in music_credit_lines(resolved):
+            clean = line.strip()
+            if clean and clean not in seen:
+                seen.add(clean)
+                lines.append(clean)
+    except Exception:
+        pass
+    return lines
+
+
 def bind_resolved_to_deck(resolved: dict, raw_deck_sha: str, *, only_slide: str) -> None:
     """Record (or clear) the deck fingerprint on a timeline before it is written to the shared file.
 
@@ -2312,6 +2338,9 @@ def main() -> int:
 
     if not args.skip_tts:
         resolved = synthesize_deck(deck, offline_only=args.offline_only, use_tts_cache=not args.no_tts_cache)
+        credits_lines = collect_credits_lines(str(deck["slug"]), resolved)
+        if credits_lines:
+            resolved["credits_lines"] = credits_lines
         bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     else:

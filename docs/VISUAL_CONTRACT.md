@@ -25,7 +25,7 @@ film was the main reason earlier drafts were rejected.
 
 ## Reference
 
-`out/dup-presenter-director-cut.mp4` (2 min 34 s, 12.4 Mbit/s, QA PASS) is the reference for the
+`out/dup-presenter-director-cut.mp4` (2 min 34.5 s, 19.1 Mbit/s `--hq` master / 12.4 Mbit/s standard baseline, QA PASS) is the reference for the
 cinema profile. Its footage is native 1080p; its look is the target for new cinema decks.
 
 ## Dynamic Media QA ceiling & upscaler status

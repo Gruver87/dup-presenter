@@ -484,6 +484,8 @@ export interface ResolvedDeck {
   height: number;
   total_seconds: number;
   total_frames?: number;
+  /** Optional on-screen CC BY / CC BY-SA attribution lines rendered on the closing 4 seconds. */
+  credits_lines?: string[];
   transition_style?: "fade" | "slide" | "wipe" | "none";
   transition_frames?: number;
   ambient_file: string;

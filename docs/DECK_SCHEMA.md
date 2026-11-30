@@ -193,7 +193,7 @@ python scripts/visual_sourcing.py apply  --plan work/visual_sources/<slug>/plan.
 - Asset files are checked by magic bytes and real decode/probe after download. A content-type of HTML or JSON is refused.
 - `apply` sets `cinema.src` (and removes `background_query`, so no hidden stock dependency remains) for `cinema_clip`, and `broll.image` for `broll_cinematic`. `stat_burst` and `kpi` are graphic slides and are skipped.
 - A `cinema_clip` without media fails closed, even with `--allow-missing`. `--allow-missing` only relaxes `broll_cinematic`.
-- Attribution is written to `out/<slug>_visual_credits.txt`. **Known gap:** the credit is not yet rendered on screen. CC BY and CC BY-SA require attribution, so the on-screen credit must be added before publication.
+- Attribution is written to `out/<slug>_visual_credits.txt` and automatically merged with CC BY / CC BY-SA music credits into `resolved.credits_lines`, rendered as a closing 4-second on-screen attribution overlay in `src/Composition.tsx`.
 - Dependencies: Pillow (image probe) and ffprobe (video probe) are required. The project has no requirements file yet.
 
 ## Per-Slide Minimum Duration (`min_duration_sec`)
