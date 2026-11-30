@@ -1481,5 +1481,34 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    if path == "/api/export/otio":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_file = DECKS_DIR / f"{slug}.json"
+        if not deck_file.is_file():
+            h._json(404, {"ok": False, "error": f"Дека не найдена: decks/{slug}.json"})
+            return
+        try:
+            from export_otio import OTIOExportError, export_otio
+            res = export_otio(
+                deck_file,
+                overwrite=True,
+                require_resolved=bool(body.get("require_resolved", False)),
+                include_music=bool(body.get("include_music", True)),
+                out_dir=OUT_DIR,
+            )
+            res["rel_path"] = f"out/{slug}.otio"
+        except OTIOExportError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
     h._json(404, {"ok": False, "error": "Not found"})
 

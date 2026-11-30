@@ -406,6 +406,7 @@ async function loadStoryboard(slug) {
   $("sbApproveBtn").disabled = busy || !st.storyboard_ready || st.approved;
   $("sbRevokeBtn").disabled = busy || !st.approved;
   $("sbMasterBtn").disabled = busy || !st.can_master;
+  if ($("sbOtioBtn")) $("sbOtioBtn").disabled = !CURRENT_SLUG;
   $("sbMsg").textContent = st.reason ? st.reason : (st.approved_at ? `одобрено: ${st.approved_at}` : "");
   sbRenderGrid(d.index, d.frames_base);
 }
@@ -445,6 +446,32 @@ $("sbMasterBtn").onclick = async () => {
   if (d && d.ok) document.querySelector('[data-tab="logs"]').click();
   poll();
 };
+if ($("sbOtioBtn")) {
+  $("sbOtioBtn").onclick = async () => {
+    if (!CURRENT_SLUG) return;
+    const btn = $("sbOtioBtn");
+    btn.disabled = true;
+    $("sbMsg").textContent = "Экспорт .otio...";
+    try {
+      const r = await apiFetch("/api/export/otio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: CURRENT_SLUG }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        $("sbMsg").textContent = "Ошибка .otio: " + (d.error || r.status);
+      } else {
+        const src = d.timing_source || "estimated";
+        $("sbMsg").textContent = `OTIO готов: ${d.rel_path || d.path} (${d.slide_count || "?"} сл., ${src})`;
+      }
+    } catch (e) {
+      $("sbMsg").textContent = "Ошибка .otio: " + e;
+    } finally {
+      btn.disabled = !CURRENT_SLUG;
+    }
+  };
+}
 
 /* ---------- IDEA ENGINE ---------- */
 let LAST_IDEAS = [];
@@ -1287,8 +1314,9 @@ async function poll() {
       });
       const d = await r.json();
       if (!d.ok) { $("cinemaMsg").textContent = "Ошибка: " + (d.error || r.status); return; }
-      $("cinemaMsg").textContent = `Готово: ${d.prompts.length} сцен (можно вставлять в Runway / Krea / Dreamina).`;
-      $("cinemaPromptsOut").innerHTML = d.prompts.map((p) => (
+      const prompts = Array.isArray(d.prompts) ? d.prompts : [];
+      $("cinemaMsg").textContent = `Готово: ${prompts.length} сцен (можно вставлять в Runway / Krea / Dreamina).`;
+      $("cinemaPromptsOut").innerHTML = prompts.map((p) => (
         `<div style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:0.8rem;">
           <b>${escapeHtml(p.index)} · ${escapeHtml(p.scene)}</b>
           <div style="margin-top:4px;color:var(--muted);">Кадр: <code>${escapeHtml(p.image_prompt)}</code></div>
