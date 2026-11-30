@@ -1,0 +1,107 @@
+{
+  "schema": "dup-eleven-sfx/1",
+  "items": [
+    {
+      "name": "impact_cinematic",
+      "src": "sfx/eleven/impact_cinematic.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Massive cinematic braam impact, deep sub-bass hit with a metallic debris tail, trailer hit",
+      "requested_duration_sec": 3.0,
+      "bytes": 48944,
+      "sha256": "b3f4a79d2701be5ed440ddded69834955b089d04834e83244e968230771ce93d",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "drop_hit",
+      "src": "sfx/eleven/drop_hit.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Orchestral boom drop hit with a reverse cymbal swell leading into the impact, film trailer drop",
+      "requested_duration_sec": 3.0,
+      "bytes": 48944,
+      "sha256": "aebab73e9a23c1e38e4176f4fa80031a34bb4961459f1c5769f3587b0192f9d3",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "whoosh_glass",
+      "src": "sfx/eleven/whoosh_glass.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Fast cinematic whoosh through a glass tunnel, airy swoosh with a high crystalline shimmer",
+      "requested_duration_sec": 2.0,
+      "bytes": 33061,
+      "sha256": "1fe6f7dc54a423dd6045bcfdc0ad6f667d5e09f2973de48518094c02dfe4f9fd",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "riser_neon",
+      "src": "sfx/eleven/riser_neon.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Rising cinematic riser building tension, bright synthetic sweep with a glassy shimmer",
+      "requested_duration_sec": 4.0,
+      "bytes": 65244,
+      "sha256": "00352950b76180796b46bc967f0079ce15f1639326df78da31c08f4315c75b1e",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "chime_crystal",
+      "src": "sfx/eleven/chime_crystal.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Crystal bell chime with a long shimmering reverb tail, elegant and clean",
+      "requested_duration_sec": 3.0,
+      "bytes": 48944,
+      "sha256": "a7f9129b047d7932821b0995145a98423bba7462028b5d3f0ffe1726c0b085f7",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "ui_click_hi",
+      "src": "sfx/eleven/ui_click_hi.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Precise high-end interface click on a glass surface, subtle and crisp",
+      "requested_duration_sec": 1.0,
+      "bytes": 17179,
+      "sha256": "871385004d12832c5fdd44bcd5f2b94087f51247870ec86a0412783155f92fc6",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)",
+      "postprocess": "volume=+15dB for quiet clicks"
+    },
+    {
+      "name": "pop_bubble",
+      "src": "sfx/eleven/pop_bubble.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Soft round pop of a glowing light bubble, short and friendly",
+      "requested_duration_sec": 1.0,
+      "bytes": 17179,
+      "sha256": "074e99f76ed1724b553e79e2ac17e09ae1ead55e20ed7a5653025fc3e4fc513d",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "tick_clock",
+      "src": "sfx/eleven/tick_clock.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Precise brass mechanical watch tick, crisp and close",
+      "requested_duration_sec": 1.0,
+      "bytes": 17179,
+      "sha256": "921132a98af6bd4df3e762dcd34e4cce29ddd9df7dbf9ff1265364ccf599a417",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)",
+      "postprocess": "volume=+15dB for quiet clicks"
+    },
+    {
+      "name": "error_alarm",
+      "src": "sfx/eleven/error_alarm.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Dark digital warning buzz, two-tone rejection alarm, cinematic fail-closed moment",
+      "requested_duration_sec": 2.0,
+      "bytes": 33061,
+      "sha256": "025e212860bfe7cbb62a6029e901e5281435dcf41bb4051fd0a306ac393e0b32",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    },
+    {
+      "name": "success_chord",
+      "src": "sfx/eleven/success_chord.mp3",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Bright cinematic shimmer chord resolving with glass bells, victory moment that passes a quality gate",
+      "requested_duration_sec": 3.0,
+      "bytes": 48944,
+      "sha256": "bc6f97987886619cd2e2898c71a3aa0c951e0e00ee2be7ff2c22fc4deb641af3",
+      "origin": "ElevenLabs Sound Effects v3 (generated for this project)"
+    }
+  ]
+}

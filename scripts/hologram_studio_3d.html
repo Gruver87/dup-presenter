@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DUP Presenter — IMAX Hologram 3D Studio</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #03050c; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const params = new URLSearchParams(window.location.search);
+const SCENE_MODE = params.get('scene') || 'metrics_holo';
+const W = 1920;
+const H = 1080;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true,
+});
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+scene.fog = new THREE.FogExp2(0x030612, 0.018);
+
+// Physical reflections for glass transmission & polished gold
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTex;
+scene.environmentIntensity = 0.65;
+
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 200);
+camera.position.set(0, 3.2, 16.0);
+
+// --- Postprocessing: Crisp Cinema Bloom + Subtle Chromatic Aberration + ACES Output ---
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.24, 0.32, 0.90);
+composer.addPass(bloomPass);
+
+const CinemaGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uAberration: { value: 0.0022 },
+    uVignette: { value: 0.38 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uAberration;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec2 dir = vUv - vec2(0.5);
+      float dist = length(dir);
+      vec2 offset = dir * dist * uAberration * 2.2;
+      float r = texture2D(tDiffuse, vUv + offset).r;
+      float g = texture2D(tDiffuse, vUv).g;
+      float b = texture2D(tDiffuse, vUv - offset).b;
+      vec3 col = vec3(r, g, b);
+      // subtle sapphire-gold cinema contrast + vignette
+      float vig = smoothstep(0.95, 0.28, dist);
+      col *= mix(1.0 - uVignette, 1.04, vig);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+composer.addPass(new ShaderPass(CinemaGradeShader));
+composer.addPass(new OutputPass());
+
+// --- Lighting: Byzantine Gold + Sapphire Rim + Top Cathedral Key ---
+const ambient = new THREE.AmbientLight(0x283868, 0.7);
+scene.add(ambient);
+
+const keyLight = new THREE.DirectionalLight(0xffe1a8, 2.8);
+keyLight.position.set(8, 14, 10);
+scene.add(keyLight);
+
+const rimSapphire = new THREE.PointLight(0x28a8ff, 18, 40, 1.4);
+rimSapphire.position.set(-9, 6, -6);
+scene.add(rimSapphire);
+
+const rimGold = new THREE.PointLight(0xffb84d, 16, 40, 1.4);
+rimGold.position.set(9, 4, -5);
+scene.add(rimGold);
+
+const coreGlow = new THREE.PointLight(0x66e0ff, 12, 26, 1.6);
+coreGlow.position.set(0, 2.5, 2);
+scene.add(coreGlow);
+
+// --- Custom GLSL Nebula Backdrop Dome ---
+const nebulaUniforms = {
+  uTime: { value: 0 },
+};
+const nebulaMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: nebulaUniforms,
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec3 vWorldPos;
+    float hash(vec3 p) {
+      p = fract(p * 0.3183099 + 0.1);
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float noise(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+            mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+            mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+        f.z
+      );
+    }
+    float fbm(vec3 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p = p * 2.02 + vec3(1.7, 9.2, 3.1);
+        a *= 0.5;
+      }
+      return v;
+    }
+    void main() {
+      vec3 dir = normalize(vWorldPos);
+      float n1 = fbm(dir * 3.2 + vec3(uTime * 0.04, 0.0, -uTime * 0.03));
+      float n2 = fbm(dir * 6.5 - vec3(0.0, uTime * 0.05, uTime * 0.02));
+      vec3 deep = vec3(0.012, 0.020, 0.055);
+      vec3 sapphire = vec3(0.05, 0.19, 0.48);
+      vec3 gold = vec3(0.42, 0.25, 0.07);
+      vec3 violet = vec3(0.16, 0.06, 0.32);
+      vec3 col = deep;
+      col += sapphire * smoothstep(0.38, 0.85, n1) * 0.72;
+      col += violet * smoothstep(0.45, 0.88, n2) * 0.45;
+      col += gold * smoothstep(0.62, 0.92, n1 * n2 * 1.9) * 0.65;
+      // horizon glow band
+      float band = exp(-abs(dir.y + 0.05) * 4.5);
+      col += vec3(0.08, 0.14, 0.28) * band * 0.45;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const nebulaDome = new THREE.Mesh(new THREE.SphereGeometry(75, 48, 32), nebulaMat);
+scene.add(nebulaDome);
+
+// --- Floating Gold & Sapphire Dust Particle Field (1 draw call) ---
+const PARTICLE_COUNT = 1600;
+const pPos = new Float32Array(PARTICLE_COUNT * 3);
+const pCol = new Float32Array(PARTICLE_COUNT * 3);
+const pSize = new Float32Array(PARTICLE_COUNT);
+const cGold = new THREE.Color(0xffd27a);
+const cCyan = new THREE.Color(0x52d8ff);
+const cWhite = new THREE.Color(0xffffff);
+let seed = 1337;
+function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+}
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  const r = 4.5 + rand() * 24.0;
+  const theta = rand() * Math.PI * 2;
+  const y = (rand() - 0.35) * 14.0;
+  pPos[i * 3] = Math.cos(theta) * r;
+  pPos[i * 3 + 1] = y;
+  pPos[i * 3 + 2] = Math.sin(theta) * r;
+  const pick = rand();
+  const c = pick < 0.45 ? cGold : (pick < 0.85 ? cCyan : cWhite);
+  pCol[i * 3] = c.r;
+  pCol[i * 3 + 1] = c.g;
+  pCol[i * 3 + 2] = c.b;
+  pSize[i] = 1.6 + rand() * 3.8;
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1));
+const particleUniforms = { uTime: { value: 0 } };
+const pMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexColors: true,
+  uniforms: particleUniforms,
+  vertexShader: `
+    attribute float aSize;
+    uniform float uTime;
+    varying vec3 vColor;
+    void main() {
+      vColor = color;
+      vec3 pos = position;
+      pos.y += sin(uTime * 0.6 + position.x * 0.4 + position.z * 0.4) * 0.25;
+      vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+      gl_PointSize = aSize * (48.0 / -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      if (d > 0.5) discard;
+      float alpha = smoothstep(0.5, 0.08, d);
+      gl_FragColor = vec4(vColor * 0.95, alpha * 0.62);
+    }
+  `,
+});
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// --- Shared Materials ---
+const goldMat = new THREE.MeshStandardMaterial({
+  color: 0xf4c462,
+  metalness: 0.98,
+  roughness: 0.16,
+  emissive: 0x3b2205,
+  emissiveIntensity: 0.35,
+});
+
+const darkObsidianMat = new THREE.MeshPhysicalMaterial({
+  color: 0x070c1c,
+  metalness: 0.65,
+  roughness: 0.12,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.08,
+});
+
+// --- Cathedral Astrolabe Floor ---
+const floorGroup = new THREE.Group();
+const floorDisc = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 0.15, 96), darkObsidianMat);
+floorDisc.position.y = -2.25;
+floorGroup.add(floorDisc);
+
+[2.6, 5.2, 8.2, 11.5, 15.0].forEach((r, idx) => {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(r, idx % 2 === 0 ? 0.032 : 0.018, 16, 128),
+    idx % 2 === 0 ? goldMat : new THREE.MeshBasicMaterial({ color: 0x36c8ff })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -2.14;
+  floorGroup.add(ring);
+});
+scene.add(floorGroup);
+
+// --- Helper: High-Res Holographic Glass Label CanvasTexture ---
+function makeHoloPlateTexture({ number, label, sub, accent = '#38d9ff', badge = '' }) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  // Outer translucent rounded glass panel
+  const x = 32, y = 32, w = 960, h = 448, r = 34;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, 'rgba(9, 18, 42, 0.86)');
+  grad.addColorStop(1, 'rgba(4, 9, 24, 0.92)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Glowing border
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = accent;
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 24;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Inner gold hairline
+  ctx.beginPath();
+  ctx.roundRect(x + 12, y + 12, w - 24, h - 24, r - 8);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(244, 196, 98, 0.45)';
+  ctx.stroke();
+
+  if (badge) {
+    ctx.font = '700 28px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#f4c462';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge.toUpperCase(), c.width / 2, 102);
+  }
+
+  // Hero Number
+  ctx.font = '900 180px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 32;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(number, c.width / 2, 278);
+  ctx.shadowBlur = 0;
+
+  // Main label
+  ctx.font = '800 50px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText(label, c.width / 2, 360);
+
+  // Sub caption
+  ctx.font = '500 32px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(220, 232, 255, 0.82)';
+  ctx.fillText(sub, c.width / 2, 422);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeStationBadgeTexture(title, sub, accent) {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 768, 256);
+  ctx.beginPath();
+  ctx.roundRect(18, 18, 732, 220, 28);
+  ctx.fillStyle = 'rgba(6, 13, 32, 0.88)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = accent;
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 20;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.font = '800 52px "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(title, 384, 114);
+  ctx.font = '600 32px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText(sub, 384, 180);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// =========================================================================
+// SCENE 1: METRICS HOLOGRAM CATHEDRAL (34 / 26 / 12 / 10 in refracting 3D)
+// =========================================================================
+const animCallbacks = [];
+
+if (SCENE_MODE === 'metrics_holo') {
+  const metrics = [
+    {
+      num: '34',
+      label: 'MCP TOOLS',
+      sub: 'Cursor · Claude · stdio',
+      badge: 'AI AGENTS',
+      height: 5.4,
+      x: -4.8,
+      z: -0.6,
+      color: 0x1ee6c8,
+      hex: '#2df0d4',
+    },
+    {
+      num: '26',
+      label: 'SLIDE TYPES',
+      sub: 'Cinema · 3D · HUD',
+      badge: 'TEMPLATES',
+      height: 4.5,
+      x: -1.6,
+      z: 0.9,
+      color: 0x3ba4ff,
+      hex: '#4db8ff',
+    },
+    {
+      num: '12',
+      label: 'VISUAL THEMES',
+      sub: 'Byzantine · IMAX · Lab',
+      badge: 'ART DIRECTION',
+      height: 3.6,
+      x: 1.6,
+      z: 0.9,
+      color: 0xffb84d,
+      hex: '#ffc45e',
+    },
+    {
+      num: '10',
+      label: 'DSP SFX',
+      sub: '−16 LUFS · Broadcast',
+      badge: 'AUDIO ENGINE',
+      height: 3.1,
+      x: 4.8,
+      z: -0.6,
+      color: 0xd966ff,
+      hex: '#e07aff',
+    },
+  ];
+
+  // Central Byzantine Golden Crown Ring behind the 4 monoliths
+  const archGroup = new THREE.Group();
+  archGroup.position.set(0, 2.2, -3.2);
+  const bigHalo = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.08, 24, 128), goldMat);
+  const innerHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(5.9, 0.035, 16, 128),
+    new THREE.MeshBasicMaterial({ color: 0x45d6ff })
+  );
+  archGroup.add(bigHalo, innerHalo);
+  scene.add(archGroup);
+
+  const monoliths = [];
+
+  metrics.forEach((m, idx) => {
+    const g = new THREE.Group();
+    g.position.set(m.x, -2.1, m.z);
+
+    // Ornate hexagonal golden pedestal
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.24, 0.34, 8), goldMat);
+    base.position.y = 0.17;
+    g.add(base);
+
+    // Inner luminous energy crystal core
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: m.color,
+      emissive: m.color,
+      emissiveIntensity: 0.95,
+      roughness: 0.22,
+      metalness: 0.15,
+    });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.40, m.height - 0.35, 6), coreMat);
+    core.position.y = 0.35 + (m.height - 0.35) / 2;
+    g.add(core);
+
+    // Outer faceted refracting crystal shell (MeshPhysicalMaterial transmission)
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b6ca8,
+      transmission: 0.72,
+      opacity: 0.95,
+      transparent: true,
+      roughness: 0.09,
+      metalness: 0.14,
+      ior: 1.54,
+      thickness: 1.4,
+      iridescence: 0.9,
+      iridescenceIOR: 1.38,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+    });
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, m.height, 8), glassMat);
+    shell.position.y = 0.34 + m.height / 2;
+    g.add(shell);
+
+    // Golden capital & floating gyroscopic rings
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.76, 0.2, 8), goldMat);
+    cap.position.y = 0.34 + m.height + 0.1;
+    g.add(cap);
+
+    const gyro1 = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.028, 16, 64), goldMat);
+    gyro1.position.y = 0.34 + m.height * 0.55;
+    gyro1.rotation.x = Math.PI * 0.35;
+    g.add(gyro1);
+
+    const gyro2 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.96, 0.018, 12, 64),
+      new THREE.MeshBasicMaterial({ color: m.color })
+    );
+    gyro2.position.y = 0.34 + m.height + 0.48;
+    gyro2.rotation.x = Math.PI / 2;
+    g.add(gyro2);
+
+    // Floating crystal gem crown
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), coreMat);
+    gem.position.y = 0.34 + m.height + 0.52;
+    g.add(gem);
+
+    // Holographic floating metric plaque above the crystal
+    const tex = makeHoloPlateTexture({
+      number: m.num,
+      label: m.label,
+      sub: m.sub,
+      accent: m.hex,
+      badge: m.badge,
+    });
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.65, 1.32),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+    );
+    plate.position.y = 0.34 + m.height + 1.62;
+    g.add(plate);
+
+    scene.add(g);
+    monoliths.push({ g, core, shell, gyro1, gyro2, gem, plate, baseY: 0.34 + m.height + 1.62, idx });
+  });
+
+  // Top Header Hologram Banner
+  const headerCanvas = document.createElement('canvas');
+  headerCanvas.width = 1600;
+  headerCanvas.height = 180;
+  const hctx = headerCanvas.getContext('2d');
+  hctx.font = '800 54px "Segoe UI", system-ui, sans-serif';
+  hctx.textAlign = 'center';
+  hctx.fillStyle = '#f4c462';
+  hctx.fillText('DUP PRESENTER v0.1.20  ·  VERIFIED ENGINE ARCHITECTURE', 800, 74);
+  hctx.font = '500 32px "Segoe UI", system-ui, sans-serif';
+  hctx.fillStyle = 'rgba(180, 224, 255, 0.85)';
+  hctx.fillText('REAL COUNTS MEASURED DIRECTLY FROM SOURCE CODE  ·  PYPI & MCP REGISTRY', 800, 134);
+  const headerTex = new THREE.CanvasTexture(headerCanvas);
+  headerTex.colorSpace = THREE.SRGBColorSpace;
+  const headerMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(11.5, 1.3),
+    new THREE.MeshBasicMaterial({ map: headerTex, transparent: true })
+  );
+  headerMesh.position.set(0, 6.45, -2.2);
+  scene.add(headerMesh);
+
+  animCallbacks.push((t, progress) => {
+    // Sweeping IMAX crane + 44-degree arc orbit with full safe-frame margins
+    const angle = -0.36 + progress * 0.72;
+    const radius = 18.2 - Math.sin(progress * Math.PI) * 1.6;
+    camera.position.set(
+      Math.sin(angle) * radius,
+      2.65 + Math.sin(progress * Math.PI * 1.1) * 0.75,
+      Math.cos(angle) * radius
+    );
+    camera.lookAt(0, 2.25, 0);
+
+    archGroup.rotation.z = t * 0.14;
+    innerHalo.rotation.y = Math.sin(t * 0.5) * 0.25;
+
+    monoliths.forEach((m) => {
+      m.core.rotation.y = t * 0.45 + m.idx;
+      m.shell.rotation.y = -t * 0.18 + m.idx * 0.5;
+      m.gyro1.rotation.z = t * 0.8 + m.idx;
+      m.gyro1.rotation.y = t * 0.5;
+      m.gyro2.rotation.z = -t * 1.1;
+      m.gem.rotation.y = t * 1.4;
+      m.gem.position.y = m.baseY - 1.1 + Math.sin(t * 2.0 + m.idx) * 0.08;
+      m.plate.position.y = m.baseY + Math.sin(t * 1.4 + m.idx * 0.8) * 0.09;
+      m.plate.lookAt(camera.position);
+    });
+    headerMesh.lookAt(camera.position);
+  });
+}
+
+// =========================================================================
+// SCENE 2: CONCAVE IMAX STUDIO CONSOLE PORTAL + 6 ORBITING GLASS STATIONS
+// =========================================================================
+let readyPromise = Promise.resolve();
+
+if (SCENE_MODE === 'console_portal') {
+  const consoleImg = new Image();
+  consoleImg.crossOrigin = 'anonymous';
+  readyPromise = new Promise((resolve) => {
+    consoleImg.onload = () => resolve();
+    consoleImg.onerror = () => resolve();
+    consoleImg.src = '/work/imax_3d_tmp/console_frame.jpg';
+  });
+
+  readyPromise.then(() => {
+    const tex = new THREE.Texture(consoleImg);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    tex.anisotropy = 8;
+
+    // Concave curved IMAX cinema screen (open cylinder segment facing viewer)
+    const screenRadius = 6.8;
+    const arc = Math.PI * 0.46;
+    const screenGeo = new THREE.CylinderGeometry(
+      screenRadius,
+      screenRadius,
+      4.5,
+      64,
+      1,
+      true,
+      Math.PI - arc / 2,
+      arc
+    );
+    // Flip normals inward so texture renders cleanly on concave inner side
+    screenGeo.scale(-1, 1, 1);
+
+    const screenMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      side: THREE.DoubleSide,
+    });
+    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+    screenMesh.position.set(0, 1.4, 5.2);
+    scene.add(screenMesh);
+
+    // Golden curved top & bottom IMAX bezel arcs
+    [-2.32, 2.32].forEach((dy) => {
+      const bezel = new THREE.Mesh(
+        new THREE.TorusGeometry(screenRadius, 0.075, 16, 96, arc),
+        goldMat
+      );
+      bezel.rotation.x = Math.PI / 2;
+      bezel.rotation.z = Math.PI / 2 - arc / 2;
+      bezel.position.set(0, 1.4 + dy, 5.2);
+      scene.add(bezel);
+    });
+
+    // Outer rotating golden astrolabe rings framing the whole studio
+    const astrolabe1 = new THREE.Mesh(new THREE.TorusGeometry(6.6, 0.06, 20, 128), goldMat);
+    astrolabe1.position.set(0, 1.4, -1.6);
+    const astrolabe2 = new THREE.Mesh(
+      new THREE.TorusGeometry(7.2, 0.03, 16, 128),
+      new THREE.MeshBasicMaterial({ color: 0x38d9ff })
+    );
+    astrolabe2.position.set(0, 1.4, -1.6);
+    scene.add(astrolabe1, astrolabe2);
+
+    // 6 Orbiting Refracting Crystal Stations around the IMAX portal
+    const stationsData = [
+      { title: 'JSON / MD', sub: 'STRICT SCHEMA', color: 0x2df0d4, hex: '#2df0d4' },
+      { title: 'NEURAL TTS', sub: 'KARAOKE SYNC', color: 0x4db8ff, hex: '#4db8ff' },
+      { title: 'GEN-4 + 3D', sub: 'IMAX ENGINE', color: 0xffc45e, hex: '#ffc45e' },
+      { title: 'MUSIC DROP', sub: 'DSP DIRECTOR', color: 0xe07aff, hex: '#e07aff' },
+      { title: '34 MCP', sub: 'AI AGENTS', color: 0x48f59b, hex: '#48f59b' },
+      { title: 'MEDIA QA', sub: '−16 LUFS GATE', color: 0xff6b8b, hex: '#ff6b8b' },
+    ];
+
+    const stations = [];
+    stationsData.forEach((st, i) => {
+      const sg = new THREE.Group();
+      const glassCrystal = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.62, 0),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xeef8ff,
+          transmission: 0.9,
+          roughness: 0.05,
+          ior: 1.56,
+          thickness: 1.4,
+          iridescence: 1.0,
+          clearcoat: 1.0,
+        })
+      );
+      const innerCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshStandardMaterial({
+          color: st.color,
+          emissive: st.color,
+          emissiveIntensity: 0.95,
+        })
+      );
+      const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.025, 12, 48), goldMat);
+      orbitRing.rotation.x = Math.PI * 0.4;
+
+      const labelTex = makeStationBadgeTexture(st.title, st.sub, st.hex);
+      const labelPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.35, 0.78),
+        new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide })
+      );
+      labelPlane.position.y = 1.12;
+
+      sg.add(glassCrystal, innerCore, orbitRing, labelPlane);
+      scene.add(sg);
+      stations.push({ sg, glassCrystal, innerCore, orbitRing, labelPlane, idx: i });
+    });
+
+    animCallbacks.push((t, progress) => {
+      const camAngle = -0.26 + progress * 0.52;
+      const dist = 12.8 - Math.sin(progress * Math.PI) * 1.1;
+      camera.position.set(
+        Math.sin(camAngle) * dist,
+        1.85 + Math.sin(progress * Math.PI) * 0.65,
+        Math.cos(camAngle) * dist
+      );
+      camera.lookAt(0, 1.45, -1.2);
+
+      astrolabe1.rotation.z = t * 0.16;
+      astrolabe2.rotation.z = -t * 0.22;
+      astrolabe2.rotation.x = Math.sin(t * 0.4) * 0.2;
+
+      stations.forEach((s) => {
+        const baseA = (s.idx / stations.length) * Math.PI * 2 + progress * Math.PI * 0.45;
+        const rx = 7.4;
+        const rz = 2.4;
+        const sx = Math.cos(baseA) * rx;
+        // Keep crystals framing the screen perimeter rather than blocking its center
+        const sz = -2.4 - Math.abs(Math.sin(baseA)) * rz;
+        const sy = 1.65 + Math.sin(baseA) * 2.45;
+        s.sg.position.set(sx, sy, sz);
+        s.glassCrystal.rotation.y = t * 0.6 + s.idx;
+        s.glassCrystal.rotation.x = t * 0.35;
+        s.innerCore.rotation.y = -t * 1.1;
+        s.orbitRing.rotation.z = t * 0.9;
+        s.labelPlane.lookAt(camera.position);
+      });
+    });
+  });
+}
+
+// --- Deterministic Frame Driver for Playwright → FFmpeg ---
+window.__isReady = false;
+readyPromise.then(() => {
+  window.__isReady = true;
+});
+
+window.__renderFrame = (frameIdx, totalFrames) => {
+  const progress = totalFrames > 1 ? frameIdx / (totalFrames - 1) : 0;
+  const t = progress * 10.0; // 10-second cinema clip
+  nebulaUniforms.uTime.value = t;
+  particleUniforms.uTime.value = t;
+  particles.rotation.y = t * 0.04;
+  floorGroup.rotation.y = t * 0.03;
+  animCallbacks.forEach((fn) => fn(t, progress));
+  composer.render();
+};
+</script>
+</body>
+</html>

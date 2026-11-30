@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DUP Presenter — Obsidian Monolith Scenes</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #03080b; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+const params = new URLSearchParams(window.location.search);
+const SCENE_MODE = params.get('scene') || 'metrics_obsidian';
+const W = 1920;
+const H = 1080;
+const BG = 0x030e13;
+const NEON = new THREE.Color(0xd2ffff).multiplyScalar(1.45);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setSize(W, H, false);
+// 2x supersampling: draw at 3840x2160 backbuffer, display at 1920x1080 (downsampled, anti-aliased edges and text)
+renderer.setPixelRatio(2);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.domElement.style.width = W + 'px';
+renderer.domElement.style.height = H + 'px';
+renderer.domElement.style.display = 'block';
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+// No scene.fog and no RoomEnvironment white wash: keeps monoliths pitch-black and mirror-crisp like reference
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 200);
+camera.position.set(0, 1.9, 9.5);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+// Tight optical glow ONLY on razor-thin neon filaments & rings — zero milky fog cloud
+const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.18, 0.14, 0.96);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// Crisp studio rim lights only: bevels catch razor-sharp specular highlights while flat faces stay pitch-black
+scene.add(new THREE.AmbientLight(0x02080b, 0.12));
+const key = new THREE.DirectionalLight(0xe8fbff, 3.6);
+key.position.set(6, 10, 5);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x4ae8ff, 1.5);
+rim.position.set(-7, 6, 4);
+scene.add(rim);
+const kicker = new THREE.PointLight(0x39e6ff, 0.0, 10, 1.8);
+kicker.position.set(0, 1.2, 3.5);
+scene.add(kicker);
+
+// Pitch-dark mirror-black reflective floor (reference: crisp reflection without cyan puddle)
+const floor = new Reflector(new THREE.PlaneGeometry(80, 80), {
+  color: new THREE.Color(0x040d11),
+  textureWidth: W * 2,
+  textureHeight: H * 2,
+  clipBias: 0.003,
+});
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const obsidianMat = new THREE.MeshPhysicalMaterial({
+  color: 0x000000,
+  metalness: 0.12,
+  roughness: 0.05,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.02,
+  reflectivity: 1.0,
+});
+const neonMat = new THREE.MeshBasicMaterial({ color: NEON, toneMapped: false });
+const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xc2ffff).multiplyScalar(1.38), toneMapped: false });
+
+// Wave-shaped neon filament on the front face of a monolith; drawn progressively with drawRange
+function makeFilament(height, sway = 0.12, turns = 1.8) {
+  const pts = [];
+  const steps = 60;
+  // Filament lives in the upper 50% of the monolith; labels sit cleanly in the lower half
+  const y0 = Math.max(0.78, height * 0.50);
+  const y1 = height - 0.22;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const y = y0 + u * (y1 - y0);
+    const x = Math.sin(u * Math.PI * 2 * turns) * sway * (0.6 + 0.4 * Math.sin(u * Math.PI));
+    pts.push(new THREE.Vector3(x, y, 0.232));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo = new THREE.TubeGeometry(curve, 240, 0.011, 10, false);
+  const mesh = new THREE.Mesh(geo, neonMat);
+  return { mesh, indexCount: geo.index.count };
+}
+
+function makeMonolith(height, width = 1.05, depth = 0.46, ringScale = 0.76) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 6, 0.055), obsidianMat);
+  body.position.y = height / 2;
+  g.add(body);
+  // Razor-thin plinth ring glow at base (reference: crisp thin line, no fog halo, no neighbor overlap)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(width * ringScale, 0.014, 14, 180), ringMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.025;
+  g.add(ring);
+  const fil = makeFilament(height);
+  g.add(fil.mesh);
+  return { g, fil, ring, body, height };
+}
+
+function makeLabel(number, label, accent = '#7ff6ff') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.textAlign = 'center';
+  ctx.font = '200 210px "Segoe UI", system-ui, sans-serif';
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(number, 256, 270);
+  ctx.shadowBlur = 0;
+  ctx.font = '600 38px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText(label, 256, 380);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), mat);
+}
+
+const animCallbacks = [];
+
+// =========================================================================
+// SCENE A: METRICS OBSIDIAN (34 / 26 / 12 / 10) — reference aesthetic
+// =========================================================================
+if (SCENE_MODE === 'metrics_obsidian') {
+  const data = [
+    { x: -2.6, h: 3.1, n: '34', l: 'MCP TOOLS' },
+    { x: -0.87, h: 2.5, n: '26', l: 'SLIDE TYPES' },
+    { x: 0.87, h: 1.9, n: '12', l: 'VISUAL THEMES' },
+    { x: 2.6, h: 1.4, n: '10', l: 'DSP SFX' },
+  ];
+  const mons = data.map((d, i) => {
+    const m = makeMonolith(d.h);
+    m.g.position.set(d.x, 0, 0);
+    const lab = makeLabel(d.n, d.l);
+    lab.position.set(0, Math.max(0.5, d.h * 0.24), 0.236);
+    m.g.add(lab);
+    scene.add(m.g);
+    return { ...m, idx: i };
+  });
+
+  animCallbacks.push((t, p) => {
+    // Active dolly along a wide arc: visible travel within every shot
+    const a = -0.45 + p * 0.9;
+    const r = 10.2 - Math.sin(p * Math.PI) * 0.8;
+    camera.position.set(Math.sin(a) * r, 1.6 + Math.sin(p * Math.PI) * 0.4, Math.cos(a) * r);
+    camera.lookAt(0, 1.45, 0);
+    neonMat.color.copy(NEON).multiplyScalar(1.0 + 0.08 * Math.sin(t * 4.0));
+    mons.forEach((m, i) => {
+      // Filament ignites bottom-to-top with a quick staggered start
+      const start = i * 0.2;
+      const q = THREE.MathUtils.clamp((p * 10 - start) / 1.2, 0, 1);
+      m.fil.mesh.geometry.setDrawRange(0, Math.floor((m.fil.indexCount * q) / 3) * 3);
+      m.ring.material.color.setRGB(0.76, 1.0, 1.0).multiplyScalar(1.25 + 0.18 * Math.sin(t * 4 + i));
+    });
+  });
+}
+
+// =========================================================================
+// SCENE B: SIX-STATION PIPELINE (6 DUP engine stations on a mirror floor)
+// =========================================================================
+if (SCENE_MODE === 'six_station') {
+  const colors = [0x7ff6ff, 0x4f8dff, 0xffc86b, 0xb98cff, 0x6bffb0, 0xff7a9a];
+  const heights = [2.6, 2.2, 3.0, 2.4, 2.8, 2.0];
+  const stations = [];
+  for (let i = 0; i < 6; i++) {
+    const ang = -0.9 + (i / 5) * 1.8;
+    const rad = 6.0;
+    const m = makeMonolith(heights[i], 0.92, 0.4);
+    m.g.position.set(Math.sin(ang) * rad, 0, -Math.cos(ang) * rad + 6.0);
+    m.g.rotation.y = -ang;
+    m.fil.mesh.material = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colors[i]).multiplyScalar(1.42),
+      toneMapped: false,
+    });
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshStandardMaterial({ color: colors[i], emissive: colors[i], emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.2 })
+    );
+    gem.position.y = heights[i] + 0.35;
+    m.g.add(gem);
+    scene.add(m.g);
+    stations.push({ ...m, gem, idx: i });
+  }
+  animCallbacks.push((t, p) => {
+    const a = -0.45 + p * 0.9;
+    camera.position.set(Math.sin(a) * 11.5, 2.4 + Math.sin(p * Math.PI) * 0.5, 11.5 * Math.cos(a) + 2.0);
+    camera.lookAt(0, 1.5, 4.5);
+    stations.forEach((s) => {
+      const start = s.idx * 0.25;
+      const q = THREE.MathUtils.clamp((p * 10 - start) / 1.0, 0, 1);
+      s.fil.mesh.geometry.setDrawRange(0, Math.floor((s.fil.indexCount * q) / 3) * 3);
+      s.gem.rotation.y = t * 2.4 + s.idx;
+      s.gem.position.y = s.height + 0.35 + Math.sin(t * 1.5 + s.idx) * 0.06;
+    });
+  });
+}
+
+// =========================================================================
+// SCENE C: OBSIDIAN CONSOLE PORTAL — real Studio Console on a curved glass screen
+// between six obsidian monoliths, same mirror floor and neon language
+// =========================================================================
+window.__isReady = true;
+if (SCENE_MODE === 'console_obsidian') {
+  window.__isReady = false;
+  // The centre kicker light sits in front of the screen and hotspots the mirror floor; drop it for this scene
+  kicker.intensity = 0;
+  const R = 6.6;
+  const ARC = 0.56;
+  const SCREEN_H = 2.05;
+  const SCREEN_Z = -2.2;
+  const screenMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+  const screenGeo = new THREE.CylinderGeometry(R, R, SCREEN_H, 96, 1, true, Math.PI - ARC / 2, ARC);
+  screenGeo.scale(-1, 1, 1);
+  const screen = new THREE.Mesh(screenGeo, screenMat);
+  screen.position.set(0, SCREEN_H / 2 + 0.05, SCREEN_Z + R);
+  scene.add(screen);
+
+  // Neon edges along the top and bottom of the curved screen
+  const edgePts = (y) => {
+    const pts = [];
+    for (let i = 0; i <= 80; i++) {
+      const a = Math.PI - ARC / 2 + (i / 80) * ARC;
+      pts.push(new THREE.Vector3(R * Math.sin(a), y, SCREEN_Z + R + R * Math.cos(a)));
+    }
+    return new THREE.CatmullRomCurve3(pts);
+  };
+  // Only the top edge glows; crisp thin line so there is no white floor hotspot
+  const edgeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ff6ff).multiplyScalar(1.18), toneMapped: false });
+  const edgeTop = new THREE.Mesh(new THREE.TubeGeometry(edgePts(SCREEN_H + 0.05), 120, 0.008, 8, false), edgeMat);
+  scene.add(edgeTop);
+
+  // No bezel mesh: a dark cylinder behind the screen reflected into the mirror floor as a hotspot
+
+  // Six obsidian stations in front of the screen, three per side
+  const STATIONS = [
+    { x: -4.2, h: 2.6, t: 'JSON / MD', s: 'STRICT SCHEMA' },
+    { x: -3.0, h: 2.0, t: 'NEURAL TTS', s: 'KARAOKE SYNC' },
+    { x: -1.8, h: 2.8, t: 'GEN-4 + 3D', s: 'IMAX ENGINE' },
+    { x: 1.8, h: 2.4, t: 'MUSIC DROP', s: 'DSP DIRECTOR' },
+    { x: 3.0, h: 1.9, t: '34 MCP', s: 'AI AGENTS' },
+    { x: 4.2, h: 2.7, t: 'MEDIA QA', s: '-16 LUFS GATE' },
+  ];
+  const stations = STATIONS.map((st, i) => {
+    const m = makeMonolith(st.h, 0.95, 0.42, 0.60);
+    m.g.position.set(st.x, 0, 1.2);
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.font = '600 112px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(st.t, 512, 240);
+    ctx.font = '500 60px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#7ff6ff';
+    ctx.fillText(st.s, 512, 350);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const lab = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.45),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
+    );
+    lab.position.set(0, Math.max(0.55, st.h * 0.22), 0.216);
+    m.g.add(lab);
+    scene.add(m.g);
+    return { ...m, idx: i };
+  });
+
+  new THREE.TextureLoader().load(
+    '/work/imax_3d_tmp/console_frame.jpg',
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      screenMat.map = tex;
+      screenMat.opacity = 1.0;
+      screenMat.toneMapped = false;
+      screenMat.needsUpdate = true;
+      window.__isReady = true;
+    },
+    undefined,
+    () => { window.__isReady = true; }
+  );
+
+  animCallbacks.push((t, p) => {
+    const a = -0.45 + p * 0.9;
+    camera.position.set(Math.sin(a) * 10.5, 1.9 + Math.sin(p * Math.PI) * 0.35, 10.5 * Math.cos(a) + 0.5);
+    camera.lookAt(0, 1.7, SCREEN_Z + 1.0);
+    stations.forEach((s) => {
+      const start = s.idx * 0.22;
+      const q = THREE.MathUtils.clamp((p * 10 - start) / 0.9, 0, 1);
+      s.fil.mesh.geometry.setDrawRange(0, Math.floor((s.fil.indexCount * q) / 3) * 3);
+    });
+  });
+}
+
+// --- Deterministic frame driver for Playwright → FFmpeg ---
+window.__renderFrame = (frameIdx, totalFrames) => {
+  const p = totalFrames > 1 ? frameIdx / (totalFrames - 1) : 0;
+  const t = p * 10.0;
+  animCallbacks.forEach((fn) => fn(t, p));
+  composer.render();
+};
+</script>
+</body>
+</html>
