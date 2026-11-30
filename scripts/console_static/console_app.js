@@ -416,7 +416,11 @@ async function sbPost(path, okMsg) {
   const r = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(path === "/api/render" ? { slug: CURRENT_SLUG, draft: false } : { slug: CURRENT_SLUG }),
+    body: JSON.stringify(
+      path === "/api/render"
+        ? { slug: CURRENT_SLUG, draft: false, quality: $("sbQualitySel") ? $("sbQualitySel").value : "standard" }
+        : { slug: CURRENT_SLUG }
+    ),
   });
   const d = await r.json();
   $("sbMsg").textContent = d.ok ? okMsg : `Ошибка: ${d.error}`;

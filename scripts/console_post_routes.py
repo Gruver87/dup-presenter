@@ -1056,6 +1056,13 @@ def dispatch_post(h: Any, srv: Any) -> None:
             cmd += ["--only-slide", only_slide]
         if body.get("offline_only"):
             cmd.append("--offline-only")
+        quality = str(body.get("quality") or "standard").strip().lower()
+        if quality not in ("standard", "high"):
+            h._json(400, {"ok": False, "error": "quality must be 'standard' or 'high'"})
+            return
+        if quality == "high":
+            # build_deck refuses --hq with --no-sharpen/--legacy-reencode; the console sends neither.
+            cmd.append("--hq")
         if body.get("crf") is not None:
             try:
                 crf_val = int(body["crf"])
@@ -1069,7 +1076,8 @@ def dispatch_post(h: Any, srv: Any) -> None:
         if not srv.JOBS.start("render", slug, cmd):
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return
-        h._json(202, {"ok": True, "slug": slug, "step": "render", "only_slide": only_slide or None, "draft": is_draft})
+        h._json(202, {"ok": True, "slug": slug, "step": "render", "only_slide": only_slide or None, "draft": is_draft,
+                      "quality": quality})
         return
 
     if path == "/api/storyboard/build":

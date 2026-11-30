@@ -22,25 +22,64 @@ from audio_fx import AudioFXError, find_ffmpeg
 
 GOP_FRAMES = 60
 TIMELINE_FPS = 30
-DEFAULT_CRF = 19
-DEFAULT_MAXRATE = "12M"  # 1080p master ceiling; media_qa VIDEO_MAX_BITRATE_BPS is 16 Mbps
-DEFAULT_BUFSIZE = "24M"
+DEFAULT_CRF = 16
+DEFAULT_PRESET = "slow"
+DEFAULT_MAXRATE = "14M"  # 1080p master ceiling; media_qa VIDEO_MAX_BITRATE_BPS is 16 Mbps
+DEFAULT_BUFSIZE = "28M"
+DEFAULT_CAS_STRENGTH = 0.35  # Contrast Adaptive Sharpening: crisp edges without ringing halos
+ALLOWED_PRESETS = frozenset({
+    "ultrafast", "superfast", "veryfast", "faster", "fast",
+    "medium", "slow", "slower", "veryslow",
+})
 
 
 class BroadcastEncodeError(RuntimeError):
     """Raised when the broadcast encode cannot run or produces no output."""
 
 
-def broadcast_video_args(*, crf: int, maxrate: str, bufsize: str) -> list[str]:
-    """ffmpeg video arguments for the broadcast profile (single source of truth)."""
-    return [
-        "-c:v", "libx264", "-preset", "medium",
+def broadcast_video_args(
+    *,
+    crf: int,
+    maxrate: str,
+    bufsize: str,
+    preset: str = DEFAULT_PRESET,
+    sharpen_cas: float | None = None,
+    target_width: int | None = None,
+    target_height: int | None = None,
+    deband: str | None = None,
+) -> list[str]:
+    """ffmpeg video arguments for the broadcast profile (single source of truth).
+
+    Filter order is fixed: scale (Lanczos) -> deband -> cas. ``deband`` is a raw ffmpeg filter string
+    (high quality uses ``deband=1thr=0.02:range=16``); it is applied only when given.
+    """
+    if preset not in ALLOWED_PRESETS:
+        raise BroadcastEncodeError(f"unsupported x264 preset {preset!r}; allowed: {sorted(ALLOWED_PRESETS)}")
+    vf_parts: list[str] = []
+    if target_width is not None or target_height is not None:
+        if not (isinstance(target_width, int) and isinstance(target_height, int) and target_width > 0 and target_height > 0):
+            raise BroadcastEncodeError(f"target_width and target_height must both be positive ints, got {target_width}x{target_height}")
+        vf_parts.append(f"scale={target_width}:{target_height}:flags=lanczos")
+    if deband is not None:
+        if not isinstance(deband, str) or not deband.startswith("deband="):
+            raise BroadcastEncodeError(f"deband must be an ffmpeg 'deband=...' filter string, got {deband!r}")
+        vf_parts.append(deband)
+    if sharpen_cas is not None:
+        if not (0.0 <= float(sharpen_cas) <= 1.0):
+            raise BroadcastEncodeError(f"sharpen_cas must be in [0.0, 1.0], got {sharpen_cas!r}")
+        if float(sharpen_cas) > 0.0:
+            vf_parts.append(f"cas={float(sharpen_cas):g}")
+    args = [
+        "-c:v", "libx264", "-preset", preset,
         "-profile:v", "high", "-level:v", "4.1",
         "-pix_fmt", "yuv420p",
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-crf", str(crf), "-maxrate", maxrate, "-bufsize", bufsize,
         "-g", str(GOP_FRAMES), "-r", str(TIMELINE_FPS),
     ]
+    if vf_parts:
+        args.extend(["-vf", ",".join(vf_parts)])
+    return args
 
 
 def _find_encoder_ffmpeg() -> Path:
@@ -72,26 +111,67 @@ def broadcast_encode(
     crf: int = DEFAULT_CRF,
     maxrate: str = DEFAULT_MAXRATE,
     bufsize: str = DEFAULT_BUFSIZE,
+    preset: str = DEFAULT_PRESET,
+    sharpen_cas: float | None = DEFAULT_CAS_STRENGTH,
+    target_width: int | None = None,
+    target_height: int | None = None,
+    deband: str | None = None,
+    dst_path: Path | None = None,
 ) -> dict:
-    """Re-encode the video stream of `mp4_path` in place to the broadcast profile. Audio is copied."""
+    """Re-encode the video stream of `mp4_path` to the broadcast profile. Audio is copied.
+
+    Without `dst_path` the file is replaced in place. With `dst_path` the source is left untouched and the
+    result is written to `dst_path` (used by high quality so the lossless intermediate is kept until the
+    final file is verified). Requested cas/deband filters must exist in the encoder ffmpeg (fail-closed).
+    """
     if not mp4_path.is_file():
         raise BroadcastEncodeError(f"MP4 not found for broadcast encode: {mp4_path}")
     if not (0 <= crf <= 51):
         raise BroadcastEncodeError(f"crf must be in 0..51, got {crf}")
     ffmpeg = _find_encoder_ffmpeg()
+    needed: list[str] = []
+    if sharpen_cas is not None and float(sharpen_cas) > 0.0:
+        needed.append("cas")
+    if deband is not None:
+        needed.append("deband")
+    if needed:
+        from render_quality import ffmpeg_filter_names  # local import: render_quality has no heavy deps
+
+        missing = [f for f in needed if f not in ffmpeg_filter_names(str(ffmpeg))]
+        if missing:
+            raise BroadcastEncodeError(f"ffmpeg at {ffmpeg} lacks filter(s) {missing} required by this encode (fail-closed)")
+    target = dst_path if dst_path is not None else mp4_path
     before = mp4_path.stat().st_size
-    tmp = mp4_path.with_name(mp4_path.stem + "_bcast_tmp.mp4")
+    tmp = target.with_name(target.stem + "_bcast_tmp.mp4")
     cmd = [
         str(ffmpeg), "-y", "-hide_banner", "-loglevel", "error", "-i", str(mp4_path),
-        *broadcast_video_args(crf=crf, maxrate=maxrate, bufsize=bufsize),
+        *broadcast_video_args(
+            crf=crf,
+            maxrate=maxrate,
+            bufsize=bufsize,
+            preset=preset,
+            sharpen_cas=sharpen_cas,
+            target_width=target_width,
+            target_height=target_height,
+            deband=deband,
+        ),
         "-c:a", "copy", "-movflags", "+faststart", str(tmp),
     ]
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
             raise BroadcastEncodeError(f"broadcast encode failed (exit={res.returncode}): {res.stderr[-400:]}")
-        os.replace(tmp, mp4_path)
+        os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
-    after = mp4_path.stat().st_size
-    return {"bytes_before": before, "bytes_after": after, "maxrate": maxrate, "crf": crf}
+    after = target.stat().st_size
+    return {
+        "bytes_before": before,
+        "bytes_after": after,
+        "maxrate": maxrate,
+        "crf": crf,
+        "preset": preset,
+        "sharpen_cas": sharpen_cas,
+        "deband": deband,
+        "output": str(target),
+    }

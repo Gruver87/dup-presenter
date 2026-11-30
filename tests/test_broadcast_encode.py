@@ -66,10 +66,37 @@ class BroadcastEncodeTests(unittest.TestCase):
             be.broadcast_encode(self.tmp / "nope.mp4")
 
     def test_profile_args_are_the_documented_profile(self) -> None:
-        args = be.broadcast_video_args(crf=19, maxrate="12M", bufsize="24M")
+        args = be.broadcast_video_args(crf=16, maxrate="14M", bufsize="28M", preset="slow", sharpen_cas=0.35)
         joined = " ".join(args)
-        for needle in ("libx264", "-profile:v high", "-level:v 4.1", "yuv420p", "bt709", "-g 60", "-r 30", "-maxrate 12M"):
+        for needle in (
+            "libx264", "-preset slow", "-profile:v high", "-level:v 4.1",
+            "yuv420p", "bt709", "-g 60", "-r 30", "-crf 16", "-maxrate 14M", "-vf cas=0.35",
+        ):
             self.assertIn(needle, joined)
+
+    def test_supersample_lanczos_downscale_with_cas(self) -> None:
+        src = self._source("super")
+        res = be.broadcast_encode(
+            src,
+            crf=16,
+            preset="fast",
+            maxrate="8M",
+            bufsize="16M",
+            sharpen_cas=0.35,
+            target_width=1280,
+            target_height=720,
+        )
+        v, _ = _probe_video_audio(src)
+        self.assertEqual(v["width"], 1280)
+        self.assertEqual(v["height"], 720)
+        self.assertEqual(v["pix_fmt"], "yuv420p")
+        self.assertEqual(res["sharpen_cas"], 0.35)
+
+    def test_invalid_preset_or_cas_fails_closed(self) -> None:
+        with self.assertRaises(be.BroadcastEncodeError):
+            be.broadcast_video_args(crf=16, maxrate="14M", bufsize="28M", preset="bogus")
+        with self.assertRaises(be.BroadcastEncodeError):
+            be.broadcast_video_args(crf=16, maxrate="14M", bufsize="28M", sharpen_cas=1.5)
 
 
 if __name__ == "__main__":

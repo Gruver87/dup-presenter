@@ -449,6 +449,13 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <button class="btn sm primary" id="sbApproveBtn" disabled>Одобрить раскадровку</button>
           <button class="btn sm" id="sbRevokeBtn" disabled>Отозвать одобрение</button>
           <button class="btn primary" id="sbMasterBtn" disabled>Собрать мастер MP4</button>
+          <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;" title="Standard — текущий мастер-конвейер. High Quality (1080p Sharp) — lossless промежуточный файл, один финальный проход с deband и CAS; нужно больше места на диске. Черновики всегда Standard.">
+            Качество
+            <select id="sbQualitySel" style="font-size:0.82rem;">
+              <option value="standard" selected>Standard</option>
+              <option value="high">High Quality (1080p Sharp)</option>
+            </select>
+          </label>
           <span id="sbMsg" style="font-size:0.82rem;color:var(--muted);"></span>
         </div>
         <div id="sbGrid" class="sb-grid" style="margin-top:12px;"></div>

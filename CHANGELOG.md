@@ -4,7 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.20 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.21 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Fixed and added in 0.1.21 (wheel bundle, render quality)
+
+- **Wheel bundle missed new code modules (`setup.py`)**: the bundle copied only `git ls-files` output, so a module that was new but not yet committed (`scripts/render_quality.py`, `scripts/upscale_images.py`, `scripts/media_upscale.py`) was left out. The wheel built fine and then failed on import. Code (`scripts/`, `skills/`, `docs/DECK_SCHEMA.md`) now includes tracked files and new files that git does not ignore. Decks and config still ship only when tracked, so local drafts never enter the package.
+- **Secret guard in the bundle hook**: the build refuses `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.kdb`, and secret or credential JSON/TXT files instead of copying them. Code whose name contains "secret" (`scripts/secret_guard.py`) is allowed. Tests: `tests/test_bundle_setup.py`.
+- **Render quality `render.quality: "standard" | "high"` (`scripts/render_quality.py`, `scripts/build_deck.py`, `docs/DECK_SCHEMA.md`)**: `standard` is the unchanged default. `high` (`--hq` or `render.quality`) writes a near-lossless intermediate (`crf 1`, `yuv444p`) and makes one final pass: `deband` then `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 15M` / `bufsize 30M`. Media QA's 16 Mbps video ceiling still applies. Measured on one slide: high is about 9% sharper than standard on the Laplacian-variance metric (3 frames), at 33.9 MB against 31.8 MB. Scope limit: Remotion refuses `crf 0` for H.264, so the intermediate is `crf 1`. Real-ESRGAN is optional (`DUP_REALESRGAN_BIN`); without it, weak sources use logged Lanczos upscaling.
 
 ### Added in 0.1.20 (Wave 8 — Music & SFX Director, PyPI OIDC Trusted Publishing & Two-Stage Workflow Docs)
 

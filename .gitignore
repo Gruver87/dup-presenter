@@ -25,6 +25,8 @@ assets/music/*
 # AI-generated cinema clips (Grok Imagine) are large binaries; regenerate per machine, do not commit.
 # decks/big-bang-cinema-real.json expects them; build_deck.py fails closed if they are missing.
 public/cinema/
+# Cached Lanczos+CAS auto-upscales of sub-1080p slide media (per-machine, deterministic)
+public/_upscaled/
 # Visual sourcing downloads (third-party archive media; per-machine, credited in out/*_visual_credits.txt)
 public/visual/
 # User drag-and-drop uploads via the local console (per-machine, metadata in work/<slug>/assets_meta.json)

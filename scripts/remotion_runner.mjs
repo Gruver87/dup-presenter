@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Unified Remotion 4 runner for DUP Presenter (single bundle + single browser session + inputProps).
  *
@@ -189,7 +189,13 @@ async function main() {
     const broadcastProfile = job.broadcastProfile !== false;
     const hwaccel = job.hardwareAcceleration || "disable";
     const scale = typeof job.scale === "number" && job.scale > 0 ? job.scale : 1;
-    const crf = typeof job.crf === "number" ? job.crf : 20;
+    const crf = typeof job.crf === "number" ? job.crf : 16;
+    const imageFormat = job.imageFormat === "jpeg" ? "jpeg" : "png";
+    const x264Preset = typeof job.x264Preset === "string" && job.x264Preset ? job.x264Preset : "slow";
+    const envConc = Number.parseInt((process.env.DUP_REMOTION_CONCURRENCY || "").trim(), 10);
+    const concurrency = Number.isFinite(envConc) && envConc > 0
+      ? envConc
+      : (typeof job.concurrency === "number" && job.concurrency > 0 ? Math.floor(job.concurrency) : undefined);
 
     let lastPct = -10;
     const renderOpts = {
@@ -200,13 +206,15 @@ async function main() {
       inputProps,
       puppeteerInstance: browser,
       chromiumOptions,
-      imageFormat: "jpeg",
+      imageFormat,
       audioCodec: "aac",
       audioBitrate: "320K",
       scale,
       overwrite: true,
       hardwareAcceleration: hwaccel,
+      timeoutInMilliseconds: 120000,
       licenseKey: "free-license",
+      ...(concurrency ? { concurrency } : {}),
       onProgress: ({ progress }) => {
         const pct = Math.floor(progress * 100);
         if (pct >= lastPct + 10 || pct === 100) {
@@ -220,13 +228,21 @@ async function main() {
       renderOpts.pixelFormat = "yuv420p";
       renderOpts.colorSpace = "bt709";
       renderOpts.crf = crf;
-      renderOpts.x264Preset = "medium";
+      renderOpts.x264Preset = x264Preset;
       renderOpts.gopSize = 60;
-      renderOpts.encodingMaxRate = "12M";
-      renderOpts.encodingBufferSize = "24M";
+      renderOpts.encodingMaxRate = "14M";
+      renderOpts.encodingBufferSize = "28M";
       renderOpts.ffmpegOverride = makeBroadcastFfmpegOverride();
     } else {
       renderOpts.crf = crf;
+      // Intermediate (high quality): near-lossless full-chroma stream for the single final encode.
+      // Only applied when the job says so, so the standard master chain is unchanged.
+      if (job.intermediate === true) {
+        renderOpts.x264Preset = x264Preset;
+        if (typeof job.pixelFormat === "string" && job.pixelFormat) {
+          renderOpts.pixelFormat = job.pixelFormat;
+        }
+      }
     }
 
     const tRender = Date.now();
@@ -269,3 +285,4 @@ main().catch((err) => {
   console.error(`[remotion_runner] FATAL: ${err && err.stack ? err.stack : String(err)}`);
   process.exit(1);
 });
+

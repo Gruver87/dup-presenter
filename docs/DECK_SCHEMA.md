@@ -1,4 +1,4 @@
-# Deck Schema Reference (`decks/*.json`)
+﻿# Deck Schema Reference (`decks/*.json`)
 
 Every presentation in DUP Presenter is defined by a declarative JSON deck validated fail-closed by `scripts/build_deck.py` and `scripts/deck_doctor.py`.
 
@@ -129,8 +129,37 @@ Master MP4 is gated behind a human-approved storyboard. The chain is: draft rend
 
 ### Build Quality & Draft Preview (`scripts/build_deck.py`)
 
-- `--crf <14..32>`: H.264 CRF quality (default `20` for master renders; `26` for `--draft`).
-- `--draft`: Fast `0.5×` preview render to `out/<slug>_draft.mp4` + `out/<slug>_draft_qa.json` (`"draft": true`), without overwriting the master `out/<slug>.mp4` or generating a publish pack.
+- `--crf <14..32>`: H.264 CRF quality (default `16` for standard master renders; `26` for `--draft`).
+- `--hq`: high-quality master (see **Render quality** below). Default is standard.
+- `--draft`: Fast `0.5×` preview render to `out/<slug>_draft.mp4` + `out/<slug>_draft_qa.json` (`"draft": true`), without overwriting the master `out/<slug>.mp4` or generating a publish pack. Drafts are always standard quality.
+
+### Render quality (`render`, optional)
+
+Optional top-level field. Absent means `standard`. Unknown keys and unknown values are refused by validation.
+
+```json
+"render": { "quality": "high" }
+```
+
+| `render.quality` | Master chain (`scripts/render_quality.py`) |
+|---|---|
+| `"standard"` (default, unchanged) | Remotion PNG frames, CRF 16, x264 `slow`, 14M maxrate, one final CAS pass (`cas=0.35`). Weak sources are upscaled with Lanczos only. |
+| `"high"` (1080p Sharp) | Remotion writes a **near-lossless** intermediate (`crf 1`, `yuv444p`, PNG frames; Remotion refuses `crf 0`). Then **one** final pass: Lanczos scale (only when `--scale > 1`) → `deband=1thr=0.02:range=16` → `cas=0.35`, libx264 `medium` `crf 15`, `maxrate 15M`, `bufsize 30M`, `yuv420p`, BT.709. Media QA's 16 Mbps ceiling still applies (15M keeps a 1 Mbps margin). Standard keeps 14M. |
+
+Precedence: `--hq` (CLI) forces `high`; otherwise the deck value; `--draft` always uses `standard` and reports it. `--hq` cannot be combined with `--no-sharpen` or `--legacy-reencode`.
+
+Fail-closed rules for `high`:
+- The near-lossless intermediate needs free space on the output volume: about 5 GiB + 3 GiB per minute (×`scale²` for `--scale`). Below that, the doctor and the build refuse to start.
+- The encoder ffmpeg must provide the `cas` and `deband` filters (the Remotion-bundled ffmpeg does not); otherwise the build refuses.
+- The intermediate `out/<slug>_hq_intermediate.mp4` is deleted only after the final MP4 is written. On failure it is kept for inspection.
+- Chroma is kept at 4:4:4 in the intermediate. The only chroma subsampling (4:4:4 → 4:2:0) happens once, in the final encode.
+
+### Slide media upscaling (`scripts/media_upscale.py`, `scripts/upscale_images.py`)
+
+Before a master render, slide videos and images smaller than 1920×1080 are upscaled:
+- Videos: Lanczos (`scale=…:flags=lanczos`). No pre-sharpening.
+- Images: `realesrgan-ncnn-vulkan -s 2` when the binary is available (`DUP_REALESRGAN_BIN` or PATH; argument list, `shell=False`), then Lanczos to the target frame. Otherwise Lanczos, and the reason is logged (`[upscale:…]` lines show the method).
+- Cache: `work/upscale_cache/`, keyed by the SHA-256 of the full source file, target size and method. The copy Remotion uses is published to `public/_upscaled/` (gitignored). Originals are never modified.
 
 ## Director Script → Deck (`scripts/director_script.py`)
 
@@ -180,3 +209,6 @@ python scripts/md_deck.py examples/md-talk-demo.md --out decks/md-talk-demo.json
 ```
 
 Unknown keys, malformed lines, or unsupported slide types abort with the exact line number and write no output file.
+
+
+

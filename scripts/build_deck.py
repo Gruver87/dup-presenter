@@ -89,9 +89,11 @@ ALLOWED_CINEMA_IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 ALLOWED_SFX_EXTS = frozenset({".wav", ".mp3", ".ogg", ".m4a", ".flac"})
 ALLOWED_CINEMA_GRADES = frozenset({"none", "cinema_warm", "cinema_cold", "noir", "vivid"})
 ALLOWED_AUDIO_VIZ = frozenset({"off", "bars"})
-DEFAULT_RENDER_CRF = 20
+DEFAULT_RENDER_CRF = 16
 DRAFT_RENDER_CRF = 26
 DRAFT_RENDER_SCALE = 0.5
+SCALE_MIN = 1.0
+SCALE_MAX = 2.0
 CRF_MIN = 14
 CRF_MAX = 32
 
@@ -209,6 +211,20 @@ def _validate_cinema_media_params(
                     f"Slide {sid}: {field_prefix}.audio_volume={av} requested, but clip has no audio stream: {clip_path}"
                 )
 from theme_catalog import THEME_IDS  # noqa: E402
+from render_quality import (  # noqa: E402
+    HQ_BUFSIZE,
+    HQ_CAS_STRENGTH,
+    HQ_DEBAND_FILTER,
+    HQ_FINAL_CRF,
+    HQ_FINAL_PRESET,
+    HQ_MAXRATE,
+    RenderQualityError,
+    assert_hq_disk_budget,
+    assert_hq_filters,
+    hq_intermediate_job_fields,
+    resolve_render_quality,
+    validate_render_block,
+)
 from edge_engine import EDGE_RU_VOICES, EdgeEngineError, edge_allowed, edge_available, synth_edge_with_timings  # noqa: E402
 from tts_adapters import (  # noqa: E402
     TTSAdapterError,
@@ -390,6 +406,11 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
     aspect = deck.get("aspect", "16:9")
     if aspect not in ASPECT_DIMS:
         raise DeckValidationError(f"Unsupported aspect {aspect!r}; allowed: {sorted(ASPECT_DIMS)}")
+
+    try:
+        validate_render_block(deck.get("render"))
+    except RenderQualityError as exc:
+        raise DeckValidationError(f"render: {exc}") from exc
 
     try:
         parse_pacing(deck.get("pacing"))
@@ -1544,7 +1565,13 @@ def synthesize_deck(
     lang = deck_lang(deck)
     default_speaker = DEFAULT_SPEAKER_BY_LANG[lang]
     speaker_a = voice.get("speaker", default_speaker)
-    speaker_b = voice.get("speaker_b") or DEFAULT_PARTNER.get(speaker_a, default_speaker)
+    voice_mode = str(voice.get("mode") or "single").strip().lower()
+    use_partner = voice_mode in ("dialogue", "alternating")
+    speaker_b = (
+        (voice.get("speaker_b") or DEFAULT_PARTNER.get(speaker_a, default_speaker))
+        if use_partner
+        else speaker_a
+    )
     fallback = voice.get("fallback_speaker") or OFFLINE_FALLBACK_BY_LANG.get(lang, speaker_a)
     stage_voices: list[str] = [
         str(a.get("voice") or "")
@@ -1555,7 +1582,7 @@ def synthesize_deck(
     ]
     online = (
         speaker_a in EDGE_RU_VOICES
-        or speaker_b in EDGE_RU_VOICES
+        or (use_partner and speaker_b in EDGE_RU_VOICES)
         or any(v in EDGE_RU_VOICES for v in stage_voices)
     )
     has_stage_edge = any(v in EDGE_RU_VOICES for v in stage_voices)
@@ -2053,7 +2080,67 @@ def resolve_director_preset(deck: dict) -> dict:
         raise DeckValidationError(str(exc)) from exc
 
 
-def main() -> int:
+def _render_hq_master(
+    *,
+    out_mp4: Path,
+    out_stem: str,
+    resolved: dict,
+    scale: float,
+    hwaccel: str,
+    thumb_frame: int,
+    out_thumb: Path,
+    resolved_w: int,
+    resolved_h: int,
+    run_job,
+) -> dict:
+    """High-quality master (`--hq`): one near-lossless 4:4:4 Remotion intermediate, then ONE final encode.
+
+    Final chain: Lanczos scale (only when supersampling) -> deband -> cas, libx264 medium CRF 15 with the
+    broadcast maxrate. The intermediate is removed only after the final MP4 is written; on failure it is kept.
+    """
+    from broadcast_encode import _find_encoder_ffmpeg, broadcast_encode  # noqa: E402
+
+    assert_hq_filters(str(_find_encoder_ffmpeg()))
+    need = assert_hq_disk_budget(out_mp4.parent, float(resolved["total_seconds"]), scale=scale)
+    print(f"[hq] disk ok: >= {need / 1024 ** 3:.1f} GiB free on {out_mp4.parent} for the near-lossless intermediate")
+    intermediate = out_mp4.with_name(f"{out_stem}_hq_intermediate.mp4")
+    intermediate.unlink(missing_ok=True)
+    job = {
+        "mode": "render",
+        "compositionId": "DupPresenter",
+        "output": str(intermediate),
+        **hq_intermediate_job_fields(scale=scale, hardware_acceleration=hwaccel),
+        "thumb": {"frame": thumb_frame, "output": str(out_thumb)},
+    }
+    run_job(job)
+    try:
+        bc = broadcast_encode(
+            intermediate,
+            dst_path=out_mp4,
+            crf=HQ_FINAL_CRF,
+            preset=HQ_FINAL_PRESET,
+            maxrate=HQ_MAXRATE,
+            bufsize=HQ_BUFSIZE,
+            sharpen_cas=HQ_CAS_STRENGTH,
+            deband=HQ_DEBAND_FILTER,
+            target_width=(resolved_w if scale > 1.0 else None),
+            target_height=(resolved_h if scale > 1.0 else None),
+        )
+    except Exception:
+        print(f"[hq] final encode failed; near-lossless intermediate kept for inspection: {intermediate}", file=sys.stderr)
+        raise
+    intermediate.unlink(missing_ok=True)
+    lanczos = f"/lanczos->{resolved_w}x{resolved_h}" if scale > 1.0 else ""
+    print(
+        f"[encode] HQ single final pass (yuv420p/bt709/High@4.1; {HQ_DEBAND_FILTER},cas={HQ_CAS_STRENGTH:g}; "
+        f"libx264 {HQ_FINAL_PRESET}/crf={HQ_FINAL_CRF}/maxrate={bc['maxrate']}{lanczos}): "
+        f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
+    )
+    return bc
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """CLI parser for build_deck.py (a separate function so the flags are unit-testable)."""
     parser = argparse.ArgumentParser(description="DUP Presenter deck builder")
     parser.add_argument("deck", help="Path to deck JSON (e.g. decks/dup_labs.json)")
     parser.add_argument("--render", action="store_true", help="Also type-check, render MP4, QA & publish pack")
@@ -2068,6 +2155,14 @@ def main() -> int:
     parser.add_argument("--strict-audit", action="store_true", help="Fail build on any unverified number in Claim Audit")
     parser.add_argument("--overwrite", action="store_true", help="Allow --render to replace an existing out/<slug>.mp4")
     parser.add_argument("--crf", type=int, default=None, help=f"H.264 CRF quality ({CRF_MIN}..{CRF_MAX}, default {DEFAULT_RENDER_CRF}; draft default {DRAFT_RENDER_CRF})")
+    parser.add_argument(
+        "--scale",
+        type=float,
+        default=1.0,
+        help=f"Master render supersampling factor ({SCALE_MIN}..{SCALE_MAX}, e.g. 2 for 2x supersampled Lanczos downscale to 1080p)",
+    )
+    parser.add_argument("--no-sharpen", action="store_true", help="Disable final Contrast Adaptive Sharpening (cas=0.35) master pass")
+    parser.add_argument("--no-auto-upscale", action="store_true", help="Disable automatic Lanczos+CAS upscaling of sub-1080p slide media")
     parser.add_argument("--draft", action="store_true", help="Fast 0.5x draft preview -> out/<slug>_draft.mp4 (never overwrites master MP4)")
     parser.add_argument(
         "--require-storyboard",
@@ -2081,15 +2176,35 @@ def main() -> int:
         help="Remotion hardware video encoding mode (default: disable for deterministic software x264)",
     )
     parser.add_argument(
+        "--hq",
+        action="store_true",
+        help=(
+            "High quality (1080p Sharp) master: near-lossless 4:4:4 intermediate, then one final pass "
+            f"(deband, cas={HQ_CAS_STRENGTH:g}, libx264 medium crf {HQ_FINAL_CRF}). Needs free disk for the intermediate. "
+            "Ignored for --draft. Default is standard"
+        ),
+    )
+    parser.add_argument(
         "--legacy-reencode",
         action="store_true",
         help="Run the legacy second-pass broadcast_encode.py after Remotion instead of single-pass broadcast encoding",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> int:
+    args = build_arg_parser().parse_args()
 
     effective_crf = args.crf if args.crf is not None else (DRAFT_RENDER_CRF if args.draft else DEFAULT_RENDER_CRF)
     if not (CRF_MIN <= effective_crf <= CRF_MAX):
         print(f"[ERROR] --crf must be in [{CRF_MIN}, {CRF_MAX}], got {effective_crf}", file=sys.stderr)
+        return 2
+    effective_scale = float(args.scale)
+    if not (SCALE_MIN <= effective_scale <= SCALE_MAX):
+        print(f"[ERROR] --scale must be in [{SCALE_MIN}, {SCALE_MAX}], got {effective_scale}", file=sys.stderr)
+        return 2
+    if args.hq and (args.no_sharpen or args.legacy_reencode):
+        print("[ERROR] --hq cannot be combined with --no-sharpen or --legacy-reencode (the HQ chain sets both)", file=sys.stderr)
         return 2
 
     deck_path = Path(args.deck)
@@ -2138,11 +2253,20 @@ def main() -> int:
         return 2
     # Annotated COPY: the source file on disk is never written by the build (pipeline item 4).
     deck = prepare_deck(deck)
+    try:
+        render_quality, quality_note = resolve_render_quality(deck, cli_hq=args.hq, draft=args.draft)
+    except RenderQualityError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
+    if quality_note:
+        print(f"[quality] {quality_note}")
+    if args.render:
+        print(f"[quality] render quality: {render_quality}{' (draft preview)' if args.draft else ''}")
 
     if args.render:
         from deck_doctor import diagnose_deck  # noqa: E402  (lazy import: deck_doctor imports this module)
 
-        report = diagnose_deck(deck, overwrite=args.overwrite, draft=args.draft)
+        report = diagnose_deck(deck, overwrite=args.overwrite, draft=args.draft, quality=render_quality, render_scale=effective_scale)
         for w in report["warnings"]:
             print(f"[doctor:warn] {w}")
         if not report["ok"]:
@@ -2271,30 +2395,81 @@ def main() -> int:
         out_mp4 = ROOT / "out" / f"{out_stem}.mp4"
         out_thumb = ROOT / "out" / f"{resolved['slug']}_thumb.png"
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        resolved_w = int(resolved.get("width") or 1920)
+        resolved_h = int(resolved.get("height") or 1080)
+        if not args.draft and not args.no_auto_upscale:
+            from media_upscale import upscale_deck_weak_sources  # noqa: E402
+
+            up_actions = upscale_deck_weak_sources(
+                resolved,
+                public_dir=PUBLIC_DIR,
+                target_w=resolved_w,
+                target_h=resolved_h,
+            )
+            for act in up_actions:
+                tag = "cache" if act["cached"] else "upscaled"
+                print(
+                    f"[upscale:{tag}] {act.get('slide_id')}: {act['src']} "
+                    f"({act['from']} -> {act['to']}, lanczos+cas) -> {act['upscaled_src']}"
+                )
+            if up_actions:
+                RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
         run_cmd(["npx", "tsc", "--noEmit"])
         total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
         thumb_frame = min(45, max(0, total_frames - 1))
-        render_job: dict = {
-            "mode": "render",
-            "compositionId": "DupPresenter",
-            "output": str(out_mp4),
-            "crf": effective_crf,
-            "scale": DRAFT_RENDER_SCALE if args.draft else 1.0,
-            "broadcastProfile": not args.legacy_reencode,
-            "hardwareAcceleration": args.hwaccel,
-        }
-        if not args.draft:
-            render_job["thumb"] = {"frame": thumb_frame, "output": str(out_thumb)}
-        _run_remotion_job(render_job)
-
-        if args.legacy_reencode:
-            from broadcast_encode import broadcast_encode  # noqa: E402
-
-            bc = broadcast_encode(out_mp4)
-            print(f"[encode] legacy broadcast re-encode: {bc['bytes_before'] / 1_048_576:.1f} MB -> "
-                  f"{bc['bytes_after'] / 1_048_576:.1f} MB (maxrate {bc['maxrate']}, crf {bc['crf']})")
+        is_hq = render_quality == "high" and not args.draft
+        if is_hq:
+            _render_hq_master(
+                out_mp4=out_mp4,
+                out_stem=out_stem,
+                resolved=resolved,
+                scale=effective_scale,
+                hwaccel=args.hwaccel,
+                thumb_frame=thumb_frame,
+                out_thumb=out_thumb,
+                resolved_w=resolved_w,
+                resolved_h=resolved_h,
+                run_job=_run_remotion_job,
+            )
         else:
-            print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/12M, crf={effective_crf})")
+            need_master_post = (not args.draft) and (
+                args.legacy_reencode or (not args.no_sharpen) or effective_scale > 1.0
+            )
+            render_job: dict = {
+                "mode": "render",
+                "compositionId": "DupPresenter",
+                "output": str(out_mp4),
+                "crf": effective_crf,
+                "scale": DRAFT_RENDER_SCALE if args.draft else effective_scale,
+                "imageFormat": "jpeg" if args.draft else "png",
+                "x264Preset": "fast" if args.draft else "slow",
+                "broadcastProfile": not need_master_post,
+                "hardwareAcceleration": args.hwaccel,
+            }
+            if not args.draft:
+                render_job["thumb"] = {"frame": thumb_frame, "output": str(out_thumb)}
+            _run_remotion_job(render_job)
+
+            if need_master_post:
+                from broadcast_encode import DEFAULT_CAS_STRENGTH, broadcast_encode  # noqa: E402
+
+                cas_val = None if args.no_sharpen else DEFAULT_CAS_STRENGTH
+                bc = broadcast_encode(
+                    out_mp4,
+                    crf=effective_crf,
+                    preset="slow",
+                    sharpen_cas=cas_val,
+                    target_width=(resolved_w if effective_scale > 1.0 else None),
+                    target_height=(resolved_h if effective_scale > 1.0 else None),
+                )
+                print(
+                    f"[encode] master broadcast pass (libx264/slow/crf={bc['crf']}/maxrate={bc['maxrate']}"
+                    f"{f'/cas={cas_val:g}' if cas_val else ''}"
+                    f"{f'/lanczos->{resolved_w}x{resolved_h}' if effective_scale > 1.0 else ''}): "
+                    f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
+                )
+            else:
+                print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/14M, crf={effective_crf})")
         loudnorm_applied = False
         loudness_profile = resolve_loudness_profile(deck.get("audio") or {})
         if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):
@@ -2348,9 +2523,13 @@ def main() -> int:
         print(
             f"[pack] wrote {pack['chapters'].name}, {pack['post_copy'].name}, {pack['metadata'].name}"
         )
-        print(f"[OK] Rendered (crf={effective_crf}): {out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) + {out_thumb.name}")
+        final_crf = HQ_FINAL_CRF if is_hq else effective_crf
+        print(f"[OK] Rendered (quality={render_quality}, crf={final_crf}): {out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) + {out_thumb.name}")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+

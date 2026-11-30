@@ -160,8 +160,19 @@ def cinema_coverage_errors(
     return errors
 
 
-def diagnose_deck(deck: dict, *, overwrite: bool = False, check_assets: bool = True, draft: bool = False) -> dict:
+def diagnose_deck(
+    deck: dict,
+    *,
+    overwrite: bool = False,
+    check_assets: bool = True,
+    draft: bool = False,
+    quality: str | None = None,
+    render_scale: float = 1.0,
+) -> dict:
     """Return {"ok", "errors", "warnings", "estimates"} for a deck dict.
+
+    `quality` is the already-resolved render quality (`standard` | `high`); when None it is taken from the deck.
+    For `high` (not draft) the doctor also refuses when the output volume lacks space for the lossless intermediate.
 
     `ok` is False when there is any error. Callers must refuse to render in that case.
 
@@ -245,6 +256,29 @@ def diagnose_deck(deck: dict, *, overwrite: bool = False, check_assets: bool = T
     if total_sec > LONG_VIDEO_WARN_SEC:
         warnings.append(f"estimated length {total_sec:.0f}s is longer than {LONG_VIDEO_WARN_SEC:.0f}s; check retention")
 
+    from render_quality import RenderQualityError, assert_hq_disk_budget, resolve_render_quality  # noqa: E402
+
+    if quality is None:
+        try:
+            quality, _ = resolve_render_quality(deck, draft=draft)
+        except RenderQualityError as exc:
+            errors.append(f"render: {exc}")
+            quality = "standard"
+    if draft:
+        quality = "standard"
+    if quality == "high":
+        warnings.append(
+            "render quality high: near-lossless 4:4:4 intermediate + one final pass; render takes longer than standard "
+            "and render time is not calibrated for this mode"
+        )
+        disk_dir = OUT_DIR
+        while not disk_dir.exists() and disk_dir != disk_dir.parent:
+            disk_dir = disk_dir.parent
+        try:
+            assert_hq_disk_budget(disk_dir, total_sec, scale=render_scale)
+        except RenderQualityError as exc:
+            errors.append(str(exc))
+
     slug = str(deck.get("slug") or "")
     out_name = f"{slug}_draft.mp4" if draft else f"{slug}.mp4"
     out_mp4 = OUT_DIR / out_name
@@ -266,6 +300,7 @@ def diagnose_deck(deck: dict, *, overwrite: bool = False, check_assets: bool = T
             "estimated_length_sec": total_sec,
             "frames": frames,
             "estimated_render_sec": est_render_sec,
+            "render_quality": quality,
             "estimate_basis": "deck duration_sec when set, else fitted speech length from narration words (ceil+1 s, as build_deck); ui_recording at least clip+1 s; render ~0.055 s/frame (our builds)",
         },
     }
