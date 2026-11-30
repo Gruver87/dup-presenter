@@ -1342,5 +1342,21 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    if path == "/api/polyhaven/fetch":
+        asset_id = str(body.get("id") or "").strip().lower()
+        kind = str(body.get("kind") or "hdris").strip().lower()
+        resolution = str(body.get("resolution") or "1k").strip().lower()
+        try:
+            from polyhaven_catalog import PolyHavenError, fetch_polyhaven_asset
+            res = fetch_polyhaven_asset(asset_id, kind=kind, resolution=resolution)
+        except PolyHavenError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
     h._json(404, {"ok": False, "error": "Not found"})
 

@@ -414,8 +414,15 @@ def configure_render(scene, m):
         except Exception:
             pass
     if getattr(world, "node_tree", None):
-        bg = world.node_tree.nodes.get("Background")
-        if bg:
+        nt = world.node_tree
+        bg = nt.nodes.get("Background")
+        hdri_path = str(spec.get("hdri_path") or "").strip()
+        if bg and hdri_path and Path(hdri_path).is_file():
+            env = nt.nodes.new("ShaderNodeTexEnvironment")
+            env.image = bpy.data.images.load(hdri_path)
+            nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+            bg.inputs[1].default_value = float(spec.get("hdri_strength") or 0.75)
+        elif bg:
             bg.inputs[0].default_value = (0.012, 0.018, 0.042, 1.0)
             bg.inputs[1].default_value = 0.35
     else:

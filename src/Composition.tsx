@@ -8,7 +8,7 @@ import {
   interpolate,
   staticFile,
 } from "remotion";
-import { TransitionSeries, linearTiming } from "@remotion/transitions";
+import { TransitionSeries, linearTiming, TransitionPresentation } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { slide as slideTransition } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
@@ -48,6 +48,86 @@ const calculateMetadata: CalculateMetadataFunction<DupPresenterProps> = ({ props
   };
 };
 
+const makeCinematicPresentation = (
+  kind: "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut",
+): TransitionPresentation<Record<string, never>> => ({
+  component: ({ children, presentationDirection, presentationProgress }) => {
+    const p = Math.max(0, Math.min(1, presentationProgress));
+    const entering = presentationDirection === "entering";
+    const peak = Math.sin(p * Math.PI);
+
+    if (kind === "whip-pan") {
+      const tx = entering ? (1 - p) * 100 : -p * 100;
+      const blur = Math.round(peak * 14 * 10) / 10;
+      return (
+        <AbsoluteFill
+          style={{
+            transform: `translateX(${tx}%) scaleX(${1 + peak * 0.08})`,
+            filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+          }}
+        >
+          {children}
+        </AbsoluteFill>
+      );
+    }
+
+    if (kind === "zoom-blur") {
+      const scale = entering ? 1.18 - 0.18 * p : 1 + 0.14 * p;
+      const opacity = entering ? p : 1 - p;
+      const blur = Math.round(peak * 10 * 10) / 10;
+      return (
+        <AbsoluteFill
+          style={{
+            opacity,
+            transform: `scale(${scale})`,
+            filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+          }}
+        >
+          {children}
+        </AbsoluteFill>
+      );
+    }
+
+    if (kind === "flash-cut") {
+      const opacity = entering ? (p >= 0.45 ? 1 : 0) : (p < 0.45 ? 1 : 0);
+      return (
+        <AbsoluteFill style={{ opacity }}>
+          {children}
+          {entering && peak > 0.05 && (
+            <AbsoluteFill
+              style={{
+                background: "radial-gradient(circle at 50% 50%, rgba(235,250,255,0.92), rgba(56,189,248,0.45))",
+                opacity: peak * 0.85,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+        </AbsoluteFill>
+      );
+    }
+
+    // light-leak: warm cyan/amber anamorphic flare sweep across the cut
+    const opacity = entering ? p : 1 - p;
+    const sweepX = -30 + p * 160;
+    return (
+      <AbsoluteFill style={{ opacity }}>
+        {children}
+        {entering && peak > 0.04 && (
+          <AbsoluteFill
+            style={{
+              background: `linear-gradient(105deg, transparent ${sweepX - 30}%, rgba(251,191,36,0.55) ${sweepX - 6}%, rgba(0,224,198,0.62) ${sweepX + 8}%, transparent ${sweepX + 34}%)`,
+              mixBlendMode: "screen",
+              opacity: peak * 0.9,
+              pointerEvents: "none",
+            }}
+          />
+        )}
+      </AbsoluteFill>
+    );
+  },
+  props: {},
+});
+
 const renderSlideTransition = (idx: number, key: string, transitionStyle: string, transitionFrames: number) => {
   const timing = linearTiming({ durationInFrames: transitionFrames });
   if (transitionStyle === "slide") {
@@ -61,6 +141,20 @@ const renderSlideTransition = (idx: number, key: string, transitionStyle: string
   }
   if (transitionStyle === "wipe") {
     return <TransitionSeries.Transition key={key} presentation={wipe({ direction: "from-left" })} timing={timing} />;
+  }
+  if (
+    transitionStyle === "whip-pan" ||
+    transitionStyle === "light-leak" ||
+    transitionStyle === "zoom-blur" ||
+    transitionStyle === "flash-cut"
+  ) {
+    return (
+      <TransitionSeries.Transition
+        key={key}
+        presentation={makeCinematicPresentation(transitionStyle)}
+        timing={timing}
+      />
+    );
   }
   return <TransitionSeries.Transition key={key} presentation={fade()} timing={timing} />;
 };
@@ -267,7 +361,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
                     {renderSlideContent(slide, durationInFrames, true)}
                   </TransitionSeries.Sequence>
                   {idx < DECK.slides.length - 1 &&
-                    renderSlideTransition(idx, `tr-${slide.id}`, TRANSITION_STYLE, TRANSITION_FRAMES)}
+                    renderSlideTransition(idx, `tr-${slide.id}`, slide.transition || TRANSITION_STYLE, TRANSITION_FRAMES)}
                 </React.Fragment>
               );
             })}

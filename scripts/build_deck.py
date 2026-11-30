@@ -300,7 +300,13 @@ from tts_engines import (  # noqa: E402
 )
 
 ALLOWED_THEMES = set(THEME_IDS)
-ALLOWED_TRANSITIONS = {"fade", "slide", "wipe", "none"}
+ALLOWED_TRANSITIONS = {"fade", "slide", "wipe", "none", "whip-pan", "light-leak", "zoom-blur", "flash-cut"}
+CINEMATIC_TRANSITION_SFX: dict[str, str] = {
+    "whip-pan": "whoosh",
+    "zoom-blur": "whoosh",
+    "light-leak": "riser",
+    "flash-cut": "impact",
+}
 # box: current boxed cue (default, unchanged output). karaoke: word-by-word highlight from word timings.
 # bold: large text without a box, for short-form/vertical videos.
 ALLOWED_CAPTION_STYLES = {"box", "karaoke", "bold"}
@@ -1128,6 +1134,11 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
         if slide.get("audio_viz") is not None and slide.get("audio_viz") not in ALLOWED_AUDIO_VIZ:
             raise DeckValidationError(
                 f"Slide {sid}: audio_viz must be one of {sorted(ALLOWED_AUDIO_VIZ)}, got {slide.get('audio_viz')!r}"
+            )
+
+        if slide.get("transition") is not None and slide.get("transition") not in ALLOWED_TRANSITIONS:
+            raise DeckValidationError(
+                f"Slide {sid}: transition must be one of {sorted(ALLOWED_TRANSITIONS)}, got {slide.get('transition')!r}"
             )
 
         if slide.get("sfx") is not None:
@@ -1997,6 +2008,17 @@ def _synthesize_deck_with(
         item.pop("_override_num", None)
         item["voice_file"] = f"voice/{wav_name}"
         item["captions"] = captions
+        # Auto-pair a procedural transition SFX when a slide selects a cinematic transition without explicit SFX.
+        slide_tr = str(item.get("transition") or "")
+        if slide_tr in CINEMATIC_TRANSITION_SFX and not item.get("sfx") and idx < total_slides:
+            auto_sfx_name = CINEMATIC_TRANSITION_SFX[slide_tr]
+            from sfx_library import ensure_library_sfx  # noqa: E402
+            sfx_rel = ensure_library_sfx(auto_sfx_name, PUBLIC_DIR)
+            item["sfx"] = [{
+                "src": sfx_rel,
+                "at_sec": round(max(0.0, float(scene_s) - 0.35), 2),
+                "volume": 0.28,
+            }]
         resolved_slides.append(item)
 
     # Pre-render heuristic on REAL slide lengths (narration-derived scene_s). It is a warning, not a gate:

@@ -61,6 +61,167 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         })
         return
 
+    if path == "/api/studio/status":
+        realesrgan_info: dict = {"available": False, "reason": "not_checked"}
+        try:
+            from upscale_images import find_realesrgan
+            re_bin, re_reason = find_realesrgan()
+            realesrgan_info = {
+                "available": re_bin is not None,
+                "binary": str(re_bin) if re_bin else "",
+                "reason": re_reason or "ready",
+            }
+        except Exception as exc:
+            realesrgan_info = {"available": False, "reason": f"{type(exc).__name__}: {exc}"}
+        blender_info: dict = {"available": False}
+        try:
+            from blender_stage_export import probe_blender
+            blender_info = probe_blender()
+        except Exception as exc:
+            blender_info = {"available": False, "error": str(exc)}
+        comfy_info: dict = {"available": False}
+        try:
+            from comfyui_adapter import probe_comfyui
+            comfy_info = probe_comfyui(timeout_sec=1.0)
+        except Exception as exc:
+            comfy_info = {"available": False, "reason": str(exc)}
+        whisper_info: dict = {"available": False}
+        try:
+            from voice_to_deck import probe_faster_whisper
+            whisper_info = probe_faster_whisper()
+        except Exception as exc:
+            whisper_info = {"available": False, "reason": str(exc)}
+        h._json(200, {
+            "ok": True,
+            "version": getattr(srv, "CONSOLE_VERSION", "unknown"),
+            "qa_ceilings": {"standard_mbps": 16, "high_mbps": 24},
+            "realesrgan": realesrgan_info,
+            "blender": blender_info,
+            "comfyui": comfy_info,
+            "faster_whisper": whisper_info,
+            "anti_reuse": True,
+        })
+        return
+
+    if path == "/api/qa/videos":
+        videos = sorted(p.stem for p in OUT_DIR.glob("*.mp4") if p.is_file())
+        h._json(200, {"ok": True, "videos": videos})
+        return
+
+    if path == "/api/qa/flags":
+        slug = (qs.get("slug") or [""])[0]
+        try:
+            from visual_qa_frames import VisualQAError, analyze_video_flags
+            h._json(200, analyze_video_flags(slug, out_dir=OUT_DIR, work_dir=WORK_DIR))
+        except VisualQAError as exc:
+            h._json(404, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/qa/frames":
+        slug = (qs.get("slug") or [""])[0]
+        max_f = int((qs.get("limit") or ["8"])[0] or 8)
+        try:
+            from visual_qa_frames import VisualQAError, extract_qa_frames
+            h._json(200, extract_qa_frames(slug, out_dir=OUT_DIR, work_dir=WORK_DIR, max_frames=max_f))
+        except VisualQAError as exc:
+            h._json(404, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/qa/frame-full":
+        slug = (qs.get("slug") or [""])[0]
+        sec_raw = (qs.get("sec") or [""])[0]
+        try:
+            from visual_qa_frames import VisualQAError, extract_full_frame
+            h._json(200, extract_full_frame(slug, float(sec_raw), out_dir=OUT_DIR, work_dir=WORK_DIR))
+        except (VisualQAError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    qa_frame = re.match(r"^/qa-frame/([A-Za-z0-9_-]{1,80})/((?:frame_\d{2}|full_\d{8})\.jpg)$", path)
+    if qa_frame:
+        fpath = WORK_DIR / qa_frame.group(1) / "qa_frames" / qa_frame.group(2)
+        if not fpath.is_file():
+            h._json(404, {"ok": False, "error": "QA frame not found"})
+            return
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", "image/jpeg")
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    if path == "/api/media/hub":
+        query = (qs.get("q") or [""])[0].strip()
+        source = (qs.get("source") or ["wikimedia"])[0].strip().lower()
+        kind = (qs.get("kind") or ["image"])[0].strip().lower()
+        limit = max(1, min(12, int((qs.get("limit") or ["8"])[0] or 8)))
+        if not query:
+            h._json(400, {"ok": False, "error": "Query parameter 'q' is required"})
+            return
+        try:
+            import archive_sources as arch
+            fn_map = {
+                "nasa": arch.search_nasa,
+                "wikimedia": arch.search_wikimedia,
+                "openverse": arch.search_openverse,
+                "archive_org": arch.search_archive_org,
+            }
+            if source not in fn_map:
+                h._json(400, {"ok": False, "error": f"Unknown source {source!r}; allowed: {sorted(fn_map)}"})
+                return
+            items = fn_map[source](query, kind, limit)
+            h._json(200, {"ok": True, "source": source, "kind": kind, "items": items})
+        except Exception as exc:
+            h._json(502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/polyhaven/search":
+        query = (qs.get("q") or [""])[0].strip()
+        kind = (qs.get("kind") or ["hdris"])[0].strip().lower()
+        limit = max(1, min(16, int((qs.get("limit") or ["8"])[0] or 8)))
+        try:
+            from polyhaven_catalog import PolyHavenError, list_local_polyhaven, search_polyhaven
+            items = search_polyhaven(query, kind=kind, limit=limit)
+            h._json(200, {"ok": True, "kind": kind, "items": items, "local": list_local_polyhaven()})
+        except PolyHavenError as exc:
+            h._json(502, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/polyhaven/local":
+        try:
+            from polyhaven_catalog import list_local_polyhaven
+            h._json(200, {"ok": True, "items": list_local_polyhaven()})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/music/catalog":
+        try:
+            from music_director import MUSIC_CUE_ACTIONS
+            from music_library import ALLOWED_MOODS, MUSIC_DIR, scan_music_library
+            from sfx_library import LIBRARY_NAMES
+            cat = scan_music_library(MUSIC_DIR, write=False)
+            h._json(200, {
+                "ok": True,
+                "tracks": list(cat.get("tracks") or []),
+                "allowed_moods": sorted(ALLOWED_MOODS),
+                "music_cue_actions": sorted(MUSIC_CUE_ACTIONS),
+                "sfx_library": sorted(LIBRARY_NAMES),
+            })
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/preview/resolved":
         # Live preview source: the last resolved deck written by build_deck. Fail-closed when absent.
         resolved = ROOT / "src" / "generated" / "deck_resolved.json"

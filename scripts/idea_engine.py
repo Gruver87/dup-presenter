@@ -696,23 +696,57 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
     return parsed
 
 
-def _call_llm_ideas(
-    topic: str,
-    lang: str,
-    genre: str,
-    count: int,
-    mode: str,
-    model: str,
-    host: str,
-    *,
-    web_context: str = "",
-) -> dict[str, Any]:
+def visual_research_brief(topic: str, lang: str = "ru") -> dict[str, Any]:
+    """Build a mandatory pre-production visual research & anti-reuse brief for a fresh film."""
+    clean_topic = topic.strip()
+    is_en = lang == "en"
+    return {
+        "anti_reuse": True,
+        "rule": (
+            "Clean-slate rule: never copy clips, slides, or visual templates from old decks, "
+            "decks/archive/, or previous showreels/renders."
+            if is_en
+            else "Правило чистого листа: запрещено копировать клипы, слайды и визуальные заготовки "
+            "из старых деков, decks/archive/ или прошлых шоурилов/рендеров."
+        ),
+        "reference_sources": [
+            "Web visual references (Unreal Engine 5 cinematics, Pixar/sci-fi lighting, scientific visualization)",
+            "Openverse / Wikimedia Commons / NASA Images (1080p+ CC0 / CC BY only)",
+        ],
+        "suggested_queries": [
+            f"{clean_topic} cinematic 3d visualization concept art",
+            f"{clean_topic} unreal engine lighting dark studio aesthetic",
+            f"{clean_topic} scientific data visualization nasa",
+        ],
+        "dramaturgy": {
+            "act_1": "Hook + Conflict in first 3 seconds (stat_burst / broll_cinematic / cinema_stage / hero_3d)",
+            "act_2": "Escalation + Climax with music_cue (mute before pivotal reveal -> boost/switch on climax)",
+            "act_3": "Epic Finale wide shot + sharp verdict + memorable closing image (outro_3d)",
+        },
+        "quality_target": "1080p+ native sources, zero consecutive duplicate slide types, native 3D or Blender Cycles/EEVEE, --hq master",
+    }
+
+
+def build_cinema_system_prompt(count: int, lang: str, genre: str) -> str:
+    """Build the fail-closed LLM system prompt enforcing 3-act cinema dramaturgy, anti-reuse, and scene variety."""
     lang_label = "Russian" if lang == "ru" else "English"
     genre_note = f"Focus primarily on genre '{genre}'." if genre and genre != "all" else "Mix diverse genres."
-    system_prompt = (
-        "You are a senior video producer for DUP Presenter. Return ONLY valid JSON with key 'ideas' "
+    return (
+        "You are an executive cinema director and visual producer for DUP Presenter. Return ONLY valid JSON with key 'ideas' "
         f"(array of {count} objects). Language of all user-facing text: {lang_label}. {genre_note} "
-        "Each idea must have: id (string), genre (one of: "
+        "MANDATORY CREATIVE & VISUAL RULES:\n"
+        "1. ANTI-REUSE (CLEAN SLATE): Never recycle scenes, stock clips, or slide layouts from old decks, decks/archive/, "
+        "or previous showreels. Invent original visual metaphors, camera angles, and scene prompts tailored strictly to this topic.\n"
+        "2. PRE-PRODUCTION VISUAL RESEARCH: Ground visual style in fresh modern references (Unreal Engine / Pixar lighting, "
+        "sci-fi cinematography, cosmic/scientific visualization, 1080p+ NASA/Wikimedia/Openverse aesthetics) instead of generic flat slides.\n"
+        "3. 3-ACT CINEMATIC DRAMATURGY (story, not a dry bullet list):\n"
+        "   - Act 1 (First 3s Hook + Conflict): throw the viewer immediately into a high-stakes 3D scene or problem (stat_burst / broll_cinematic / hero_3d).\n"
+        "   - Act 2 (Escalation + Climax with musical drop): escalate tension, alternate camera scales and living 3D metaphors, "
+        "and build toward a dramatic turn designed for music_cue (mute before the pivotal insight -> boost/switch on the climax).\n"
+        "   - Act 3 (Epic Finale): wide establishing payoff, crisp conclusion, memorable visual image (outro_3d).\n"
+        "4. MAXIMUM SCENE DIVERSITY & QUALITY: NEVER place two slides of the same 'type' back-to-back. "
+        "Alternate large-scale 3D scenes, dynamic data visuals, and 1080p cinematic frames aimed at --hq mastering.\n"
+        "SCHEMA CONTRACT: Each idea must have: id (string), genre (one of: "
         + ", ".join(sorted(GENRE_MAP))
         + "), angle (string), title (string), hook (string, <=180 chars), "
         "aspect ('16:9' or '9:16'), theme (one of: "
@@ -726,6 +760,20 @@ def _call_llm_ideas(
         "steps as [{'title':'...','desc':'...'}] for timeline, lines as [{'text':'...'}] for terminal). "
         "Do not fabricate fake benchmark numbers; mark placeholders clearly."
     )
+
+
+def _call_llm_ideas(
+    topic: str,
+    lang: str,
+    genre: str,
+    count: int,
+    mode: str,
+    model: str,
+    host: str,
+    *,
+    web_context: str = "",
+) -> dict[str, Any]:
+    system_prompt = build_cinema_system_prompt(count=count, lang=lang, genre=genre)
     user_prompt = f"Topic / brief: {topic.strip()}\nGenerate {count} distinct, creative video concepts."
     if web_context:
         user_prompt += (
@@ -1079,7 +1127,37 @@ def critique_deck(deck: dict[str, Any], lang: str = "") -> dict[str, Any]:
             else "Для вертикального 9:16 Short переключи caption_style с 'box' на 'bold' или 'karaoke' — на телефоне читается намного лучше."
         )
 
-    # 7. Director preset / thumbnail tip
+    # 7. Anti-Reuse check (flag recycled archive/legacy showreel clip paths)
+    _reused_markers = ("decks/archive/", "/archive/", "showreel", "imax-v2", "imax-v3", "imax-v4", "imax-v5", "bz_")
+    for idx, s in enumerate(slides, 1):
+        sid = s.get("id") or f"s{idx}"
+        blob = json.dumps(s, ensure_ascii=False).lower()
+        hit = next((m for m in _reused_markers if m in blob), None)
+        if hit:
+            penalty += 12
+            remove_tips.append(
+                f"Slide {sid} references recycled/archive asset marker '{hit}' — Anti-Reuse rule requires fresh topic-specific visuals."
+                if is_en
+                else f"Слайд {sid} ссылается на старый/архивный ассет ('{hit}') — по правилу Anti-Reuse каждый новый ролик должен собираться со свежим визуалом."
+            )
+
+    # 8. 3-Act musical dramaturgy check (mute -> boost/switch arc when music is enabled)
+    music_cfg = deck.get("music")
+    if isinstance(music_cfg, dict) and music_cfg.get("enabled") and len(slides) >= 4:
+        cue_actions = {
+            str((s.get("music_cue") or {}).get("action") or "").lower()
+            for s in slides
+            if isinstance(s.get("music_cue"), dict)
+        }
+        if not (cue_actions & {"mute", "boost", "switch"}):
+            penalty += 6
+            upgrade_tips.append(
+                "Add 3-act music_cue dynamics (mute before the key reveal -> boost/switch at the Act 2 climax)."
+                if is_en
+                else "Добавь музыкальную драматургию через music_cue (mute перед главным выводом -> boost/switch на кульминации Акта 2)."
+            )
+
+    # 9. Director preset / thumbnail tip
     if not deck.get("director_preset"):
         upgrade_tips.append(
             "Tip: attach a director_preset ('cinema_cosmos', 'fast_shorts', 'news_flash', etc.) and render a 1280x720 cover via Thumbnail Studio."
@@ -1203,6 +1281,7 @@ def generate_ideas(
             "lang": clean_lang,
             "genre": genre,
             "assessment": assessment,
+            "preproduction_research": visual_research_brief(clean_topic, lang=clean_lang),
             "ideas": ideas,
         }
 
@@ -1238,6 +1317,7 @@ def generate_ideas(
         "lang": clean_lang,
         "genre": genre,
         "assessment": assessment,
+        "preproduction_research": visual_research_brief(clean_topic, lang=clean_lang),
         "ideas": ideas,
     }
     if ws_payload is not None:
