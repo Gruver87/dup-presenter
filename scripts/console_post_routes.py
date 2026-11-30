@@ -1342,6 +1342,29 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    if path == "/api/reframe/render":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+            start = float(body.get("start"))
+            duration = float(body.get("duration"))
+            focus_x = float(body.get("focus_x", 0.5))
+            track = bool(body.get("track", False))
+        except (TypeError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": f"invalid reframe parameters: {exc}"})
+            return
+        try:
+            from reframe_viral import ReframeError, reframe_to_vertical
+            src = OUT_DIR / f"{slug}.mp4"
+            res = reframe_to_vertical(src, start=start, duration=duration, focus_x=focus_x, track=track)
+        except ReframeError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
     if path == "/api/polyhaven/fetch":
         asset_id = str(body.get("id") or "").strip().lower()
         kind = str(body.get("kind") or "hdris").strip().lower()
