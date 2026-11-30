@@ -7,6 +7,17 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **34 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
+## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
+
+Before authoring or directing any new video:
+1. **Anti-Reuse Rule (Clean Slate)**: NEVER copy slides, video clips, or visual templates from old decks (`decks/archive/`, previous showreels, or past renders). Every new film must generate fresh visual metaphors, camera framing, and scene prompts tailored to its topic.
+2. **Mandatory Visual Research**: Search for fresh visual references before writing the script or locking visuals (web search / Openverse / Wikimedia / NASA / modern cinema design references: Unreal Engine / Pixar lighting, cyberpunk, cosmic graphics, scientific visualization) to pull new compositions, palettes, and angles.
+3. **3-Act Cinematic Dramaturgy** (story over flat lists):
+   - **Act 1 (Hook + Conflict, first 3s)**: drop the viewer immediately into a high-stakes 3D scene or problem (`stat_burst` / `cinema_stage` / `broll_cinematic` / `hero_3d`).
+   - **Act 2 (Escalation + Climax with Musical Drop)**: build tension with varied camera scales, vivid 3D metaphors, and a dramatic turn backed by `music_cue` (`mute` before the pivotal insight → `boost` or `switch` on the climax).
+   - **Act 3 (Epic Finale)**: wide establishing payoff, crisp conclusion, and memorable closing image (`outro_3d`).
+4. **Scene Diversity & Reference Quality**: NEVER place two slides of the same `type` back-to-back — alternate large-scale 3D scenes, `cinema_stage` 3D character animation, dynamic charts/infographics, and native 1080p+ cinema footage. Follow `docs/VISUAL_CONTRACT.md` (1080p+ sources only, native 3D or Blender Cycles/EEVEE for complex scenes, `--hq` final master).
+
 ## Golden Workflow (run in order; stop on first error)
 
 1. **Discover existing context (read-only)**

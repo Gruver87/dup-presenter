@@ -464,6 +464,8 @@ export interface ResolvedSlide {
   cinema_stage?: CinemaStageData;
   /** Audio-reactive overlay driven by the slide's narration (default "off"). */
   audio_viz?: "off" | "bars";
+  /** Optional per-slide transition style override when leaving this slide. */
+  transition?: "fade" | "slide" | "wipe" | "none" | "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut";
   sfx?: SlideSfxCue[];
   captions?: CaptionCue[];
 }

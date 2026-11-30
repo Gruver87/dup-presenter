@@ -17,10 +17,12 @@ from idea_engine import (  # noqa: E402
     IdeaEngineError,
     assess_topic_complexity,
     auto_fix_deck,
+    build_cinema_system_prompt,
     critique_deck,
     generate_ideas,
     idea_to_deck,
     slugify_topic,
+    visual_research_brief,
     write_idea_deck,
 )
 from mcp_server import handle_tool_call  # noqa: E402
@@ -142,6 +144,36 @@ class IdeaEngineTests(unittest.TestCase):
         self.assertEqual(fixed["director_preset"], "fast_shorts")
         self.assertEqual(fixed["slides"][-1]["type"], "outro_3d")
         self.assertEqual(len(changes), 3)
+
+    def test_cinema_director_rules_anti_reuse_and_visual_research(self) -> None:
+        prompt = build_cinema_system_prompt(count=3, lang="ru", genre="tech_explainer")
+        for needle in ("ANTI-REUSE", "PRE-PRODUCTION VISUAL RESEARCH", "3-ACT CINEMATIC DRAMATURGY", "music_cue", "back-to-back"):
+            self.assertIn(needle, prompt)
+
+        res = generate_ideas("Квантовый реактор верификации", lang="ru", genre="tech_explainer", count=2, mode="template")
+        brief = res["preproduction_research"]
+        self.assertTrue(brief["anti_reuse"])
+        self.assertGreaterEqual(len(brief["suggested_queries"]), 3)
+        self.assertIn("act_1", brief["dramaturgy"])
+        self.assertIn("act_2", brief["dramaturgy"])
+        self.assertIn("act_3", brief["dramaturgy"])
+        self.assertEqual(brief["anti_reuse"], visual_research_brief("x", lang="en")["anti_reuse"])
+
+        # Critique must flag recycled archive/legacy markers and missing 3-act music_cue arc
+        reused_deck = {
+            "slug": "reused-test",
+            "lang": "ru",
+            "music": {"enabled": True, "file": "bg.mp3"},
+            "slides": [
+                {"id": "s1", "type": "stat_burst", "title": "A", "voice_text": "Десять слов для нормального хука на первом слайде прямо сейчас."},
+                {"id": "s2", "type": "cinema_clip", "title": "B", "cinema": {"src": "decks/archive/old_showreel.mp4"}, "voice_text": "Десять слов про сцену из старого архива для проверки правила."},
+                {"id": "s3", "type": "chart_story", "title": "C", "voice_text": "Десять слов про развитие сюжета и кульминацию второго акта."},
+                {"id": "s4", "type": "outro_3d", "title": "D", "voice_text": "Десять слов финального вывода и красивого завершения нашего фильма."},
+            ],
+        }
+        report = critique_deck(reused_deck)
+        self.assertTrue(any("Anti-Reuse" in tip for tip in report["remove"]))
+        self.assertTrue(any("music_cue" in tip for tip in report["upgrade"]))
 
 
 if __name__ == "__main__":

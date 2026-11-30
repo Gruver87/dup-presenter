@@ -2207,8 +2207,288 @@ async function runBatchFactoryUi(dryRun) {
 if ($("bfPlanBtn")) $("bfPlanBtn").onclick = () => runBatchFactoryUi(true);
 if ($("bfRunBtn")) $("bfRunBtn").onclick = () => runBatchFactoryUi(false);
 
+async function loadStudioStatus() {
+  try {
+    const r = await fetch("/api/studio/status");
+    const d = await r.json();
+    if (!d.ok) return;
+    if ($("stVerPill") && d.version) $("stVerPill").textContent = `v${d.version}`;
+    if ($("stQaPill") && d.qa_ceilings) {
+      $("stQaPill").textContent = `QA ${d.qa_ceilings.standard_mbps}M / ${d.qa_ceilings.high_mbps}M HQ`;
+    }
+    const reEl = $("stEsrganPill");
+    if (reEl && d.realesrgan) {
+      reEl.textContent = d.realesrgan.available ? "Real-ESRGAN: ON" : "Upscale: Lanczos";
+      reEl.className = d.realesrgan.available ? "pill ok" : "pill run";
+      reEl.title = d.realesrgan.binary || d.realesrgan.reason || "";
+    }
+    const blEl = $("stBlenderPill");
+    if (blEl && d.blender) {
+      blEl.textContent = d.blender.available ? `Blender: ${d.blender.version || "ON"}` : "Blender: OFF";
+      blEl.className = d.blender.available ? "pill ok" : "pill";
+    }
+    const cfEl = $("stComfyPill");
+    if (cfEl && d.comfyui) {
+      cfEl.textContent = d.comfyui.available ? "ComfyUI: ON" : "ComfyUI: OFF";
+      cfEl.className = d.comfyui.available ? "pill ok" : "pill";
+      cfEl.title = d.comfyui.url || d.comfyui.reason || "";
+    }
+    const whEl = $("stWhisperPill");
+    if (whEl && d.faster_whisper) {
+      whEl.textContent = d.faster_whisper.available ? "Whisper: ON" : "Whisper: OFF";
+      whEl.className = d.faster_whisper.available ? "pill ok" : "pill";
+      whEl.title = d.faster_whisper.reason || "";
+    }
+  } catch (_) {}
+}
+
+function applyQaSafeZoneClass() {
+  const mode = $("qaSafeZoneSel")?.value || "off";
+  const cls = mode === "yt" ? "safe-zone-overlay sz-yt" : (mode === "tiktok" ? "safe-zone-overlay sz-tiktok" : "safe-zone-overlay");
+  document.querySelectorAll("#qaFramesGrid .safe-zone-overlay").forEach((el) => { el.className = cls; });
+}
+
+async function loadQaVideos() {
+  const sel = $("qaVideoSel");
+  if (!sel) return;
+  try {
+    const r = await fetch("/api/qa/videos");
+    const d = await r.json();
+    const list = d.videos || [];
+    if (!list.length) {
+      sel.innerHTML = `<option value="">Нет готовых MP4 в out/</option>`;
+      return;
+    }
+    const prev = sel.value;
+    sel.innerHTML = list.map((v) => `<option value="${esc(v)}">${esc(v)}.mp4</option>`).join("");
+    if (prev && list.includes(prev)) sel.value = prev;
+    else if (list.includes("dup-presenter-director-cut")) sel.value = "dup-presenter-director-cut";
+  } catch (_) {}
+}
+
+async function loadQaFrames() {
+  const slug = ($("qaVideoSel")?.value || $("deckSelect")?.value || "").trim();
+  const meta = $("qaFramesMeta");
+  const grid = $("qaFramesGrid");
+  const flagsBox = $("qaFlagsBox");
+  if (!slug) {
+    if (meta) meta.textContent = "Сначала выбери видео в списке.";
+    return;
+  }
+  if (meta) meta.textContent = `Извлекаю кадры и проверяю дефекты out/${slug}.mp4 (это может занять до минуты)...`;
+  try {
+    const [rf, rFlags] = await Promise.all([
+      fetch(`/api/qa/frames?slug=${encodeURIComponent(slug)}&limit=8`),
+      fetch(`/api/qa/flags?slug=${encodeURIComponent(slug)}`),
+    ]);
+    const d = await rf.json();
+    const fl = await rFlags.json();
+    if (!d.ok) {
+      if (meta) meta.textContent = `Не удалось снять кадры: ${d.error || rf.status}`;
+      if (grid) grid.innerHTML = "";
+      if (flagsBox) flagsBox.innerHTML = "";
+      return;
+    }
+    if (meta) meta.textContent = `${d.slug}.mp4 · ${d.width}x${d.height} · ${d.duration}s · ${(d.frames || []).length} кадров`;
+
+    const flags = (fl.ok && fl.flags) ? fl.flags : [];
+    if (flagsBox) {
+      if (!fl.ok) {
+        flagsBox.innerHTML = `<div class="qa-flag-row">Автопроверка недоступна: ${esc(fl.error || rFlags.status)}</div>`;
+      } else {
+        const head = fl.verdict === "PASS"
+          ? `<div class="qa-flag-row ok"><b>PASS</b> · автопроверка: чёрных провалов и зависаний не найдено · ${fl.duration}s${fl.cached ? " · из кэша" : ""}</div>`
+          : `<div class="qa-flag-row"><b>FAIL</b> · найдено дефектов: ${flags.length}${fl.cached ? " · из кэша" : ""}</div>`;
+        const rows = flags.map((f) => `<div class="qa-flag-row"><span class="pill err">${esc(f.kind)}</span><span>${Number(f.start).toFixed(2)}s – ${Number(f.end).toFixed(2)}s</span><span style="color:var(--muted);">${esc(f.message)}</span></div>`).join("");
+        flagsBox.innerHTML = `<div class="qa-flags-list">${head}${rows}</div>`;
+      }
+    }
+
+    if (grid) {
+      grid.dataset.slug = d.slug;
+      grid.innerHTML = (d.frames || []).map((f) => {
+        const hit = flags.filter((x) => Number(x.start) <= f.sec && f.sec <= Number(x.end));
+        const cls = hit.length ? "qa-frame-box flagged" : "qa-frame-box";
+        const badge = hit.length ? `<span class="qa-flag-badge">${esc(hit[0].kind)}</span>` : "";
+        const msg = hit.map((x) => x.message).join("; ");
+        return `<div class="${cls}" data-sec="${Number(f.sec)}" data-msg="${esc(msg)}" title="Открыть в полном разрешении"><span class="qa-frame-ts">${Number(f.sec).toFixed(1)}s</span>${badge}<div class="safe-zone-overlay"></div><img src="${esc(f.url)}" alt="QA frame ${f.index}" draggable="false"/></div>`;
+      }).join("");
+      applyQaSafeZoneClass();
+    }
+  } catch (err) {
+    if (meta) meta.textContent = `Ошибка сети: ${err}`;
+  }
+}
+
+async function openQaLightbox(slug, sec, msg) {
+  const box = $("qaLightbox");
+  const img = $("qaLbImg");
+  const title = $("qaLbTitle");
+  const flagsEl = $("qaLbFlags");
+  if (!box || !img) return;
+  box.hidden = false;
+  if (title) title.textContent = `${slug} · ${Number(sec).toFixed(2)}s`;
+  if (flagsEl) flagsEl.textContent = msg ? `Дефект: ${msg}` : "Дефектов в этом кадре нет.";
+  img.removeAttribute("src");
+  img.alt = "Загрузка кадра в полном разрешении...";
+  try {
+    const r = await fetch(`/api/qa/frame-full?slug=${encodeURIComponent(slug)}&sec=${encodeURIComponent(sec)}`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (flagsEl) flagsEl.textContent = `Не удалось открыть кадр: ${d.error || r.status}`;
+      return;
+    }
+    img.src = `${d.url}?t=${Date.now()}`;
+    img.alt = `Кадр ${d.sec}s, ${d.width}x${d.height}`;
+    if (title) title.textContent = `${slug} · ${d.sec.toFixed(2)}s · ${d.width}x${d.height}`;
+  } catch (err) {
+    if (flagsEl) flagsEl.textContent = `Ошибка сети: ${err}`;
+  }
+}
+
+function closeQaLightbox() {
+  const box = $("qaLightbox");
+  if (box) box.hidden = true;
+}
+
+if ($("qaFramesGrid")) {
+  $("qaFramesGrid").addEventListener("click", (ev) => {
+    const box = ev.target.closest(".qa-frame-box");
+    if (!box) return;
+    const slug = $("qaFramesGrid").dataset.slug || "";
+    openQaLightbox(slug, Number(box.dataset.sec), box.dataset.msg || "");
+  });
+  $("qaFramesGrid").addEventListener("dragstart", (ev) => ev.preventDefault());
+}
+if ($("qaLbClose")) $("qaLbClose").onclick = () => closeQaLightbox();
+if ($("qaLightbox")) $("qaLightbox").addEventListener("click", (ev) => {
+  if (ev.target.id === "qaLightbox") closeQaLightbox();
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") closeQaLightbox();
+});
+
+if ($("qaExtractBtn")) $("qaExtractBtn").onclick = () => loadQaFrames();
+if ($("qaSafeZoneSel")) $("qaSafeZoneSel").onchange = () => applyQaSafeZoneClass();
+
+async function searchMediaHub() {
+  const q = ($("mhQuery")?.value || "").trim();
+  const src = $("mhSource")?.value || "wikimedia";
+  const kind = $("mhKind")?.value || "image";
+  const status = $("mhStatus");
+  const grid = $("mhResults");
+  if (!q) {
+    if (status) status.textContent = "Введи поисковый запрос (на английском точнее).";
+    return;
+  }
+  if (status) status.textContent = `Ищу в ${src} (${kind})...`;
+  try {
+    const r = await fetch(`/api/media/hub?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}&kind=${encodeURIComponent(kind)}&limit=8`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `Ошибка поиска: ${d.error || r.status}`;
+      if (grid) grid.innerHTML = "";
+      return;
+    }
+    const items = d.items || [];
+    if (status) status.textContent = `Найдено: ${items.length} (${src})`;
+    if (grid) {
+      grid.innerHTML = items.map((it) => {
+        const thumb = it.thumb_url || it.asset_url || "";
+        const url = it.source_url || it.asset_url || "";
+        const lic = it.license || "open";
+        const dim = (it.width && it.height) ? `${it.width}x${it.height}` : "";
+        return `<div class="media-card">${thumb ? `<img src="${esc(thumb)}" alt=""/>` : ""}<b>${esc((it.title || "").slice(0, 60))}</b><div class="row" style="gap:5px;"><span class="pill ok">${esc(lic)}</span>${dim ? `<span class="pill">${esc(dim)}</span>` : ""}</div>${url ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>` : ""}</div>`;
+      }).join("");
+    }
+  } catch (err) {
+    if (status) status.textContent = `Ошибка сети: ${err}`;
+  }
+}
+if ($("mhSearchBtn")) $("mhSearchBtn").onclick = () => searchMediaHub();
+
+async function searchPolyHaven() {
+  const q = ($("phQuery")?.value || "").trim();
+  const kind = $("phKind")?.value || "hdris";
+  const status = $("phStatus");
+  const grid = $("phResults");
+  if (status) status.textContent = `Ищу в Poly Haven (${kind})...`;
+  try {
+    const r = await fetch(`/api/polyhaven/search?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}&limit=8`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `Ошибка Poly Haven: ${d.error || r.status}`;
+      return;
+    }
+    const items = d.items || [];
+    if (status) status.textContent = `Найдено CC0 ассетов: ${items.length} · локально скачано: ${(d.local || []).length}`;
+    if (grid) {
+      grid.innerHTML = items.map((it) => (
+        `<div class="media-card"><img src="${esc(it.thumb_url || "")}" alt=""/><b>${esc(it.name || it.id)}</b><div class="row" style="gap:5px;"><span class="pill ok">CC0</span><button class="btn sm primary" data-ph-id="${esc(it.id)}" data-ph-kind="${esc(it.kind)}">Скачать 1k</button></div></div>`
+      )).join("");
+      grid.querySelectorAll("button[data-ph-id]").forEach((btn) => {
+        btn.onclick = async () => {
+          const aid = btn.getAttribute("data-ph-id");
+          const akind = btn.getAttribute("data-ph-kind") || "hdris";
+          btn.disabled = true;
+          btn.textContent = "Качаю...";
+          try {
+            const fr = await fetch("/api/polyhaven/fetch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: aid, kind: akind, resolution: "1k" }),
+            });
+            const fd = await fr.json();
+            btn.textContent = fd.ok ? "Готово" : "Ошибка";
+            if (status) status.textContent = fd.ok ? `Скачано → ${fd.file} (${fd.license})` : `Ошибка: ${fd.error}`;
+          } catch (e) {
+            btn.textContent = "Ошибка";
+            if (status) status.textContent = `Ошибка сети: ${e}`;
+          }
+        };
+      });
+    }
+  } catch (err) {
+    if (status) status.textContent = `Ошибка сети: ${err}`;
+  }
+}
+if ($("phSearchBtn")) $("phSearchBtn").onclick = () => searchPolyHaven();
+
+async function loadMusicCatalog() {
+  const grid = $("musicCatalogGrid");
+  const sfxRow = $("sfxLibraryRow");
+  if (!grid || !sfxRow) return;
+  try {
+    const r = await fetch("/api/music/catalog");
+    const d = await r.json();
+    if (!d.ok) {
+      grid.innerHTML = `<div style="color:var(--bad);font-size:0.78rem;">${esc(d.error || "Ошибка каталога")}</div>`;
+      return;
+    }
+    sfxRow.innerHTML = (d.sfx_library || []).map((n) => `<span class="pill">SFX: ${esc(n)}</span>`).join("");
+    const tracks = d.tracks || [];
+    if (!tracks.length) {
+      grid.innerHTML = `<div style="color:var(--muted);font-size:0.78rem;">В <code>assets/music/</code> пока нет треков.</div>`;
+      return;
+    }
+    grid.innerHTML = tracks.map((t) => {
+      const bpm = t.bpm_est ? `${Math.round(t.bpm_est)} BPM` : "—";
+      const drop = typeof t.drop_sec === "number" ? `drop ${t.drop_sec.toFixed(1)}s` : "";
+      const mood = t.mood || "—";
+      const lic = t.license || "local";
+      return `<div class="music-card"><b>${esc(t.file || t.id || "")}</b><div style="color:var(--muted);">${esc(mood)} · ${esc(bpm)} · ${esc(drop)}</div><div class="row" style="gap:5px;"><span class="pill">${esc(lic)}</span><span class="pill">${t.duration_sec ? `${Number(t.duration_sec).toFixed(0)}s` : ""}</span></div></div>`;
+    }).join("");
+  } catch (err) {
+    grid.innerHTML = `<div style="color:var(--bad);font-size:0.78rem;">${esc(String(err))}</div>`;
+  }
+}
+if ($("musicRefreshBtn")) $("musicRefreshBtn").onclick = () => loadMusicCatalog();
+
 refreshInternetState(true);
 setInterval(() => refreshInternetState(false), 15000);
+loadStudioStatus();
+loadMusicCatalog();
+loadQaVideos();
 
 applyUiLang();
 poll();
