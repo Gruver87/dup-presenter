@@ -4,7 +4,19 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.24 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.25 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+
+### Fixed & Added in 0.1.25
+
+- **`src/BeforeAfterSlide.tsx` layout & LowerThird clearance** (#5): Before/After comparison cards now span full 100% width inside `SlideChrome` and reserve bottom clearance whenever `slide.lower_third` is active so `LowerThirdOverlay` never overlaps the verdict pill.
+- **`scripts/cinema_router.py` live probe key mapping** (#5): mapped `comfyui_adapter.probe_comfyui()`'s `available` / `reason` keys cleanly into `router_status()` and auto-routing, with regression tests in `tests/test_stage_e_router_sources.py`.
+- **1-click OpenTimelineIO (`.otio`) export in local console** (#6): added `POST /api/export/otio` (`scripts/console_post_routes.py`, inheriting `ConsoleHandler` loopback `Host` + `Origin` / `Sec-Fetch-Site` guards), `#sbOtioBtn` next to `#sbQualitySel` in tab `02 · Editor`, and unit tests (`tests/test_console_otio_route.py`).
+- **Console `#cinemaPromptsBtn` null guard** (#6): safely guard `Array.isArray(d.prompts)` (caught by `scripts/console_click_audit.py`; all 106 controls across 5 tabs pass).
+- **Documentation sync** (#5): updated `README.md`, `README.ru.md`, `docs/DECK_SCHEMA.md`, and `docs/ARCHITECTURE.md` to reflect 27 slide templates (`before_after`), 5 caption styles (`minimal`, `highlight`), 9 transitions (`glitch-cut` + auto-SFX), `lower_third`, live voice, isochronous auto-dubbing, and Stage A–E modules.
+
+## [0.1.24] - 2026-11-30
+
+Tagged at `c40c694`, published to PyPI (`dup-presenter==0.1.24`) via OIDC Trusted Publishing (run `46508013703`).
 
 ### Added in 0.1.24 (Audit Plan Stages A–E complete)
 
