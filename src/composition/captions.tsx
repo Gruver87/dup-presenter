@@ -147,7 +147,82 @@ export const CaptionBoldLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
   );
 };
 
-export const CaptionOverlay: React.FC<{ captions?: CaptionCue[]; style?: "box" | "karaoke" | "bold" }> = ({
+export const CaptionMinimalLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
+  const { IS_PORTRAIT } = useDeck();
+  return (
+    <div style={captionWrapStyle(IS_PORTRAIT)}>
+      <div
+        style={{
+          color: "#f8fafc",
+          padding: IS_PORTRAIT ? "6px 14px" : "4px 12px",
+          background: "rgba(3, 7, 18, 0.55)",
+          borderRadius: 8,
+          fontFamily: FONT_SANS,
+          fontSize: IS_PORTRAIT ? 26 : 22,
+          fontWeight: 500,
+          lineHeight: 1.28,
+          textAlign: "center",
+          letterSpacing: "0.01em",
+          textShadow: "0 2px 10px rgba(0,0,0,0.85)",
+          maxWidth: "92%",
+        }}
+      >
+        {cue.speaker && <DuoSpeakerChip speaker={cue.speaker} />}
+        {cue.text}
+      </div>
+    </div>
+  );
+};
+
+export const CaptionHighlightLayer: React.FC<{ cue: CaptionCue; sec: number }> = ({ cue, sec }) => {
+  const { CYAN, IS_PORTRAIT } = useDeck();
+  const words = cue.words && cue.words.length > 0
+    ? cue.words
+    : cue.text.split(/\s+/).filter(Boolean).map((w) => ({ w, start: cue.start_sec, end: cue.end_sec }));
+  return (
+    <div style={captionWrapStyle(IS_PORTRAIT)}>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: IS_PORTRAIT ? "8px 10px" : "6px 8px",
+          maxWidth: "94%",
+          fontFamily: FONT_SANS,
+          fontSize: IS_PORTRAIT ? 34 : 28,
+          fontWeight: 900,
+          lineHeight: 1.2,
+          textTransform: "uppercase",
+          letterSpacing: "0.02em",
+        }}
+      >
+        {words.map((w, i) => {
+          const active = sec >= w.start && sec < w.end;
+          return (
+            <span
+              key={`${i}-${w.start}`}
+              style={{
+                padding: active ? "3px 11px" : "3px 4px",
+                borderRadius: 8,
+                background: active ? CYAN : "rgba(4, 9, 20, 0.72)",
+                color: active ? "#04101d" : "#f8fafc",
+                boxShadow: active ? `0 0 22px ${CYAN}` : "0 4px 12px rgba(0,0,0,0.6)",
+                transform: active ? "scale(1.06)" : undefined,
+              }}
+            >
+              {w.w}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export const CaptionOverlay: React.FC<{
+  captions?: CaptionCue[];
+  style?: "box" | "karaoke" | "bold" | "minimal" | "highlight";
+}> = ({
   captions,
   style = "box",
 }) => {
@@ -158,6 +233,8 @@ export const CaptionOverlay: React.FC<{ captions?: CaptionCue[]; style?: "box" |
   const cue = captions.find((c) => sec >= c.start_sec && sec <= c.end_sec);
   if (!cue) return null;
   if (style === "bold") return <CaptionBoldLayer cue={cue} />;
+  if (style === "minimal") return <CaptionMinimalLayer cue={cue} />;
+  if (style === "highlight") return <CaptionHighlightLayer cue={cue} sec={sec} />;
   // Every voiced cue carries word timings (audio_fx.build_word_captions). A cue without them is a defensive case, shown as box.
   if (style === "karaoke" && cue.words && cue.words.length > 0) return <CaptionKaraokeLayer cue={cue} sec={sec} />;
   return <CaptionOverlayBox captions={captions} />;

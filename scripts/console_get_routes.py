@@ -41,6 +41,14 @@ from actor_catalog import ActorCatalogError, list_catalog_with_status as actors_
 from blender_stage_export import probe_blender as blender_probe_host  # noqa: E402
 
 
+def _safe_router_status() -> dict[str, Any]:
+    try:
+        from cinema_router import router_status
+        return router_status()
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
 def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
     """Handle all non-static GET API routes for ConsoleHandler."""
     path = parsed.path
@@ -100,6 +108,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             "comfyui": comfy_info,
             "faster_whisper": whisper_info,
             "anti_reuse": True,
+            "ai_router": _safe_router_status(),
         })
         return
 
@@ -161,6 +170,19 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return
 
+    if path == "/api/qa/compare":
+        before_slug = (qs.get("before") or [""])[0]
+        after_slug = (qs.get("after") or [""])[0]
+        sec_raw = (qs.get("sec") or ["1.0"])[0]
+        try:
+            from visual_qa_frames import VisualQAError, compare_qa_videos
+            h._json(200, compare_qa_videos(before_slug, after_slug, float(sec_raw), out_dir=OUT_DIR, work_dir=WORK_DIR))
+        except (VisualQAError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     qa_frame = re.match(r"^/qa-frame/([A-Za-z0-9_-]{1,80})/((?:frame_\d{2}|full_\d{8})\.jpg)$", path)
     if qa_frame:
         fpath = WORK_DIR / qa_frame.group(1) / "qa_frames" / qa_frame.group(2)
@@ -185,18 +207,48 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             h._json(400, {"ok": False, "error": "Query parameter 'q' is required"})
             return
         try:
+            if source in {"pexels", "pixabay"}:
+                from stock_media import StockMediaError, search_stock_items
+                try:
+                    items = search_stock_items(source, query, kind=kind, limit=limit)
+                except StockMediaError as exc:
+                    h._json(400, {"ok": False, "error": str(exc)})
+                    return
+                h._json(200, {"ok": True, "source": source, "kind": kind, "items": items})
+                return
             import archive_sources as arch
             fn_map = {
                 "nasa": arch.search_nasa,
                 "wikimedia": arch.search_wikimedia,
                 "openverse": arch.search_openverse,
                 "archive_org": arch.search_archive_org,
+                "smithsonian": arch.search_smithsonian,
             }
             if source not in fn_map:
-                h._json(400, {"ok": False, "error": f"Unknown source {source!r}; allowed: {sorted(fn_map)}"})
+                h._json(400, {"ok": False, "error": f"Unknown source {source!r}; allowed: {sorted(list(fn_map) + ['pexels', 'pixabay'])}"})
                 return
             items = fn_map[source](query, kind, limit)
             h._json(200, {"ok": True, "source": source, "kind": kind, "items": items})
+        except Exception as exc:
+            h._json(502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/music/hub":
+        query = (qs.get("q") or [""])[0].strip()
+        source = (qs.get("source") or ["freepd"])[0].strip().lower()
+        limit = max(1, min(16, int((qs.get("limit") or ["8"])[0] or 8)))
+        try:
+            from music_hub import MusicHubError, search_freepd, search_freesound
+            if source == "freepd":
+                items = search_freepd(query, limit=limit)
+            elif source == "freesound":
+                items = search_freesound(query, limit=limit)
+            else:
+                h._json(400, {"ok": False, "error": f"Unknown music source {source!r}; allowed: ['freepd', 'freesound']"})
+                return
+            h._json(200, {"ok": True, "source": source, "items": items})
+        except MusicHubError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
         except Exception as exc:
             h._json(502, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return

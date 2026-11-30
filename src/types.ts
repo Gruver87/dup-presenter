@@ -387,6 +387,25 @@ export interface AnimatedChartData {
   source_note?: string;
 }
 
+export interface LowerThirdData {
+  name: string;
+  role?: string;
+  badge?: string;
+  accent?: string;
+  start_sec?: number;
+  duration_sec?: number;
+}
+
+export interface BeforeAfterData {
+  before_label: string;
+  after_label: string;
+  before_image?: string;
+  after_image?: string;
+  before_points?: string[];
+  after_points?: string[];
+  verdict?: string;
+}
+
 export interface ResolvedSlide {
   id: string;
   num: string;
@@ -417,7 +436,8 @@ export interface ResolvedSlide {
     | "bento_grid"
     | "device_showcase"
     | "animated_chart"
-    | "cinema_stage";
+    | "cinema_stage"
+    | "before_after";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -462,10 +482,13 @@ export interface ResolvedSlide {
   device?: DeviceShowcaseData;
   animated_chart?: AnimatedChartData;
   cinema_stage?: CinemaStageData;
+  before_after?: BeforeAfterData;
+  /** Optional broadcast speaker lower-third chyron overlay. */
+  lower_third?: LowerThirdData;
   /** Audio-reactive overlay driven by the slide's narration (default "off"). */
   audio_viz?: "off" | "bars";
   /** Optional per-slide transition style override when leaving this slide. */
-  transition?: "fade" | "slide" | "wipe" | "none" | "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut";
+  transition?: "fade" | "slide" | "wipe" | "none" | "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut" | "glitch-cut";
   sfx?: SlideSfxCue[];
   captions?: CaptionCue[];
 }
@@ -476,8 +499,8 @@ export interface ResolvedDeck {
   theme?: ThemeId;
   aspect?: "16:9" | "9:16";
   burn_captions?: boolean;
-  // box = boxed cue (default); karaoke = word-by-word highlight from word timings; bold = large text, no box.
-  caption_style?: "box" | "karaoke" | "bold";
+  // box = boxed cue; karaoke = word-by-word glow; bold = large no-box; minimal = clean broadcast strip; highlight = viral active-word pill.
+  caption_style?: "box" | "karaoke" | "bold" | "minimal" | "highlight";
   /** Cinema clip video engine: "offthread" (default) or "media" (@remotion/media, fallback disabled). */
   media_engine?: "offthread" | "media";
   brand: string;

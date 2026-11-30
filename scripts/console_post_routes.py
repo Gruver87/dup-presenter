@@ -44,8 +44,6 @@ from cinema_api import (  # noqa: E402
     build_cinema_prompts,
     cinema_api_status,
     generate_batch_runway,
-    generate_image_runway,
-    generate_video_runway,
 )
 from console_system import (  # noqa: E402
     _load_user_env_into_os,
@@ -99,6 +97,58 @@ def dispatch_post(h: Any, srv: Any) -> None:
     """Handle all POST API routes for ConsoleHandler."""
     parsed = urlparse(h.path)
     path = parsed.path
+
+    # Binary upload for live voice / podcast recordings (Descript-style Voice-to-Deck).
+    if path == "/api/voice-to-deck/upload":
+        qs = parse_qs(parsed.query)
+        raw_slug = (qs.get("slug") or [""])[0].strip().lower()
+        title = (qs.get("title") or ["Live Voice Deck"])[0].strip() or "Live Voice Deck"
+        lang_q = (qs.get("lang") or [""])[0].strip().lower() or None
+        model_size = (qs.get("model") or ["small"])[0].strip() or "small"
+        trim_flag = (qs.get("trim") or ["1"])[0].strip().lower() not in {"0", "false", "no"}
+        filename = (qs.get("filename") or ["voice.wav"])[0].strip()
+        try:
+            slug = _valid_slug(raw_slug)
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        ext = Path(filename).suffix.lower()
+        if ext not in {".wav", ".mp3", ".m4a", ".flac", ".ogg"}:
+            h._json(400, {"ok": False, "error": f"Неподдерживаемый формат аудио {ext!r}; нужны WAV/MP3/M4A/FLAC/OGG"})
+            return
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой аудиофайл"})
+            return
+        if length > MAX_UPLOAD_BYTES:
+            h._json(413, {"ok": False, "error": f"Файл превышает лимит {MAX_UPLOAD_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        up_dir = WORK_DIR / slug
+        up_dir.mkdir(parents=True, exist_ok=True)
+        up_path = up_dir / f"live_upload{ext}"
+        up_path.write_bytes(raw)
+        try:
+            from voice_to_deck import VoiceToDeckError, build_live_voice_deck
+            res = build_live_voice_deck(
+                up_path,
+                slug=slug,
+                title=title,
+                lang=lang_q if lang_q in {"ru", "en"} else None,
+                model_size=model_size,
+                trim=trim_flag,
+            )
+        except VoiceToDeckError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
 
     # Binary upload path for drag-and-drop files (up to MAX_UPLOAD_BYTES = 100 MB).
     if path == "/api/assets/upload" and "application/json" not in (h.headers.get("Content-Type") or "").lower():
@@ -608,6 +658,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
 
     if path == "/api/cinema/generate":
         _load_user_env_into_os()
+        provider = str(body.get("provider") or "runway").strip().lower()
         kind = str(body.get("kind") or "image").strip().lower()
         prompt = str(body.get("prompt") or "").strip()
         ratio = str(body.get("ratio") or "1280:720").strip()
@@ -619,12 +670,9 @@ def dispatch_post(h: Any, srv: Any) -> None:
         name = re.sub(r"[^a-zA-Z0-9_-]", "_", str(body.get("name") or "scene_00"))[:48] or "scene_00"
         out_dir = ROOT / "public" / "cinema" / "generated" / slug
         try:
-            if kind == "image":
-                model = str(body.get("model") or "gen4_image").strip()
-                res = generate_image_runway(prompt, out_path=out_dir / f"{name}.png", ratio=ratio, model=model)
-            elif kind == "video":
-                model = str(body.get("model") or "gen4_turbo").strip()
-                duration = int(body.get("duration") or 5)
+            from cinema_router import CinemaRouterError, route_generate
+            img_path: Path | None = None
+            if kind == "video":
                 image_rel = str(body.get("image_path") or "").strip()
                 if not image_rel:
                     raise CinemaApiError("image_path is required for image-to-video")
@@ -632,12 +680,19 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 allowed_root = (ROOT / "public" / "cinema").resolve()
                 if allowed_root not in img_path.parents:
                     raise CinemaApiError("image_path must be inside public/cinema")
-                res = generate_video_runway(
-                    img_path, prompt, out_path=out_dir / f"{name}.mp4", duration=duration, ratio=ratio, model=model
-                )
-            else:
-                raise CinemaApiError("kind must be 'image' or 'video'")
-        except (CinemaApiError, SecretLeakError, ValueError) as exc:
+            ext = ".mp4" if kind == "video" else ".png"
+            res = route_generate(
+                provider,
+                kind,
+                prompt=prompt,
+                out_path=out_dir / f"{name}{ext}",
+                ratio=ratio,
+                model=str(body.get("model") or "").strip(),
+                duration=int(body.get("duration") or 5),
+                image_path=img_path,
+                workflow=body.get("workflow") if isinstance(body.get("workflow"), dict) else None,
+            )
+        except (CinemaApiError, CinemaRouterError, SecretLeakError, ValueError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         h._json(200, res)
@@ -1357,6 +1412,51 @@ def dispatch_post(h: Any, srv: Any) -> None:
             src = OUT_DIR / f"{slug}.mp4"
             res = reframe_to_vertical(src, start=start, duration=duration, focus_x=focus_x, track=track)
         except ReframeError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/music/fetch":
+        try:
+            from music_hub import MusicHubError, fetch_music_track
+            res = fetch_music_track(
+                str(body.get("asset_url") or ""),
+                filename=str(body.get("filename") or ""),
+                source=str(body.get("source") or "freepd"),
+                license_name=str(body.get("license") or "CC0-1.0"),
+                creator=str(body.get("creator") or ""),
+                title=str(body.get("title") or ""),
+            )
+        except (MusicHubError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/media/insert-slide":
+        try:
+            from media_hub_insert import MediaInsertError, insert_media_into_slide
+            res = insert_media_into_slide(
+                slug=str(body.get("slug") or ""),
+                slide_id=str(body.get("slide_id") or "").strip(),
+                slide_index=int(body["slide_index"]) if body.get("slide_index") is not None else None,
+                asset_url=str(body.get("asset_url") or "").strip(),
+                local_path=str(body.get("local_path") or "").strip(),
+                kind_hint=str(body.get("kind") or "image").strip().lower(),
+                title=str(body.get("title") or "").strip(),
+                creator=str(body.get("creator") or "").strip(),
+                license_name=str(body.get("license") or "").strip(),
+                source=str(body.get("source") or "").strip(),
+                page_url=str(body.get("page_url") or "").strip(),
+            )
+        except (MediaInsertError, ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         except Exception as exc:

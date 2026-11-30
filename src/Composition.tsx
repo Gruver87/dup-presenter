@@ -18,6 +18,7 @@ import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
 import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, VersusSplitSlide, computeSlideLocalDuck } from "./UniversalSlides";
 import { AnimatedChartSlide, BentoGridSlide, DeviceShowcaseSlide } from "./ShowcaseSlides";
+import { BeforeAfterSlide, LowerThirdOverlay } from "./BeforeAfterSlide";
 import { ResolvedDeck, ResolvedSlide } from "./types";
 import { Aurora3DBackdrop } from "./composition/aurora3d";
 import { CaptionOverlay, ProgressBar } from "./composition/captions";
@@ -49,12 +50,40 @@ const calculateMetadata: CalculateMetadataFunction<DupPresenterProps> = ({ props
 };
 
 const makeCinematicPresentation = (
-  kind: "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut",
+  kind: "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut" | "glitch-cut",
 ): TransitionPresentation<Record<string, never>> => ({
   component: ({ children, presentationDirection, presentationProgress }) => {
     const p = Math.max(0, Math.min(1, presentationProgress));
     const entering = presentationDirection === "entering";
     const peak = Math.sin(p * Math.PI);
+
+    if (kind === "glitch-cut") {
+      const opacity = entering ? (p >= 0.45 ? 1 : 0) : (p < 0.45 ? 1 : 0);
+      const jitterX = Math.sin(p * 47.0) * peak * 18;
+      const skewX = Math.cos(p * 31.0) * peak * 5;
+      return (
+        <AbsoluteFill
+          style={{
+            opacity,
+            transform: `translateX(${jitterX.toFixed(1)}px) skewX(${skewX.toFixed(1)}deg)`,
+            filter: peak > 0.1 ? `contrast(${(1 + peak * 0.45).toFixed(2)}) saturate(${(1 + peak * 0.6).toFixed(2)})` : undefined,
+          }}
+        >
+          {children}
+          {entering && peak > 0.08 && (
+            <AbsoluteFill
+              style={{
+                background:
+                  "repeating-linear-gradient(0deg, rgba(0,224,198,0.18) 0px, rgba(0,224,198,0.18) 2px, transparent 2px, transparent 7px), linear-gradient(90deg, rgba(255,46,147,0.22), transparent 35%, rgba(0,224,198,0.22))",
+                mixBlendMode: "screen",
+                opacity: peak * 0.9,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+        </AbsoluteFill>
+      );
+    }
 
     if (kind === "whip-pan") {
       const tx = entering ? (1 - p) * 100 : -p * 100;
@@ -146,7 +175,8 @@ const renderSlideTransition = (idx: number, key: string, transitionStyle: string
     transitionStyle === "whip-pan" ||
     transitionStyle === "light-leak" ||
     transitionStyle === "zoom-blur" ||
-    transitionStyle === "flash-cut"
+    transitionStyle === "flash-cut" ||
+    transitionStyle === "glitch-cut"
   ) {
     return (
       <TransitionSeries.Transition
@@ -257,6 +287,9 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "cinema_stage") {
       return <CinemaStageSlide slide={slide} />;
     }
+    if (slide.type === "before_after") {
+      return <BeforeAfterSlide slide={slide} dur={durationInFrames} />;
+    }
     return null;
   };
 
@@ -289,6 +322,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             </SlideChrome>
           </>
         )}
+        {slide.lower_third && <LowerThirdOverlay data={slide.lower_third} dur={durationInFrames} />}
         {showCaptions && <CaptionOverlay captions={slide.captions} style={DECK.caption_style ?? "box"} />}
         <Sequence from={voiceDelayFrames}>
           <Audio src={staticFile(slide.voice_file)} startFrom={0} />
