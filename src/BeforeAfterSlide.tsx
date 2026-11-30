@@ -122,8 +122,11 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
       style={{
         display: "flex",
         flexDirection: "column",
+        width: "100%",
         height: "100%",
-        gap: IS_PORTRAIT ? 18 : 20,
+        gap: IS_PORTRAIT ? 18 : 22,
+        paddingBottom: slide.lower_third ? (IS_PORTRAIT ? 140 : 108) : 12,
+        boxSizing: "border-box",
         opacity: cardEnter,
       }}
     >
@@ -225,9 +228,11 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
         <div
           style={{
             display: "grid",
+            width: "100%",
             gridTemplateColumns: IS_PORTRAIT ? "1fr" : "1fr 1fr",
-            gap: 22,
+            gap: 28,
             flex: 1,
+            alignContent: "stretch",
           }}
         >
           {[
@@ -240,16 +245,17 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
                 background: THEME.cardBg,
                 border: `1px solid ${side.color}66`,
                 borderRadius: 18,
-                padding: IS_PORTRAIT ? "22px 24px" : "26px 30px",
+                padding: IS_PORTRAIT ? "24px 26px" : "30px 36px",
                 display: "flex",
                 flexDirection: "column",
-                gap: 14,
+                justifyContent: "center",
+                gap: 20,
               }}
             >
               <div
                 style={{
                   fontFamily: FONT_MONO,
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: 800,
                   color: side.color,
                   textTransform: "uppercase",
@@ -263,10 +269,10 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
                   key={pIdx}
                   style={{
                     fontFamily: FONT_SANS,
-                    fontSize: IS_PORTRAIT ? 24 : 25,
+                    fontSize: IS_PORTRAIT ? 25 : 28,
                     color: THEME.text,
-                    lineHeight: 1.35,
-                    paddingLeft: 14,
+                    lineHeight: 1.38,
+                    paddingLeft: 16,
                     borderLeft: `3px solid ${side.color}`,
                   }}
                 >

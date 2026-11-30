@@ -30,9 +30,9 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
       - Single-bundle, single-browser runner via @remotion/bundler (Rspack) + @remotion/renderer
       - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
       - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1, GOP 60, maxrate 12M, +faststart)
-      - TransitionSeries (fade / slide / wipe), 16:9 (1920x1080) or 9:16 (1080x1920)
-      - 24 core/cinema slide templates + 2 specialized 3D radar templates (26 total) + 12 themes
-      - Caption presets: box | karaoke (word-by-word highlight) | bold
+      - TransitionSeries (fade / slide / wipe / none / whip-pan / light-leak / zoom-blur / flash-cut / glitch-cut), 16:9 (1920x1080) or 9:16 (1080x1920)
+      - 25 core/cinema/comparison slide templates + 2 specialized 3D radar templates (27 total) + 12 themes + broadcast `LowerThirdOverlay`
+      - Caption presets: box | karaoke (word-by-word highlight) | bold | minimal | highlight
    │
    ▼  5. Broadcast Audio Mastering (FFmpeg)
       - Two-pass loudnorm to -16.0 LUFS / -1.5 dBTP (48 kHz AAC 320 kbps, video stream copied lossless)
@@ -56,7 +56,8 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |------|----------------|
 | `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
 | `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 26 slide types, captions, and word timings |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 27 slide types, `LowerThirdOverlay`, 5 caption styles, and word timings |
+| `src/BeforeAfterSlide.tsx` | Animated Before/After wipe comparison slide (`before_after`) supporting paired images or metric columns |
 | `src/ShowcaseSlides.tsx` | Wave 4C showcase slide templates: `bento_grid`, `device_showcase` (3D laptop/phone/browser), `animated_chart` (multi-series area & grouped bar) |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
 | `src/composition/deckContext.ts` | React Context (`DeckProvider` / `useDeck` / `deriveDeckRuntime`) binding `inputProps.deck` dynamically with Studio fallback |
@@ -72,7 +73,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |-------|---------|
 | **Core build & validation** | `build_deck.py`, `remotion_runner.mjs`, `ci_render_smoke.py`, `deck_doctor.py`, `claim_audit.py`, `storyboard_gate.py`, `theme_catalog.py`, `broadcast_encode.py`, `media_qa.py`, `publish_pack.py` |
 | **Speech, cache & audio DSP** | `tts_engines.py`, `tts_adapters.py` (cloud + local OpenAI-compatible `local:`), `tts_cache.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `audio_profiles.py` (loudness/SFX profiles), `sfx_library.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py`, `pacing.py`, `speech_phrasing.py` |
-| **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py`, `make_cutdown.py`, `merge_videos.py`, `stock_media.py` |
+| **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `cinema_router.py` (multi-provider ComfyUI/Runway/Kling/Luma/Veo fail-closed router), `polyhaven_hub.py`, `media_hub_insert.py`, `music_hub.py` (FreePD/Freesound CC0 + DSP passport), `archive_sources.py` (NASA/Wikimedia/Openverse/Smithsonian), `auto_reframe.py` (9:16 OpenCV Haar face tracking + stability gate), `visual_qa_frames.py` (keyframe grid + `--hq` sharpness diff), `voice_to_deck.py` (real live voice slicing + Whisper), `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py` (isochronous auto-dubbing), `make_cutdown.py`, `merge_videos.py`, `stock_media.py` (Pexels/Pixabay) |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
 | **UI capture & checks** | `capture_ui.py`, `record_ui.py`, `console_ui_check.py`, `console_click_audit.py`, `glb_viewer_check.py` |
 | **Interactive interfaces** | `console_server.py` (thin HTTP entrypoint) split into `console_assets.py` (static whitelist + `/vendor/three/`), `console_system.py` (decks/timeline/Ollama/`JobRunner`), `console_get_routes.py`, `console_post_routes.py`, `console_ui.html` + `console_static/console_app.js` + generated `player.js` (`src/consolePlayer/`); `tts_adapters.py` (OpenAI / ElevenLabs / Qwen3-TTS, fail-closed); `brand_kits.py` (`config/brands/*.json`) + `export_otio.py` (OpenTimelineIO `Timeline.1` export for DaVinci/Premiere/Kdenlive); `mcp_server.py` + `mcp_tasks.py` + `mcp_http.py` (stdio & `--http` Streamable HTTP MCP 2025-11-25 with Tasks & `notifications/progress`, stdlib-only startup, 34 tools, 4 catalog resources + one per deck, 3 prompts) + `slide_edit.py`; `skills/dup-presenter/` (Agent Skills package); `pyproject.toml` + `setup.py` (`dup_presenter` launcher; the wheel bundles `scripts/`, `decks/`, `config/`, `skills/` into `dup_presenter/_bundle/`, unpacked on first run to the per-user home; `dup-presenter` = MCP server, `dup-presenter-build` = deck builder; `DUP_PRESENTER_HOME` overrides with a checkout) & `server.json` (MCP Registry manifest); `remotion_runner.mjs` removes its temp bundle after every run |

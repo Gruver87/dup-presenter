@@ -72,7 +72,7 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
    + STFT de-esser + speech detector for dynamic music ducking
    + word-level caption timings (Edge WordBoundary for RU / local faster-whisper ASR for EN)
    + procedural SFX (transition whoosh + UI pop)
-3. Render in Remotion 4 (TransitionSeries fade/slide/wipe + 12 themes + 26 slide templates, including `cinema_stage` and 2 specialized radar 3D templates)
+3. Render in Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 themes + 27 slide templates, including `before_after`, `cinema_stage`, and 2 specialized radar 3D templates)
 4. Audio mastering to -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -97,7 +97,7 @@ DUP Presenter is built so you do not burn paid API tokens on trial-and-error dra
 
 ---
 
-## 26 slide templates (`type`)
+## 27 slide templates (`type`)
 
 Core 20 templates:
 
@@ -124,7 +124,9 @@ Core 20 templates:
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), and 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`) are also supported in `ALLOWED_TYPES` (26 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), and 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`) are also supported in `ALLOWED_TYPES` (27 total).
+
+Any slide can also set `lower_third: { name, role?, badge?, accent?, start_sec?, duration_sec? }` for a broadcast speaker chyron, `transition` (`fade` / `slide` / `wipe` / `none` / `whip-pan` / `light-leak` / `zoom-blur` / `flash-cut` / `glitch-cut` with auto-paired SFX), `voice_audio` + `voice_words` (live recorded speech track from `scripts/voice_to_deck.py`, bypassing TTS), and `target_duration_sec` (isochronous auto-dubbing within `0.92x–1.12x` via `scripts/translate_deck.py`).
 
 Any slide can set `audio_viz: "bars"` for a 32-bar spectrum driven by its own narration. Voices can also be optional adapters, `openai:<voice>` or `elevenlabs:<voice_id>` (cloud, env key, per-host egress approval, refused under `--offline-only`), or `qwen3:<name>` (local GPU and local weights; implemented, but verified only against a mocked model, not on real GPU hardware), or `local:<voice>` (any loopback OpenAI-compatible `/v1/audio/speech` server, no key, no egress, allowed under `--offline-only`). Loudness targets `audio.loudness_profile` (`broadcast` -16 / `streaming` -14 LUFS) and SFX gain `sfx.profile` (`subtle` / `standard` / `punchy`). See [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
@@ -187,6 +189,8 @@ Single source of truth: `src/themes.ts` ↔ `scripts/theme_catalog.py`.
   2. English voices (Kokoro-82M, Silero EN) get exact timing from local recognition with `faster-whisper` (`base.en`, CPU).
   3. If the ASR package is not installed, words are estimated proportionally to their length, and the log says `estimated` explicitly (honest status, no faked result).
 - `bold` — large white text with a shadow and no panel (for vertical 9:16 videos).
+- `minimal` — subtle translucent broadcast subtitle strip with minimal screen footprint.
+- `highlight` — viral Shorts-style active-word neon pill highlight.
 
 ---
 

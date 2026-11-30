@@ -70,7 +70,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
    + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
    + процедурные SFX (transition whoosh + UI pop)
-3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe + 12 тем + 26 шаблонов слайдов, включая `cinema_stage` и 2 специализированных 3D-шаблона радара)
+3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 27 шаблонов слайдов, включая `before_after`, `cinema_stage` и 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -95,7 +95,7 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 
 ---
 
-## 26 шаблонов слайдов (`type`)
+## 27 шаблонов слайдов (`type`)
 
 20 базовых шаблонов:
 
@@ -122,7 +122,9 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
 | `model_3d` | Полноэкранная карусель локальной модели `.glb` (`model3d.model`, в `public/`); вращение детерминировано по кадрам, ошибка загрузки роняет рендер |
 
-Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`) и 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) — всего 26 типов.
+Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик) и 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) — всего 27 типов.
+
+Любой слайд также поддерживает плашку спикера `lower_third`, кинематографический переход `transition` (`whip-pan`, `light-leak`, `zoom-blur`, `flash-cut`, `glitch-cut` с авто-SFX), живую аудиодорожку `voice_audio` + `voice_words` (из `scripts/voice_to_deck.py` в обход TTS) и изохронный дубляж `target_duration_sec` (`0.92x–1.12x` в `scripts/translate_deck.py`).
 
 Любой слайд может задать `audio_viz: "bars"` (32 полосы спектра по собственной озвучке). Голос может быть необязательным адаптером: `openai:<voice>` или `elevenlabs:<voice_id>` (облако, ключ из env, разрешение egress на хост, запрещён под `--offline-only`) или `qwen3:<name>` (локальный GPU и локальные веса; реализован, но проверен только на mock-модели, не на реальном GPU), или `local:<voice>` (любой локальный OpenAI-совместимый сервер `/v1/audio/speech` на loopback, без ключа и без egress, разрешён под `--offline-only`). Целевая громкость `audio.loudness_profile` (`broadcast` -16 / `streaming` -14 LUFS) и усиление SFX `sfx.profile` (`subtle` / `standard` / `punchy`). См. [docs/DECK_SCHEMA.md](docs/DECK_SCHEMA.md).
 
@@ -185,6 +187,8 @@ python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cin
   2. Английские голоса (Kokoro-82M, Silero EN) получают точные тайминги через локальное распознавание `faster-whisper` (`base.en`, CPU).
   3. Если ASR-пакет не установлен, слова оцениваются пропорционально длине, и в логе явно пишется `estimated` (честно, без подмены статуса).
 - `bold` — крупный белый текст с тенью без плашки (для вертикальных 9:16 роликов).
+- `minimal` — аккуратная полупрозрачная broadcast-строка с минимальным перекрытием кадра.
+- `highlight` — стиль Shorts с неоновой плашкой на активном слове.
 
 ---
 
