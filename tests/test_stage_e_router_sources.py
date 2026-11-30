@@ -59,11 +59,21 @@ class TestCinemaRouter(unittest.TestCase):
     def test_auto_prefers_reachable_local_comfyui(self) -> None:
         with TemporaryDirectory() as td:
             out_p = Path(td) / "scene.png"
-            with mock.patch.object(cinema_router, "probe_comfyui", return_value={"reachable": True, "url": "http://127.0.0.1:8188"}), \
+            with mock.patch.object(cinema_router, "probe_comfyui", return_value={"available": True, "url": "http://127.0.0.1:8188", "reason": "ready"}), \
                  mock.patch.object(cinema_router, "queue_workflow", return_value={"files": [str(out_p)]}) as q_mock:
+                st = cinema_router.router_status()
+                self.assertTrue(st["providers"]["comfyui"]["reachable"])
+                self.assertEqual(st["default_provider"], "comfyui")
                 res = cinema_router.route_generate("auto", "image", prompt="dark studio", out_path=out_p)
             self.assertEqual(res["provider"], "comfyui")
             q_mock.assert_called_once()
+
+    def test_status_surfaces_probe_comfyui_reason_on_offline(self) -> None:
+        with mock.patch.object(cinema_router, "probe_comfyui", return_value={"available": False, "url": "http://127.0.0.1:8188", "reason": "unreachable (URLError)"}), \
+             mock.patch.dict(os.environ, {}, clear=True):
+            st = cinema_router.router_status()
+            self.assertFalse(st["providers"]["comfyui"]["reachable"])
+            self.assertEqual(st["providers"]["comfyui"]["error"], "unreachable (URLError)")
 
 
 class TestSmithsonianArchive(unittest.TestCase):

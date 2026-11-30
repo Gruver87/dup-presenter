@@ -75,17 +75,22 @@ def default_comfyui_t2i_workflow(
     }
 
 
+def _comfy_is_online(comfy: dict[str, Any]) -> bool:
+    return bool(comfy.get("available") or comfy.get("reachable"))
+
+
 def router_status() -> dict[str, Any]:
     """Report honest readiness for every registered local and cloud AI media provider."""
     comfy = probe_comfyui()
+    comfy_up = _comfy_is_online(comfy)
     providers: dict[str, dict[str, Any]] = {
         "comfyui": {
             "tier": "local",
-            "configured": bool(comfy.get("reachable")),
-            "reachable": bool(comfy.get("reachable")),
+            "configured": comfy_up,
+            "reachable": comfy_up,
             "url": comfy.get("url"),
             "cost": "$0 (loopback)",
-            "error": comfy.get("error"),
+            "error": None if comfy_up else (comfy.get("reason") or comfy.get("error")),
         }
     }
     for name, spec in CLOUD_ADAPTER_SPECS.items():
@@ -127,7 +132,7 @@ def route_generate(
 
     if prov == "auto":
         comfy = probe_comfyui()
-        if comfy.get("reachable") and want_kind == "image":
+        if _comfy_is_online(comfy) and want_kind == "image":
             prov = "comfyui"
         elif runway_configured():
             prov = "runway"

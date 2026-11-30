@@ -13,8 +13,8 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 | `brand` | `string` | No | Top-left brand badge text (e.g. `"DUP LABS"`) |
 | `brand_kit` | `string` | No | Reusable Brand Kit profile ID from `config/brands/<id>.json` (built-in: `dup-labs`, `investor-clean`, `dev-launch`; see `scripts/brand_kits.py`). Applied by `build_deck.py` before `director_preset` with `override_existing=False`: explicit deck keys always win. Unknown kit = fail-closed error. |
 | `burn_captions` | `boolean` | No | Enable burned-in captions (default `true`) |
-| `caption_style` | `"box" \| "karaoke" \| "bold"` | No | Caption preset (`"box"` default, `"karaoke"` word highlight, `"bold"` vertical) |
-| `transition_style` | `"fade" \| "slide" \| "wipe"` | No | Remotion `TransitionSeries` style |
+| `caption_style` | `"box" \| "karaoke" \| "bold" \| "minimal" \| "highlight"` | No | Caption preset (`"box"` default, `"karaoke"` word highlight, `"bold"` vertical, `"minimal"` translucent broadcast strip, `"highlight"` viral active-word pill) |
+| `transition_style` | `"fade" \| "slide" \| "wipe" \| "none" \| "whip-pan" \| "light-leak" \| "zoom-blur" \| "flash-cut" \| "glitch-cut"` | No | Remotion `TransitionSeries` style (cinematic styles auto-pair with procedural SFX) |
 | `transition_frames` | `number` | No | Transition overlap duration in frames (at `fps: 30`) |
 | `sfx_enabled` | `boolean` | No | Procedural transition whoosh and UI pop SFX |
 | `sfx_volume` | `number` | No | SFX gain (`0.0–1.0`, e.g. `0.16`) |
@@ -58,6 +58,13 @@ Every slide requires `id`, `type`, `title`, and `voice_text` (or explicit timing
 | `device_showcase` | 3D-tilted `laptop`, `phone`, or `browser` mockup frame displaying an image/video from `public/` with optional callouts | `device: { kind: "laptop" \| "phone" \| "browser", media_src (safe path under public/, .png/.jpg/.jpeg/.webp/.mp4/.webm/.mov), url_bar?, caption?, tilt_deg? (-25..25), callouts?[0..4]: [{ label, value?, accent? }] }` |
 | `animated_chart` | Multi-series animated `area` or `grouped_bar` visualization with legend, Y grid, and highlighted inflection point | `animated_chart: { kind: "area" \| "grouped_bar", x_labels[2..10], series[1..4]: [{ name, values[len==x_labels], color? }], unit?, highlight_index?, highlight_label?, source_note?, render_mode? ("2d" \| "3d", default "2d") }` — `3d` renders area / grouped bars in Three.js with a deterministic camera framing and highlight; `2d` is the SVG chart |
 | `cinema_stage` | Full-bleed Three.js 3D Cinema Stage & optional headless Blender Cycles/EEVEE backend with 1–3 `.glb`/`.vrm` (VRM 0.x/1.0, Mixamo, Ready Player Me, starter) actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN acoustic-phonetic ARKit/VRM viseme lip-sync (`aa`/`ee`/`oh`/`ou`/`pp`), expressive emotions, deterministic eye-gaze (`head`/`leftEye`/`rightEye`) & speech-driven arm gestures, 3-point lighting, and cinematic camera cuts | `cinema_stage: { stage? (catalog stage id or safe .glb path), lighting?: "studio_3point" \| "dramatic" \| "neon_studio", actors[1..3]: [{ id, model?, slot?: "left" \| "center" \| "right", scale? (0.2..3.0), voice?, label? }], turns[1..20]: [{ actor, text, camera?: "wide" \| "closeup" \| "over_shoulder" \| "auto", emotion?: "neutral" \| "happy" \| "serious" \| "surprised", gaze?: "auto" \| "camera" \| "speaker" \| "audience" }], caption? }` (starter assets `nova-host`, `atlas-cohost` with 6 ARKit morphs + humanoid nodes & `neon-studio-stage` materialize deterministically via `scripts/starter_actors.py`; registered in `config/actor_catalog.json`) |
+| `before_after` | Split-screen Before/After visual or metric comparison with animated wipe divider | `before_after: { before_label?, after_label?, before_image?, after_image?, before_points?[1..5], after_points?[1..5], verdict?, wipe_sec? }` (requires either paired safe `public/` images or paired bullet lists) |
+
+### Broadcast Lower-Third, Live Voice & Isochronous Auto-Dubbing (any slide)
+
+- `lower_third`: `{ name, role?, badge?, accent?, start_sec?, duration_sec? }` — renders an animated broadcast speaker chyron (`LowerThirdOverlay`) on any slide.
+- `voice_audio` + `voice_words`: relative WAV path under `public/` (e.g. sliced by `scripts/voice_to_deck.py` from a real recorded speech track) + faster-whisper word timings. When set, `build_deck.py` uses the original recording directly (`voice_rate_used: "live"`) instead of synthesizing TTS.
+- `target_duration_sec` + top-level `dubbing: { isochronous: true, reference_deck?, rate_min?, rate_max? }`: isochronous auto-dubbing (`scripts/translate_deck.py --isochronous` + `scripts/pacing.py`) converges TTS speech rate within bounded `[0.92x, 1.12x]` so translated slides stay aligned to reference cuts and `music.drop_sec`, recording `dub_drift_sec` in the resolved manifest.
 
 ### Per-Slide SFX Cues (any slide type)
 
