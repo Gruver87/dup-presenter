@@ -194,6 +194,9 @@ def budget_status() -> dict[str, Any]:
     with _BUDGET_LOCK:
         data = _read_budget_locked()
     spent = int(data["spent"])
+    log = list(data.get("log") or [])
+    unknown = [row for row in log if isinstance(row, dict) and row.get("event") == "unknown_outcome"]
+    kept = sum(int(row.get("cost") or 0) for row in unknown if row.get("kept_reservation"))
     return {
         "ok": True,
         "day_utc": data["day"],
@@ -203,7 +206,51 @@ def budget_status() -> dict[str, Any]:
         "remaining_credits": None if cap is None else max(0, cap - spent),
         "cap_usd": None if cap is None else round(cap * CREDIT_USD, 2),
         "spent_usd": round(spent * CREDIT_USD, 2),
+        "unknown_outcomes_today": len(unknown),
+        "unknown_kept_credits": kept,
+        "recent_unknown": unknown[-5:],
+        "honesty": (
+            "poll timeout / ambiguous post-submit keeps reservation (unknown_outcome); "
+            "use budget_release for operator reconcile — never silent refund of unknown spend"
+        ),
     }
+
+
+def budget_audit(*, limit: int = 40) -> dict[str, Any]:
+    """Return recent ledger rows for operator console (fail-closed on corrupt file)."""
+    lim = max(1, min(200, int(limit)))
+    with _BUDGET_LOCK:
+        data = _read_budget_locked()
+    log = [row for row in (data.get("log") or []) if isinstance(row, dict)]
+    return {
+        "ok": True,
+        **{k: v for k, v in budget_status().items() if k != "ok"},
+        "log_tail": log[-lim:],
+        "events": sorted({str(r.get("event") or "") for r in log if r.get("event")}),
+    }
+
+
+def budget_release(
+    cost: int,
+    *,
+    reason: str,
+    task_id: str | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Operator manual refund of a kept reservation (fail-closed without confirm)."""
+    if not confirm:
+        raise CinemaApiError("budget_release requires confirm=true (operator reconcile)")
+    amt = int(cost)
+    if amt < 1:
+        raise CinemaApiError("cost must be >= 1")
+    why = str(reason or "").strip()
+    if len(why) < 8:
+        raise CinemaApiError("reason must be at least 8 characters")
+    meta: dict[str, Any] = {"reason": why[:300], "operator_manual": True}
+    if task_id:
+        meta["task_id"] = str(task_id)[:120]
+    _release(amt, meta)
+    return {"ok": True, "released": amt, "budget": budget_status(), "meta": meta}
 
 
 def _reserve(cost: int, meta: dict[str, Any]) -> None:

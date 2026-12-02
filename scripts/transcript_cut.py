@@ -4,7 +4,8 @@ Given original word timings and an edited transcript that is a **subsequence** o
 those words (deletions / keep-order only — not arbitrary reorder), build keep
 intervals and cut audio or video with ffmpeg.
 
-Honesty: this is sequence-match deletion, not phonetic ASR re-alignment.
+Honesty: default mode is sequence-match deletion. Optional ``mode=asr_realign``
+re-extracts word timings via faster-whisper when installed (phonetic path).
 """
 
 from __future__ import annotations
@@ -191,14 +192,69 @@ def cut_media(
     }
 
 
+def asr_words_from_media(
+    src: Path | str,
+    *,
+    model_size: str = "base",
+    language: str | None = None,
+) -> list[dict[str, Any]]:
+    """Extract word timings via faster-whisper (fail-closed if missing)."""
+    src_p = Path(src)
+    if not src_p.is_file():
+        raise TranscriptCutError(f"source missing: {src_p}")
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+    except ImportError as exc:
+        raise TranscriptCutError(
+            "asr_realign requires faster-whisper; install with: "
+            "python -m pip install faster-whisper"
+        ) from exc
+    model = WhisperModel(str(model_size or "base"))
+    segments, _info = model.transcribe(
+        str(src_p),
+        language=language,
+        word_timestamps=True,
+        vad_filter=True,
+    )
+    words: list[dict[str, Any]] = []
+    for seg in segments:
+        for w in seg.words or []:
+            tok = str(getattr(w, "word", "") or "").strip()
+            if not tok:
+                continue
+            start = float(getattr(w, "start", 0.0) or 0.0)
+            end = float(getattr(w, "end", start) or start)
+            words.append({"w": tok, "start": start, "end": max(end, start + 0.04)})
+    if not words:
+        raise TranscriptCutError("ASR produced zero words")
+    return words
+
+
 def cut_from_captions(
-    captions: list[dict[str, Any]],
+    captions: list[dict[str, Any]] | None,
     edited_text: str,
     src: Path | str,
     dest: Path | str,
     *,
     kind: str = "audio",
+    mode: str = "subsequence",
+    asr_model: str = "base",
+    asr_language: str | None = None,
 ) -> dict[str, Any]:
-    words = extract_words_from_captions(captions)
+    """Cut media using caption subsequence or ASR phonetic realign."""
+    mode_l = str(mode or "subsequence").strip().lower()
+    if mode_l == "subsequence":
+        if not isinstance(captions, list):
+            raise TranscriptCutError("subsequence mode requires captions list")
+        words = extract_words_from_captions(captions)
+        honesty = "subsequence deletion cut; not Descript-grade phonetic realign"
+    elif mode_l == "asr_realign":
+        words = asr_words_from_media(src, model_size=asr_model, language=asr_language)
+        honesty = "ASR phonetic realign via faster-whisper word timestamps (lab-grade)"
+    else:
+        raise TranscriptCutError("mode must be subsequence|asr_realign")
     intervals = plan_keep_intervals(words, edited_text)
-    return cut_media(src, dest, intervals, kind=kind)
+    res = cut_media(src, dest, intervals, kind=kind)
+    res["mode"] = mode_l
+    res["honesty"] = honesty
+    return res

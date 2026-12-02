@@ -4,6 +4,18 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Post-0.1.37 audit backlog (P0→P2 wiring)
+
+- **P0 budget UX:** `budget_status` surfaces `unknown_outcomes_today` / `unknown_kept_credits`; `budget_audit` + `budget_release(confirm=true)`; console `GET /api/cinema/budget`, `POST /api/cinema/budget/release`.
+- **P0 planner default:** oneshot `plan_source=llm` (free-form) default; `template` opt-in; console/MCP/CLI aligned.
+- **P0 console strip:** Competitive APIs panel — transcript cut (subsequence|asr_realign dry), screen reframe plan, semantic shorts, provenance write, avatar lab, vendor schema.
+- **P1 ASR:** `transcript_cut` mode `asr_realign` via faster-whisper (fail-closed if missing); MCP + console wired.
+- **P1 multi-ref:** `claim_identity_lock` / `--claim-identity-lock` refuses without `multi_ref_identity_lock` verified_live + `ref_pack`.
+- **P1 Kling mid / native-audio:** gates on evidence packs (`kling_mid_keyframes`, `kling_native_audio`); `verified_live` still false until TTY labs.
+- **P1 cloud upscale:** productized only when `cloud_upscale_submit` verified_live (still false).
+- **P2 C2PA / HeyGen:** `embed_c2pa_binary` refuse honesty; `avatar_lab` readiness (`verified_live=false`).
+- **Honesty:** no fake `verified_live`; soak / Glama 5.0 not claimed.
+
 ## [0.1.37] - 2026-12-03
 
 Tagged at `b821279`, published to PyPI (`dup-presenter==0.1.37`) via OIDC Trusted Publishing (run `46975802995`).

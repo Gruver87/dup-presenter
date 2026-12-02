@@ -12,7 +12,7 @@ Paid **cloud** mini-blockbuster path: topic → plan → keyframes / FLF chain �
 
 ## Planner
 
-`oneshot_planner.py` modes: `template` | `script` | `llm`. Console UI / POST fields: `plan_source`, `plan_script` (required when `plan_source=script`, path under workspace roots), optional `offline_only`. Report includes `plan_label`. Identity still packs (`oneshot_refs`) are **not** a multi-ref lock claim.
+`oneshot_planner.py` modes: **`llm` (default free-form)** | `script` | `template` (opt-in disaster). Console UI / POST fields: `plan_source`, `plan_script` (required when `plan_source=script`, path under workspace roots), optional `offline_only`, optional `ref_pack` + `claim_identity_lock` (refuses unless `multi_ref_identity_lock` verified_live). Report includes `plan_label`. Identity still packs (`oneshot_refs`) alone are **not** a multi-ref lock claim.
 
 ## Fail-closed / honesty
 

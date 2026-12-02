@@ -1,0 +1,8 @@
+{
+  "feature": "kling_mid_keyframes",
+  "verified_live": false,
+  "model": null,
+  "honesty": "Kling mid-keyframe API field names unverified; supports_mid_keyframes stays false until live lab.",
+  "lab_command": "manual live call with egress APPROVE + KLING key; then set verified_live=true",
+  "redacted_notes": {}
+}

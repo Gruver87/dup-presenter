@@ -83,12 +83,13 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://api.klingai.com/v1",
         "supports_1080p": True,
         "supports_first_last_frame": True,
-        # Native Kling image2video is start+tail only in this adapter; mid-keyframes → use luma.
-        "supports_mid_keyframes": False,
+        # Mid-keyframes gated on docs/evidence/vendor_schema/kling_mid_keyframes.json verified_live.
+        "supports_mid_keyframes": True,
         "supports_native_audio": True,
         "max_take_sec": 30,
         "default_video_model": "kling-v2-1",
         "native_audio_evidence_feature": "kling_native_audio",
+        "mid_evidence_feature": "kling_mid_keyframes",
     },
     "luma": {
         "env_var": "LUMA_API_KEY",

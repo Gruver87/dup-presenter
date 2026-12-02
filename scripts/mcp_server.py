@@ -398,9 +398,10 @@ TOOLS = [
                 "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
                 "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render inside run_oneshot)"},
                 "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Deck/VO language ru|en"},
-                "plan_source": {"type": "string", "enum": ["template", "script", "llm"], "default": "template", "description": "template=fixed disaster; script=operator beats JSON; llm=planned beats"},
+                "plan_source": {"type": "string", "enum": ["template", "script", "llm"], "default": "llm", "description": "llm=free-form default; script=operator beats JSON; template=fixed disaster (opt-in)"},
                 "plan_script": {"type": "string", "description": "JSON beats string when plan_source=script"},
-                "ref_pack": {"type": "string", "description": "Optional assets/oneshot_refs pack id (identity stills; multi-ref lock not claimed)"},
+                "ref_pack": {"type": "string", "description": "Optional assets/oneshot_refs pack id (identity stills; multi-ref lock not claimed unless claim_identity_lock)"},
+                "claim_identity_lock": {"type": "boolean", "default": False, "description": "Refuse unless multi_ref_identity_lock verified_live; requires ref_pack"},
             },
             "required": ["topic", "slug", "budget"],
             "additionalProperties": False,
@@ -892,7 +893,7 @@ TOOLS = [
     },
     {
         "name": "transcript_cut",
-        "description": "Descript-like v1: plan or cut media by deleting words from a caption transcript that is a keep-order subsequence of original word timings. dry_run=true (default) returns keep intervals only; dry_run=false requires src+dest and runs ffmpeg concat of kept ranges (audio|video). Refuses reorder/insert. Honesty: not phonetic ASR realign. When-not: caption retime/warp_audio → build_deck path; full Short → make_short_cutdown; energy windows → find_semantic_shorts.",
+        "description": "Descript-like cut: mode=subsequence (default) deletes words from caption timings that remain a keep-order subsequence; mode=asr_realign uses faster-whisper word timestamps (lab-grade phonetic). dry_run=true returns keep intervals only; dry_run=false requires src+dest and ffmpeg concat (audio|video). Refuses reorder/insert. When-not: caption retime/warp_audio → build_deck path; full Short → make_short_cutdown; energy windows → find_semantic_shorts.",
         "annotations": {
             "title": "Transcript Word-Delete Cut",
             "readOnlyHint": False,
@@ -903,14 +904,17 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "captions": {"type": "array", "description": "Caption cues with words[{w,start,end}] or start_sec/end_sec/text"},
+                "captions": {"type": "array", "description": "Caption cues with words[{w,start,end}] or start_sec/end_sec/text (required for mode=subsequence)"},
                 "edited_text": {"type": "string", "minLength": 1, "description": "Edited transcript (deletions only; keep order)"},
+                "mode": {"type": "string", "enum": ["subsequence", "asr_realign"], "default": "subsequence", "description": "subsequence=caption timings; asr_realign=faster-whisper (requires src)"},
                 "dry_run": {"type": "boolean", "default": True, "description": "When true (default), return intervals only"},
-                "src": {"type": "string", "description": "Source media path when dry_run=false"},
+                "src": {"type": "string", "description": "Source media (required for asr_realign and when dry_run=false)"},
                 "dest": {"type": "string", "description": "Output media path when dry_run=false"},
                 "kind": {"type": "string", "enum": ["audio", "video"], "default": "audio", "description": "Cut audio-only or A/V"},
+                "asr_model": {"type": "string", "default": "base", "description": "faster-whisper model size when mode=asr_realign"},
+                "asr_language": {"type": "string", "description": "Optional language hint for ASR"},
             },
-            "required": ["captions", "edited_text"],
+            "required": ["edited_text"],
             "additionalProperties": False,
         },
     },
@@ -1489,9 +1493,10 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             hq=bool(arguments.get("hq", False)),
             lang=str(arguments.get("lang") or "ru"),
             budget=int(arguments["budget"]),
-            plan_source=str(arguments.get("plan_source") or "template"),
+            plan_source=str(arguments.get("plan_source") or "llm"),
             plan_script=arguments.get("plan_script"),
             ref_pack=str(arguments.get("ref_pack") or "").strip() or None,
+            claim_identity_lock=bool(arguments.get("claim_identity_lock", False)),
         )
 
     if name == "generate_ideas":
@@ -1634,6 +1639,9 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             src=str(arguments.get("src") or "").strip(),
             dest=str(arguments.get("dest") or "").strip(),
             kind=str(arguments.get("kind") or "audio"),
+            mode=str(arguments.get("mode") or "subsequence"),
+            asr_model=str(arguments.get("asr_model") or "base"),
+            asr_language=str(arguments.get("asr_language") or "").strip() or None,
         )
 
     if name == "screen_reframe":
@@ -2081,29 +2089,51 @@ def _import_office(
 
 def _transcript_cut(
     *,
-    captions: object,
+    captions: object = None,
     edited_text: str,
     dry_run: bool = True,
     src: str = "",
     dest: str = "",
     kind: str = "audio",
+    mode: str = "subsequence",
+    asr_model: str = "base",
+    asr_language: str | None = None,
 ) -> dict:
     tc = _lazy_import("transcript_cut", feature="transcript_cut")
-    if not isinstance(captions, list):
-        raise ValueError("captions must be a list")
-    words = tc.extract_words_from_captions(captions)
+    mode_l = str(mode or "subsequence").strip().lower()
+    if mode_l == "asr_realign":
+        if not src:
+            raise ValueError("asr_realign requires src")
+        words = tc.asr_words_from_media(src, model_size=asr_model, language=asr_language)
+        honesty = "ASR phonetic plan via faster-whisper"
+    else:
+        if not isinstance(captions, list):
+            raise ValueError("subsequence mode requires captions list")
+        words = tc.extract_words_from_captions(captions)
+        honesty = "subsequence deletion plan; not phonetic realign"
     intervals = tc.plan_keep_intervals(words, edited_text)
     if dry_run:
         return {
             "ok": True,
             "dry_run": True,
+            "mode": mode_l,
             "intervals": [{"start": s, "end": e} for s, e in intervals],
             "kept_sec": round(sum(e - s for s, e in intervals), 3),
-            "honesty": "subsequence deletion plan; not phonetic realign",
+            "honesty": honesty,
         }
     if not src or not dest:
         raise ValueError("src and dest required when dry_run=false")
-    return tc.cut_from_captions(captions, edited_text, src, dest, kind=kind)
+    caps = captions if isinstance(captions, list) else None
+    return tc.cut_from_captions(
+        caps,
+        edited_text,
+        src,
+        dest,
+        kind=kind,
+        mode=mode_l,
+        asr_model=asr_model,
+        asr_language=asr_language,
+    )
 
 
 def _screen_reframe(

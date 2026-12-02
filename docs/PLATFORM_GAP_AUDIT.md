@@ -14,7 +14,7 @@
 | Brand kits | **4** (`dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`) + optional `enforce` |
 | Translate langs | en/ru + de/es/fr/pt/zh (Edge; no Silero twin for long-tail) |
 | Cinema providers | ComfyUI, Runway, fal, Kling, Luma, Veo via `cinema_router` |
-| Oneshot | `cinema_oneshot` + mandatory `--budget`, async JobRunner **202**, `plan_source` template\|script\|llm |
+| Oneshot | `cinema_oneshot` + mandatory `--budget`, async JobRunner **202**, `plan_source` **llm** (default) \| script \| template (opt-in); optional `claim_identity_lock` |
 | Vendor schema packs | `docs/evidence/vendor_schema/*` — **`verified_live=false` until live labs** |
 | Soak | **not claimed** |
 
@@ -25,7 +25,7 @@
 3. **Hybrid 3D** — Three.js + optional Blender Cycles + OTIO handoff.
 4. **Agent surface** — MCP 40 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
 5. **Cloud cinema router** — FLF gated on verified schema; honest `chain_first_frame` for Runway gen4_turbo.
-6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (P0 studio strip, **0.1.34**).
+6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (**0.1.34**) + competitive strip (transcript/screen/semantic/provenance/avatar/vendor) + budget audit/release (post-0.1.37).
 7. **Light / SaaS corridor** — presets `saas_product` / `creator_clean`, kit `saas-clean`, demo `saas-product-demo` (**0.1.35**).
 
 ## Competitive map (honest residual gaps)
@@ -76,20 +76,22 @@
 
 ### P1 — cinema fidelity (paid path)
 
-1. Kling mid-keyframes after verified schema (today start+tail honest).
-2. Stronger multi-ref identity lock when a provider API is verified.
+1. Kling mid-keyframes — **gated** (`kling_mid_keyframes` pack; `verified_live=false` until live lab).
+2. Multi-ref identity lock — **fail-closed claim path** (`claim_identity_lock` + pack); live lock still unverified.
 3. Prefer FLF providers; keep Runway-only destruction refuse.
+4. Cloud upscale — productize-on-pack only (`cloud_upscale_submit`).
 
 ### P2 — studio / SaaS surface
 
 1. Deeper multi-clip NLE preview beyond scrub seek — **partial** (scrub + clip trim; CapCut clone non-goal).
-2. Phonetic ASR realign beyond subsequence `transcript_cut` — open.
+2. Phonetic ASR realign — **lab path** (`asr_realign` + faster-whisper); Descript-grade polish still open.
 3. More light demo decks on `saas_product` / `corporate_blue` — **DONE**.
 4. Help gallery: light vs cosmos thumbs.
+5. Binary C2PA — refuse honesty (`embed_c2pa_binary`); sidecar remains supported. HeyGen — `avatar_lab` only until live pack.
 
 ### P3 — distribution (only if vertical ordered)
 
-Binary C2PA embed · cloud upscale productize · Eleven Avatars · SCORM suite · langs beyond current seven.
+Binary C2PA embed productize · cloud upscale live · Eleven Avatars · SCORM suite · langs beyond current seven.
 
 ## Explicit non-goals
 

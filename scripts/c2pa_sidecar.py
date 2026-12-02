@@ -94,6 +94,27 @@ def write_provenance_sidecar(
     return {"ok": True, "sidecar": str(out), "sha256": digest, "c2pa_binary_embedded": False}
 
 
+def embed_c2pa_binary(
+    media: Path | str,
+    *,
+    claims: list[str] | None = None,
+) -> dict[str, Any]:
+    """Attempt binary Content Credentials embed — fail-closed honesty path.
+
+    This build does **not** ship a verified c2pa-python / c2patool integration.
+    Always refuses with an explicit message; sidecar remains the supported path.
+    """
+    media_p = Path(media)
+    if not media_p.is_file():
+        raise C2PASidecarError(f"media not found: {media_p}")
+    _ = claims  # reserved for future signer manifest
+    raise C2PASidecarError(
+        "binary C2PA / Content Credentials embed is not productized in this build; "
+        "use write_provenance_sidecar (<media>.provenance.json). "
+        "Do not claim c2pa_binary_embedded=true"
+    )
+
+
 def verify_provenance_sidecar(media: Path | str) -> dict[str, Any]:
     """Verify sidecar exists and SHA-256 matches current media bytes."""
     media_p = Path(media)

@@ -1,0 +1,8 @@
+{
+  "feature": "multi_ref_identity_lock",
+  "verified_live": false,
+  "model": null,
+  "honesty": "oneshot_refs packs are identity stills only; multi-ref API lock not claimed until live verified.",
+  "lab_command": "provider multi-ref live lab with redacted request/response",
+  "redacted_notes": {}
+}

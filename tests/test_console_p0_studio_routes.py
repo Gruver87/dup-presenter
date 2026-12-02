@@ -151,6 +151,44 @@ class TestConsoleP0StudioRoutes(unittest.TestCase):
         self.assertIn("--plan-source", cmd)
         self.assertEqual(cmd[cmd.index("--plan-source") + 1], "template")
 
+    def test_oneshot_default_plan_source_llm(self) -> None:
+        with mock.patch.object(console_server.JOBS, "start", return_value=True) as start:
+            code, data = self._post(
+                "/api/cinema/oneshot",
+                {
+                    "topic": "A long enough topic for oneshot",
+                    "slug": self.slug,
+                    "duration": 20,
+                    "budget": 10,
+                    "tier": "previs",
+                },
+            )
+        self.assertEqual(code, 202)
+        cmd = start.call_args[0][2]
+        self.assertEqual(cmd[cmd.index("--plan-source") + 1], "llm")
+
+    def test_oneshot_claim_identity_lock_requires_ref_pack(self) -> None:
+        code, data = self._post(
+            "/api/cinema/oneshot",
+            {
+                "topic": "A long enough topic for oneshot",
+                "slug": self.slug,
+                "duration": 20,
+                "budget": 10,
+                "claim_identity_lock": True,
+            },
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("ref_pack", str(data.get("error") or "").lower())
+
+    def test_budget_release_requires_confirm(self) -> None:
+        code, data = self._post(
+            "/api/cinema/budget/release",
+            {"cost": 3, "reason": "operator reconcile kept", "confirm": False},
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("confirm", str(data.get("error") or "").lower())
+
 
 if __name__ == "__main__":
     unittest.main()

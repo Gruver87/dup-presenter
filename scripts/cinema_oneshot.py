@@ -893,17 +893,19 @@ def run_oneshot(
     budget: int | None = None,
     route_fn: GenerateFn | None = None,
     skip_generate: bool = False,
-    plan_source: str = "template",
+    plan_source: str = "llm",
     plan_script: list[dict[str, Any]] | str | None = None,
     ref_pack: str | None = None,
+    claim_identity_lock: bool = False,
 ) -> dict[str, Any]:
     """Full oneshot job. skip_generate is test-only (assemble/deck from existing clips).
 
     ``budget`` is mandatory (CLI ``--budget`` / API ``budget``). Under-budget or missing
     provider keys fail closed — never silent synthetic media.
 
-    ``plan_source``: ``template`` (default disaster) | ``script`` | ``llm``.
+    ``plan_source``: ``llm`` (default free-form) | ``script`` | ``template`` (opt-in disaster).
     ``ref_pack``: optional id under ``assets/oneshot_refs/`` (identity stills; honesty-labeled).
+    ``claim_identity_lock``: refuse unless ``multi_ref_identity_lock`` verified_live.
     """
     if offline_only:
         raise CinemaOneshotError("--offline-only forbids Cinema Oneshot cloud generation")
@@ -967,9 +969,16 @@ def run_oneshot(
     ref_meta: dict[str, Any] | None = None
     if ref_pack:
         try:
+            from oneshot_refs import require_identity_lock
+
             ref_meta = load_ref_pack(ref_pack)
+            if claim_identity_lock:
+                require_identity_lock(action="oneshot multi-ref identity lock")
+                ref_meta = {**ref_meta, "identity_lock_enforced": True}
         except Exception as exc:  # noqa: BLE001 — surface as oneshot error
             raise CinemaOneshotError(f"ref_pack: {exc}") from exc
+    elif claim_identity_lock:
+        raise CinemaOneshotError("claim_identity_lock requires ref_pack")
     est = estimate_oneshot_credits(beats, provider=prov if prov != "runway" else "runway", tier=use_tier)
     budget_limit = enforce_budget_limit(budget, est)
     budget_snap = budget_status()
@@ -1201,9 +1210,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--voice-text", default="", help="Optional VO override")
     parser.add_argument(
         "--plan-source",
-        default="template",
+        default="llm",
         choices=["template", "script", "llm"],
-        help="template (fixed disaster) | script (JSON beats) | llm (planned)",
+        help="llm (default free-form) | script (JSON beats) | template (fixed disaster, opt-in)",
     )
     parser.add_argument(
         "--plan-script",
@@ -1214,6 +1223,11 @@ def main(argv: list[str] | None = None) -> int:
         "--ref-pack",
         default="",
         help="Optional assets/oneshot_refs pack id (identity stills; lock not claimed)",
+    )
+    parser.add_argument(
+        "--claim-identity-lock",
+        action="store_true",
+        help="Refuse unless multi_ref_identity_lock verified_live (requires --ref-pack)",
     )
     args = parser.parse_args(argv)
 
@@ -1245,6 +1259,7 @@ def main(argv: list[str] | None = None) -> int:
             plan_source=str(args.plan_source),
             plan_script=script_payload,
             ref_pack=str(args.ref_pack or "").strip() or None,
+            claim_identity_lock=bool(args.claim_identity_lock),
         )
         report["elapsed_sec"] = round(time.time() - t0, 1)
         keys = (

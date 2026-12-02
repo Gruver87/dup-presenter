@@ -156,12 +156,12 @@ def resolve_plan(
     total_sec: int,
     mode: str = "stitched",
     provider: str = "auto",
-    plan_source: str = "template",
+    plan_source: str = "llm",
     script: list[dict[str, Any]] | str | None = None,
     offline_only: bool = False,
 ) -> tuple[list[Any], dict[str, Any]]:
-    """Return (OneshotBeat list, plan_meta). Template path delegates to cinema_oneshot.plan_beats."""
-    src = str(plan_source or "template").strip().lower()
+    """Return (OneshotBeat list, plan_meta). Default is free-form ``llm``; template is opt-in."""
+    src = str(plan_source or "llm").strip().lower()
     if src == "template":
         from cinema_oneshot import OneshotBeat, plan_beats
 

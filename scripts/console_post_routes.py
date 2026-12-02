@@ -1093,7 +1093,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 cmd.append("--hq")
             if voice_text:
                 cmd += ["--voice-text", voice_text]
-            plan_source = str(body.get("plan_source") or "template").strip().lower()
+            plan_source = str(body.get("plan_source") or "llm").strip().lower()
             if plan_source not in {"template", "script", "llm"}:
                 h._json(400, {"ok": False, "error": "plan_source must be template|script|llm"})
                 return
@@ -1128,6 +1128,15 @@ def dispatch_post(h: Any, srv: Any) -> None:
             elif plan_script:
                 h._json(400, {"ok": False, "error": "plan_script is only valid with plan_source=script"})
                 return
+            ref_pack = str(body.get("ref_pack") or "").strip()
+            claim_lock = bool(body.get("claim_identity_lock", False))
+            if claim_lock and not ref_pack:
+                h._json(400, {"ok": False, "error": "claim_identity_lock requires ref_pack"})
+                return
+            if ref_pack:
+                cmd += ["--ref-pack", ref_pack]
+            if claim_lock:
+                cmd.append("--claim-identity-lock")
         except (ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
@@ -2249,15 +2258,35 @@ def dispatch_post(h: Any, srv: Any) -> None:
 
     if path == "/api/transcript/cut":
         try:
-            from transcript_cut import TranscriptCutError, cut_from_captions, plan_keep_intervals, extract_words_from_captions
+            from transcript_cut import (
+                TranscriptCutError,
+                asr_words_from_media,
+                cut_from_captions,
+                extract_words_from_captions,
+                plan_keep_intervals,
+            )
 
-            captions = body.get("captions")
-            if not isinstance(captions, list):
-                h._json(400, {"ok": False, "error": "captions must be a list of cues with words/timings"})
-                return
+            mode = str(body.get("mode") or "subsequence").strip().lower()
             edited = str(body.get("edited_text") or "")
             dry = bool(body.get("dry_run", True))
-            words = extract_words_from_captions(captions)
+            src = str(body.get("src") or "").strip()
+            if mode == "asr_realign":
+                if not src:
+                    h._json(400, {"ok": False, "error": "asr_realign requires src media path"})
+                    return
+                words = asr_words_from_media(
+                    src,
+                    model_size=str(body.get("asr_model") or "base"),
+                    language=str(body.get("asr_language") or "").strip() or None,
+                )
+                honesty = "ASR phonetic plan via faster-whisper"
+            else:
+                captions = body.get("captions")
+                if not isinstance(captions, list):
+                    h._json(400, {"ok": False, "error": "subsequence mode requires captions list"})
+                    return
+                words = extract_words_from_captions(captions)
+                honesty = "subsequence deletion plan; pass dry_run=false + src/dest to cut"
             intervals = plan_keep_intervals(words, edited)
             if dry:
                 h._json(
@@ -2265,19 +2294,29 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     {
                         "ok": True,
                         "dry_run": True,
+                        "mode": mode,
                         "intervals": [{"start": s, "end": e} for s, e in intervals],
                         "kept_sec": round(sum(e - s for s, e in intervals), 3),
-                        "honesty": "subsequence deletion plan; pass dry_run=false + src/dest to cut",
+                        "honesty": honesty,
                     },
                 )
                 return
-            src = str(body.get("src") or "").strip()
             dest = str(body.get("dest") or "").strip()
             if not src or not dest:
                 h._json(400, {"ok": False, "error": "src and dest required when dry_run=false"})
                 return
             kind = str(body.get("kind") or "audio").strip().lower()
-            res = cut_from_captions(captions, edited, src, dest, kind=kind)
+            caps = body.get("captions") if isinstance(body.get("captions"), list) else None
+            res = cut_from_captions(
+                caps,
+                edited,
+                src,
+                dest,
+                kind=kind,
+                mode=mode,
+                asr_model=str(body.get("asr_model") or "base"),
+                asr_language=str(body.get("asr_language") or "").strip() or None,
+            )
             h._json(200, res)
             return
         except TranscriptCutError as exc:
@@ -2363,6 +2402,25 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(200, res)
             return
         except (C2PASidecarError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/cinema/budget/release":
+        try:
+            from cinema_api import budget_release
+
+            res = budget_release(
+                int(body.get("cost") or 0),
+                reason=str(body.get("reason") or ""),
+                task_id=str(body.get("task_id") or "").strip() or None,
+                confirm=bool(body.get("confirm", False)),
+            )
+            h._json(200, res)
+            return
+        except (CinemaApiError, ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         except Exception as exc:

@@ -25,6 +25,9 @@ FEATURE_KEYS = frozenset({
     "veo_download_auth",
     "heygen_status_endpoint",
     "kling_native_audio",
+    "kling_mid_keyframes",
+    "multi_ref_identity_lock",
+    "cloud_upscale_submit",
 })
 
 

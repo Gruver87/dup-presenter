@@ -217,6 +217,27 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return
 
+    if path == "/api/vendor/schema":
+        try:
+            from vendor_schema import vendor_schema_status
+
+            h._json(200, vendor_schema_status())
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/cinema/budget":
+        try:
+            from cinema_api import CinemaApiError, budget_audit
+
+            limit = int((qs.get("limit") or ["40"])[0] or 40)
+            h._json(200, budget_audit(limit=limit))
+        except (CinemaApiError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/brands":
         try:
             from brand_kits import BrandKitError, list_brand_kits

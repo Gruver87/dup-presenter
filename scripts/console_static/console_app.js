@@ -1537,13 +1537,16 @@ async function poll() {
       const keep_native_audio = !!($("cinemaOneshotNativeAudio") && $("cinemaOneshotNativeAudio").checked);
       const hq = !!($("cinemaOneshotHq") && $("cinemaOneshotHq").checked);
       const offline_only = !!($("cinemaOneshotOffline") && $("cinemaOneshotOffline").checked);
-      const plan_source = ($("cinemaOneshotPlanSource") && $("cinemaOneshotPlanSource").value) || "template";
+      const plan_source = ($("cinemaOneshotPlanSource") && $("cinemaOneshotPlanSource").value) || "llm";
       const plan_script = ($("cinemaOneshotPlanScript") && $("cinemaOneshotPlanScript").value || "").trim();
+      const ref_pack = ($("cinemaOneshotRefPack") && $("cinemaOneshotRefPack").value || "").trim();
+      const claim_identity_lock = !!($("cinemaOneshotClaimLock") && $("cinemaOneshotClaimLock").checked);
       const budget = Number(($("cinemaOneshotBudget") && $("cinemaOneshotBudget").value) || 0);
       if (topic.length < 8) { $("cinemaOneshotMsg").textContent = "Тема слишком короткая (мин. 8 символов)."; return; }
       if (!Number.isFinite(budget) || budget < 1) { $("cinemaOneshotMsg").textContent = "Укажите --budget (лимит кредитов ≥ 1)."; return; }
       if (tier === "hero" && !approve_all) { $("cinemaOneshotMsg").textContent = "Для hero включите approve-all."; return; }
       if (plan_source === "script" && !plan_script) { $("cinemaOneshotMsg").textContent = "plan_source=script требует путь plan_script."; return; }
+      if (claim_identity_lock && !ref_pack) { $("cinemaOneshotMsg").textContent = "claim_identity_lock требует ref_pack."; return; }
       if (offline_only) {
         $("cinemaOneshotMsg").textContent = "Privacy Lock: cloud Oneshot будет отклонён (offline_only).";
       }
@@ -1567,6 +1570,8 @@ async function poll() {
           plan_source,
           plan_script: plan_source === "script" ? plan_script : "",
           offline_only,
+          ref_pack: ref_pack || undefined,
+          claim_identity_lock,
         }),
       });
       const d = await r.json();
@@ -1580,6 +1585,166 @@ async function poll() {
       CURRENT_SLUG = d.slug || slug;
       try { document.querySelector('[data-tab="logs"]').click(); } catch (_) { /* optional tab */ }
       poll();
+    };
+  }
+
+  function showBudgetAudit(text) {
+    const el = $("cinemaBudgetAuditOut");
+    if (!el) return;
+    el.style.display = "block";
+    el.textContent = text;
+  }
+
+  if ($("cinemaBudgetRefreshBtn") && !$("cinemaBudgetRefreshBtn").dataset.bound) {
+    $("cinemaBudgetRefreshBtn").dataset.bound = "1";
+    $("cinemaBudgetRefreshBtn").onclick = async () => {
+      const msg = $("cinemaBudgetAuditMsg");
+      if (msg) msg.textContent = "budget audit…";
+      const r = await fetch("/api/cinema/budget?limit=40");
+      const d = await r.json();
+      if (!d.ok) {
+        if (msg) msg.textContent = "Отказ: " + (d.error || r.status);
+        return;
+      }
+      if (msg) {
+        msg.textContent = `spent=${d.spent_credits} · unknown=${d.unknown_outcomes_today || 0} · kept=${d.unknown_kept_credits || 0}`;
+      }
+      showBudgetAudit(JSON.stringify(d, null, 2));
+      if (d.remaining_credits != null && $("cinemaBudget")) {
+        $("cinemaBudget").textContent = d.unlimited
+          ? `Без локального лимита (сегодня: ${d.spent_credits} кр.) · Защита секретов: ВКЛ`
+          : `Лимит: осталось ${d.remaining_credits} из ${d.cap_credits} кр. · unknown_kept=${d.unknown_kept_credits || 0}`;
+      }
+    };
+  }
+
+  if ($("cinemaBudgetReleaseBtn") && !$("cinemaBudgetReleaseBtn").dataset.bound) {
+    $("cinemaBudgetReleaseBtn").dataset.bound = "1";
+    $("cinemaBudgetReleaseBtn").onclick = async () => {
+      const msg = $("cinemaBudgetAuditMsg");
+      const cost = Number(($("cinemaBudgetReleaseCost") && $("cinemaBudgetReleaseCost").value) || 0);
+      const reason = ($("cinemaBudgetReleaseReason") && $("cinemaBudgetReleaseReason").value || "").trim();
+      const task_id = ($("cinemaBudgetReleaseTask") && $("cinemaBudgetReleaseTask").value || "").trim();
+      const confirmRelease = !!($("cinemaBudgetReleaseConfirm") && $("cinemaBudgetReleaseConfirm").checked);
+      if (!Number.isFinite(cost) || cost < 1) { if (msg) msg.textContent = "cost ≥ 1"; return; }
+      if (reason.length < 8) { if (msg) msg.textContent = "reason ≥ 8 символов"; return; }
+      if (!confirmRelease) { if (msg) msg.textContent = "включи confirm release"; return; }
+      if (!confirm(`Освободить ${cost} кредитов из kept reservation?`)) return;
+      if (msg) msg.textContent = "release…";
+      const r = await fetch("/api/cinema/budget/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cost, reason, task_id: task_id || undefined, confirm: true }),
+      });
+      const d = await r.json();
+      if (!d.ok) { if (msg) msg.textContent = "Отказ: " + (d.error || r.status); return; }
+      if (msg) msg.textContent = `released=${d.released}`;
+      showBudgetAudit(JSON.stringify(d, null, 2));
+      if ($("cinemaBudgetReleaseConfirm")) $("cinemaBudgetReleaseConfirm").checked = false;
+    };
+  }
+
+  function showCompOut(text) {
+    const el = $("compApiOut");
+    if (!el) return;
+    el.style.display = "block";
+    el.textContent = text;
+  }
+
+  if ($("compTranscriptCutBtn") && !$("compTranscriptCutBtn").dataset.bound) {
+    $("compTranscriptCutBtn").dataset.bound = "1";
+    $("compTranscriptCutBtn").onclick = async () => {
+      const mode = ($("compApiCutMode") && $("compApiCutMode").value) || "subsequence";
+      const edited = ($("compApiEdited") && $("compApiEdited").value || "").trim();
+      const src = ($("compApiSrc") && $("compApiSrc").value || "").trim();
+      if (!edited) { showCompOut("edited transcript required"); return; }
+      let captions = null;
+      if (mode === "subsequence") {
+        const raw = ($("compApiCaptions") && $("compApiCaptions").value || "").trim();
+        if (!raw) { showCompOut("subsequence needs captions JSON"); return; }
+        try { captions = JSON.parse(raw); } catch (e) { showCompOut("captions JSON invalid: " + e); return; }
+      } else if (!src) {
+        showCompOut("asr_realign needs src media path");
+        return;
+      }
+      showCompOut("transcript cut dry-run…");
+      const body = { mode, edited_text: edited, dry_run: true, src: src || undefined, captions };
+      const r = await fetch("/api/transcript/cut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json();
+      showCompOut(JSON.stringify(d, null, 2));
+    };
+  }
+
+  if ($("compScreenReframeBtn") && !$("compScreenReframeBtn").dataset.bound) {
+    $("compScreenReframeBtn").dataset.bound = "1";
+    $("compScreenReframeBtn").onclick = async () => {
+      const src = ($("compApiSrc") && $("compApiSrc").value || "").trim();
+      if (!src) { showCompOut("src required"); return; }
+      showCompOut("screen reframe plan…");
+      const r = await fetch("/api/reframe/screen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ src, render: false }),
+      });
+      showCompOut(JSON.stringify(await r.json(), null, 2));
+    };
+  }
+
+  if ($("compSemanticBtn") && !$("compSemanticBtn").dataset.bound) {
+    $("compSemanticBtn").dataset.bound = "1";
+    $("compSemanticBtn").onclick = async () => {
+      const src = ($("compApiSrc") && $("compApiSrc").value || "").trim();
+      if (!src) { showCompOut("src required"); return; }
+      let captions = null;
+      const raw = ($("compApiCaptions") && $("compApiCaptions").value || "").trim();
+      if (raw) {
+        try { captions = JSON.parse(raw); } catch (e) { showCompOut("captions JSON invalid: " + e); return; }
+      }
+      showCompOut("semantic shorts…");
+      const r = await fetch("/api/shorts/semantic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ src, captions, length: 45, clips: 3 }),
+      });
+      showCompOut(JSON.stringify(await r.json(), null, 2));
+    };
+  }
+
+  if ($("compProvenanceBtn") && !$("compProvenanceBtn").dataset.bound) {
+    $("compProvenanceBtn").dataset.bound = "1";
+    $("compProvenanceBtn").onclick = async () => {
+      let media = ($("compApiSrc") && $("compApiSrc").value || "").trim();
+      if (!media && CURRENT_SLUG) media = `out/${CURRENT_SLUG}.mp4`;
+      if (!media) { showCompOut("media/src or loaded deck slug required"); return; }
+      showCompOut("write provenance…");
+      const r = await fetch("/api/provenance/write", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ media, action: "console", claims: ["dup-presenter console"] }),
+      });
+      showCompOut(JSON.stringify(await r.json(), null, 2));
+    };
+  }
+
+  if ($("compAvatarLabBtn") && !$("compAvatarLabBtn").dataset.bound) {
+    $("compAvatarLabBtn").dataset.bound = "1";
+    $("compAvatarLabBtn").onclick = async () => {
+      showCompOut("avatar lab…");
+      const r = await fetch("/api/avatar/lab");
+      showCompOut(JSON.stringify(await r.json(), null, 2));
+    };
+  }
+
+  if ($("compVendorSchemaBtn") && !$("compVendorSchemaBtn").dataset.bound) {
+    $("compVendorSchemaBtn").dataset.bound = "1";
+    $("compVendorSchemaBtn").onclick = async () => {
+      showCompOut("vendor schema…");
+      const r = await fetch("/api/vendor/schema");
+      showCompOut(JSON.stringify(await r.json(), null, 2));
     };
   }
 

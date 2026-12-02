@@ -1,0 +1,8 @@
+{
+  "feature": "cloud_upscale_submit",
+  "verified_live": false,
+  "model": null,
+  "honesty": "cloud_upscale.productized stays false until submit+poll schema verified live.",
+  "lab_command": "live upscale lab with egress APPROVE; then flip productized via verified_live",
+  "redacted_notes": {}
+}

@@ -445,10 +445,10 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             </div>
             <div>
               <label>Plan source</label>
-              <select id="cinemaOneshotPlanSource" title="template = fixed disaster beats; script = JSON beats; llm = planned">
-                <option value="template" selected>template</option>
+              <select id="cinemaOneshotPlanSource" title="llm = free-form default; script = JSON beats; template = fixed disaster (opt-in)">
+                <option value="llm" selected>llm (default)</option>
                 <option value="script">script (JSON beats)</option>
-                <option value="llm">llm</option>
+                <option value="template">template (disaster, opt-in)</option>
               </select>
             </div>
             <div>
@@ -467,7 +467,22 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <label>plan_script (только для plan_source=script)</label>
               <input id="cinemaOneshotPlanScript" type="text" placeholder="assets/oneshot_scripts/my-beats.json" style="width:100%;" />
             </div>
+            <div style="flex:1;min-width:180px;">
+              <label>ref_pack (oneshot_refs)</label>
+              <input id="cinemaOneshotRefPack" type="text" placeholder="hero-character" style="width:100%;" />
+            </div>
+            <label class="check" style="margin:0;"><input type="checkbox" id="cinemaOneshotClaimLock"/><span>claim_identity_lock (fail-closed без verified_live)</span></label>
           </div>
+          <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap;align-items:end;">
+            <button class="btn sm" id="cinemaBudgetRefreshBtn" type="button">Budget audit</button>
+            <input id="cinemaBudgetReleaseCost" type="number" min="1" step="1" placeholder="cost" style="width:5rem;" title="credits to release" />
+            <input id="cinemaBudgetReleaseReason" type="text" placeholder="reason (≥8 chars)" style="min-width:160px;flex:1;" />
+            <input id="cinemaBudgetReleaseTask" type="text" placeholder="task_id (opt)" style="width:8rem;" />
+            <label class="check" style="margin:0;"><input type="checkbox" id="cinemaBudgetReleaseConfirm"/><span>confirm release</span></label>
+            <button class="btn sm" id="cinemaBudgetReleaseBtn" type="button">Release kept</button>
+            <span id="cinemaBudgetAuditMsg" style="font-size:0.78rem;color:var(--muted);"></span>
+          </div>
+          <pre id="cinemaBudgetAuditOut" style="margin:8px 0 0;padding:10px;border-radius:10px;background:rgba(0,0,0,0.28);font-size:0.76rem;white-space:pre-wrap;display:none;"></pre>
         </div>
         <div id="cinemaPromptsOut" style="margin-top:10px;display:grid;gap:8px;"></div>
         <details style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px;">
@@ -577,6 +592,41 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <button class="btn sm" id="applyBrandBtn" type="button">Apply brand (dry-run)</button>
             </div>
             <pre id="studioToolOut" style="margin:0;padding:10px;border-radius:10px;background:rgba(0,0,0,0.28);font-size:0.78rem;white-space:pre-wrap;display:none;"></pre>
+          </div>
+        </details>
+        <details style="margin-bottom:14px;">
+          <summary style="cursor:pointer;font-size:0.9rem;">Competitive APIs (transcript / screen / semantic / provenance / avatar / vendor)</summary>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+            <div class="row" style="flex-wrap:wrap;gap:8px;align-items:end;">
+              <div style="flex:1;min-width:200px;">
+                <label style="font-size:0.76rem;">Media / src path</label>
+                <input id="compApiSrc" type="text" placeholder="out/demo.mp4" style="width:100%;" />
+              </div>
+              <div style="flex:1;min-width:180px;">
+                <label style="font-size:0.76rem;">Edited transcript (cut)</label>
+                <input id="compApiEdited" type="text" placeholder="keep these words only" style="width:100%;" />
+              </div>
+              <div>
+                <label style="font-size:0.76rem;">Cut mode</label>
+                <select id="compApiCutMode">
+                  <option value="subsequence" selected>subsequence</option>
+                  <option value="asr_realign">asr_realign</option>
+                </select>
+              </div>
+              <button class="btn sm" id="compTranscriptCutBtn" type="button">Transcript cut (dry)</button>
+              <button class="btn sm" id="compScreenReframeBtn" type="button">Screen reframe plan</button>
+              <button class="btn sm" id="compSemanticBtn" type="button">Semantic shorts</button>
+              <button class="btn sm" id="compProvenanceBtn" type="button">Write provenance</button>
+              <button class="btn sm" id="compAvatarLabBtn" type="button">Avatar lab</button>
+              <button class="btn sm" id="compVendorSchemaBtn" type="button">Vendor schema</button>
+            </div>
+            <div class="row" style="flex-wrap:wrap;gap:8px;align-items:end;">
+              <div style="flex:1;min-width:220px;">
+                <label style="font-size:0.76rem;">Captions JSON (subsequence; list of cues)</label>
+                <textarea id="compApiCaptions" style="min-height:70px;width:100%;font-family:Consolas,monospace;font-size:0.76rem;" placeholder='[{"start_sec":0,"end_sec":2,"text":"hello world"}]'></textarea>
+              </div>
+            </div>
+            <pre id="compApiOut" style="margin:0;padding:10px;border-radius:10px;background:rgba(0,0,0,0.28);font-size:0.78rem;white-space:pre-wrap;display:none;"></pre>
           </div>
         </details>
         <div class="grid3">

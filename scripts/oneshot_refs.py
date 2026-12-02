@@ -59,16 +59,32 @@ def load_ref_pack(pack_id: str) -> dict[str, Any]:
         )
     if not files:
         raise OneshotRefsError(f"ref_pack {pid} has no usable files")
+    from vendor_schema import is_verified_live
+
+    lock_ok = is_verified_live("multi_ref_identity_lock")
+    honesty = str(
+        pack.get("honesty")
+        or (
+            "Identity stills on disk; multi-ref API lock VERIFIED"
+            if lock_ok
+            else "Identity stills on disk only — multi-ref API lock not claimed (verified_live=false)"
+        )
+    )
     return {
         "id": pid,
         "title": str(pack.get("title") or pid),
         "kind": str(pack.get("kind") or "character"),
         "files": files,
-        "honesty": str(
-            pack.get("honesty")
-            or "Identity stills on disk only — multi-ref API lock not claimed in this adapter"
-        ),
+        "identity_lock": bool(lock_ok),
+        "honesty": honesty,
     }
+
+
+def require_identity_lock(*, action: str = "multi-ref identity lock") -> None:
+    """Refuse paths that claim identity lock without live evidence."""
+    from vendor_schema import require_verified_live
+
+    require_verified_live("multi_ref_identity_lock", action=action)
 
 
 def list_ref_packs() -> list[dict[str, Any]]:
