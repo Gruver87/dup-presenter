@@ -183,6 +183,23 @@ python scripts/director_script.py --script-file work/director_scripts/<slug>.jso
 - Outputs: `decks/<slug>.json` (validated with `validate_deck`) and `work/director_scripts/<slug>.json` (carries `fact_status: "unverified_llm_output"`; the facts and numbers are not verified).
 - Exit codes: 0 success, 1 fail-closed generation/validation/IO error, 2 bad arguments.
 
+## Smart Real-Media (`--real-media`, optional)
+
+Optional fail-closed prep step before TTS/render. Orchestrator: `scripts/real_media_sourcing.py` (reuses `stock_media` + `archive_sources` + cinema probes; does **not** invent parallel download logic).
+
+```powershell
+python scripts/build_deck.py decks/<slug>.json --real-media --render
+# or deck flag:
+# "render": { "quality": "standard", "real_media": true }
+```
+
+- Eligible slides: `cinema_clip` / `broll_cinematic` with `background_query` (latin 2–60 chars).
+- Search: Pexels/Pixabay (API keys) + Wikimedia/Openverse/NASA (keyless), default `--real-media-count` ≤ 24.
+- Rank: DeepSeek/OpenAI JSON over **metadata** (not vision thumbs in v1). Missing key / bad JSON / empty results → error (no synthetic fallback).
+- Apply: writes `cinema.src` / `broll.image` under `public/visual/<slug>/`, drops `background_query`, appends `credits_lines` + `out/<slug>_visual_credits.txt`.
+- Refused under `--offline-only`. Requires interactive egress approvals for the hosts you hit (`api.pexels.com`, `api.deepseek.com`, archives as needed).
+- Standard CLI without `--real-media` is unchanged.
+
 ## Visual Sourcing (`scripts/visual_sourcing.py`)
 
 Fills `cinema_clip` and `broll_cinematic` slides with media from free, keyless archives. No API keys are used.

@@ -540,6 +540,24 @@ def dispatch_post(h: Any, srv: Any) -> None:
             cmd.append("--no-captions")
         if model:
             cmd += ["--model", model]
+        if body.get("real_media"):
+            if body.get("offline_only"):
+                h._json(400, {"ok": False, "error": "--real-media refused under offline_only"})
+                return
+            cmd.append("--real-media")
+            src = str(body.get("real_media_source") or "all").strip().lower()
+            if src:
+                cmd += ["--real-media-source", src]
+            if body.get("real_media_count") is not None:
+                try:
+                    cnt = int(body["real_media_count"])
+                except (TypeError, ValueError):
+                    h._json(400, {"ok": False, "error": "real_media_count must be int"})
+                    return
+                if not (1 <= cnt <= 24):
+                    h._json(400, {"ok": False, "error": "real_media_count must be in 1..24"})
+                    return
+                cmd += ["--real-media-count", str(cnt)]
         if not srv.JOBS.start("generate", slug, cmd):
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return
@@ -1111,6 +1129,24 @@ def dispatch_post(h: Any, srv: Any) -> None:
             cmd += ["--only-slide", only_slide]
         if body.get("offline_only"):
             cmd.append("--offline-only")
+        if body.get("real_media"):
+            if body.get("offline_only"):
+                h._json(400, {"ok": False, "error": "--real-media refused under offline_only"})
+                return
+            cmd.append("--real-media")
+            src = str(body.get("real_media_source") or "all").strip().lower()
+            if src:
+                cmd += ["--real-media-source", src]
+            if body.get("real_media_count") is not None:
+                try:
+                    cnt = int(body["real_media_count"])
+                except (TypeError, ValueError):
+                    h._json(400, {"ok": False, "error": "real_media_count must be int"})
+                    return
+                if not (1 <= cnt <= 24):
+                    h._json(400, {"ok": False, "error": "real_media_count must be in 1..24"})
+                    return
+                cmd += ["--real-media-count", str(cnt)]
         quality = str(body.get("quality") or "standard").strip().lower()
         if quality not in ("standard", "high"):
             h._json(400, {"ok": False, "error": "quality must be 'standard' or 'high'"})
@@ -1438,6 +1474,121 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
             return
         h._json(200, res)
+        return
+
+    if path == "/api/real-media/run":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        if body.get("offline_only"):
+            h._json(400, {"ok": False, "error": "real-media refused under offline_only"})
+            return
+        try:
+            from real_media_sourcing import RealMediaError, apply_real_media_to_deck
+            from build_deck import DeckValidationError, validate_deck
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            source = str(body.get("source") or "all").strip().lower()
+            count = int(body.get("count") or 24)
+            if not (1 <= count <= 24):
+                raise ValueError("count must be in 1..24")
+            result = apply_real_media_to_deck(deck, source=source, count=count)
+            validate_deck(result["deck"], check_assets=True)
+            if not body.get("dry_run"):
+                deck_path.write_text(
+                    json.dumps(result["deck"], ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "slug": slug,
+                    "wired": result["wired"],
+                    "scenes": [
+                        {
+                            "id": s["id"],
+                            "file": (s.get("asset") or {}).get("file"),
+                            "title": (s.get("asset") or {}).get("title"),
+                            "source": (s.get("asset") or {}).get("source"),
+                            "reason": s.get("reason"),
+                            "alternates": [
+                                {"file": a.get("file"), "title": a.get("title"), "source": a.get("source")}
+                                for a in (s.get("alternates") or [])
+                            ],
+                        }
+                        for s in result["scenes"]
+                    ],
+                    "written": not bool(body.get("dry_run")),
+                },
+            )
+        except (RealMediaError, DeckValidationError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        return
+
+    if path == "/api/real-media/override":
+        """Replace a slide's primary real-media pick with alternate index from last run scenes payload."""
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+            slide_id = str(body.get("slide_id") or "").strip()
+            alt_index = int(body.get("alt_index"))
+        except (ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": f"bad override args: {exc}"})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        scenes = body.get("scenes")
+        if not isinstance(scenes, list):
+            h._json(400, {"ok": False, "error": "scenes from last /api/real-media/run required"})
+            return
+        scene = next((s for s in scenes if isinstance(s, dict) and s.get("id") == slide_id), None)
+        if scene is None:
+            h._json(404, {"ok": False, "error": f"slide {slide_id} not in scenes"})
+            return
+        alts = list(scene.get("alternates") or [])
+        primary = {"file": scene.get("file"), "title": scene.get("title"), "source": scene.get("source")}
+        choices = [primary] + alts
+        if alt_index < 0 or alt_index >= len(choices) or not choices[alt_index].get("file"):
+            h._json(400, {"ok": False, "error": f"alt_index out of range 0..{len(choices)-1}"})
+            return
+        pick = choices[alt_index]
+        try:
+            from build_deck import DeckValidationError, validate_deck
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            slide = next((s for s in deck.get("slides") or [] if s.get("id") == slide_id), None)
+            if slide is None:
+                raise ValueError(f"slide {slide_id} missing in deck")
+            st = slide.get("type")
+            if st == "cinema_clip":
+                slide.setdefault("cinema", {})["src"] = pick["file"]
+                slide.pop("background_query", None)
+            elif st == "broll_cinematic":
+                slide.setdefault("broll", {})["image"] = pick["file"]
+                slide.pop("background_query", None)
+            else:
+                raise ValueError(f"slide type {st!r} not eligible")
+            validate_deck(deck, check_assets=True)
+            deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            h._json(200, {"ok": True, "slug": slug, "slide_id": slide_id, "file": pick["file"], "alt_index": alt_index})
+        except (DeckValidationError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
         return
 
     if path == "/api/media/insert-slide":

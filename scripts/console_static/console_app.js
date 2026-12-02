@@ -250,6 +250,7 @@ $("genBtn").onclick = async () => {
       aspect: $("newAspectSelect").value,
       voice_mode: $("newVoiceModeSelect").value,
       burn_captions: $("newCaptionsCheck").checked,
+      real_media: !!( $("newRealMediaCheck") && $("newRealMediaCheck").checked ),
     }),
   });
   const d = await r.json();
@@ -419,7 +420,12 @@ async function sbPost(path, okMsg) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(
       path === "/api/render"
-        ? { slug: CURRENT_SLUG, draft: false, quality: $("sbQualitySel") ? $("sbQualitySel").value : "standard" }
+        ? {
+            slug: CURRENT_SLUG,
+            draft: false,
+            quality: $("sbQualitySel") ? $("sbQualitySel").value : "standard",
+            real_media: !!( $("newRealMediaCheck") && $("newRealMediaCheck").checked ),
+          }
         : { slug: CURRENT_SLUG }
     ),
   });
@@ -2549,6 +2555,67 @@ async function searchMediaHub() {
   }
 }
 if ($("mhSearchBtn")) $("mhSearchBtn").onclick = () => searchMediaHub();
+
+let LAST_REAL_MEDIA_SCENES = [];
+async function runRealMediaHub() {
+  const status = $("rmStatus");
+  const grid = $("rmResults");
+  const slug = (CURRENT_SLUG || $("deckSelect")?.value || "").trim();
+  if (!slug) {
+    if (status) status.textContent = "Сначала выбери / загрузи деку.";
+    return;
+  }
+  if (status) status.textContent = "Real-Media: поиск + LLM rank + download...";
+  try {
+    const r = await fetch("/api/real-media/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug, source: "all", count: 24 }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `Ошибка: ${d.error || r.status}`;
+      if (grid) grid.innerHTML = "";
+      return;
+    }
+    LAST_REAL_MEDIA_SCENES = d.scenes || [];
+    if (status) status.textContent = `OK wired=${(d.wired || []).join(",")}`;
+    if (grid) {
+      grid.innerHTML = LAST_REAL_MEDIA_SCENES.map((sc) => {
+        const alts = [ { file: sc.file, title: sc.title, source: sc.source }, ...(sc.alternates || []) ];
+        const buttons = alts.map((a, i) =>
+          `<button class="btn sm ${i === 0 ? "primary" : ""}" data-rm-sid="${esc(sc.id)}" data-rm-alt="${i}">${i === 0 ? "Основной" : "Альт " + i}: ${esc((a.title || a.file || "").slice(0, 40))}</button>`
+        ).join("");
+        return `<div class="media-card"><b>${esc(sc.id)}</b><div style="font-size:0.75rem;color:var(--muted);">${esc(sc.reason || "")}</div><div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px;">${buttons}</div></div>`;
+      }).join("");
+      grid.querySelectorAll("button[data-rm-sid]").forEach((btn) => {
+        btn.onclick = async () => {
+          const slideId = btn.getAttribute("data-rm-sid");
+          const altIndex = Number(btn.getAttribute("data-rm-alt") || 0);
+          btn.disabled = true;
+          try {
+            const or = await fetch("/api/real-media/override", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ slug, slide_id: slideId, alt_index: altIndex, scenes: LAST_REAL_MEDIA_SCENES }),
+            });
+            const od = await or.json();
+            if (status) status.textContent = od.ok ? `Override ${slideId} → ${od.file}` : `Override error: ${od.error}`;
+            if (od.ok) loadDeck(slug);
+          } catch (e) {
+            if (status) status.textContent = `Override network error: ${e.message || e}`;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+      });
+    }
+    loadDeck(slug);
+  } catch (err) {
+    if (status) status.textContent = `Ошибка сети: ${err}`;
+  }
+}
+if ($("rmRunBtn")) $("rmRunBtn").onclick = () => runRealMediaHub();
 
 async function searchPolyHaven() {
   const q = ($("phQuery")?.value || "").trim();

@@ -310,6 +310,10 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <input type="checkbox" id="newCaptionsCheck" checked/>
           <span data-i18n="chk_captions">Вшивать субтитры прямо в видео (SRT и VTT сохраняются всегда + обложка PNG)</span>
         </label>
+        <label class="check">
+          <input type="checkbox" id="newRealMediaCheck"/>
+          <span>Real Media Sourcing — искать реальные фото/видео (Pexels/архивы + LLM), fail-closed (нужны ключи и egress APPROVE)</span>
+        </label>
 
         <div class="row" style="margin-top:16px;">
           <button class="btn primary" id="genBtn" data-i18n="btn_gen">Анализ → План → Озвучка → MP4 + SRT + Обложка</button>
@@ -652,6 +656,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </div>
         <div id="mhStatus" style="font-size:0.77rem;color:var(--muted);">Поиск по открытым архивам (CC0 / CC BY / NASA) — без API-ключей.</div>
         <div id="mhResults" class="music-grid"></div>
+        <div class="row" style="gap:8px;margin-top:12px;align-items:center;">
+          <button class="btn sm primary" id="rmRunBtn">Real-Media: найти и вставить топ</button>
+          <span id="rmStatus" style="font-size:0.77rem;color:var(--muted);">Оркестратор --real-media (LLM по метаданным). Ручной поиск выше остаётся.</span>
+        </div>
+        <div id="rmResults" class="music-grid"></div>
       </div>
 
       <div class="grid2">

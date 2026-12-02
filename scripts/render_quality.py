@@ -21,7 +21,7 @@ from typing import Any
 
 RENDER_QUALITIES = ("standard", "high")
 DEFAULT_RENDER_QUALITY = "standard"
-RENDER_BLOCK_KEYS = frozenset({"quality"})
+RENDER_BLOCK_KEYS = frozenset({"quality", "real_media"})
 
 # High-quality chain (single source of truth; build_deck and the tests read these).
 # Remotion refuses CRF 0 for H.264 ("not supported anymore", renderer 4.0.546). CRF 1 is the lowest accepted value:
@@ -60,6 +60,8 @@ def validate_render_block(raw: Any) -> None:
     quality = raw.get("quality", DEFAULT_RENDER_QUALITY)
     if not isinstance(quality, str) or quality not in RENDER_QUALITIES:
         raise RenderQualityError(f"render.quality must be one of {list(RENDER_QUALITIES)}, got {quality!r}")
+    if "real_media" in raw and not isinstance(raw.get("real_media"), bool):
+        raise RenderQualityError('render.real_media must be a boolean when set')
 
 
 def resolve_render_quality(deck: dict, *, cli_hq: bool = False, draft: bool = False) -> tuple[str, str | None]:

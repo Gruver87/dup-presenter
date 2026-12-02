@@ -41,6 +41,22 @@ def main() -> int:
     parser.add_argument("--no-captions", action="store_true")
     parser.add_argument("--render", action="store_true", help="Render MP4 after building the voice")
     parser.add_argument("--draft", action="store_true", help="With --render: render only the draft preview (storyboard gate before master)")
+    parser.add_argument(
+        "--real-media",
+        action="store_true",
+        help="Pass through to build_deck: Smart Real-Media sourcing (fail-closed; needs keys + egress)",
+    )
+    parser.add_argument(
+        "--real-media-source",
+        default="all",
+        help="Source set for --real-media (pexels|pixabay|wikimedia|openverse|nasa|all)",
+    )
+    parser.add_argument(
+        "--real-media-count",
+        type=int,
+        default=24,
+        help="Max candidates per slide for --real-media (1..24)",
+    )
     args = parser.parse_args()
 
     py = sys.executable
@@ -75,6 +91,16 @@ def main() -> int:
     run(plan_cmd)
 
     build_cmd = [py, str(SCRIPTS / "build_deck.py"), str(ROOT / "decks" / f"{args.slug}.json")]
+    if args.real_media:
+        if not (1 <= int(args.real_media_count) <= 24):
+            raise SystemExit("[ERROR] --real-media-count must be in 1..24")
+        build_cmd += [
+            "--real-media",
+            "--real-media-source",
+            str(args.real_media_source),
+            "--real-media-count",
+            str(int(args.real_media_count)),
+        ]
     if args.render:
         build_cmd.append("--render")
         if args.draft:

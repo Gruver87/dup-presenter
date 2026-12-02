@@ -1896,6 +1896,8 @@ def synthesize_deck(
     if offline_only:
         if (deck.get("background") or {}).get("enabled"):
             raise DeckValidationError("--offline-only forbids online stock background downloads (background.enabled=true)")
+        if (deck.get("render") or {}).get("real_media") is True:
+            raise DeckValidationError("--offline-only forbids render.real_media / Smart Real-Media sourcing")
         if online:
             print(f"[offline-only] skipping online Edge TTS -> local offline voice '{fallback}'")
             return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
@@ -2490,6 +2492,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-loudnorm", action="store_true", help="Skip -16 LUFS broadcast loudness normalization")
     parser.add_argument("--no-qa", action="store_true", help="Skip post-render Media QA Gate")
     parser.add_argument("--offline-only", action="store_true", help="Privacy Lock: block all network TTS/stock calls")
+    parser.add_argument(
+        "--real-media",
+        action="store_true",
+        help=(
+            "Smart Real-Media: for cinema_clip/broll_cinematic slides with background_query, search Pexels/"
+            "archives, LLM-rank metadata, download into public/visual/<slug>/ (fail-closed; refused with --offline-only)"
+        ),
+    )
+    parser.add_argument(
+        "--real-media-source",
+        default="all",
+        help="Source set for --real-media: pexels|pixabay|wikimedia|openverse|nasa|all (default all)",
+    )
+    parser.add_argument(
+        "--real-media-count",
+        type=int,
+        default=24,
+        help="Max candidates per slide for --real-media (1..24, default 24)",
+    )
     parser.add_argument("--audit-repo", default="", help="Run Claim Audit against this source repo before build")
     parser.add_argument("--strict-audit", action="store_true", help="Fail build on any unverified number in Claim Audit")
     parser.add_argument("--overwrite", action="store_true", help="Allow --render to replace an existing out/<slug>.mp4")
@@ -2584,6 +2605,31 @@ def main() -> int:
         return 2
 
     deck = json.loads(deck_path.read_text(encoding="utf-8"))
+    want_real_media = bool(args.real_media) or bool((deck.get("render") or {}).get("real_media") is True)
+    if want_real_media:
+        if args.offline_only:
+            print("[ERROR] --real-media is refused under --offline-only (Privacy Lock)", file=sys.stderr)
+            return 2
+        if not (1 <= int(args.real_media_count) <= 24):
+            print("[ERROR] --real-media-count must be in 1..24", file=sys.stderr)
+            return 2
+        try:
+            from real_media_sourcing import RealMediaError, apply_real_media_to_deck  # noqa: E402
+
+            rm = apply_real_media_to_deck(
+                deck,
+                source=str(args.real_media_source),
+                count=int(args.real_media_count),
+            )
+            deck = rm["deck"]
+            deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"[real-media] wired slides={rm['wired']} -> {deck_path}")
+        except RealMediaError as exc:
+            print(f"[ERROR] real-media failed: {exc}", file=sys.stderr)
+            return 1
+        except Exception as exc:  # noqa: BLE001 — unexpected fail-closed surface
+            print(f"[ERROR] real-media failed: {exc}", file=sys.stderr)
+            return 1
     from storyboard_gate import (  # noqa: E402  (storyboard_gate has no build_deck dependency)
         StoryboardGateError,
         assert_master_allowed,

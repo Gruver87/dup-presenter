@@ -85,8 +85,19 @@ class CliFlagTests(unittest.TestCase):
 
 class RenderBlockValidationTests(unittest.TestCase):
     def test_absent_and_valid_values_are_accepted(self) -> None:
-        for raw in (None, {}, {"quality": "standard"}, {"quality": "high"}):
+        for raw in (
+            None,
+            {},
+            {"quality": "standard"},
+            {"quality": "high"},
+            {"real_media": True},
+            {"quality": "standard", "real_media": False},
+        ):
             rq.validate_render_block(raw)
+
+    def test_non_bool_real_media_refused(self) -> None:
+        with self.assertRaises(rq.RenderQualityError):
+            rq.validate_render_block({"real_media": "yes"})
 
     def test_unknown_quality_refused(self) -> None:
         with self.assertRaises(rq.RenderQualityError):
