@@ -4,7 +4,7 @@
 
 Repo: https://github.com/Gruver87/dup-presenter
 PyPI: dup-presenter
-Tag: v0.1.31
+Tag: v0.1.32
 Glama: https://glama.ai/mcp/servers/Gruver87/dup-presenter
 
 ## Start
