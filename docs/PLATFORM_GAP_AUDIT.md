@@ -60,40 +60,42 @@
 
 ## Internal technical debt / honesty holes (same repo)
 
-1. **Docs drift:** `docs/ARCHITECTURE.md` still says “27 templates” in places while code/README are at **28** / MCP **35**.
-2. **Oneshot fidelity:** Runway path cannot FLF; destruction/continuity weaker than Kling/Luma/Veo — already labeled, but UX still defaults `auto` and can land on Runway.
-3. **Oneshot length model:** beat grid locked to 5/10s; platforms moved to continuous 15–30s + mid keyframes.
+1. **Docs drift:** largely closed for 28/35; residual risk if new slides land without SKILL sync.
+2. **Oneshot fidelity:** Runway path cannot FLF; hero+destruction now **refuses** Runway-only chain; UX still can pick Runway on non-destruction previs.
+3. **Oneshot length model:** `long_take` + Luma mid-keyframes shipped; Kling mid still start+tail only (honest).
 4. **Multi-Angle Look:** documented as mandatory process; not an automatic CI hard-gate on every 3D deck (still agent/operator discipline).
 5. **Universe / Tripo:** capture needs interactive egress APPROVE; not “one button green” offline.
-6. **Release ops:** first PyPI attempt via `release:published` failed to start; fixed by tag-push workflow — operators must **`git push origin vX.Y.Z`**, not only `gh release create`.
-7. **No soak pack** for Presenter cinema oneshot / universe HQ claimed in this audit.
+6. **Release ops:** tag-push `v*.*.*` is the PyPI ritual — do not push until operator says «залей».
+7. **No soak pack** for Presenter cinema oneshot / universe HQ / UHD claimed in this audit.
+8. **Cloud upscale:** adapter present but `productized=false` (refuse until verified schema).
+9. **Avatar:** HeyGen only; Eleven Avatars API not wired.
 
 ## Priority backlog (strengthen product, ordered)
 
 ### P0 — correctness / ops (do first)
 
-1. Keep **tag-push → PyPI** + CI green as non-negotiable release ritual (no “push main and stop”).
-2. Sync **ARCHITECTURE / types.ts comments** to 28 templates / 35 MCP (doc honesty).
-3. Oneshot: prefer FLF providers in UI copy; refuse hero destruction claims on Runway-only chain.
+1. Keep **tag-push → PyPI** + CI green as non-negotiable release ritual (no “push main and stop”). — **policy on disk** (`.cursor/rules/release-and-no-subagents.mdc`); not re-run this change.
+2. Sync **ARCHITECTURE / types.ts comments** to 28 templates / 35 MCP (doc honesty). — **DONE** (`ARCHITECTURE.md` already 28/35; `skills/…/deck-schema.md` + SKILL synced).
+3. Oneshot: prefer FLF providers in UI copy; refuse hero destruction claims on Runway-only chain. — **DONE** (`assert_provider_ok_for_job`, console copy).
 
 ### P1 — cinema parity with 2026 gens
 
-1. **Mid-keyframe / multi-ref** adapter for Kling/Luma (beyond start+end).
-2. Optional **native-audio** ingest when provider returns soundtrack (Veo/Kling) + LUFS still fail-closed.
-3. Optional **single continuous take** mode (provider max duration) without forced 5/10 stitch when FLF long-take available.
-4. C2PA / generation receipt in `oneshot_report.json` (model, seed/task id, continuity_mode).
+1. **Mid-keyframe / multi-ref** adapter for Kling/Luma (beyond start+end). — **DONE for Luma** (`supports_mid_keyframes`); Kling stays start+tail in this adapter (honest refuse mid).
+2. Optional **native-audio** ingest when provider returns soundtrack (Veo/Kling) + LUFS still fail-closed. — **DONE** (`--keep-native-audio` / assemble + `normalize_mp4_loudness`).
+3. Optional **single continuous take** mode (provider max duration) without forced 5/10 stitch when FLF long-take available. — **DONE** (`--mode long_take` + `max_take_sec` gate).
+4. C2PA / generation receipt in `oneshot_report.json` (model, seed/task id, continuity_mode). — **DONE (receipt fields)**; full C2PA binary embed still open (P2/P3).
 
 ### P2 — studio UX / avatar
 
-1. Deeper console timeline (trim/split cinema_clip) without leaving JSON.
-2. Optional **avatar adapter** (Eleven Avatars or HeyGen) behind egress + budget — fail-closed, never default.
-3. Transcript-edit → retime slide audio (Descript-like) for live `voice_audio` decks.
+1. Deeper console timeline (trim/split cinema_clip) without leaving JSON. — **DONE** (`cinema_clip_edit` + `/api/cinema/clip_edit` + console Trim/Split).
+2. Optional **avatar adapter** (Eleven Avatars or HeyGen) behind egress + budget — fail-closed, never default. — **DONE (HeyGen opt-in)** (`avatar_adapter.py`, `HEYGEN_API_KEY`, never `auto`).
+3. Transcript-edit → retime slide audio (Descript-like) for live `voice_audio` decks. — **DONE v1** (`transcript_retime.py` + `/api/transcript/retime`; equal-weight word redistribute, no cloud align).
 
 ### P3 — finish / distribution
 
-1. Product **4K** Remotion path + Media QA ceilings.
-2. Cloud upscale adapter (optional).
-3. SCORM / embed pack if training vertical is in scope.
+1. Product **4K** Remotion path + Media QA ceilings. — **DONE** (`render.quality=uhd` / `--uhd`, 3840×2160, QA 50 Mbps). Soak not claimed.
+2. Cloud upscale adapter (optional). — **Honest refuse** (`cloud_upscale.py`, `productized=false` until verified schema).
+3. SCORM / embed pack if training vertical is in scope. — **DONE minimal SCORM 1.2** (`scorm_pack.py` + `/api/scorm/pack`).
 
 ## Explicit non-goals (do not fake)
 

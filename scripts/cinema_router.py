@@ -55,6 +55,9 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://api.dev.runwayml.com/v1",
         "supports_1080p": False,
         "supports_first_last_frame": False,
+        "supports_mid_keyframes": False,
+        "supports_native_audio": False,
+        "max_take_sec": 10,
         "default_video_model": "gen4_turbo",
     },
     "fal": {
@@ -62,6 +65,9 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://queue.fal.run",
         "supports_1080p": True,
         "supports_first_last_frame": True,
+        "supports_mid_keyframes": False,
+        "supports_native_audio": False,
+        "max_take_sec": 10,
         "default_video_model": "fal-ai/kling-video/v2.1/pro/image-to-video",
         "previs_video_model": "fal-ai/wan-i2v",
     },
@@ -70,6 +76,10 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://api.klingai.com/v1",
         "supports_1080p": True,
         "supports_first_last_frame": True,
+        # Native Kling image2video is start+tail only in this adapter; mid-keyframes → use luma.
+        "supports_mid_keyframes": False,
+        "supports_native_audio": True,
+        "max_take_sec": 30,
         "default_video_model": "kling-v2-1",
     },
     "luma": {
@@ -77,6 +87,9 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://api.lumalabs.ai/dream-machine/v1",
         "supports_1080p": True,
         "supports_first_last_frame": True,
+        "supports_mid_keyframes": True,
+        "supports_native_audio": False,
+        "max_take_sec": 20,
         "default_video_model": "ray-2",
     },
     "veo": {
@@ -84,6 +97,9 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://generativelanguage.googleapis.com/v1beta",
         "supports_1080p": True,
         "supports_first_last_frame": True,
+        "supports_mid_keyframes": False,
+        "supports_native_audio": True,
+        "max_take_sec": 8,
         "default_video_model": "veo-3.0-generate-preview",
     },
 }
@@ -241,11 +257,17 @@ def _generate_video_fal(
     ratio: str,
     model: str,
     tier: str,
+    mid_image_paths: list[Path] | None = None,
     poll_timeout_sec: float = DEFAULT_POLL_TIMEOUT_SEC,
     poll_interval_sec: float = DEFAULT_POLL_INTERVAL_SEC,
 ) -> dict[str, Any]:
     api_key = _require_provider_key("fal")
     assert_no_secrets_in_text(prompt, context="fal.prompt")
+    if mid_image_paths:
+        raise CinemaRouterError(
+            "Fal adapter does not support mid-keyframes in this repo; use provider=luma "
+            "or omit mid_image_paths (start+end FLF only)"
+        )
     # Tier selects the model: previs -> cheap 720p draft model, hero -> native 1080p model.
     fal_spec = CLOUD_ADAPTER_SPECS["fal"]
     tier_default = str(fal_spec["previs_video_model"]) if tier == "previs" else str(fal_spec["default_video_model"])
@@ -297,8 +319,11 @@ def _generate_video_fal(
                     "model": endpoint_model,
                     "tier": tier,
                     "first_last_frame": end_image_path is not None,
+                    "mid_keyframes": 0,
+                    "task_id": str(queued.get("request_id") or queued.get("id") or ""),
                     "out_path": str(out_path),
                     "credits": cost,
+                    "native_audio_claimed": False,
                 }
             if state in {"FAILED", "CANCELLED", "CANCELED"}:
                 raise CinemaRouterError(f"Fal task failed: {st.get('error') or state}")
@@ -319,10 +344,11 @@ def _generate_video_cloud_direct(
     ratio: str,
     model: str,
     tier: str,
+    mid_image_paths: list[Path] | None = None,
     poll_timeout_sec: float = DEFAULT_POLL_TIMEOUT_SEC,
     poll_interval_sec: float = DEFAULT_POLL_INTERVAL_SEC,
 ) -> dict[str, Any]:
-    """Direct native 1080p I2V + First-Last Frame transport for kling / luma / veo."""
+    """Direct native 1080p I2V + First-Last Frame (+ Luma mid-keyframes) for kling / luma / veo."""
     api_key = _require_provider_key(provider)
     assert_no_secrets_in_text(prompt, context=f"{provider}.prompt")
     spec = CLOUD_ADAPTER_SPECS[provider]
@@ -330,6 +356,20 @@ def _generate_video_cloud_direct(
     use_model = (model or str(spec["default_video_model"])).strip()
     cost = _estimate_video_credits(provider, duration, tier=tier)
     resolution = "1080p" if (tier == "hero" or ratio == "1920:1080") else "720p"
+    mids = [Path(p) for p in (mid_image_paths or []) if p is not None]
+    for mp in mids:
+        if not mp.is_file():
+            raise CinemaRouterError(f"mid keyframe missing: {mp}")
+    if mids and not spec.get("supports_mid_keyframes"):
+        raise CinemaRouterError(
+            f"provider {provider!r} does not support mid-keyframes in this adapter; use luma "
+            f"or omit mid_image_paths"
+        )
+    max_take = int(spec.get("max_take_sec") or 10)
+    if int(duration) > max_take:
+        raise CinemaRouterError(
+            f"provider {provider!r} max take is {max_take}s, got duration={duration}"
+        )
 
     if provider == "kling":
         submit_url = f"{base}/videos/image2video"
@@ -354,9 +394,14 @@ def _generate_video_cloud_direct(
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
+        # Ordered keyframes: frame0=start, frame1..N=mids, last=end (FLF + optional mids).
         keyframes: dict[str, Any] = {"frame0": {"type": "image", "url": _encode_image_data_uri(image_path)}}
+        idx = 1
+        for mid in mids[:14]:  # leave room for end frame under ~16-keyframe budgets
+            keyframes[f"frame{idx}"] = {"type": "image", "url": _encode_image_data_uri(mid)}
+            idx += 1
         if end_image_path is not None:
-            keyframes["frame1"] = {"type": "image", "url": _encode_image_data_uri(end_image_path)}
+            keyframes[f"frame{idx}"] = {"type": "image", "url": _encode_image_data_uri(end_image_path)}
         payload = {
             "model": use_model,
             "prompt": prompt,
@@ -425,8 +470,11 @@ def _generate_video_cloud_direct(
                     "tier": tier,
                     "resolution": resolution,
                     "first_last_frame": end_image_path is not None,
+                    "mid_keyframes": len(mids),
+                    "task_id": str(task_id),
                     "out_path": str(out_path),
                     "credits": cost,
+                    "native_audio_claimed": bool(spec.get("supports_native_audio")),
                 }
             if state in {"FAILED", "CANCELLED", "CANCELED", "ERROR"} or st.get("error"):
                 raise CinemaRouterError(f"{provider} task {task_id} failed: {st.get('error') or st.get('failure_reason') or state}")
@@ -466,6 +514,9 @@ def router_status() -> dict[str, Any]:
             "endpoint": spec["endpoint"],
             "supports_1080p": bool(spec.get("supports_1080p")),
             "supports_first_last_frame": bool(spec.get("supports_first_last_frame")),
+            "supports_mid_keyframes": bool(spec.get("supports_mid_keyframes")),
+            "supports_native_audio": bool(spec.get("supports_native_audio")),
+            "max_take_sec": int(spec.get("max_take_sec") or 10),
             "default_video_model": spec.get("default_video_model"),
             "implemented": True,
         }
@@ -498,6 +549,7 @@ def route_generate(
     duration: int = 5,
     image_path: Path | None = None,
     end_image_path: Path | None = None,
+    mid_image_paths: list[Path] | None = None,
     tier: str = "previs",
     workflow: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -576,6 +628,7 @@ def route_generate(
                 ratio=ratio,
                 model=model,
                 tier=use_tier,
+                mid_image_paths=mid_image_paths,
             )
         return _generate_video_cloud_direct(
             prov,
@@ -587,6 +640,7 @@ def route_generate(
             ratio=ratio,
             model=model,
             tier=use_tier,
+            mid_image_paths=mid_image_paths,
         )
     except CinemaApiError as exc:
         raise CinemaRouterError(str(exc)) from exc

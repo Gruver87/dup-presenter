@@ -129,6 +129,10 @@ def _internet_managed_hosts() -> list[str]:
         hosts.append("cdn.tripo3d.ai")
     if os.environ.get("FAL_KEY", "").strip():
         hosts.append("queue.fal.run")
+    if os.environ.get("HEYGEN_API_KEY", "").strip():
+        hosts.append("api.heygen.com")
+    if os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        hosts.append("api.elevenlabs.io")
     hosts.append(EDGE_HOST)  # Edge TTS needs no key, but the voice text leaves the computer
     return hosts
 

@@ -982,12 +982,24 @@ async function loadDeck(slug) {
            </div>
          </div>`
       : "";
+    const cin = (s.type === "cinema_clip" && s.cinema && !s.cinema.shots && s.cinema.src) ? s.cinema : null;
+    const clipEditHtml = cin
+      ? `<div class="row cinema-clip-edit" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:8px;">
+           <div><label style="font-size:0.72rem;">trim start</label><input type="number" class="cc-start" min="0" step="0.1" value="${Number(cin.start_sec || 0)}" style="width:5rem;"/></div>
+           <div><label style="font-size:0.72rem;">trim end</label><input type="number" class="cc-end" min="0" step="0.1" value="${cin.end_sec != null ? Number(cin.end_sec) : ""}" placeholder="clip end" style="width:5rem;"/></div>
+           <button type="button" class="btn sm cc-trim-btn">Trim</button>
+           <div><label style="font-size:0.72rem;">split at</label><input type="number" class="cc-at" min="0.1" step="0.1" value="" style="width:5rem;"/></div>
+           <button type="button" class="btn sm cc-split-btn">Split</button>
+           <span class="cc-edit-msg" style="font-size:0.72rem;color:var(--muted);"></span>
+         </div>`
+      : "";
     div.innerHTML = `
       <div class="head"><span>#${i + 1} · ${esc(s.type)} · ${esc(s.tag)}</span><span>${extraInfo}</span></div>
       <input type="text" class="s-title" value="${esc(s.title)}"/>
       <input type="text" class="s-sub" value="${esc(s.subtitle || s.tagline || "")}" style="margin-top:6px;"/>
       <input type="text" class="s-bgq" value="${esc(s.background_query || "")}" placeholder="${esc(T("bgq_ph"))}" style="margin-top:6px;"/>
       ${dropZoneHtml}
+      ${clipEditHtml}
       ${bulletsHtml}
       ${kpisHtml}
       <label>${esc(T("voice_lbl"))}</label>
@@ -995,6 +1007,7 @@ async function loadDeck(slug) {
     `;
     const dz = div.querySelector(".drop-zone");
     if (dz) wireDropZone(dz, s.id, mediaRel);
+    if (cin) wireCinemaClipEdit(div, s.id);
     box.appendChild(div);
   });
 
@@ -1010,6 +1023,58 @@ async function loadDeck(slug) {
 
 let INSPECTED_FILE = "";
 let LAST_ARCHIVE_RESULTS = [];
+
+async function cinemaClipEdit(slideId, payload, msgEl) {
+  if (!CURRENT_SLUG) {
+    if (msgEl) msgEl.textContent = "Нет slug";
+    return;
+  }
+  if (msgEl) msgEl.textContent = "Сохраняю…";
+  const r = await fetch("/api/cinema/clip_edit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, slide_id: slideId, ...payload }),
+  });
+  const d = await r.json();
+  if (!d.ok) {
+    if (msgEl) msgEl.textContent = "Отказ: " + (d.error || r.status);
+    return;
+  }
+  if (msgEl) msgEl.textContent = `OK · ${d.action} · slides=${d.slide_count}`;
+  await loadDeck(CURRENT_SLUG);
+}
+
+function wireCinemaClipEdit(card, slideId) {
+  const msg = card.querySelector(".cc-edit-msg");
+  const trimBtn = card.querySelector(".cc-trim-btn");
+  const splitBtn = card.querySelector(".cc-split-btn");
+  if (trimBtn) {
+    trimBtn.onclick = () => {
+      const start = Number(card.querySelector(".cc-start")?.value);
+      const endRaw = card.querySelector(".cc-end")?.value;
+      const end = endRaw === "" || endRaw == null ? null : Number(endRaw);
+      if (!Number.isFinite(start) || start < 0) {
+        if (msg) msg.textContent = "start_sec ≥ 0";
+        return;
+      }
+      if (end != null && (!Number.isFinite(end) || end <= start)) {
+        if (msg) msg.textContent = "end_sec > start_sec";
+        return;
+      }
+      cinemaClipEdit(slideId, { action: "trim", start_sec: start, end_sec: end }, msg);
+    };
+  }
+  if (splitBtn) {
+    splitBtn.onclick = () => {
+      const at = Number(card.querySelector(".cc-at")?.value);
+      if (!Number.isFinite(at) || at <= 0) {
+        if (msg) msg.textContent = "at_sec > 0";
+        return;
+      }
+      cinemaClipEdit(slideId, { action: "split", at_sec: at }, msg);
+    };
+  }
+}
 
 function slideMediaFile(s) {
   if (!s) return "";
@@ -1329,13 +1394,15 @@ async function poll() {
       const slug = ($("cinemaOneshotSlug").value || "cinema-oneshot").trim();
       const duration = Number(($("cinemaOneshotDuration").value || 20));
       const tier = ($("cinemaOneshotTier").value || "previs");
+      const mode = ($("cinemaOneshotMode") && $("cinemaOneshotMode").value) || "stitched";
       const approve_all = !!($("cinemaOneshotApprove") && $("cinemaOneshotApprove").checked);
+      const keep_native_audio = !!($("cinemaOneshotNativeAudio") && $("cinemaOneshotNativeAudio").checked);
       const hq = !!($("cinemaOneshotHq") && $("cinemaOneshotHq").checked);
       const budget = Number(($("cinemaOneshotBudget") && $("cinemaOneshotBudget").value) || 0);
       if (topic.length < 8) { $("cinemaOneshotMsg").textContent = "Тема слишком короткая (мин. 8 символов)."; return; }
       if (!Number.isFinite(budget) || budget < 1) { $("cinemaOneshotMsg").textContent = "Укажите --budget (лимит кредитов ≥ 1)."; return; }
       if (tier === "hero" && !approve_all) { $("cinemaOneshotMsg").textContent = "Для hero включите approve-all."; return; }
-      if (!confirm(`Запустить Cinema Oneshot ~${duration}s для «${topic}» (budget=${budget})? Это платный cloud-вызов.`)) return;
+      if (!confirm(`Запустить Cinema Oneshot ~${duration}s (${mode}) для «${topic}» (budget=${budget})? Это платный cloud-вызов.`)) return;
       $("cinemaOneshotMsg").textContent = "Oneshot: keyframes → I2V → master… может занять несколько минут.";
       const r = await fetch("/api/cinema/oneshot", {
         method: "POST",
@@ -1345,6 +1412,8 @@ async function poll() {
           slug,
           duration,
           tier,
+          mode,
+          keep_native_audio,
           approve_all,
           provider: "auto",
           render: hq,
@@ -1358,7 +1427,7 @@ async function poll() {
         return;
       }
       $("cinemaOneshotMsg").textContent =
-        `OK · ${d.continuity_mode || "?"} · master=${d.master || "?"} · deck=${d.deck || "?"} · ${d.honesty || ""}`;
+        `OK · ${d.mode || "?"} · ${d.continuity_mode || "?"} · mid=${d.supports_mid_keyframes ? "yes" : "no"} · audio=${d.native_audio_kept ? "kept" : "off"} · master=${d.master || "?"} · ${d.honesty || ""}`;
       if (d.budget && $("cinemaBudget")) {
         $("cinemaBudget").textContent = d.budget.unlimited
           ? `Без локального лимита (сегодня: ${d.budget.spent_credits} кр.) · Защита секретов: ВКЛ`

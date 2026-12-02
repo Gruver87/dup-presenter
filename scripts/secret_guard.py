@@ -82,6 +82,7 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "KLING_API_KEY": frozenset({"api.klingai.com"}),
     "LUMA_API_KEY": frozenset({"api.lumalabs.ai"}),
     "VEO_API_KEY": frozenset({"generativelanguage.googleapis.com"}),
+    "HEYGEN_API_KEY": frozenset({"api.heygen.com"}),
     "TIKTOK_ACCESS_TOKEN": frozenset({"open.tiktokapis.com"}),
     "TIKTOK_REFRESH_TOKEN": frozenset({"open.tiktokapis.com"}),
     "TIKTOK_CLIENT_KEY": frozenset({"open.tiktokapis.com"}),
@@ -126,6 +127,8 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "api.klingai.com",
         "api.lumalabs.ai",
         "generativelanguage.googleapis.com",
+        "api.heygen.com",
+        "api.elevenlabs.io",
         "open.tiktokapis.com",
         "speech.platform.bing.com",
     }

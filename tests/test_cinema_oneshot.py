@@ -30,12 +30,45 @@ class TestCinemaOneshot(unittest.TestCase):
         self.assertEqual(beats[0].id, "b1")
         self.assertIn("meteor", beats[0].motion_prompt.lower())
         self.assertIn("destroy", beats[1].motion_prompt.lower())
+        self.assertIsNotNone(beats[0].mid_prompt)
 
     def test_plan_beats_15s(self) -> None:
         beats = co.plan_beats("alpine disaster lake cabin wave", 15)
         self.assertEqual(sum(b.duration_sec for b in beats), 15)
         self.assertTrue(2 <= len(beats) <= 4)
         self.assertTrue(all(b.duration_sec in (5, 10) for b in beats))
+
+    def test_plan_beats_long_take_single(self) -> None:
+        beats = co.plan_beats(
+            "mountain lake cabin meteor destroys house",
+            20,
+            mode="long_take",
+            provider="luma",
+        )
+        self.assertEqual(len(beats), 1)
+        self.assertEqual(beats[0].duration_sec, 20)
+        self.assertIsNotNone(beats[0].mid_prompt)
+
+    def test_plan_beats_long_take_refuses_runway_mode_via_assert(self) -> None:
+        with self.assertRaises(co.CinemaOneshotError):
+            co.assert_provider_ok_for_job(
+                topic="mountain lake cabin meteor destroys house",
+                provider="runway",
+                continuity_mode="chain_first_frame",
+                tier="previs",
+                mode="long_take",
+            )
+
+    def test_hero_destruction_refuses_runway_chain(self) -> None:
+        with self.assertRaises(co.CinemaOneshotError) as ctx:
+            co.assert_provider_ok_for_job(
+                topic="tsunami wave destroys alpine cabin",
+                provider="runway",
+                continuity_mode="chain_first_frame",
+                tier="hero",
+                mode="stitched",
+            )
+        self.assertIn("flf", str(ctx.exception).lower())
 
     def test_plan_beats_rejects_short_topic(self) -> None:
         with self.assertRaises(co.CinemaOneshotError):
@@ -110,6 +143,46 @@ class TestCinemaOneshot(unittest.TestCase):
                     continuity_mode="flf",
                     route_fn=lambda *a, **k: {"ok": True},
                 )
+
+    def test_long_take_passes_mid_image_paths(self) -> None:
+        beat = co.OneshotBeat(
+            id="b1",
+            duration_sec=10,
+            start_prompt="start",
+            end_prompt="end",
+            motion_prompt="motion",
+            mid_prompt="mid",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            start = td / "s.png"
+            mid = td / "m.png"
+            end = td / "e.png"
+            out = td / "c.mp4"
+            for p in (start, mid, end):
+                p.write_bytes(b"fakepng")
+            calls: list[dict] = []
+
+            def fake_route(provider, kind, **kwargs):
+                calls.append({"provider": provider, "kind": kind, **kwargs})
+                Path(kwargs["out_path"]).write_bytes(b"\x00" * 200)
+                return {"ok": True, "provider": provider, "path": str(kwargs["out_path"]), "model": "ray-2", "task_id": "t1"}
+
+            res = co.generate_beat_clip(
+                beat,
+                start_image=start,
+                end_image=end,
+                out_mp4=out,
+                provider="luma",
+                continuity_mode="long_take",
+                tier="previs",
+                route_fn=fake_route,
+                mid_image=mid,
+            )
+            self.assertTrue(res["long_take"])
+            self.assertTrue(res["mid_keyframes"])
+            self.assertEqual(calls[0].get("mid_image_paths"), [mid])
+            self.assertEqual(calls[0].get("end_image_path"), end)
 
     def test_write_oneshot_deck(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -232,6 +305,37 @@ class TestCinemaOneshot(unittest.TestCase):
                 path = co.assemble_master([c1, c2], out)
             self.assertTrue(path.is_file())
             self.assertGreater(path.stat().st_size, 10_000)
+
+    def test_generate_keyframe_pair_with_mid(self) -> None:
+        beat = co.OneshotBeat(
+            id="b1",
+            duration_sec=5,
+            start_prompt="start scene",
+            end_prompt="end scene",
+            motion_prompt="motion",
+            mid_prompt="mid scene",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+
+            def fake_route(provider, kind, **kwargs):
+                Path(kwargs["out_path"]).write_bytes(b"\x00" * 64)
+                return {"ok": True, "provider": provider, "path": str(kwargs["out_path"]), "task_id": "img1"}
+
+            start, end, mid, receipts = co.generate_keyframe_pair(
+                beat,
+                work_dir=td,
+                image_provider="runway",
+                route_fn=fake_route,
+                with_mid=True,
+            )
+            self.assertTrue(start.is_file())
+            self.assertTrue(end.is_file())
+            self.assertIsNotNone(mid)
+            assert mid is not None
+            self.assertTrue(mid.is_file())
+            kinds = [r["kind"] for r in receipts]
+            self.assertEqual(kinds, ["start_keyframe", "mid_keyframe", "end_keyframe"])
 
 
 if __name__ == "__main__":

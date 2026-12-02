@@ -413,8 +413,9 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <div style="margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(0,0,0,0.12);">
           <div style="font-weight:700;margin-bottom:6px;">Cinema Oneshot — один непрерывный мини-блокбастер</div>
           <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">
-            Тема → keyframe pairs → FLF (fal/kling/luma/veo) или Runway chain → один <code>cinema_clip</code>.
-            Не нарезка слайдов. Отчёт: <code>out/&lt;slug&gt;_oneshot_report.json</code>.
+            Тема → start/mid/end keyframes → FLF (fal/kling/luma/veo; mid у Luma) или Runway chain → один <code>cinema_clip</code>.
+            Режим <b>long_take</b> = один непрерывный FLF-клип (без 5/10 stitch). Hero+разрушение отказывает Runway-only.
+            Отчёт/receipts: <code>out/&lt;slug&gt;_oneshot_report.json</code>.
           </div>
           <div class="grid3">
             <div>
@@ -435,10 +436,18 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           </div>
           <div class="row" style="margin-top:8px;gap:10px;flex-wrap:wrap;align-items:end;">
             <div>
+              <label>Mode</label>
+              <select id="cinemaOneshotMode">
+                <option value="stitched" selected>stitched (5/10s)</option>
+                <option value="long_take">long_take (1 FLF clip)</option>
+              </select>
+            </div>
+            <div>
               <label>Budget (кредиты, обязательно)</label>
               <input id="cinemaOneshotBudget" type="number" min="1" step="1" value="200" style="width:7rem;" />
             </div>
             <label class="check" style="margin:0;"><input type="checkbox" id="cinemaOneshotApprove"/><span>approve-all (для hero)</span></label>
+            <label class="check" style="margin:0;"><input type="checkbox" id="cinemaOneshotNativeAudio"/><span>native audio + LUFS</span></label>
             <label class="check" style="margin:0;"><input type="checkbox" id="cinemaOneshotHq"/><span>сразу --hq render</span></label>
             <button class="btn primary" id="cinemaOneshotBtn">Собрать Oneshot</button>
             <span id="cinemaOneshotMsg" style="font-size:0.82rem;color:var(--muted);"></span>

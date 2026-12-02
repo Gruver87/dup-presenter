@@ -241,11 +241,14 @@ from render_quality import (  # noqa: E402
     HQ_FINAL_CRF,
     HQ_FINAL_PRESET,
     HQ_MAXRATE,
+    UHD_BUFSIZE,
+    UHD_MAXRATE,
     RenderQualityError,
     assert_hq_disk_budget,
     assert_hq_filters,
     hq_intermediate_job_fields,
     resolve_render_quality,
+    uhd_frame_size,
     validate_render_block,
 )
 from edge_engine import EDGE_RU_VOICES, EdgeEngineError, edge_allowed, edge_available, synth_edge_with_timings  # noqa: E402
@@ -2433,18 +2436,26 @@ def _render_hq_master(
     resolved_w: int,
     resolved_h: int,
     run_job,
+    quality: str = "high",
 ) -> dict:
-    """High-quality master (`--hq`): one near-lossless 4:4:4 Remotion intermediate, then ONE final encode.
+    """High-quality / UHD master: near-lossless 4:4:4 Remotion intermediate, then ONE final encode.
 
     Final chain: Lanczos scale (only when supersampling) -> deband -> cas, libx264 medium CRF 15 with the
-    broadcast maxrate. The intermediate is removed only after the final MP4 is written; on failure it is kept.
+    quality maxrate (22M high / 45M uhd). Intermediate removed only after final MP4 is written.
     """
     from broadcast_encode import _find_encoder_ffmpeg, broadcast_encode  # noqa: E402
 
+    use_uhd = str(quality) == "uhd"
+    maxrate = UHD_MAXRATE if use_uhd else HQ_MAXRATE
+    bufsize = UHD_BUFSIZE if use_uhd else HQ_BUFSIZE
+    # Native 4K ≈ 4× pixels vs 1080p; inflate disk budget when quality=uhd even at scale=1.
+    disk_scale = max(float(scale), 2.0) if use_uhd else float(scale)
+
     assert_hq_filters(str(_find_encoder_ffmpeg()))
-    need = assert_hq_disk_budget(out_mp4.parent, float(resolved["total_seconds"]), scale=scale)
-    print(f"[hq] disk ok: >= {need / 1024 ** 3:.1f} GiB free on {out_mp4.parent} for the near-lossless intermediate")
-    intermediate = out_mp4.with_name(f"{out_stem}_hq_intermediate.mp4")
+    need = assert_hq_disk_budget(out_mp4.parent, float(resolved["total_seconds"]), scale=disk_scale)
+    tag = "uhd" if use_uhd else "hq"
+    print(f"[{tag}] disk ok: >= {need / 1024 ** 3:.1f} GiB free on {out_mp4.parent} for the near-lossless intermediate")
+    intermediate = out_mp4.with_name(f"{out_stem}_{tag}_intermediate.mp4")
     intermediate.unlink(missing_ok=True)
     job = {
         "mode": "render",
@@ -2460,20 +2471,20 @@ def _render_hq_master(
             dst_path=out_mp4,
             crf=HQ_FINAL_CRF,
             preset=HQ_FINAL_PRESET,
-            maxrate=HQ_MAXRATE,
-            bufsize=HQ_BUFSIZE,
+            maxrate=maxrate,
+            bufsize=bufsize,
             sharpen_cas=HQ_CAS_STRENGTH,
             deband=HQ_DEBAND_FILTER,
             target_width=(resolved_w if scale > 1.0 else None),
             target_height=(resolved_h if scale > 1.0 else None),
         )
     except Exception:
-        print(f"[hq] final encode failed; near-lossless intermediate kept for inspection: {intermediate}", file=sys.stderr)
+        print(f"[{tag}] final encode failed; near-lossless intermediate kept for inspection: {intermediate}", file=sys.stderr)
         raise
     intermediate.unlink(missing_ok=True)
     lanczos = f"/lanczos->{resolved_w}x{resolved_h}" if scale > 1.0 else ""
     print(
-        f"[encode] HQ single final pass (yuv420p/bt709/High@4.1; {HQ_DEBAND_FILTER},cas={HQ_CAS_STRENGTH:g}; "
+        f"[encode] {tag.upper()} single final pass (yuv420p/bt709; {HQ_DEBAND_FILTER},cas={HQ_CAS_STRENGTH:g}; "
         f"libx264 {HQ_FINAL_PRESET}/crf={HQ_FINAL_CRF}/maxrate={bc['maxrate']}{lanczos}): "
         f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
     )
@@ -2558,6 +2569,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--uhd",
+        action="store_true",
+        help=(
+            "4K UHD master (3840x2160 / 2160x3840): same HQ intermediate chain at native 4K frame size; "
+            f"Media QA ceiling 50 Mbps (encode maxrate {UHD_MAXRATE}). Implies HQ filters. Ignored for --draft. "
+            "Mutually exclusive with --hq"
+        ),
+    )
+    parser.add_argument(
         "--legacy-reencode",
         action="store_true",
         help="Run the legacy second-pass broadcast_encode.py after Remotion instead of single-pass broadcast encoding",
@@ -2606,8 +2626,11 @@ def main() -> int:
     if not (SCALE_MIN <= effective_scale <= SCALE_MAX):
         print(f"[ERROR] --scale must be in [{SCALE_MIN}, {SCALE_MAX}], got {effective_scale}", file=sys.stderr)
         return 2
-    if args.hq and (args.no_sharpen or args.legacy_reencode):
-        print("[ERROR] --hq cannot be combined with --no-sharpen or --legacy-reencode (the HQ chain sets both)", file=sys.stderr)
+    if args.hq and args.uhd:
+        print("[ERROR] --hq and --uhd are mutually exclusive", file=sys.stderr)
+        return 2
+    if (args.hq or args.uhd) and (args.no_sharpen or args.legacy_reencode):
+        print("[ERROR] --hq/--uhd cannot be combined with --no-sharpen or --legacy-reencode (the HQ chain sets both)", file=sys.stderr)
         return 2
 
     deck_path = Path(args.deck)
@@ -2776,7 +2799,9 @@ def main() -> int:
             print(f"[ERROR] {exc}", file=sys.stderr)
             return 2
     try:
-        render_quality, quality_note = resolve_render_quality(deck, cli_hq=args.hq, draft=args.draft)
+        render_quality, quality_note = resolve_render_quality(
+            deck, cli_hq=args.hq, cli_uhd=args.uhd, draft=args.draft
+        )
     except RenderQualityError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
@@ -2937,6 +2962,15 @@ def main() -> int:
         out_mp4 = ROOT / "out" / f"{out_stem}.mp4"
         out_thumb = ROOT / "out" / f"{resolved['slug']}_thumb.png"
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        if render_quality == "uhd" and not args.draft:
+            try:
+                uw, uh = uhd_frame_size(str(resolved.get("aspect") or "16:9"))
+            except RenderQualityError as exc:
+                print(f"[ERROR] {exc}", file=sys.stderr)
+                return 2
+            resolved["width"], resolved["height"] = uw, uh
+            RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"[uhd] frame size {uw}x{uh}")
         resolved_w = int(resolved.get("width") or 1920)
         resolved_h = int(resolved.get("height") or 1080)
         if not args.draft and not args.no_auto_upscale:
@@ -2959,7 +2993,7 @@ def main() -> int:
         run_cmd(["npx", "tsc", "--noEmit"])
         total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
         thumb_frame = min(45, max(0, total_frames - 1))
-        is_hq = render_quality == "high" and not args.draft
+        is_hq = render_quality in ("high", "uhd") and not args.draft
         if is_hq:
             _render_hq_master(
                 out_mp4=out_mp4,
@@ -2972,6 +3006,7 @@ def main() -> int:
                 resolved_w=resolved_w,
                 resolved_h=resolved_h,
                 run_job=_run_remotion_job,
+                quality=render_quality,
             )
         else:
             need_master_post = (not args.draft) and (

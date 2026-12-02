@@ -369,7 +369,7 @@ TOOLS = [
     },
     {
         "name": "cinema_oneshot",
-        "description": "Build a continuous mini-blockbuster (Cinema Oneshot): topic → start/end keyframes → FLF or Runway-chain I2V → single cinema_clip deck + master MP4. Prefer fal/kling/luma/veo for First-Last Frame; Runway is chain_first_frame (honest label). Paid cloud; fails closed without keys/egress. Optional render+hq. Returns report with continuity_mode and paths.",
+        "description": "Build a continuous mini-blockbuster (Cinema Oneshot): topic → start/mid/end keyframes → FLF (or long_take) / Runway-chain I2V → single cinema_clip deck + master MP4. Prefer fal/kling/luma/veo for First-Last Frame; Luma supports mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. Paid cloud; fails closed without keys/egress. Returns report with continuity_mode, receipts (model/task_id), honesty.",
         "annotations": {
             "title": "Cinema Oneshot",
             "readOnlyHint": False,
@@ -386,6 +386,8 @@ TOOLS = [
                 "duration": {"type": "integer", "minimum": 10, "maximum": 40, "default": 20, "description": "Target length seconds (multiple of 5)"},
                 "provider": {"type": "string", "default": "auto", "description": "auto|runway|fal|kling|luma|veo"},
                 "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs", "description": "previs (draft) or hero (1080p; needs approve_all)"},
+                "mode": {"type": "string", "enum": ["stitched", "long_take"], "default": "stitched", "description": "stitched 5/10s beats or one continuous long_take (FLF only)"},
+                "keep_native_audio": {"type": "boolean", "default": False, "description": "Keep provider native audio through assemble + LUFS"},
                 "approve_all": {"type": "boolean", "default": False, "description": "Required for hero tier"},
                 "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
                 "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render)"},
@@ -1316,6 +1318,8 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             duration_sec=int(arguments.get("duration") or 20),
             provider=str(arguments.get("provider") or "auto"),
             tier=str(arguments.get("tier") or "previs"),
+            mode=str(arguments.get("mode") or "stitched"),
+            keep_native_audio=bool(arguments.get("keep_native_audio", False)),
             approve_all=bool(arguments.get("approve_all", False)),
             render=bool(arguments.get("render", False)),
             hq=bool(arguments.get("hq", False)),

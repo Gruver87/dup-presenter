@@ -107,17 +107,21 @@ BLACK_OPENING_TOL_SEC = 0.1  # a black span that starts at t=0 and ends this ear
 FREEZE_WARN_SEC = 6.0        # a frozen picture longer than this is a warning (static end cards may hold)
 VIDEO_MAX_BITRATE_BPS = 16_000_000  # broadcast 1080p standard ceiling; the 34 Mbps renders that stuttered are rejected
 VIDEO_MAX_BITRATE_HQ_BPS = 24_000_000  # high-quality (--hq / render.quality="high") 1080p master ceiling
+VIDEO_MAX_BITRATE_UHD_BPS = 50_000_000  # uhd / 4K master ceiling
 _QUALITY_BITRATE_CEILINGS: dict[str, int] = {
     "standard": VIDEO_MAX_BITRATE_BPS,
     "high": VIDEO_MAX_BITRATE_HQ_BPS,
+    "uhd": VIDEO_MAX_BITRATE_UHD_BPS,
 }
 
 
 def video_bitrate_ceiling_bps(quality: str = "standard") -> int:
-    """Return the fail-closed video bitrate ceiling in bps for ``quality`` (``standard`` | ``high``)."""
+    """Return the fail-closed video bitrate ceiling in bps for ``quality`` (``standard`` | ``high`` | ``uhd``)."""
     q = str(quality).strip().lower()
     if q not in _QUALITY_BITRATE_CEILINGS:
-        raise MediaQAError(f"unknown render quality for Media QA: {quality!r} (expected 'standard' or 'high')")
+        raise MediaQAError(
+            f"unknown render quality for Media QA: {quality!r} (expected 'standard', 'high', or 'uhd')"
+        )
     return _QUALITY_BITRATE_CEILINGS[q]
 
 

@@ -4,7 +4,16 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.28
+### Added (local, not tagged)
+
+- **Cinema Oneshot P0/P1**: `--mode stitched|long_take`, mid-keyframe path (Luma `supports_mid_keyframes`), `--keep-native-audio` + in-place LUFS, hero/destruction fail-closed vs Runway chain, richer `oneshot_report` receipts (`model`/`task_id`/`mid_keyframes`/`long_take`). Console + MCP wired. Docs: 28 slide types / 35 MCP in `skills/…/deck-schema.md` + SKILL.
+- **Router**: `CLOUD_ADAPTER_SPECS` flags (`supports_mid_keyframes`, `max_take_sec`, `supports_native_audio`); Luma ordered `frame0..N` keyframes; refuse mid on non-Luma adapters.
+- **P2 timeline**: `cinema_clip_edit` trim/split + console card controls + `/api/cinema/clip_edit`.
+- **P2 avatar**: opt-in HeyGen `avatar_adapter` (`HEYGEN_API_KEY`, egress, cinema budget); never default.
+- **P2 transcript retime**: `transcript_retime` + `/api/transcript/retime` (equal-weight word redistrib).
+- **P3 UHD**: `render.quality=uhd` / `--uhd` (3840×2160), Media QA 50 Mbps ceiling. Soak not claimed.
+- **P3 cloud upscale**: honest refuse module (`productized=false`) until verified schema.
+- **P3 SCORM 1.2**: `scorm_pack` + `/api/scorm/pack` minimal LMS zip.
 
 ## [0.1.28] - 2026-12-02
 

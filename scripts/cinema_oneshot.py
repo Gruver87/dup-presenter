@@ -1,15 +1,19 @@
 """Cinema Oneshot — continuous mini-blockbuster pipeline (product feature).
 
-Story topic → 2..4 beats with start/end keyframes → FLF (or Runway chain) I2V →
+Story topic → start/mid/end keyframes → FLF / long_take / Runway chain I2V →
 1080p master → single-slide cinema_clip deck → optional --hq render.
 
 Industry pattern (Pikaframes / Kling-Luma-Veo FLF): lock end state as pixels, not
-prompt hope. Runway gen4_turbo has no last-frame; continuity_mode=chain_first_frame
-is labeled honestly in the report.
+prompt hope. Luma mid-keyframes when supports_mid_keyframes. long_take = one
+continuous FLF clip (no 5/10 stitch). Runway gen4_turbo has no last-frame;
+continuity_mode=chain_first_frame is labeled honestly. Optional --keep-native-audio
++ LUFS. Hero destruction refuses Runway-only chain.
 
 Usage:
   python scripts/cinema_oneshot.py --topic "mountain lake cabin meteor wave destroys house" \\
       --slug meteor-oneshot --duration 20 --tier previs --budget 200
+  python scripts/cinema_oneshot.py --topic "..." --slug meteor-oneshot --mode long_take \\
+      --provider luma --budget 400 --keep-native-audio
   python scripts/cinema_oneshot.py --topic "..." --slug meteor-oneshot --tier hero \\
       --budget 500 --approve-all --render --hq
 """
@@ -36,7 +40,7 @@ from cinema_router import (  # noqa: E402
     CinemaRouterError,
     route_generate,
     router_status,
-)
+)  # CLOUD_ADAPTER_SPECS used for long_take max_take_sec
 from secret_guard import install_egress_guard  # noqa: E402
 
 install_egress_guard()
@@ -49,9 +53,16 @@ WORK_DIR = ROOT / "work" / "cinema_oneshot"
 FLF_PROVIDERS = ("fal", "kling", "luma", "veo")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 ALLOWED_DURATIONS = frozenset({5, 10})
+ALLOWED_MODES = frozenset({"stitched", "long_take"})
 DEFAULT_TOTAL_SEC = 20
 MIN_TOTAL_SEC = 10
 MAX_TOTAL_SEC = 40
+MAX_LONG_TAKE_SEC = 30
+DESTRUCTION_RE = re.compile(
+    r"\b(destroy|destruction|crush|tsunami|meteor|explode|collapse|wave\s+hits?|"
+    r"снеس|разруш|уничтож|взрыв|цунами|метеор|обвал)\b",
+    re.I,
+)
 
 
 class CinemaOneshotError(RuntimeError):
@@ -60,13 +71,14 @@ class CinemaOneshotError(RuntimeError):
 
 @dataclass(frozen=True)
 class OneshotBeat:
-    """One continuous beat with locked start/end states."""
+    """One continuous beat with locked start/end states (optional mid keyframe)."""
 
     id: str
     duration_sec: int
     start_prompt: str
     end_prompt: str
     motion_prompt: str
+    mid_prompt: str | None = None
 
 
 GenerateFn = Callable[..., dict[str, Any]]
@@ -125,25 +137,104 @@ def resolve_continuity_mode(provider: str) -> str:
     )
 
 
-def plan_beats(topic: str, total_sec: int = DEFAULT_TOTAL_SEC) -> list[OneshotBeat]:
-    """Deterministic beat plan. Disaster-friendly template from topic keywords."""
+def topic_implies_destruction(topic: str) -> bool:
+    """Heuristic: hero destruction/continuity claims need FLF, not Runway chain."""
+    return bool(DESTRUCTION_RE.search(str(topic or "")))
+
+
+def assert_provider_ok_for_job(
+    *,
+    topic: str,
+    provider: str,
+    continuity_mode: str,
+    tier: str,
+    mode: str,
+) -> None:
+    """Fail-closed: hero destruction / long_take cannot claim fidelity on Runway-only chain."""
+    cont = continuity_mode.strip().lower()
+    use_tier = tier.strip().lower()
+    use_mode = mode.strip().lower()
+    if use_mode == "long_take" and cont != "flf":
+        raise CinemaOneshotError(
+            "long_take mode requires an FLF provider (fal/kling/luma/veo); "
+            "Runway chain_first_frame is refused"
+        )
+    if use_tier == "hero" and topic_implies_destruction(topic) and cont != "flf":
+        raise CinemaOneshotError(
+            "hero tier with destruction/continuity topic refuses Runway-only chain_first_frame; "
+            "set FAL_KEY / KLING_API_KEY / LUMA_API_KEY / VEO_API_KEY (FLF) or use --tier previs"
+        )
+    if provider == "runway" and use_tier == "hero" and topic_implies_destruction(topic):
+        raise CinemaOneshotError(
+            "provider=runway cannot deliver FLF destruction for hero; use fal|kling|luma|veo"
+        )
+
+
+def _disaster_loc(clean: str) -> str:
+    return (
+        "Photoreal live-action wide shot of alpine turquoise lake, pine shore, "
+        "one wooden cabin on the right foreground, snow mountains, natural daylight, "
+        f"IMAX look, no people, no text, no logos. Topic: {clean}"
+    )
+
+
+def plan_beats(
+    topic: str,
+    total_sec: int = DEFAULT_TOTAL_SEC,
+    *,
+    mode: str = "stitched",
+    provider: str = "auto",
+) -> list[OneshotBeat]:
+    """Deterministic beat plan. ``long_take`` = one continuous FLF clip; else 5/10s stitch."""
     clean = " ".join(str(topic or "").split()).strip()
     if len(clean) < 8:
         raise CinemaOneshotError("topic must be at least 8 characters")
+    use_mode = str(mode or "stitched").strip().lower()
+    if use_mode not in ALLOWED_MODES:
+        raise CinemaOneshotError(f"mode must be stitched|long_take, got {mode!r}")
     total = int(total_sec)
     if total < MIN_TOTAL_SEC or total > MAX_TOTAL_SEC:
         raise CinemaOneshotError(
             f"duration must be {MIN_TOTAL_SEC}..{MAX_TOTAL_SEC} seconds, got {total}"
         )
-
     if total % 5 != 0:
         raise CinemaOneshotError(f"duration must be a multiple of 5 seconds, got {total}")
+
+    loc = _disaster_loc(clean)
+
+    if use_mode == "long_take":
+        if total > MAX_LONG_TAKE_SEC:
+            raise CinemaOneshotError(f"long_take max is {MAX_LONG_TAKE_SEC}s, got {total}")
+        prov = str(provider or "auto").strip().lower()
+        if prov in CLOUD_ADAPTER_SPECS:
+            max_take = int(CLOUD_ADAPTER_SPECS[prov].get("max_take_sec") or 10)
+            if total > max_take:
+                raise CinemaOneshotError(
+                    f"long_take {total}s exceeds provider {prov!r} max_take_sec={max_take}"
+                )
+        return [
+            OneshotBeat(
+                id="b1",
+                duration_sec=total,
+                start_prompt=f"{loc}. Calm establish; cabin intact.",
+                mid_prompt=(
+                    f"{loc}. SAME framing. Meteor has impacted the lake; tall plume; cabin still standing."
+                ),
+                end_prompt=(
+                    f"{loc}. SAME framing. Tsunami has crushed the cabin; only timber debris remains."
+                ),
+                motion_prompt=(
+                    "One continuous take, no cuts. Meteor impacts lake, wave rises, cabin destroyed. "
+                    "Photoreal disaster, no text, no logos"
+                ),
+            )
+        ]
+
     # Prefer 10s chunks; remainder as 5s. Force at least 2 beats for continuity.
     durations = [10] * (total // 10)
     if total % 10 == 5:
         durations.append(5)
     if len(durations) == 1:
-        # e.g. 10 → [5, 5]
         durations = [5, 5]
     while len(durations) > 4:
         if durations[0] == 5 and durations[1] == 5:
@@ -155,25 +246,22 @@ def plan_beats(topic: str, total_sec: int = DEFAULT_TOTAL_SEC) -> list[OneshotBe
     if sum(durations) != total:
         raise CinemaOneshotError(f"beat sum {sum(durations)} != total {total}")
 
-    loc = (
-        "Photoreal live-action wide shot of alpine turquoise lake, pine shore, "
-        "one wooden cabin on the right foreground, snow mountains, natural daylight, "
-        "IMAX look, no people, no text, no logos"
-    )
-    # Continuous mini-blockbuster template (topic stamped into every prompt).
-    specs = [
+    # (start, mid|None, end, motion)
+    specs: list[tuple[str, str | None, str, str]] = [
         (
-            f"{loc}. Calm establish of the lake and the single wooden cabin. Topic: {clean}",
+            f"{loc}. Calm establish of the lake and the single wooden cabin.",
+            f"{loc}. SAME framing. Meteor mid-fall toward the lake; cabin intact.",
             f"{loc}. SAME framing. A fiery meteor has just slammed into the lake near the cabin; "
-            f"huge white water explosion plume. Cabin still standing. Topic: {clean}",
+            f"huge white water explosion plume. Cabin still standing.",
             "Continuous single take. Slow push-in. Meteor streaks from sky and impacts the lake "
             "with a violent splash. Same cabin and mountains. Photoreal, no cuts, no text",
         ),
         (
-            f"{loc}. SAME framing after meteor impact; tall splash plume over the lake. Topic: {clean}",
+            f"{loc}. SAME framing after meteor impact; tall splash plume over the lake.",
+            f"{loc}. SAME framing. Wall of water mid-surge toward the cabin; cabin still intact.",
             f"{loc}. SAME framing. Gigantic tsunami wave CRUSHES the single right-shore cabin: "
             f"roof ripped off, walls explode into timber debris, house collapsing underwater. "
-            f"No second cabin. Topic: {clean}",
+            f"No second cabin.",
             "Continuous single take. Wave rises from the impact and completely destroys the cabin; "
             "debris washes away; cabin gone by the end. Photoreal disaster, no cuts, no text",
         ),
@@ -182,9 +270,10 @@ def plan_beats(topic: str, total_sec: int = DEFAULT_TOTAL_SEC) -> list[OneshotBe
         specs.insert(
             1,
             (
-                f"{loc}. SAME framing. Meteor water plume expanding toward shore. Topic: {clean}",
+                f"{loc}. SAME framing. Meteor water plume expanding toward shore.",
+                None,
                 f"{loc}. SAME framing. Solid wall of water surging toward the cabin, about to hit. "
-                f"Cabin still intact. Topic: {clean}",
+                f"Cabin still intact.",
                 "Continuous single take. Shockwave and wall of water race toward the cabin. "
                 "Photoreal, no cuts, no text",
             ),
@@ -192,15 +281,16 @@ def plan_beats(topic: str, total_sec: int = DEFAULT_TOTAL_SEC) -> list[OneshotBe
     if len(durations) >= 4:
         specs.append(
             (
-                f"{loc}. Aftermath: cabin wreckage in flood water. Topic: {clean}",
-                f"{loc}. Flood settles; only timber debris remains where the cabin was. Topic: {clean}",
+                f"{loc}. Aftermath: cabin wreckage in flood water.",
+                None,
+                f"{loc}. Flood settles; only timber debris remains where the cabin was.",
                 "Continuous single take. Water drains; wreckage floats; cabin gone. Photoreal, no cuts",
             )
         )
 
     beats: list[OneshotBeat] = []
     for i, dur in enumerate(durations):
-        start_p, end_p, motion_p = specs[min(i, len(specs) - 1)]
+        start_p, mid_p, end_p, motion_p = specs[min(i, len(specs) - 1)]
         if dur not in ALLOWED_DURATIONS:
             raise CinemaOneshotError(f"beat duration {dur} invalid")
         beats.append(
@@ -208,6 +298,7 @@ def plan_beats(topic: str, total_sec: int = DEFAULT_TOTAL_SEC) -> list[OneshotBe
                 id=f"b{i + 1}",
                 duration_sec=dur,
                 start_prompt=start_p,
+                mid_prompt=mid_p,
                 end_prompt=end_p,
                 motion_prompt=motion_p,
             )
@@ -232,7 +323,9 @@ def estimate_oneshot_credits(
     table = PROVIDER_CREDITS_PER_SEC.get(prov) or PROVIDER_CREDITS_PER_SEC["runway"]
     per_sec = int(table.get(use_tier) or table.get("previs") or 5)
     video = sum(per_sec * b.duration_sec for b in beats)
-    images = image_credits_each * 2 * len(beats)  # start + end per beat
+    # start + end always; mid when beat.mid_prompt is set
+    n_imgs = sum(3 if b.mid_prompt else 2 for b in beats)
+    images = image_credits_each * n_imgs
     return video + images
 
 
@@ -294,8 +387,38 @@ def extract_last_frame(video: Path, out_jpg: Path) -> Path:
     return out_jpg
 
 
-def assemble_master(clips: list[Path], out_mp4: Path) -> Path:
-    """Concat clips and force 1920x1080 @ 30fps H.264."""
+def probe_has_audio(mp4: Path) -> bool:
+    """True when ffprobe finds at least one audio stream."""
+    from audio_fx import find_ffprobe
+
+    if not mp4.is_file():
+        return False
+    r = subprocess.run(
+        [
+            str(find_ffprobe()),
+            "-v",
+            "error",
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=index",
+            "-of",
+            "csv=p=0",
+            str(mp4),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return r.returncode == 0 and bool(r.stdout.strip())
+
+
+def assemble_master(
+    clips: list[Path],
+    out_mp4: Path,
+    *,
+    keep_native_audio: bool = False,
+) -> Path:
+    """Concat clips and force 1920x1080 @ 30fps H.264 (optional native audio + LUFS)."""
     if not clips:
         raise CinemaOneshotError("assemble_master requires at least one clip")
     for c in clips:
@@ -308,6 +431,7 @@ def assemble_master(clips: list[Path], out_mp4: Path) -> Path:
         "\n".join(f"file '{c.resolve().as_posix()}'" for c in clips) + "\n",
         encoding="utf-8",
     )
+    want_audio = bool(keep_native_audio) and all(probe_has_audio(c) for c in clips)
     cmd = [
         _ffmpeg(),
         "-y",
@@ -325,12 +449,25 @@ def assemble_master(clips: list[Path], out_mp4: Path) -> Path:
         "slow",
         "-crf",
         "14",
-        "-an",
-        str(out_mp4),
     ]
+    if want_audio:
+        cmd.extend(["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2"])
+    else:
+        cmd.append("-an")
+    cmd.append(str(out_mp4))
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not out_mp4.is_file() or out_mp4.stat().st_size < 10_000:
         raise CinemaOneshotError(f"assemble_master failed: {r.stderr[-500:]}")
+    if want_audio:
+        from audio_fx import normalize_mp4_loudness
+
+        try:
+            # In-place EBU R128 loudnorm (fail-closed).
+            normalize_mp4_loudness(out_mp4)
+        except Exception as exc:  # noqa: BLE001 — surface as oneshot fail-closed
+            raise CinemaOneshotError(f"native-audio loudnorm failed: {exc}") from exc
+        if not out_mp4.is_file() or out_mp4.stat().st_size < 10_000:
+            raise CinemaOneshotError("loudnorm produced no master mp4")
     return out_mp4
 
 
@@ -342,6 +479,7 @@ def write_oneshot_deck(
     voice_text: str | None = None,
     duration_sec: float,
     lang: str = "ru",
+    keep_native_audio: bool = False,
 ) -> Path:
     """Write a one-slide cinema_clip deck pointing at the master MP4."""
     clean = validate_slug(slug)
@@ -409,7 +547,7 @@ def write_oneshot_deck(
                     "loop": False,
                     "src": master_rel.replace("\\", "/"),
                     "playback_rate": 1.0,
-                    "audio_volume": 0.0,
+                    "audio_volume": 0.35 if keep_native_audio else 0.0,
                 },
                 "sfx": [
                     {"name": "whoosh", "at_sec": 0.35, "volume": 0.22},
@@ -432,11 +570,13 @@ def generate_keyframe_pair(
     image_provider: str = "runway",
     route_fn: GenerateFn | None = None,
     start_image: Path | None = None,
-) -> tuple[Path, Path, list[dict[str, Any]]]:
-    """T2I start (unless provided) + constrained T2I end (edit-from-start via prompt lock)."""
+    with_mid: bool = False,
+) -> tuple[Path, Path, Path | None, list[dict[str, Any]]]:
+    """T2I start (unless provided) + optional mid + constrained T2I end."""
     gen = route_fn or route_generate
     work_dir.mkdir(parents=True, exist_ok=True)
     start_path = work_dir / f"{beat.id}_start.png"
+    mid_path: Path | None = work_dir / f"{beat.id}_mid.png" if with_mid else None
     end_path = work_dir / f"{beat.id}_end.png"
     receipts: list[dict[str, Any]] = []
 
@@ -464,6 +604,30 @@ def generate_keyframe_pair(
         if not start_path.is_file():
             raise CinemaOneshotError(f"start keyframe missing after generate: {start_path}")
 
+    if with_mid and mid_path is not None:
+        mid_prompt = (
+            (beat.mid_prompt or beat.start_prompt).strip()
+            + f". CRITICAL continuity: same camera/lens/lighting as start for beat {beat.id}. "
+            "Mid-action only. Photoreal, no text, no logos."
+        )
+        mid_res = gen(
+            image_provider,
+            "image",
+            prompt=mid_prompt,
+            out_path=mid_path,
+            ratio="1280:720",
+            tier="previs",
+        )
+        receipts.append(
+            {
+                "beat": beat.id,
+                "kind": "mid_keyframe",
+                **{k: mid_res.get(k) for k in ("ok", "provider", "path", "credits", "task_id")},
+            }
+        )
+        if not mid_path.is_file():
+            raise CinemaOneshotError(f"mid keyframe missing after generate: {mid_path}")
+
     end_prompt = (
         f"{beat.end_prompt}. CRITICAL continuity: same camera framing, lens, lighting direction, "
         f"color grade, and location as the start frame for beat {beat.id}. "
@@ -486,7 +650,7 @@ def generate_keyframe_pair(
     )
     if not end_path.is_file():
         raise CinemaOneshotError(f"end keyframe missing after generate: {end_path}")
-    return start_path, end_path, receipts
+    return start_path, end_path, mid_path, receipts
 
 
 def generate_beat_clip(
@@ -499,13 +663,16 @@ def generate_beat_clip(
     continuity_mode: str,
     tier: str = "previs",
     route_fn: GenerateFn | None = None,
+    mid_image: Path | None = None,
 ) -> dict[str, Any]:
-    """I2V for one beat. FLF passes end_image; chain_first_frame refuses end_image to runway."""
+    """I2V for one beat. FLF/long_take pass end (+ optional mid); chain refuses end to runway."""
     gen = route_fn or route_generate
     mode = continuity_mode.strip().lower()
-    if mode == "flf":
+    mid_paths = [mid_image] if mid_image is not None and mid_image.is_file() else None
+    ratio = "1920:1080" if tier == "hero" else "1280:720"
+    if mode in ("flf", "long_take"):
         if end_image is None or not end_image.is_file():
-            raise CinemaOneshotError(f"FLF mode requires end_image for beat {beat.id}")
+            raise CinemaOneshotError(f"{mode} requires end_image for beat {beat.id}")
         res = gen(
             provider,
             "video",
@@ -513,11 +680,18 @@ def generate_beat_clip(
             out_path=out_mp4,
             image_path=start_image,
             end_image_path=end_image,
+            mid_image_paths=mid_paths,
             duration=beat.duration_sec,
-            ratio="1920:1080" if tier == "hero" else "1280:720",
+            ratio=ratio,
             tier=tier,
         )
-        res = {**res, "continuity_mode": "flf", "first_last_frame": True}
+        res = {
+            **res,
+            "continuity_mode": mode,
+            "first_last_frame": True,
+            "mid_keyframes": bool(mid_paths),
+            "long_take": mode == "long_take",
+        }
     elif mode == "chain_first_frame":
         # Runway and other first-frame-only models: motion prompt carries end intent.
         res = gen(
@@ -572,6 +746,8 @@ def run_oneshot(
     duration_sec: int = DEFAULT_TOTAL_SEC,
     provider: str = "auto",
     tier: str = "previs",
+    mode: str = "stitched",
+    keep_native_audio: bool = False,
     approve_all: bool = False,
     offline_only: bool = False,
     render: bool = False,
@@ -600,6 +776,9 @@ def run_oneshot(
         raise CinemaOneshotError(f"tier must be previs|hero, got {tier!r}")
     if use_tier == "hero" and not approve_all:
         raise CinemaOneshotError("hero tier requires --approve-all (explicit 1080p spend gate)")
+    use_mode = str(mode or "stitched").strip().lower()
+    if use_mode not in ALLOWED_MODES:
+        raise CinemaOneshotError(f"mode must be stitched|long_take, got {mode!r}")
 
     prov_in = str(provider or "auto").strip().lower()
     if prov_in == "auto":
@@ -613,10 +792,21 @@ def run_oneshot(
                 "Cinema Oneshot refuses synthetic fallback"
             )
 
-    beats = plan_beats(topic, duration_sec)
+    assert_provider_ok_for_job(
+        topic=topic,
+        provider=prov,
+        continuity_mode=continuity,
+        tier=use_tier,
+        mode=use_mode,
+    )
+
+    # long_take uses FLF semantics on a single continuous clip
+    video_continuity = "long_take" if use_mode == "long_take" else continuity
+
+    beats = plan_beats(topic, duration_sec, mode=use_mode, provider=prov)
     est = estimate_oneshot_credits(beats, provider=prov if prov != "runway" else "runway", tier=use_tier)
     budget_limit = enforce_budget_limit(budget, est)
-    budget = budget_status()
+    budget_snap = budget_status()
 
     work = WORK_DIR / clean_slug
     work.mkdir(parents=True, exist_ok=True)
@@ -635,42 +825,75 @@ def run_oneshot(
                 "FLF video provider is ready but no image provider (RUNWAYML_API_SECRET or local ComfyUI) for keyframes"
             )
 
+    supports_mid = bool(
+        CLOUD_ADAPTER_SPECS.get(prov, {}).get("supports_mid_keyframes")
+    )
     receipts: list[dict[str, Any]] = []
     clips: list[Path] = []
     bridge: Path | None = None
 
     if not skip_generate:
         for beat in beats:
-            start_img, end_img, kf_receipts = generate_keyframe_pair(
+            # Only emit mid still when the video provider can consume it (Luma today).
+            emit_mid = bool(beat.mid_prompt) and supports_mid
+            start_img, end_img, mid_img, kf_receipts = generate_keyframe_pair(
                 beat,
                 work_dir=work,
                 image_provider=image_provider,
                 route_fn=route_fn,
                 start_image=bridge,
+                with_mid=emit_mid,
             )
             receipts.extend(kf_receipts)
 
             clip_path = work / f"{beat.id}_clip.mp4"
-            print(f"[oneshot] beat {beat.id} video ({continuity}, {beat.duration_sec}s)...", flush=True)
+            print(
+                f"[oneshot] beat {beat.id} video ({video_continuity}, {beat.duration_sec}s"
+                f"{', mid' if mid_img else ''})...",
+                flush=True,
+            )
             vres = generate_beat_clip(
                 beat,
                 start_image=start_img,
-                end_image=end_img if continuity == "flf" else None,
+                end_image=end_img if video_continuity in ("flf", "long_take") else None,
                 out_mp4=clip_path,
                 provider=prov,
-                continuity_mode=continuity,
+                continuity_mode=video_continuity,
                 tier=use_tier,
                 route_fn=route_fn,
+                mid_image=mid_img if supports_mid else None,
             )
-            receipts.append({"beat": beat.id, "kind": "video", **{k: vres.get(k) for k in ("ok", "provider", "path", "credits", "continuity_mode", "first_last_frame", "task_id")}})
+            receipts.append(
+                {
+                    "beat": beat.id,
+                    "kind": "video",
+                    **{
+                        k: vres.get(k)
+                        for k in (
+                            "ok",
+                            "provider",
+                            "path",
+                            "credits",
+                            "continuity_mode",
+                            "first_last_frame",
+                            "mid_keyframes",
+                            "long_take",
+                            "task_id",
+                            "model",
+                        )
+                    },
+                }
+            )
             clips.append(clip_path)
-            bridge = extract_last_frame(clip_path, work / f"{beat.id}_bridge.jpg")
+            if use_mode == "stitched":
+                bridge = extract_last_frame(clip_path, work / f"{beat.id}_bridge.jpg")
 
     master_rel = f"cinema/{clean_slug}/oneshot_master.mp4"
     master_path = ROOT / "public" / master_rel
     print("[oneshot] assemble 1080p master...", flush=True)
-    assemble_master(clips, master_path)
+    assemble_master(clips, master_path, keep_native_audio=keep_native_audio)
     master_dur = probe_master_duration_sec(master_path)
+    native_audio_kept = bool(keep_native_audio) and probe_has_audio(master_path)
 
     deck_path = write_oneshot_deck(
         clean_slug,
@@ -679,7 +902,24 @@ def run_oneshot(
         voice_text=voice_text,
         duration_sec=master_dur,
         lang=lang,
+        keep_native_audio=native_audio_kept,
     )
+
+    honesty_bits = []
+    if video_continuity == "long_take":
+        honesty_bits.append("long_take single continuous FLF clip (no stitch)")
+    elif continuity == "flf":
+        honesty_bits.append("FLF continuity (fal/kling/luma/veo)")
+    else:
+        honesty_bits.append(
+            "chain_first_frame (Runway gen4_turbo has no last-frame; destruction fidelity lower than FLF)"
+        )
+    if supports_mid:
+        honesty_bits.append(f"mid-keyframes enabled for {prov}")
+    if keep_native_audio:
+        honesty_bits.append(
+            "native audio kept + LUFS" if native_audio_kept else "native audio requested but absent on clips"
+        )
 
     report = {
         "ok": True,
@@ -688,24 +928,24 @@ def run_oneshot(
         "topic": topic,
         "provider": prov,
         "image_provider": image_provider,
-        "continuity_mode": continuity,
-        "first_last_frame": continuity == "flf",
+        "mode": use_mode,
+        "continuity_mode": video_continuity,
+        "first_last_frame": video_continuity in ("flf", "long_take"),
+        "supports_mid_keyframes": supports_mid,
+        "keep_native_audio": keep_native_audio,
+        "native_audio_kept": native_audio_kept,
         "tier": use_tier,
         "beats": [asdict(b) for b in beats],
         "estimated_credits": est,
         "budget_limit": budget_limit,
-        "budget": budget_status(),
+        "budget": budget_snap,
         "master": master_rel,
         "master_bytes": master_path.stat().st_size,
         "master_duration_sec": round(master_dur, 3),
         "deck": str(deck_path.relative_to(ROOT)).replace("\\", "/"),
         "receipts": receipts,
         "updated_at": _utc_now(),
-        "honesty": (
-            "FLF continuity (fal/kling/luma/veo)"
-            if continuity == "flf"
-            else "chain_first_frame (Runway gen4_turbo has no last-frame; destruction fidelity lower than FLF)"
-        ),
+        "honesty": "; ".join(honesty_bits),
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     report_path = OUT_DIR / f"{clean_slug}_oneshot_report.json"
@@ -746,6 +986,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--provider", default="auto", help="auto|runway|fal|kling|luma|veo")
     parser.add_argument("--tier", default="previs", choices=["previs", "hero"])
+    parser.add_argument(
+        "--mode",
+        default="stitched",
+        choices=sorted(ALLOWED_MODES),
+        help="stitched (5/10s beats) | long_take (one continuous FLF clip)",
+    )
+    parser.add_argument(
+        "--keep-native-audio",
+        action="store_true",
+        help="Keep provider native audio through assemble + LUFS (fail-closed if loudnorm fails)",
+    )
     parser.add_argument("--approve-all", action="store_true", help="Required for --tier hero")
     parser.add_argument("--offline-only", action="store_true", help="Privacy Lock: refuse cloud")
     parser.add_argument("--render", action="store_true", help="Also run build_deck --render")
@@ -762,6 +1013,8 @@ def main(argv: list[str] | None = None) -> int:
             duration_sec=args.duration,
             provider=args.provider,
             tier=args.tier,
+            mode=args.mode,
+            keep_native_audio=bool(args.keep_native_audio),
             approve_all=bool(args.approve_all),
             offline_only=bool(args.offline_only),
             render=bool(args.render or args.hq),
@@ -771,7 +1024,21 @@ def main(argv: list[str] | None = None) -> int:
             budget=int(args.budget),
         )
         report["elapsed_sec"] = round(time.time() - t0, 1)
-        print(json.dumps({k: report[k] for k in ("ok", "slug", "continuity_mode", "first_last_frame", "master", "deck", "report", "honesty", "elapsed_sec") if k in report}, ensure_ascii=False, indent=2))
+        keys = (
+            "ok",
+            "slug",
+            "mode",
+            "continuity_mode",
+            "first_last_frame",
+            "supports_mid_keyframes",
+            "native_audio_kept",
+            "master",
+            "deck",
+            "report",
+            "honesty",
+            "elapsed_sec",
+        )
+        print(json.dumps({k: report[k] for k in keys if k in report}, ensure_ascii=False, indent=2))
         return 0
     except (CinemaOneshotError, CinemaRouterError) as exc:
         print(f"[oneshot] FAIL: {exc}", file=sys.stderr)

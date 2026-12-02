@@ -1,4 +1,4 @@
-"""Render quality profiles for DUP Presenter master renders: ``standard`` (default) and ``high`` (1080p Sharp).
+"""Render quality profiles: ``standard`` / ``high`` (1080p Sharp) / ``uhd`` (4K product path).
 
 Invariants:
 - ``standard`` is the default and keeps the current master chain (Remotion PNG frames, CRF 16, slow x264,
@@ -7,9 +7,11 @@ Invariants:
   It renders a near-lossless 4:4:4 intermediate once and encodes the final MP4 exactly once:
   ``scale`` (only when supersampling) -> ``deband`` (dark-gradient banding) -> ``cas`` (sharpening), then
   libx264 medium CRF 15 with the broadcast maxrate, so Media QA's 16 Mbps ceiling still holds.
-- ``--draft`` previews are always ``standard``; a requested ``high`` is reported, never silently applied.
-- Fail-closed: an unknown quality is refused; ``high`` refuses to start without enough free disk for the
-  near-lossless intermediate; ``high`` refuses to run on an ffmpeg that lacks the ``cas`` or ``deband`` filter.
+- ``uhd`` is opt-in 3840×2160 (16:9) / 2160×3840 (9:16): same HQ intermediate chain at native 4K frame
+  size; Media QA uses a 50 Mbps ceiling. Not claimed as soaked.
+- ``--draft`` previews are always ``standard``; a requested ``high``/``uhd`` is reported, never silently applied.
+- Fail-closed: an unknown quality is refused; ``high``/``uhd`` refuse to start without enough free disk for the
+  near-lossless intermediate; refuse ffmpeg missing ``cas``/``deband``.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-RENDER_QUALITIES = ("standard", "high")
+RENDER_QUALITIES = ("standard", "high", "uhd")
 DEFAULT_RENDER_QUALITY = "standard"
 RENDER_BLOCK_KEYS = frozenset({"quality", "real_media", "real_media_consensus"})
 
@@ -31,17 +33,23 @@ HQ_INTERMEDIATE_PRESET = "veryfast"  # veryfast keeps the intermediate write fas
 HQ_INTERMEDIATE_PIXFMT = "yuv444p"  # keep chroma full resolution until the single final 4:2:0 conversion
 HQ_FINAL_CRF = 15
 HQ_FINAL_PRESET = "medium"
-# media_qa dynamic ceiling: 16 Mbps for standard, 24 Mbps for high. 22M keeps a 2 Mbps margin under HQ QA.
+# media_qa dynamic ceiling: 16 Mbps for standard, 24 Mbps for high, 50 Mbps for uhd.
+# 22M keeps a 2 Mbps margin under HQ QA; 45M under UHD QA.
 HQ_MAXRATE = "22M"
 HQ_BUFSIZE = "44M"
+UHD_MAXRATE = "45M"
+UHD_BUFSIZE = "90M"
 HQ_DEBAND_FILTER = "deband=1thr=0.02:range=16"
 HQ_CAS_STRENGTH = 0.35
 HQ_REQUIRED_FILTERS = frozenset({"cas", "deband", "scale"})
+
+ASPECT_DIMS_UHD = {"16:9": (3840, 2160), "9:16": (2160, 3840)}
 
 # Conservative budget for the near-lossless intermediate: ~3 GiB per minute of 1080p 4:4:4 (upper bound),
 # plus a fixed margin for the final MP4, Remotion's temp frames and the render log.
 HQ_BYTES_PER_MINUTE = 3 * 1024**3
 HQ_FIXED_MARGIN_BYTES = 5 * 1024**3
+# 4K 4:4:4 intermediate ~4× pixels vs 1080p → scale budget via scale**2 when calling assert_hq_disk_budget.
 
 
 class RenderQualityError(ValueError):
@@ -66,21 +74,41 @@ def validate_render_block(raw: Any) -> None:
         raise RenderQualityError('render.real_media_consensus must be a boolean when set')
 
 
-def resolve_render_quality(deck: dict, *, cli_hq: bool = False, draft: bool = False) -> tuple[str, str | None]:
+def resolve_render_quality(
+    deck: dict,
+    *,
+    cli_hq: bool = False,
+    cli_uhd: bool = False,
+    draft: bool = False,
+) -> tuple[str, str | None]:
     """Return ``(quality, note)`` for a render. ``note`` explains an override and is ``None`` otherwise.
 
-    Precedence: ``--draft`` forces standard; otherwise ``--hq`` wins over the deck; otherwise the deck; otherwise standard.
+    Precedence: ``--draft`` forces standard; else ``--uhd`` > ``--hq`` > deck ``render.quality`` > standard.
     """
     validate_render_block(deck.get("render"))
     deck_quality = (deck.get("render") or {}).get("quality", DEFAULT_RENDER_QUALITY)
-    requested = "high" if cli_hq else deck_quality
+    if cli_uhd:
+        requested = "uhd"
+    elif cli_hq:
+        requested = "high"
+    else:
+        requested = deck_quality
     if draft:
         note = (
-            "render quality 'high' requested but ignored for --draft previews (drafts are always standard)"
-            if requested == "high" else None
+            f"render quality {requested!r} requested but ignored for --draft previews (drafts are always standard)"
+            if requested in ("high", "uhd")
+            else None
         )
         return "standard", note
     return requested, None
+
+
+def uhd_frame_size(aspect: str) -> tuple[int, int]:
+    """Native 4K frame size for aspect. Fail-closed on unknown aspect."""
+    key = str(aspect or "16:9").strip()
+    if key not in ASPECT_DIMS_UHD:
+        raise RenderQualityError(f"uhd supports aspects {sorted(ASPECT_DIMS_UHD)}, got {aspect!r}")
+    return ASPECT_DIMS_UHD[key]
 
 
 def hq_required_free_bytes(duration_sec: float, *, scale: float = 1.0) -> int:

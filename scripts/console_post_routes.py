@@ -439,6 +439,65 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "slug": slug, "order": req_ids, "timeline": build_timeline(slug, deck)})
         return
 
+    if path == "/api/cinema/clip_edit":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        slide_id = str(body.get("slide_id") or "").strip()
+        action = str(body.get("action") or "").strip().lower()
+        if not slide_id:
+            h._json(400, {"ok": False, "error": "slide_id is required"})
+            return
+        if action not in {"trim", "split"}:
+            h._json(400, {"ok": False, "error": "action must be trim|split"})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            from cinema_clip_edit import CinemaClipEditError, split_cinema_clip, trim_cinema_clip
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            if action == "trim":
+                if body.get("start_sec") is None:
+                    h._json(400, {"ok": False, "error": "trim requires start_sec"})
+                    return
+                end_raw = body.get("end_sec")
+                end_sec = None if end_raw is None or str(end_raw).strip() == "" else float(end_raw)
+                deck = trim_cinema_clip(
+                    deck,
+                    slide_id,
+                    start_sec=float(body.get("start_sec")),
+                    end_sec=end_sec,
+                )
+            else:
+                if body.get("at_sec") is None:
+                    h._json(400, {"ok": False, "error": "split requires at_sec"})
+                    return
+                deck = split_cinema_clip(deck, slide_id, at_sec=float(body.get("at_sec")))
+            validate_deck(deck, check_assets=False)
+        except (CinemaClipEditError, DeckValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        tmp = deck_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(deck_path)
+        h._json(
+            200,
+            {
+                "ok": True,
+                "slug": slug,
+                "action": action,
+                "slide_id": slide_id,
+                "slide_count": len(deck.get("slides") or []),
+                "timeline": build_timeline(slug, deck),
+            },
+        )
+        return
+
     if path == "/api/assets/upload":
         try:
             slug = _valid_slug(str(body.get("slug") or ""))
@@ -766,6 +825,80 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200 if res.get("ok") else 502, res)
         return
 
+    if path == "/api/avatar/generate":
+        _load_user_env_into_os()
+        try:
+            from avatar_adapter import AvatarAdapterError, generate_avatar_clip
+
+            provider = str(body.get("provider") or "").strip().lower()
+            script = str(body.get("script") or "").strip()
+            avatar_id = str(body.get("avatar_id") or "").strip()
+            slug = _valid_slug(str(body.get("slug") or "avatar-clip"))
+            if not provider:
+                h._json(400, {"ok": False, "error": "provider is required (opt-in; never default)"})
+                return
+            out = ROOT / "public" / "cinema" / "avatars" / f"{slug}.mp4"
+            res = generate_avatar_clip(
+                provider=provider,
+                script=script,
+                avatar_id=avatar_id,
+                out_path=out,
+                duration_sec=int(body.get("duration_sec") or 10),
+                voice_id=str(body.get("voice_id") or ""),
+                offline_only=bool(body.get("offline_only", False)),
+            )
+            res["public_rel"] = f"cinema/avatars/{slug}.mp4"
+        except (AvatarAdapterError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/transcript/retime":
+        try:
+            from transcript_retime import TranscriptRetimeError, apply_retime_to_slide
+
+            slug = _valid_slug(str(body.get("slug") or ""))
+            slide_id = str(body.get("slide_id") or "").strip()
+            edited = str(body.get("edited_text") or "")
+            if not slide_id:
+                h._json(400, {"ok": False, "error": "slide_id is required"})
+                return
+            deck_path = DECKS_DIR / f"{slug}.json"
+            if not deck_path.is_file():
+                h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+                return
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            slides = deck.get("slides") or []
+            idx = next((i for i, s in enumerate(slides) if str(s.get("id")) == slide_id), -1)
+            if idx < 0:
+                h._json(400, {"ok": False, "error": f"slide_id {slide_id!r} not found"})
+                return
+            slides[idx] = apply_retime_to_slide(slides[idx], edited)
+            validate_deck(deck, check_assets=False)
+            tmp = deck_path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            tmp.replace(deck_path)
+        except (TranscriptRetimeError, DeckValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "slug": slug, "slide_id": slide_id, "captions": slides[idx].get("captions")})
+        return
+
+    if path == "/api/scorm/pack":
+        try:
+            from scorm_pack import ScormPackError, build_scorm_pack
+
+            slug = _valid_slug(str(body.get("slug") or ""))
+            mp4 = ROOT / "out" / f"{slug}.mp4"
+            title = str(body.get("title") or slug)
+            res = build_scorm_pack(mp4, title=title, zip_pack=bool(body.get("zip", True)))
+        except (ScormPackError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
     if path == "/api/cinema/oneshot":
         _load_user_env_into_os()
         topic = str(body.get("topic") or "").strip()
@@ -780,6 +913,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
             duration = int(body.get("duration") or 20)
             tier = str(body.get("tier") or "previs").strip().lower()
             provider = str(body.get("provider") or "auto").strip().lower()
+            mode = str(body.get("mode") or "stitched").strip().lower()
             if body.get("budget") is None or str(body.get("budget")).strip() == "":
                 h._json(400, {"ok": False, "error": "budget is required (credit limit for this run)"})
                 return
@@ -790,6 +924,8 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 duration_sec=duration,
                 provider=provider,
                 tier=tier,
+                mode=mode,
+                keep_native_audio=bool(body.get("keep_native_audio", False)),
                 approve_all=bool(body.get("approve_all", False)),
                 offline_only=bool(body.get("offline_only", False)),
                 render=bool(body.get("render", False)),

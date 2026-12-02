@@ -78,6 +78,10 @@ class CliFlagTests(unittest.TestCase):
         args = build_deck.build_arg_parser().parse_args(["decks/x.json", "--render", "--hq"])
         self.assertTrue(args.hq)
 
+    def test_uhd_flag_parses(self) -> None:
+        args = build_deck.build_arg_parser().parse_args(["decks/x.json", "--render", "--uhd"])
+        self.assertTrue(args.uhd)
+
     def test_hq_flag_with_draft_still_parses(self) -> None:
         args = build_deck.build_arg_parser().parse_args(["decks/x.json", "--render", "--draft", "--hq"])
         self.assertTrue(args.hq and args.draft)
@@ -90,6 +94,7 @@ class RenderBlockValidationTests(unittest.TestCase):
             {},
             {"quality": "standard"},
             {"quality": "high"},
+            {"quality": "uhd"},
             {"real_media": True},
             {"quality": "standard", "real_media": False},
             {"real_media_consensus": True},
@@ -128,6 +133,9 @@ class RenderBlockValidationTests(unittest.TestCase):
     def test_deck_validation_accepts_high(self) -> None:
         build_deck.validate_deck(_deck(render={"quality": "high"}), check_assets=False)
 
+    def test_deck_validation_accepts_uhd(self) -> None:
+        build_deck.validate_deck(_deck(render={"quality": "uhd"}), check_assets=False)
+
 
 class ResolveQualityTests(unittest.TestCase):
     def test_default_is_standard(self) -> None:
@@ -138,6 +146,13 @@ class ResolveQualityTests(unittest.TestCase):
 
     def test_cli_hq_overrides_deck_standard(self) -> None:
         self.assertEqual(rq.resolve_render_quality(_deck(), cli_hq=True), ("high", None))
+
+    def test_cli_uhd_wins_over_hq(self) -> None:
+        self.assertEqual(rq.resolve_render_quality(_deck(), cli_hq=True, cli_uhd=True), ("uhd", None))
+
+    def test_uhd_frame_size(self) -> None:
+        self.assertEqual(rq.uhd_frame_size("16:9"), (3840, 2160))
+        self.assertEqual(rq.uhd_frame_size("9:16"), (2160, 3840))
 
     def test_draft_forces_standard_and_reports_requested_high(self) -> None:
         quality, note = rq.resolve_render_quality(_deck(render={"quality": "high"}), draft=True)
@@ -194,11 +209,14 @@ class HqChainTests(unittest.TestCase):
         self.assertEqual(_value_of(args, "-pix_fmt"), "yuv420p")
 
     def test_hq_maxrate_keeps_margin_under_media_qa_ceiling(self) -> None:
-        # media_qa dynamic ceiling: 16 Mbps for standard, 24 Mbps for high. HQ must stay >= 1 Mbps under HQ ceiling.
+        # media_qa dynamic ceiling: 16 / 24 / 50 Mbps. HQ/UHD maxrate keep margin under ceiling.
         self.assertEqual(rq.HQ_MAXRATE, "22M")
+        self.assertEqual(rq.UHD_MAXRATE, "45M")
         self.assertEqual(media_qa.video_bitrate_ceiling_bps("standard"), 16_000_000)
         self.assertEqual(media_qa.video_bitrate_ceiling_bps("high"), 24_000_000)
+        self.assertEqual(media_qa.video_bitrate_ceiling_bps("uhd"), 50_000_000)
         self.assertLessEqual(int(rq.HQ_MAXRATE[:-1]) * 1_000_000, media_qa.VIDEO_MAX_BITRATE_HQ_BPS - 1_000_000)
+        self.assertLessEqual(int(rq.UHD_MAXRATE[:-1]) * 1_000_000, media_qa.VIDEO_MAX_BITRATE_UHD_BPS - 1_000_000)
         with self.assertRaises(media_qa.MediaQAError):
             media_qa.video_bitrate_ceiling_bps("ultra")
 

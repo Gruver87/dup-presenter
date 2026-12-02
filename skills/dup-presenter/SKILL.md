@@ -81,6 +81,6 @@ Before authoring or directing any new video:
 
 ## Detailed Reference Rules
 
-- `rules/deck-schema.md` — 26 slide types (including `cinema_stage`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
+- `rules/deck-schema.md` — 28 slide types (including `cinema_stage`, `before_after`, `universe_inside_3d`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
 - `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
 - `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.
