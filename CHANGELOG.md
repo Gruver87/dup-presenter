@@ -4,7 +4,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-### Added
+## [0.1.31] - 2026-12-02
+
+Target release: v0.1.31
+
+### Added in 0.1.31
 
 - **P0 vendor schema honesty**: `scripts/vendor_schema.py` + `docs/evidence/vendor_schema/*` stubs (`verified_live=false` until live labs). Cinema router gates FLF/mid/fal tail; oneshot soft-omits unverified FLF/mid with `schema_notes` (long_take still refuses start-only).
 - **P0 budget ledger**: default daily cap **150** credits (`DUP_CINEMA_DAILY_CREDITS`); `BudgetKeepReservation` — poll timeout / unknown post-submit **keeps** spend (no silent refund).
@@ -16,7 +20,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ### Honesty
 
-- Vendor evidence packs remain `verified_live=false` until live labs. Soak not claimed. No push/tag until operator «залей».
+- Vendor evidence packs remain `verified_live=false` until live labs. Soak not claimed.
 
 ## [0.1.30] - 2026-12-02
 
