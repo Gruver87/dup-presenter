@@ -1,0 +1,114 @@
+{
+  "slug": "saas-product-demo",
+  "lang": "en",
+  "brand": "PRODUCT",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "hero_3d",
+      "title": "Ship the walkthrough, not the edit",
+      "subtitle": "Light SaaS product demo · corporate_blue",
+      "voice_text": "Ship the walkthrough, not the edit. One deck becomes a clean product film for your SaaS launch.",
+      "pills": [
+        { "name": "JSON deck", "color": "#2563eb" },
+        { "name": "Light theme", "color": "#0ea5e9" },
+        { "name": "−16 LUFS", "color": "#64748b" }
+      ],
+      "cube_faces": ["SAAS", "DECK", "MP4", "QA", "MCP", "LIGHT"]
+    },
+    {
+      "id": "s2",
+      "tag": "METRICS",
+      "type": "kpi",
+      "title": "What operators care about",
+      "voice_text": "Operators care about clarity, captions, and broadcast-ready loudness — without a neon set.",
+      "kpis": [
+        { "value": "16:9", "label": "Product aspect" },
+        { "value": "box", "label": "Readable captions" },
+        { "value": "−16 LUFS", "label": "Broadcast target" },
+        { "value": "fail-closed", "label": "Schema gate" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "FLOW",
+      "type": "timeline",
+      "title": "Five steps to a product film",
+      "voice_text": "Validate the deck, narrate, render, master to minus sixteen LUFS, then run Media QA before you publish.",
+      "bullets": [
+        { "title": "Validate", "desc": "Fail-closed deck schema" },
+        { "title": "Narrate", "desc": "Neural TTS with captions" },
+        { "title": "Render", "desc": "Remotion light corporate theme" },
+        { "title": "Master", "desc": "Two-pass loudnorm" },
+        { "title": "QA", "desc": "Media QA before publish" }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "PRESETS",
+      "type": "kpi",
+      "title": "Light corridors, not only neon",
+      "voice_text": "Use saas product for sixteen by nine walkthroughs, tech pitch for investor briefs, and creator clean for vertical Shorts.",
+      "kpis": [
+        { "value": "saas_product", "label": "16:9 walkthrough" },
+        { "value": "tech_pitch", "label": "Investor light" },
+        { "value": "creator", "label": "9:16 Shorts" }
+      ]
+    },
+    {
+      "id": "s5",
+      "tag": "NOTE",
+      "type": "quote",
+      "title": "A product film should look like the product, not a cyberpunk trailer.",
+      "subtitle": "DUP Presenter · SaaS corridor",
+      "voice_text": "A product film should look like the product, not a cyberpunk trailer."
+    },
+    {
+      "id": "s6",
+      "tag": "NEXT",
+      "type": "outro_3d",
+      "title": "Try the light path",
+      "subtitle": "Preset saas_product · brand kit saas-clean",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/saas-product-demo.json",
+      "badges": [
+        { "name": "corporate_blue", "color": "#2563eb" },
+        { "name": "saas-clean", "color": "#0ea5e9" },
+        { "name": "local studio", "color": "#64748b" }
+      ],
+      "cube_faces": ["SAAS", "CLEAN", "LIGHT", "DECK", "MP4", "QA"],
+      "voice_text": "Try the light path. Apply saas product or the saas-clean brand kit, then render locally."
+    }
+  ]
+}

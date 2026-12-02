@@ -68,6 +68,12 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 - Дека: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Релиз: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
 - Пример презентации о продукте **DUP Market Radar** (отдельный репозиторий [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), собранный DUP Presenter.
 
+### 4. SaaS / светлый корпоративный коридор (`corporate_blue`)
+
+- Дека: [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — короткий product walkthrough (без crypto/cosmos-claims).
+- Пресет `saas_product` (16:9) · brand kit `saas-clean` · вертикаль для техноблогеров: `creator_clean` (9:16, `minimal_light`).
+- Инвесторский светлый путь: `tech_pitch` / brand kit `investor-clean` (`minimal_light`).
+
 ---
 
 ## Архитектура пайплайна
@@ -192,6 +198,7 @@ python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cin
 
 - **Тёмные:** `quantum_ledger` (вогнутая космическая 3D-воронка, 22 пучка транзакций, дутые полочки и парящий текст), `neon_cyber` (по умолчанию), `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`.
 - **Светлые:** `minimal_light`, `paper_warm`, `corporate_blue`.
+- **Director presets (светлый коридор):** `saas_product` → `corporate_blue` · `tech_pitch` → `minimal_light` · `creator_clean` → 9:16 `minimal_light` (bold).
 
 ## Стили субтитров (`caption_style`)
 

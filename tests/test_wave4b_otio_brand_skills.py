@@ -194,7 +194,7 @@ class TestBrandKits(unittest.TestCase):
     def test_builtin_brand_kits_are_valid_and_produce_valid_decks(self) -> None:
         kits = brand_kits.list_brand_kits()
         ids = {k["id"] for k in kits}
-        self.assertTrue({"dup-labs", "investor-clean", "dev-launch"}.issubset(ids))
+        self.assertTrue({"dup-labs", "investor-clean", "dev-launch", "saas-clean"}.issubset(ids))
         for kit in kits:
             applied, changes = brand_kits.apply_brand_kit(_sample_deck(), kit["id"])
             self.assertEqual(applied["brand_kit"], kit["id"])

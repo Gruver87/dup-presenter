@@ -1,0 +1,42 @@
+{
+  "id": "saas-clean",
+  "name": "SaaS Product Clean Light",
+  "description": "Light corporate/SaaS product walkthrough style: corporate_blue theme, calm fade transitions, readable box captions, muted SFX.",
+  "brand": "PRODUCT",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "caption_style": "box",
+  "burn_captions": true,
+  "transition": {
+    "style": "fade",
+    "frames": 16
+  },
+  "sfx": {
+    "enabled": true,
+    "volume": 0.08
+  },
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "voice": {
+    "en": {
+      "engine": "kokoro_v1",
+      "lang": "en",
+      "speaker": "bm_george",
+      "rate": "98%",
+      "ambient_volume": 0.08,
+      "mode": "single"
+    },
+    "ru": {
+      "engine": "edge_tts",
+      "lang": "ru",
+      "speaker": "dmitry",
+      "rate": "98%",
+      "ambient_volume": 0.10,
+      "mode": "single",
+      "fallback_speaker": "eugene"
+    }
+  }
+}

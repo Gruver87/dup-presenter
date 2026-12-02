@@ -70,6 +70,12 @@ The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP 
 - Deck: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Release: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
 - Sample deck about the **DUP Market Radar** product (separate repository [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), rendered by DUP Presenter.
 
+### 4. SaaS / light corporate corridor (`corporate_blue`)
+
+- Deck: [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — short product walkthrough (no crypto/cosmos claims).
+- Director preset `saas_product` (16:9) · brand kit `saas-clean` · vertical creator path: preset `creator_clean` (9:16, `minimal_light`).
+- Investor light path remains `tech_pitch` / brand kit `investor-clean` (`minimal_light`).
+
 ---
 
 ## Pipeline architecture
@@ -194,6 +200,7 @@ Single source of truth: `src/themes.ts` ↔ `scripts/theme_catalog.py`.
 
 - **Dark:** `quantum_ledger` (concave cosmic 3D funnel, 22 transaction beams, concave shelves and floating text), `neon_cyber` (default), `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`.
 - **Light:** `minimal_light`, `paper_warm`, `corporate_blue`.
+- **Director presets (light corridor):** `saas_product` → `corporate_blue` · `tech_pitch` → `minimal_light` · `creator_clean` → 9:16 `minimal_light` (bold).
 
 ## Caption styles (`caption_style`)
 

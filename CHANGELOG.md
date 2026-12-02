@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Light / SaaS visual surface (P2)
+
+- Director presets: `saas_product` (`corporate_blue`, 16:9), `creator_clean` (`minimal_light`, 9:16 bold) — console preset select wired.
+- Brand kit `saas-clean` (`config/brands/saas-clean.json`).
+- Demo deck [`decks/saas-product-demo.json`](decks/saas-product-demo.json); README EN/RU + GETTING_STARTED corridor (Cosmos flagship unchanged).
+
 ## [0.1.34] - 2026-12-02
 
 Tagged at `d63126e`, published to PyPI (`dup-presenter==0.1.34`) via OIDC Trusted Publishing (run `46959549595`).

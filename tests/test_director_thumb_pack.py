@@ -25,6 +25,8 @@ class DirectorThumbPackTests(unittest.TestCase):
 
     def test_all_director_presets_produce_valid_decks(self) -> None:
         base = self._sample_deck()
+        self.assertIn("saas_product", DIRECTOR_PRESETS)
+        self.assertIn("creator_clean", DIRECTOR_PRESETS)
         for preset_id in DIRECTOR_PRESETS:
             applied = apply_director_preset(base, preset_id)
             validate_deck(applied)
@@ -32,6 +34,22 @@ class DirectorThumbPackTests(unittest.TestCase):
             if preset_id == "fast_shorts":
                 self.assertEqual(applied["aspect"], "9:16")
                 self.assertEqual(applied["caption_style"], "bold")
+            if preset_id == "saas_product":
+                self.assertEqual(applied["theme"], "corporate_blue")
+                self.assertEqual(applied["aspect"], "16:9")
+                self.assertEqual(applied["caption_style"], "box")
+            if preset_id == "creator_clean":
+                self.assertEqual(applied["theme"], "minimal_light")
+                self.assertEqual(applied["aspect"], "9:16")
+                self.assertEqual(applied["caption_style"], "bold")
+
+    def test_saas_product_demo_deck_validates(self) -> None:
+        deck_path = ROOT / "decks" / "saas-product-demo.json"
+        deck = json.loads(deck_path.read_text(encoding="utf-8"))
+        validate_deck(deck)
+        self.assertEqual(deck.get("director_preset"), "saas_product")
+        self.assertEqual(deck.get("theme"), "corporate_blue")
+        self.assertEqual(deck.get("brand_kit"), "saas-clean")
 
     def test_unknown_director_preset_fails_closed(self) -> None:
         with self.assertRaises(DirectorPresetError):
