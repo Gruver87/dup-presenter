@@ -65,6 +65,11 @@ class IdeaEngineTests(unittest.TestCase):
             _, path2 = write_idea_deck(idea, tmp_dir, slug="l1-storage-short", overwrite=True)
             self.assertEqual(path, path2)
 
+    def test_multi_agent_refused_in_template_mode(self) -> None:
+        with self.assertRaises(IdeaEngineError) as ctx:
+            generate_ideas("Valid Topic", mode="template", multi_agent=True)
+        self.assertIn("multi-agent", str(ctx.exception).lower())
+
     def test_fail_closed_on_bad_input_and_unreachable_ollama(self) -> None:
         with self.assertRaises(IdeaEngineError):
             generate_ideas("a", mode="template")

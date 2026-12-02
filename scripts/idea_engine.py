@@ -709,6 +709,136 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
     return parsed
 
 
+def call_llm_json(
+    provider: str,
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    model: str = "",
+    host: str = DEFAULT_OLLAMA_HOST,
+    max_tokens: int = 8192,
+) -> dict[str, Any]:
+    """Call one LLM provider and parse a JSON object. Fail-closed on missing keys / bad JSON.
+
+    Providers: ``deepseek``, ``openai``, ``ollama`` (also accepts legacy aliases ``cloud``→openai path
+    when OPENAI_API_KEY is set, else deepseek).
+    """
+    mode = str(provider or "").strip().lower()
+    if mode == "cloud":
+        # Legacy alias: prefer OpenAI when that key alone is present, else DeepSeek / DUP_LLM.
+        if os.environ.get("OPENAI_API_KEY") and not (
+            os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DUP_LLM_API_KEY")
+        ):
+            mode = "openai"
+        elif os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DUP_LLM_API_KEY"):
+            mode = "deepseek"
+        elif os.environ.get("OPENAI_API_KEY"):
+            mode = "openai"
+        else:
+            raise IdeaEngineError(
+                "cloud provider requires DEEPSEEK_API_KEY, DUP_LLM_API_KEY, or OPENAI_API_KEY"
+            )
+
+    if mode == "ollama":
+        url = f"{host.rstrip('/')}/api/chat"
+        payload = {
+            "model": model or DEFAULT_OLLAMA_MODEL,
+            "stream": False,
+            "format": "json",
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            raise IdeaEngineError(f"Ollama request failed ({url}): {exc}") from exc
+        content = ((data.get("message") or {}).get("content")) or ""
+        return _extract_json_object(content)
+
+    if mode == "deepseek":
+        api_key = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DUP_LLM_API_KEY") or ""
+        base_url = (
+            os.environ.get("DEEPSEEK_BASE_URL")
+            or os.environ.get("DUP_LLM_BASE_URL")
+            or "https://api.deepseek.com/v1"
+        ).rstrip("/")
+        ds_model = model or os.environ.get("DEEPSEEK_MODEL") or os.environ.get("DUP_LLM_MODEL") or "deepseek-chat"
+        if not api_key:
+            raise IdeaEngineError("DeepSeek mode requires DEEPSEEK_API_KEY (or DUP_LLM_API_KEY)")
+        payload = {
+            "model": ds_model,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        req = urllib.request.Request(
+            f"{base_url}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            raise IdeaEngineError(f"DeepSeek request failed: {exc}") from exc
+        choices = data.get("choices") or []
+        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
+        return _extract_json_object(content)
+
+    if mode == "openai":
+        api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("DUP_LLM_API_KEY") or ""
+        base_url = (os.environ.get("DUP_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+        oa_model = model or os.environ.get("DUP_LLM_MODEL") or "gpt-4o-mini"
+        if not api_key:
+            raise IdeaEngineError("OpenAI provider requires OPENAI_API_KEY (or DUP_LLM_API_KEY)")
+        payload = {
+            "model": oa_model,
+            "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        req = urllib.request.Request(
+            f"{base_url}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            raise IdeaEngineError(f"OpenAI request failed: {exc}") from exc
+        choices = data.get("choices") or []
+        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
+        return _extract_json_object(content)
+
+    raise IdeaEngineError(
+        f"Unsupported LLM provider {provider!r}; expected 'deepseek', 'openai', or 'ollama'"
+    )
+
+
 def visual_research_brief(topic: str, lang: str = "ru") -> dict[str, Any]:
     """Build a mandatory pre-production visual research & anti-reuse brief for a fresh film."""
     clean_topic = topic.strip()
@@ -795,110 +925,11 @@ def _call_llm_ideas(
             + web_context
         )
 
-    if mode == "ollama":
-        url = f"{host.rstrip('/')}/api/chat"
-        payload = {
-            "model": model or DEFAULT_OLLAMA_MODEL,
-            "stream": False,
-            "format": "json",
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise IdeaEngineError(f"Ollama request failed ({url}): {exc}") from exc
-        content = ((data.get("message") or {}).get("content")) or ""
-        return _extract_json_object(content)
+    if mode in {"ollama", "deepseek", "cloud"}:
+        # ``cloud`` keeps legacy key-routing inside call_llm_json.
+        return call_llm_json(mode, system_prompt, user_prompt, model=model, host=host)
 
-    if mode == "deepseek":
-        api_key = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DUP_LLM_API_KEY") or ""
-        base_url = (
-            os.environ.get("DEEPSEEK_BASE_URL")
-            or os.environ.get("DUP_LLM_BASE_URL")
-            or "https://api.deepseek.com/v1"
-        ).rstrip("/")
-        ds_model = model or os.environ.get("DEEPSEEK_MODEL") or os.environ.get("DUP_LLM_MODEL") or "deepseek-chat"
-        if not api_key:
-            raise IdeaEngineError("DeepSeek mode requires DEEPSEEK_API_KEY (or DUP_LLM_API_KEY)")
-        payload = {
-            "model": ds_model,
-            "max_tokens": 8192,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        req = urllib.request.Request(
-            f"{base_url}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise IdeaEngineError(f"DeepSeek request failed: {exc}") from exc
-        choices = data.get("choices") or []
-        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
-        return _extract_json_object(content)
-
-    if mode == "cloud":
-        api_key = (
-            os.environ.get("DUP_LLM_API_KEY")
-            or os.environ.get("DEEPSEEK_API_KEY")
-            or os.environ.get("OPENAI_API_KEY")
-            or ""
-        )
-        is_deepseek = bool(os.environ.get("DEEPSEEK_API_KEY") and not os.environ.get("DUP_LLM_API_KEY"))
-        default_base = "https://api.deepseek.com/v1" if is_deepseek else "https://api.openai.com/v1"
-        default_model = "deepseek-chat" if is_deepseek else "gpt-4o-mini"
-        base_url = (os.environ.get("DUP_LLM_BASE_URL") or default_base).rstrip("/")
-        cloud_model = model or os.environ.get("DUP_LLM_MODEL") or default_model
-        if not api_key:
-            raise IdeaEngineError("Cloud LLM mode requires DUP_LLM_API_KEY, DEEPSEEK_API_KEY, or OPENAI_API_KEY")
-        payload = {
-            "model": cloud_model,
-            "max_tokens": 8192,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        req = urllib.request.Request(
-            f"{base_url}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise IdeaEngineError(f"Cloud LLM request failed: {exc}") from exc
-        choices = data.get("choices") or []
-        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
-        return _extract_json_object(content)
-
-    raise IdeaEngineError(f"Unsupported mode {mode!r}; expected 'template', 'ollama', or 'cloud'")
+    raise IdeaEngineError(f"Unsupported mode {mode!r}; expected 'template', 'ollama', 'cloud', or 'deepseek'")
 
 
 def _normalize_idea(raw: dict[str, Any], idx: int, topic: str, lang: str) -> dict[str, Any]:
@@ -1257,6 +1288,10 @@ def generate_ideas(
     model: str = "",
     host: str = DEFAULT_OLLAMA_HOST,
     web_search: bool = False,
+    multi_agent: bool = False,
+    multi_agent_models: list[str] | None = None,
+    multi_agent_judge: str | None = None,
+    multi_agent_slug: str = "",
 ) -> dict[str, Any]:
     """Generate structured video concepts with automatic complexity & tool selection."""
     clean_topic = str(topic or "").strip()
@@ -1277,6 +1312,10 @@ def generate_ideas(
         if web_search:
             raise IdeaEngineError(
                 "Веб-поиск (--web-search) работает только с LLM-режимом (ollama, cloud или deepseek), не с офлайн-шаблонами."
+            )
+        if multi_agent:
+            raise IdeaEngineError(
+                "--multi-agent требует LLM-режим (ollama, cloud или deepseek), не офлайн-шаблоны."
             )
         blueprints = _angle_blueprints(clean_topic, clean_lang, genre)[:count]
         ideas = []
@@ -1309,9 +1348,53 @@ def generate_ideas(
             raise IdeaEngineError(str(exc)) from exc
         web_context = ws_mod.format_snippets_for_prompt(ws_payload["results"])
 
-    raw_payload = _call_llm_ideas(
-        clean_topic, clean_lang, genre, count, clean_mode, model, host, web_context=web_context
-    )
+    consensus_meta: dict[str, Any] | None = None
+    if multi_agent:
+        from multi_agent import MultiAgentError, consensus_generate, parse_judge_env, parse_models_env
+
+        system_prompt = build_cinema_system_prompt(count=count, lang=clean_lang, genre=genre)
+        user_prompt = f"Topic / brief: {clean_topic}\nGenerate {count} distinct, creative video concepts."
+        if web_context:
+            user_prompt += (
+                "\n\nFresh web search snippets (use for factual grounding; do not invent dates or numbers "
+                "not supported by these snippets):\n"
+                + web_context
+            )
+        ma_slug = (multi_agent_slug or slugify_topic(clean_topic)).strip() or "ideas"
+        try:
+            providers = list(multi_agent_models) if multi_agent_models else parse_models_env()
+            judge = multi_agent_judge if multi_agent_judge else parse_judge_env()
+            consensus_meta = consensus_generate(
+                system_prompt,
+                user_prompt,
+                models=providers,
+                judge_model=judge,
+                slug=ma_slug,
+                model=model,
+                host=host,
+            )
+        except MultiAgentError as exc:
+            raise IdeaEngineError(str(exc)) from exc
+        raw_payload = consensus_meta["selected"]
+        print(
+            f"[multi-agent] survivors={consensus_meta['survivor_count']} "
+            f"judge={consensus_meta['judge_model']} chose {consensus_meta['best_model']} "
+            f"(index={consensus_meta['best_index']}): {consensus_meta.get('reason', '')}",
+            file=sys.stderr,
+        )
+        for p in consensus_meta.get("proposals") or []:
+            titles = []
+            ideas_raw = (p.get("payload") or {}).get("ideas")
+            if isinstance(ideas_raw, list) and ideas_raw:
+                titles = [str((ideas_raw[0] or {}).get("title") or "")[:60]]
+            print(
+                f"[multi-agent] {p.get('model')}: proposed {titles or ['(no title)']}",
+                file=sys.stderr,
+            )
+    else:
+        raw_payload = _call_llm_ideas(
+            clean_topic, clean_lang, genre, count, clean_mode, model, host, web_context=web_context
+        )
     raw_ideas = raw_payload.get("ideas")
     if not isinstance(raw_ideas, list) or not raw_ideas:
         raise IdeaEngineError("LLM response JSON must contain a non-empty 'ideas' list")
@@ -1335,6 +1418,17 @@ def generate_ideas(
     }
     if ws_payload is not None:
         out["web_search"] = ws_payload
+    if consensus_meta is not None:
+        out["source"] = "multi_agent"
+        out["multi_agent"] = {
+            "best_model": consensus_meta.get("best_model"),
+            "best_index": consensus_meta.get("best_index"),
+            "judge_model": consensus_meta.get("judge_model"),
+            "reason": consensus_meta.get("reason"),
+            "survivor_count": consensus_meta.get("survivor_count"),
+            "failures": consensus_meta.get("failures") or [],
+            "proposal_models": [p.get("model") for p in (consensus_meta.get("proposals") or [])],
+        }
     return out
 
 
@@ -1569,9 +1663,27 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Fetch fresh web snippets (SERPER_API_KEY or BRAVE_API_KEY) before calling LLM (fail-closed)",
     )
+    parser.add_argument(
+        "--multi-agent",
+        action="store_true",
+        help="Optional consensus: fan-out to MULTI_AGENT_MODELS, judge via MULTI_AGENT_JUDGE (fail-closed)",
+    )
+    parser.add_argument(
+        "--multi-agent-models",
+        default="",
+        help="Comma list deepseek,openai,ollama (overrides MULTI_AGENT_MODELS)",
+    )
+    parser.add_argument(
+        "--multi-agent-judge",
+        default="",
+        help="Judge provider (overrides MULTI_AGENT_JUDGE)",
+    )
     args = parser.parse_args(argv)
 
     try:
+        ma_models = None
+        if str(args.multi_agent_models or "").strip():
+            ma_models = [p.strip().lower() for p in args.multi_agent_models.split(",") if p.strip()]
         result = generate_ideas(
             args.topic,
             lang=args.lang,
@@ -1581,6 +1693,10 @@ def main(argv: list[str] | None = None) -> int:
             model=args.model,
             host=args.host,
             web_search=args.web_search,
+            multi_agent=bool(args.multi_agent),
+            multi_agent_models=ma_models,
+            multi_agent_judge=(str(args.multi_agent_judge or "").strip() or None),
+            multi_agent_slug=str(args.slug or "").strip(),
         )
         if args.write_first:
             deck, path = write_idea_deck(

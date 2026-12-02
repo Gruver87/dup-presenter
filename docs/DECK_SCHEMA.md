@@ -199,6 +199,22 @@ python scripts/build_deck.py decks/<slug>.json --real-media --render
 - Apply: writes `cinema.src` / `broll.image` under `public/visual/<slug>/`, drops `background_query`, appends `credits_lines` + `out/<slug>_visual_credits.txt`.
 - Refused under `--offline-only`. Requires interactive egress approvals for the hosts you hit (`api.pexels.com`, `api.deepseek.com`, archives as needed).
 - Standard CLI without `--real-media` is unchanged.
+- Optional consensus: `--consensus` or `--multi-agent` (with `--real-media`) uses `scripts/multi_agent.py` metadata voting (`render.real_media_consensus`: bool). Requires ≥2 live providers from `MULTI_AGENT_MODELS`; logs `out/<slug>_multi_agent.jsonl`. No vision/base64 in v1.
+
+## Multi-Agent Consensus (optional)
+
+Orchestrator: `scripts/multi_agent.py` (reuses `idea_engine.call_llm_json`; no parallel HTTP stack).
+
+```powershell
+python scripts/idea_engine.py --topic "..." --mode deepseek --multi-agent
+python scripts/build_deck.py decks/<slug>.json --real-media --consensus
+```
+
+- **Idea Engine**: `--multi-agent` fan-out + judge JSON (`best_index`). Refused with `mode=template`.
+- **Real-Media**: `--consensus` replaces single-LLM `select_top_indices` with multi-model metadata rank + script arbiter (intersection, else avg score).
+- **build_deck**: `--multi-agent`/`--consensus` only with `--real-media`; does **not** call idea_engine.
+- Env: `MULTI_AGENT_MODELS`, `MULTI_AGENT_JUDGE` (see `.env.example`). Missing keys → that provider excluded; &lt;2 survivors → fail-closed.
+- Standard CLI without these flags is unchanged.
 
 ## Visual Sourcing (`scripts/visual_sourcing.py`)
 

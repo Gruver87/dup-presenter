@@ -128,6 +128,11 @@ TOOLS = [
                 "genre": {"type": "string", "default": "all", "description": "Idea genre filter (e.g. all, versus_battle, deep_dive, product_launch)"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 7, "default": 5, "description": "Number of video concepts to generate (1..7)"},
                 "mode": {"type": "string", "enum": ["template", "ollama", "cloud", "deepseek"], "default": "template", "description": "Generation backend: 'template' (offline), 'ollama' (local LLM), 'cloud' or 'deepseek' (remote LLM, needs API key). LLM modes fail with an error instead of falling back to templates."},
+                "multi_agent": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Optional fan-out + judge consensus (needs >=2 configured providers). Refused in template mode.",
+                },
             },
             "required": ["topic"],
             "additionalProperties": False,
@@ -1281,6 +1286,7 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             genre=str(arguments.get("genre") or "all"),
             count=int(arguments.get("count") or 5),
             mode=str(arguments.get("mode") or "template"),
+            multi_agent=bool(arguments.get("multi_agent", False)),
         )
 
     if name == "idea_to_deck":

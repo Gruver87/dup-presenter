@@ -92,12 +92,18 @@ class RenderBlockValidationTests(unittest.TestCase):
             {"quality": "high"},
             {"real_media": True},
             {"quality": "standard", "real_media": False},
+            {"real_media_consensus": True},
+            {"real_media": True, "real_media_consensus": False},
         ):
             rq.validate_render_block(raw)
 
     def test_non_bool_real_media_refused(self) -> None:
         with self.assertRaises(rq.RenderQualityError):
             rq.validate_render_block({"real_media": "yes"})
+
+    def test_non_bool_real_media_consensus_refused(self) -> None:
+        with self.assertRaises(rq.RenderQualityError):
+            rq.validate_render_block({"real_media_consensus": 1})
 
     def test_unknown_quality_refused(self) -> None:
         with self.assertRaises(rq.RenderQualityError):

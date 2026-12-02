@@ -2511,6 +2511,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=24,
         help="Max candidates per slide for --real-media (1..24, default 24)",
     )
+    parser.add_argument(
+        "--multi-agent",
+        action="store_true",
+        help=(
+            "With --real-media: enable multi-agent metadata consensus for asset ranking "
+            "(same as --consensus). Does not invoke idea_engine."
+        ),
+    )
+    parser.add_argument(
+        "--consensus",
+        action="store_true",
+        help="Alias for multi-agent image rank with --real-media (MULTI_AGENT_MODELS)",
+    )
     parser.add_argument("--audit-repo", default="", help="Run Claim Audit against this source repo before build")
     parser.add_argument("--strict-audit", action="store_true", help="Fail build on any unverified number in Claim Audit")
     parser.add_argument("--overwrite", action="store_true", help="Allow --render to replace an existing out/<slug>.mp4")
@@ -2606,6 +2619,16 @@ def main() -> int:
 
     deck = json.loads(deck_path.read_text(encoding="utf-8"))
     want_real_media = bool(args.real_media) or bool((deck.get("render") or {}).get("real_media") is True)
+    want_consensus = bool(args.multi_agent) or bool(args.consensus) or bool(
+        (deck.get("render") or {}).get("real_media_consensus") is True
+    )
+    if want_consensus and not want_real_media:
+        print(
+            "[ERROR] --multi-agent/--consensus on build_deck requires --real-media "
+            "(idea_engine has its own --multi-agent)",
+            file=sys.stderr,
+        )
+        return 2
     if want_real_media:
         if args.offline_only:
             print("[ERROR] --real-media is refused under --offline-only (Privacy Lock)", file=sys.stderr)
@@ -2620,10 +2643,16 @@ def main() -> int:
                 deck,
                 source=str(args.real_media_source),
                 count=int(args.real_media_count),
+                consensus=want_consensus,
             )
             deck = rm["deck"]
             deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"[real-media] wired slides={rm['wired']} -> {deck_path}")
+            print(f"[real-media] wired slides={rm['wired']} consensus={want_consensus} -> {deck_path}")
+            if want_consensus:
+                print(
+                    f"[multi-agent] pictures ranked by consensus; log=out/{deck.get('slug')}_multi_agent.jsonl",
+                    file=sys.stderr,
+                )
         except RealMediaError as exc:
             print(f"[ERROR] real-media failed: {exc}", file=sys.stderr)
             return 1

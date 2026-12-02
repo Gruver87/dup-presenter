@@ -57,6 +57,11 @@ def main() -> int:
         default=24,
         help="Max candidates per slide for --real-media (1..24)",
     )
+    parser.add_argument(
+        "--consensus",
+        action="store_true",
+        help="With --real-media: multi-agent metadata consensus ranking",
+    )
     args = parser.parse_args()
 
     py = sys.executable
@@ -101,6 +106,10 @@ def main() -> int:
             "--real-media-count",
             str(int(args.real_media_count)),
         ]
+        if args.consensus:
+            build_cmd.append("--consensus")
+    elif args.consensus:
+        raise SystemExit("[ERROR] --consensus requires --real-media")
     if args.render:
         build_cmd.append("--render")
         if args.draft:

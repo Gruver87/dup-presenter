@@ -60,6 +60,7 @@ from idea_engine import (  # noqa: E402
     auto_fix_deck,
     critique_deck,
     generate_ideas,
+    slugify_topic,
     write_idea_deck,
 )
 from md_deck import MarkdownDeckError, MarkdownDeckExists, MarkdownImportError, write_deck_from_markdown  # noqa: E402
@@ -558,6 +559,8 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     h._json(400, {"ok": False, "error": "real_media_count must be in 1..24"})
                     return
                 cmd += ["--real-media-count", str(cnt)]
+            if body.get("real_media_consensus") or body.get("consensus") or body.get("multi_agent"):
+                cmd.append("--consensus")
         if not srv.JOBS.start("generate", slug, cmd):
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return
@@ -631,12 +634,31 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(400, {"ok": False, "error": "count должен быть числом от 1 до 7"})
             return
         web_search = bool(body.get("web_search", False))
+        multi_agent = bool(body.get("multi_agent", False))
+        ma_models = None
+        raw_models = str(body.get("multi_agent_models") or "").strip()
+        if raw_models:
+            ma_models = [p.strip().lower() for p in raw_models.split(",") if p.strip()]
+        ma_judge = str(body.get("multi_agent_judge") or "").strip() or None
         try:
             res = generate_ideas(
-                topic, lang=lang, genre=genre, count=count, mode=mode, model=model, web_search=web_search
+                topic,
+                lang=lang,
+                genre=genre,
+                count=count,
+                mode=mode,
+                model=model,
+                web_search=web_search,
+                multi_agent=multi_agent,
+                multi_agent_models=ma_models,
+                multi_agent_judge=ma_judge,
+                multi_agent_slug=slugify_topic(topic) if topic else "ideas",
             )
         except IdeaEngineError as exc:
-            h._json(400 if (mode == "template" or web_search) else 502, {"ok": False, "error": str(exc)})
+            h._json(
+                400 if (mode == "template" or web_search or multi_agent) else 502,
+                {"ok": False, "error": str(exc)},
+            )
             return
         h._json(200, res)
         return
@@ -1147,6 +1169,18 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     h._json(400, {"ok": False, "error": "real_media_count must be in 1..24"})
                     return
                 cmd += ["--real-media-count", str(cnt)]
+            if body.get("multi_agent") or body.get("consensus") or body.get("real_media_consensus"):
+                cmd.append("--consensus")
+        elif body.get("multi_agent") or body.get("consensus"):
+            h._json(
+                400,
+                {
+                    "ok": False,
+                    "error": "multi_agent/consensus on /api/render requires real_media=true "
+                    "(Idea Engine has its own multi_agent flag)",
+                },
+            )
+            return
         quality = str(body.get("quality") or "standard").strip().lower()
         if quality not in ("standard", "high"):
             h._json(400, {"ok": False, "error": "quality must be 'standard' or 'high'"})
@@ -1497,7 +1531,12 @@ def dispatch_post(h: Any, srv: Any) -> None:
             count = int(body.get("count") or 24)
             if not (1 <= count <= 24):
                 raise ValueError("count must be in 1..24")
-            result = apply_real_media_to_deck(deck, source=source, count=count)
+            consensus = bool(
+                body.get("consensus") or body.get("multi_agent") or body.get("real_media_consensus")
+            )
+            result = apply_real_media_to_deck(
+                deck, source=source, count=count, consensus=consensus
+            )
             validate_deck(result["deck"], check_assets=True)
             if not body.get("dry_run"):
                 deck_path.write_text(

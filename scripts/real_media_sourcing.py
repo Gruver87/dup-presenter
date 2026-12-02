@@ -381,6 +381,8 @@ def apply_real_media_to_deck(
     llm_fn: LlmFn | None = None,
     use_cache: bool = True,
     write_deck_credits: bool = True,
+    consensus: bool = False,
+    consensus_models: list[str] | None = None,
 ) -> dict[str, Any]:
     """Mutate a copy of deck: fill cinema.src / broll.image from real media. Fail-closed."""
     out = copy.deepcopy(deck)
@@ -407,7 +409,10 @@ def apply_real_media_to_deck(
         if not sid:
             raise RealMediaError("slide missing id for real-media")
         kind = _kind_for_slide(slide)
-        cache_key = _cache_key(query, source, kind, aspect)
+        # Consensus ranks differ from single-LLM cache keys.
+        cache_key = _cache_key(
+            query + ("|consensus" if consensus else ""), source, kind, aspect
+        )
         cached = _load_cache(cache_key) if use_cache else None
         if cached and isinstance(cached.get("candidates"), list) and cached.get("selected"):
             candidates = cached["candidates"]
@@ -417,7 +422,29 @@ def apply_real_media_to_deck(
             candidates = search_candidates(
                 query, source=source, kind=kind, count=count, aspect=aspect
             )
-            indices, reason = select_top_indices(query, candidates, llm_fn=llm_fn)
+            if consensus:
+                from multi_agent import MultiAgentError, consensus_select_from_metadata
+
+                try:
+                    cons = consensus_select_from_metadata(
+                        query,
+                        candidates,
+                        models=consensus_models,
+                        slug=slug,
+                    )
+                except MultiAgentError as exc:
+                    raise RealMediaError(str(exc)) from exc
+                indices = [int(x) for x in cons["selected"]]
+                ballot_txt = "; ".join(
+                    f"{b['model']}->{b['top_3']}" for b in (cons.get("ballots") or [])
+                )
+                reason = (
+                    f"consensus:{cons.get('method')} inter={cons.get('intersection')} "
+                    f"selected={indices} | {ballot_txt}"
+                )
+                print(f"[real-media][consensus] slide={sid} {reason}", file=sys.stderr)
+            else:
+                indices, reason = select_top_indices(query, candidates, llm_fn=llm_fn)
             if use_cache:
                 _save_cache(
                     cache_key,
@@ -426,6 +453,7 @@ def apply_real_media_to_deck(
                         "source": source,
                         "kind": kind,
                         "aspect": aspect,
+                        "consensus": bool(consensus),
                         "candidates": candidates,
                         "selected": indices,
                         "reason": reason,
@@ -505,12 +533,15 @@ def apply_real_media_to_deck(
     out.setdefault("render", {})
     if isinstance(out["render"], dict):
         out["render"]["real_media"] = True
+        if consensus:
+            out["render"]["real_media_consensus"] = True
 
     return {
         "deck": out,
         "wired": wired,
         "scenes": plan_scenes,
         "public_dir": str(PUBLIC_VISUAL_DIR / slug),
+        "consensus": bool(consensus),
     }
 
 
@@ -524,6 +555,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--write", action="store_true", help="Write updated deck back to --deck")
     ap.add_argument("--out", default="", help="Optional output deck path")
     ap.add_argument("--no-cache", action="store_true")
+    ap.add_argument(
+        "--consensus",
+        action="store_true",
+        help="Multi-agent metadata rank (MULTI_AGENT_MODELS); fail-closed if survivors < 2",
+    )
     args = ap.parse_args(argv)
     path = Path(args.deck)
     if not path.is_absolute():
@@ -538,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
             source=args.source,
             count=args.count,
             use_cache=not args.no_cache,
+            consensus=bool(args.consensus),
         )
         validate_deck(result["deck"], check_assets=True)
     except (

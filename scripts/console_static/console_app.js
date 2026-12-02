@@ -251,6 +251,12 @@ $("genBtn").onclick = async () => {
       voice_mode: $("newVoiceModeSelect").value,
       burn_captions: $("newCaptionsCheck").checked,
       real_media: !!( $("newRealMediaCheck") && $("newRealMediaCheck").checked ),
+      real_media_consensus: !!(
+        $("newRealMediaConsensusCheck") &&
+        $("newRealMediaConsensusCheck").checked &&
+        $("newRealMediaCheck") &&
+        $("newRealMediaCheck").checked
+      ),
     }),
   });
   const d = await r.json();
@@ -425,6 +431,12 @@ async function sbPost(path, okMsg) {
             draft: false,
             quality: $("sbQualitySel") ? $("sbQualitySel").value : "standard",
             real_media: !!( $("newRealMediaCheck") && $("newRealMediaCheck").checked ),
+            consensus: !!(
+              $("newRealMediaConsensusCheck") &&
+              $("newRealMediaConsensusCheck").checked &&
+              $("newRealMediaCheck") &&
+              $("newRealMediaCheck").checked
+            ),
           }
         : { slug: CURRENT_SLUG }
     ),
@@ -515,6 +527,7 @@ $("ideaGenBtn").onclick = async () => {
       genre: $("ideaGenreSelect").value,
       mode: $("ideaModeSelect").value,
       web_search: $("ideaWebSearchCheck").checked,
+      multi_agent: !!( $("ideaMultiAgentCheck") && $("ideaMultiAgentCheck").checked ),
       count: 5,
     }),
   });
@@ -523,7 +536,10 @@ $("ideaGenBtn").onclick = async () => {
   LAST_IDEAS = d.ideas || [];
   const assess = d.assessment ? ` | ${d.assessment.reasoning}` : "";
   const wsInfo = d.web_search ? ` · веб-поиск: ${d.web_search.provider} (${(d.web_search.results || []).length} ист.)` : "";
-  $("ideaMsg").textContent = `Готово: ${LAST_IDEAS.length} идей (источник: ${d.source}${wsInfo})${assess}`;
+  const maInfo = d.multi_agent
+    ? ` · multi-agent: judge=${d.multi_agent.judge_model} chose ${d.multi_agent.best_model}`
+    : "";
+  $("ideaMsg").textContent = `Готово: ${LAST_IDEAS.length} идей (источник: ${d.source}${wsInfo}${maInfo})${assess}`;
   if (d.web_search && (d.web_search.results || []).length) {
     $("ideaWebSources").innerHTML =
       "<b>Источники веб-поиска:</b> " +
@@ -2570,7 +2586,12 @@ async function runRealMediaHub() {
     const r = await fetch("/api/real-media/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, source: "all", count: 24 }),
+      body: JSON.stringify({
+        slug,
+        source: "all",
+        count: 24,
+        consensus: !!( $("rmConsensusCheck") && $("rmConsensusCheck").checked ),
+      }),
     });
     const d = await r.json();
     if (!d.ok) {
