@@ -6,6 +6,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.26 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
 
+## [0.1.26] - 2026-12-02
+
+Tagged at `08b8dec`, published to PyPI (`dup-presenter==0.1.26`) via OIDC Trusted Publishing (run `46910129455`).
+
 ### Added in 0.1.26
 
 - **Multi-Agent Consensus (optional)**: `scripts/multi_agent.py` — fan-out to `MULTI_AGENT_MODELS`, judge picks idea JSON; real-media `--consensus` metadata voting (no vision v1); JSONL `out/<slug>_multi_agent.jsonl`; Idea Engine `--multi-agent`, build_deck/console/MCP hooks; fail-closed when survivors &lt;2.
