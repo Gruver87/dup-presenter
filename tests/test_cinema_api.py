@@ -90,8 +90,18 @@ class TestCinemaApi(_BudgetFileMixin, unittest.TestCase):
                 self.assertIn("лимит", str(ctx.exception))
         self.assertEqual(cinema_api.budget_status()["spent_credits"], 0)
 
-    def test_budget_is_unlimited_by_default(self) -> None:
-        st = cinema_api.budget_status()
+    def test_budget_default_daily_cap_is_150(self) -> None:
+        """Unset DUP_CINEMA_DAILY_CREDITS → honest default 150 (not unlimited)."""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DUP_CINEMA_DAILY_CREDITS", None)
+            st = cinema_api.budget_status()
+        self.assertFalse(st["unlimited"])
+        self.assertEqual(st["cap_credits"], 150)
+        self.assertIsNotNone(st["remaining_credits"])
+
+    def test_budget_unlimited_when_explicitly_set(self) -> None:
+        with mock.patch.dict(os.environ, {"DUP_CINEMA_DAILY_CREDITS": "unlimited"}):
+            st = cinema_api.budget_status()
         self.assertTrue(st["unlimited"])
         self.assertIsNone(st["cap_credits"])
         self.assertIsNone(st["remaining_credits"])

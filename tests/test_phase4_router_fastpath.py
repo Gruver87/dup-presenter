@@ -167,7 +167,8 @@ class TestPhase4RouterPrevisAndGuards(unittest.TestCase):
             with mock.patch.dict(os.environ, {"FAL_KEY": "fal-test-key-1234567890"}, clear=False), \
                  mock.patch.object(cinema_router, "_http_json", side_effect=fake_http), \
                  mock.patch.object(cinema_router, "_download_file", side_effect=fake_download), \
-                 mock.patch.object(cinema_router, "_with_budget", side_effect=lambda cost, meta, fn: fn()):
+                 mock.patch.object(cinema_router, "_with_budget", side_effect=lambda cost, meta, fn: fn()), \
+                 mock.patch.object(cinema_router, "is_verified_live", return_value=True):
                 res = cinema_router.route_generate(
                     "fal",
                     "video",
@@ -183,6 +184,23 @@ class TestPhase4RouterPrevisAndGuards(unittest.TestCase):
                 self.assertEqual(res["provider"], "fal")
                 self.assertTrue(res["first_last_frame"])
                 self.assertTrue(out_mp4.is_file())
+
+            # Unverified fal FLF schema must refuse end_image_path (honest gate).
+            with mock.patch.dict(os.environ, {"FAL_KEY": "fal-test-key-1234567890"}, clear=False), \
+                 mock.patch.object(cinema_router, "is_verified_live", return_value=False):
+                with self.assertRaises(cinema_router.CinemaRouterError) as ctx:
+                    cinema_router.route_generate(
+                        "fal",
+                        "video",
+                        prompt="slow dolly in observatory",
+                        out_path=out_mp4,
+                        image_path=img1,
+                        end_image_path=img2,
+                        duration=5,
+                        ratio="1920:1080",
+                        tier="hero",
+                    )
+                self.assertIn("unverified_schema", str(ctx.exception))
 
 
 class TestPhase4FFmpegCinemaAssemblerCache(unittest.TestCase):
