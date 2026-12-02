@@ -1,6 +1,6 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 35-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 40-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
@@ -32,7 +32,8 @@ Before authoring or directing any new video:
 2. **Author, import, or brand the deck (dry-run before write)**
    - Brainstorm & scaffold: `generate_ideas` → `idea_to_deck` (dry-run / overwrite-protected).
    - From Markdown: `import_markdown` (YAML front matter + `## [hero_3d|outro_3d|kpi|timeline] Title`; dry-run unless `write: true`).
-   - Apply Brand Kit defaults: `apply_brand_kit` (`write: false` by default; `override_existing: false` preserves explicit deck keys).
+   - From Office: `import_office` (`.pptx` stdlib / `.pdf` optional pypdf → hero_3d deck; dry-run unless `write: true`).
+   - Apply Brand Kit defaults: `apply_brand_kit` (`write: false` by default; `override_existing: false` preserves explicit deck keys; kit `enforce` locks scalars).
    - Targeted slide edits (never rewrite an entire deck file to edit one slide):
      - `get_slide` — read one slide by `slide_id` (e.g. `s5`).
      - `update_slide` — shallow-merge fields (`null` removes a field; `id` cannot change; dry-run unless `write: true`).
@@ -61,7 +62,11 @@ Before authoring or directing any new video:
    - `plan_video_pack` — **read-only** multi-format plan (no writes). Not publish text; not batch factory. See `docs/MCP_TOOL_MAP.md`.
    - `build_publish_pack` — **after** render: YouTube chapters, post/LinkedIn copy, `metadata.json` in `out/` (not a planner).
    - `make_short_cutdown` / `render_thumbnail` — one 9:16 Short deck JSON / one 1280×720 cover PNG.
-   - `translate_deck` — RU ↔ EN translation with fail-closed Cyrillic check on EN output (dry-run unless `write: true`).
+   - `find_semantic_shorts` — hybrid energy + caption-keyword Short windows (requires captions; not energy-only).
+   - `transcript_cut` — Descript-like subsequence word-delete → keep intervals / ffmpeg cut (`dry_run: true` default).
+   - `screen_reframe` — screen-demo motion/cursor-proxy 9:16 plan or render (not face track).
+   - `write_provenance_sidecar` — `<media>.provenance.json` SHA-256 sidecar (`c2pa_binary_embedded=false`).
+   - `translate_deck` — en/ru + de/es/fr/pt/zh (Edge long-tail; dry-run unless `write: true`).
    - `merge_videos` — stitch 2+ rendered `out/<slug>.mp4` files with shifted `.srt`/`.vtt` captions.
    - `export_otio` — export an OpenTimelineIO `.otio` timeline (video clips, chapter markers, narration WAVs, music bed) for DaVinci Resolve, Premiere Pro, or Kdenlive.
    - `export_blender_stage` — export a `cinema_stage` slide into a headless Blender Cycles/EEVEE `scene.py` + `scene_manifest.json` (`write: false`, `render: false` by default; supports `device: auto|gpu|cpu`, `frame_range`, and `master: true` for broadcast H.264 + ASS speaker/karaoke overlays + `-16 LUFS` + fail-closed Media QA).

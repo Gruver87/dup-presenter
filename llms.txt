@@ -1,6 +1,6 @@
 # DUP Presenter
 
-> Local-first declarative 3D presentation / cinema studio (DUP Labs). JSON/Markdown deck → neural TTS + Remotion 4 → −16 LUFS MP4 + Media QA. MCP server with 35 tools. Not a hosted SaaS. Not DUP Protocol L1.
+> Local-first declarative 3D presentation / cinema studio (DUP Labs). JSON/Markdown deck → neural TTS + Remotion 4 → −16 LUFS MP4 + Media QA. MCP server with 40 tools. Not a hosted SaaS. Not DUP Protocol L1.
 
 Repo: https://github.com/Gruver87/dup-presenter
 PyPI: dup-presenter
@@ -18,7 +18,7 @@ Glama: https://glama.ai/mcp/servers/Gruver87/dup-presenter
 
 ## Agents / MCP
 
-- [MCP tool map](docs/MCP_TOOL_MAP.md): when / when-not for all 35 tools
+- [MCP tool map](docs/MCP_TOOL_MAP.md): when / when-not for all 40 tools
 - Skill: skills/dup-presenter/SKILL.md
 - Server: scripts/mcp_server.py (stdio & Streamable HTTP)
 - Ambiguous trio: plan_video_pack (read-only plan) ≠ build_publish_pack (out/ text) ≠ run_batch_factory (work/batch/)
