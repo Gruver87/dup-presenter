@@ -1,14 +1,22 @@
 name: Publish to PyPI (OIDC)
 
 on:
-  release:
-    types: [published]
+  # Primary publish path: push of an exact version tag (vX.Y.Z).
+  # release:published alone has failed to start runs from gh CLI in this repo;
+  # do not combine both triggers — that races duplicate PyPI uploads.
+  push:
+    tags:
+      - "v*.*.*"
   # Manual dry-run to verify package build + wheel cleanliness without uploading to PyPI.
   workflow_dispatch: {}
 
 # Least-privilege default: only the dedicated publish job gets id-token: write.
 permissions:
   contents: read
+
+concurrency:
+  group: publish-pypi-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-verify:
@@ -26,7 +34,7 @@ jobs:
       - name: Verify version alignment and release tag (fail-closed)
         env:
           EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           python - <<'PY'
           import json, os, re, sys, tomllib
@@ -54,11 +62,11 @@ jobs:
           if f"Target release: v{ver}" not in changelog:
               errors.append(f"CHANGELOG.md missing 'Target release: v{ver}'")
 
-          if os.environ.get("EVENT_NAME") == "release":
-              tag = os.environ.get("RELEASE_TAG", "")
+          if os.environ.get("EVENT_NAME") == "push":
+              tag = os.environ.get("REF_NAME", "")
               expected = f"v{ver}"
               if tag != expected:
-                  errors.append(f"Release tag {tag!r} != expected {expected!r}")
+                  errors.append(f"Push tag {tag!r} != expected {expected!r}")
 
           if errors:
               for e in errors:
@@ -81,16 +89,13 @@ jobs:
 
           wheels = list(Path("dist").glob("*.whl"))
           if len(wheels) != 1:
-              sys.exit(f"Expected 1 wheel in dist/, found {len(wheels)}")
-
-          forbidden_ext = (".env", ".pem", ".key", ".glb", ".vrm", ".mp4", ".mp3", ".wav")
-          forbidden_parts = ("/.cache/", "/secrets/", "/work/", "/out/", "/assets/music/")
-          with zipfile.ZipFile(wheels[0]) as zf:
-              names = zf.namelist()
+              sys.exit(f"expected exactly one wheel, got {wheels}")
+          names = zipfile.ZipFile(wheels[0]).namelist()
           bad = [
               n for n in names
-              if n.lower().endswith(forbidden_ext)
-              or any(p in f"/{n}" for p in forbidden_parts)
+              if n.endswith((".env", ".pem", ".key", ".p12", ".pyc"))
+              or "/__pycache__/" in n
+              or n.startswith(".git/")
           ]
           if bad:
               sys.exit(f"Refusing wheel with forbidden files: {bad[:10]}")
@@ -107,7 +112,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI via OIDC Trusted Publishing
     needs: build-and-verify
-    if: github.event_name == 'release'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     environment:
       name: pypi

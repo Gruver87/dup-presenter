@@ -14,13 +14,15 @@ class TestPublishPypiWorkflow(unittest.TestCase):
     def setUp(self) -> None:
         self.text = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_single_release_trigger_no_duplicate_tag_race(self) -> None:
-        """Must trigger on release published (not both release AND push tags v*, which races on PyPI)."""
-        self.assertIn("release:", self.text)
-        self.assertIn("types: [published]", self.text)
-        self.assertIsNone(
-            re.search(r"^\s+tags\s*:", self.text, re.M),
-            "Do not combine push tags with release: [published] — causes duplicate parallel PyPI uploads",
+    def test_tag_push_trigger_without_release_race(self) -> None:
+        """Publish on version tag push only — do not also listen to release:published (double upload race)."""
+        self.assertRegex(self.text, r"(?m)^\s+tags:\s*$")
+        self.assertIn('"v*.*.*"', self.text)
+        self.assertNotIn("types: [published]", self.text)
+        self.assertNotRegex(
+            self.text,
+            r"(?m)^\s+release:\s*$",
+            "Do not combine release: [published] with push tags — causes duplicate parallel PyPI uploads",
         )
 
     def test_least_privilege_oidc_only_in_publish_job(self) -> None:
@@ -39,10 +41,13 @@ class TestPublishPypiWorkflow(unittest.TestCase):
         self.assertIn("name: pypi", self.text[pub_idx:])
         self.assertIn("pypa/gh-action-pypi-publish@release/v1", self.text[pub_idx:])
 
-    def test_publish_gated_on_release_event_only(self) -> None:
+    def test_publish_gated_on_tag_push_not_dispatch(self) -> None:
         """Manual workflow_dispatch must stay dry-run and never upload to PyPI."""
         pub_block = self.text[self.text.index("publish-pypi:") :]
-        self.assertIn("if: github.event_name == 'release'", pub_block)
+        self.assertIn(
+            "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
+            pub_block,
+        )
 
     def test_no_long_lived_pypi_secrets_referenced(self) -> None:
         self.assertNotIn("PYPI_API_TOKEN", self.text)

@@ -4,17 +4,22 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.27
+Target release: v0.1.28
 
-## [0.1.27] - 2026-12-02
+## [0.1.28] - 2026-12-02
 
-### Added in 0.1.27
+### Added in 0.1.28
 
 - **Cinema Oneshot (product)**: `scripts/cinema_oneshot.py` — continuous mini-blockbuster (topic → start/end keyframes → FLF or Runway `chain_first_frame` → single `cinema_clip` master). Console `POST /api/cinema/oneshot` + UI card; MCP tool `cinema_oneshot`; tests `tests/test_cinema_oneshot.py`; gate `scripts/verify_cinema_oneshot.ps1`. Honest report labels FLF vs Runway-only chain (gen4_turbo has no last-frame). **Mandatory `--budget`** (CLI/API/MCP): under-estimate or missing provider keys fail closed — no synthetic fallback.
 - **Cycles photoreal polish**: shared helpers `scripts/blender_fpv_scene.py` (anti-firefly `sample_clamp_indirect=10`, `volume_step_rate=1.5`, Fog Glow `mix=-0.6`, lens dispersion `0.004`, Nishita sky reserve/fallback); wired into `blender_stage_export.py` / `blender_universe_scene.py`.
 - **Docs sync (28 templates)**: README + README.ru — 28 slide types with flagship `universe_inside_3d` (FPV-style 360°), Idea Engine `--multi-agent`, Quick start `--hq`, italic license footnote; Multi-Angle Look gate in `skills/dup-presenter/SKILL.md` + `docs/VISUAL_CONTRACT.md`.
+- **PyPI publish trigger hardening**: `.github/workflows/publish-pypi.yml` publishes on `push` of `v*.*.*` tags only (GitHub `release:published` did not start a run for `v0.1.27` from `gh release create`; keeping both triggers would race duplicate uploads).
 
-Target release: v0.1.27
+Target release: v0.1.28
+
+## [0.1.27] - 2026-12-02
+
+GitHub tag/release only (`e51dba4`). Same product changes as 0.1.28; **not published to PyPI** because the OIDC publish workflow did not start on `release:published`. Use `dup-presenter==0.1.28`.
 
 ## [0.1.26] - 2026-12-02
 
