@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -74,14 +75,27 @@ class TestScormPack(unittest.TestCase):
             td = Path(tmp)
             mp4 = td / "master.mp4"
             mp4.write_bytes(b"\x00" * 20_000)
-            out = td / "pack"
-            meta = sp.build_scorm_pack(mp4, title="Demo Lesson", out_dir=out, zip_pack=True)
+            # Pack root is fail-closed to <ROOT>/out/scorm — patch ROOT to the temp tree.
+            out = td / "out" / "scorm" / "demo.lesson"
+            with mock.patch.object(sp, "ROOT", td):
+                meta = sp.build_scorm_pack(mp4, title="Demo Lesson", out_dir=out, zip_pack=True)
             self.assertTrue(meta["ok"])
             self.assertTrue((out / "imsmanifest.xml").is_file())
             self.assertTrue((out / "index.html").is_file())
             self.assertTrue((out / "content.mp4").is_file())
-            self.assertTrue(out.with_suffix(".zip").is_file())
+            zip_path = out.parent / f"{out.name}.zip"
+            self.assertTrue(zip_path.is_file(), f"expected {zip_path}")
             self.assertIn("zip", meta)
+            self.assertIn("ended", str(meta.get("honesty") or "").lower())
+
+    def test_refuses_out_dir_outside_scorm_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            mp4 = td / "master.mp4"
+            mp4.write_bytes(b"\x00" * 20_000)
+            with mock.patch.object(sp, "ROOT", td):
+                with self.assertRaises(sp.ScormPackError):
+                    sp.build_scorm_pack(mp4, title="X", out_dir=td / "evil", zip_pack=False)
 
 
 class TestCloudUpscale(unittest.TestCase):

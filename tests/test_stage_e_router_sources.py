@@ -59,14 +59,37 @@ class TestCinemaRouter(unittest.TestCase):
     def test_auto_prefers_reachable_local_comfyui(self) -> None:
         with TemporaryDirectory() as td:
             out_p = Path(td) / "scene.png"
+            # queue_workflow writes under dest_dir; router copies first outputs[].file -> out_path.
+            comfy_file = Path(td) / "comfy_deadbeef_scene.png"
+            comfy_file.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+
+            def _fake_queue(wf, *, dest_dir=None, **kwargs):
+                return {
+                    "ok": True,
+                    "prompt_id": "deadbeef",
+                    "outputs": [{"file": str(comfy_file), "bytes": comfy_file.stat().st_size}],
+                }
+
             with mock.patch.object(cinema_router, "probe_comfyui", return_value={"available": True, "url": "http://127.0.0.1:8188", "reason": "ready"}), \
-                 mock.patch.object(cinema_router, "queue_workflow", return_value={"files": [str(out_p)]}) as q_mock:
+                 mock.patch.object(cinema_router, "queue_workflow", side_effect=_fake_queue) as q_mock:
                 st = cinema_router.router_status()
                 self.assertTrue(st["providers"]["comfyui"]["reachable"])
                 self.assertEqual(st["default_provider"], "comfyui")
                 res = cinema_router.route_generate("auto", "image", prompt="dark studio", out_path=out_p)
             self.assertEqual(res["provider"], "comfyui")
+            self.assertTrue(out_p.is_file())
             q_mock.assert_called_once()
+            self.assertEqual(q_mock.call_args.kwargs.get("dest_dir"), out_p.parent)
+
+    def test_comfyui_refuses_video_kind(self) -> None:
+        with self.assertRaises(cinema_router.CinemaRouterError) as ctx:
+            cinema_router.route_generate(
+                "comfyui",
+                "video",
+                prompt="dark studio enough chars",
+                out_path=Path("x.mp4"),
+            )
+        self.assertIn("text-to-image", str(ctx.exception).lower())
 
     def test_status_surfaces_probe_comfyui_reason_on_offline(self) -> None:
         with mock.patch.object(cinema_router, "probe_comfyui", return_value={"available": False, "url": "http://127.0.0.1:8188", "reason": "unreachable (URLError)"}), \
