@@ -838,6 +838,33 @@ $("mdImportBtn").onclick = async () => {
   }
 };
 
+/* ---------- OFFICE (PPTX/PDF) IMPORT ---------- */
+if ($("officeImportBtn")) $("officeImportBtn").onclick = async () => {
+  const fileEl = $("officeImportFile");
+  const msg = $("officeImportMsg");
+  const f = fileEl && fileEl.files && fileEl.files[0];
+  if (!f) { if (msg) msg.textContent = "Выбери .pptx или .pdf"; return; }
+  if (msg) msg.textContent = "Импорт…";
+  const q = new URLSearchParams({
+    filename: f.name,
+    overwrite: ($("officeOverwrite") && $("officeOverwrite").checked) ? "1" : "0",
+    lang: "en",
+  });
+  const r = await fetch(`/api/import-office?${q.toString()}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: f,
+  });
+  const d = await r.json();
+  if (msg) msg.textContent = d.ok ? `OK · ${d.slug} · slides=${d.slides}` : `Отказ: ${d.error || r.status}`;
+  if (d.ok) {
+    CURRENT_SLUG = d.slug;
+    await poll();
+    if ($("deckSelect")) $("deckSelect").value = d.slug;
+    loadDeck(d.slug);
+  }
+};
+
 /* ---------- VIDEO MERGER ---------- */
 function renderMergeLists() {
   const videos = (STATE && STATE.videos) || [];
@@ -1708,6 +1735,40 @@ window.toggleSlideAudio = (sid, url, btn) => {
   TL_AUDIO.play().catch(() => stopTimelineAudio());
 };
 
+function timelineStarts() {
+  const starts = [];
+  let t = 0;
+  for (const item of CURRENT_TIMELINE) {
+    starts.push({ id: item.id, start: t, duration: Number(item.duration_sec || 0) });
+    t += Number(item.duration_sec || 0);
+  }
+  return { starts, total: t };
+}
+
+function seekMasterTo(sec) {
+  const video = $("videoPlayer") || $("mergedVideoPlayer") || document.querySelector("video");
+  if (!video || !video.src) return false;
+  try {
+    const target = Math.max(0, Number(sec) || 0);
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      video.currentTime = Math.min(target, Math.max(0, video.duration - 0.05));
+    } else {
+      video.currentTime = target;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncTlScrub(sec, total) {
+  const scrub = $("tlScrub");
+  const label = $("tlScrubTime");
+  if (label) label.textContent = `${Number(sec || 0).toFixed(1)}s`;
+  if (!scrub || !(total > 0)) return;
+  scrub.value = String(Math.round((Number(sec || 0) / total) * 1000));
+}
+
 function renderTimeline(items) {
   CURRENT_TIMELINE = items || [];
   const strip = $("timelineStrip");
@@ -1717,9 +1778,10 @@ function renderTimeline(items) {
     $("tlMeta").textContent = "0 с";
     return;
   }
-  const totalSec = CURRENT_TIMELINE.reduce((acc, x) => acc + Number(x.duration_sec || 0), 0);
+  const { starts, total: totalSec } = timelineStarts();
   const voicedCount = CURRENT_TIMELINE.filter((x) => x.has_audio).length;
   $("tlMeta").textContent = `${CURRENT_TIMELINE.length} сл. · ~${totalSec.toFixed(1)} с · WAV: ${voicedCount}/${CURRENT_TIMELINE.length}`;
+  syncTlScrub(0, totalSec);
 
   strip.innerHTML = CURRENT_TIMELINE.map((item, idx) => {
     const w = Math.max(150, Math.min(270, Math.round(120 + Number(item.duration_sec || 4) * 10)));
@@ -1731,8 +1793,9 @@ function renderTimeline(items) {
     const playBtn = item.has_audio
       ? `<button class="btn sm tl-play-btn" style="padding:2px 6px;font-size:0.7rem;" onclick="event.stopPropagation();toggleSlideAudio('${esc(item.id)}','${esc(item.audio_url)}',this)">▶</button>`
       : "";
+    const startAt = starts[idx] ? starts[idx].start : 0;
     return `
-      <div class="tl-block" draggable="true" data-tl-sid="${esc(item.id)}" style="width:${w}px;">
+      <div class="tl-block" draggable="true" data-tl-sid="${esc(item.id)}" data-tl-start="${startAt}" style="width:${w}px;">
         <div class="row" style="justify-content:space-between;gap:4px;">
           <span style="font-size:0.7rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">#${idx + 1} · ${esc(item.type)}</span>
           <span style="font-size:0.7rem;color:var(--accent);font-family:'IBM Plex Mono',monospace;">${Number(item.duration_sec).toFixed(1)}s</span>
@@ -1748,6 +1811,14 @@ function renderTimeline(items) {
   let dragSid = "";
   strip.querySelectorAll(".tl-block").forEach((el) => {
     el.addEventListener("click", () => {
+      const startAt = Number(el.dataset.tlStart || 0);
+      const sought = seekMasterTo(startAt);
+      syncTlScrub(startAt, totalSec);
+      if ($("tlMsg")) {
+        $("tlMsg").textContent = sought
+          ? `Preview seek → ${startAt.toFixed(1)}s (slide ${el.dataset.tlSid})`
+          : `Slide ${el.dataset.tlSid} @ ${startAt.toFixed(1)}s — master MP4 ещё нет для scrub`;
+      }
       const card = document.querySelector(`.slide-card[data-sid="${CSS.escape(el.dataset.tlSid)}"]`);
       if (card) {
         card.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1785,6 +1856,16 @@ function renderTimeline(items) {
       loadDeck(CURRENT_SLUG);
     });
   });
+}
+
+if ($("tlScrub")) {
+  $("tlScrub").oninput = () => {
+    const { total } = timelineStarts();
+    if (!(total > 0)) return;
+    const sec = (Number($("tlScrub").value) / 1000) * total;
+    seekMasterTo(sec);
+    syncTlScrub(sec, total);
+  };
 }
 
 /* ---------- 3D STUDIO (Stage: Iteration 2, Priority 2) ---------- */

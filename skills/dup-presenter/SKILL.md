@@ -5,7 +5,7 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **35 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **40 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
 

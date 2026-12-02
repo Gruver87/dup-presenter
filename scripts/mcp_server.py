@@ -638,7 +638,11 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Source deck JSON path inside decks/ (e.g. decks/radar-pro.json)"},
-                "target_lang": {"type": "string", "enum": ["en", "ru"], "description": "Target language code: en or ru"},
+                "target_lang": {
+                    "type": "string",
+                    "enum": ["en", "ru", "de", "es", "fr", "pt", "zh"],
+                    "description": "Target language: en/ru primary; de/es/fr/pt/zh via Edge TTS (egress)",
+                },
                 "write": {"type": "boolean", "default": False, "description": "When true, save decks/<base>-<target_lang>.json; when false (default), preview only"},
                 "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing translated deck when write=true (default false refuses)"},
                 "offline_only": {"type": "boolean", "default": False, "description": "When true, force local Ollama only and refuse cloud LLM egress"},
@@ -860,6 +864,122 @@ TOOLS = [
                     "description": "Optional server-side mood filter against each track's passport.mood (epic|calm|cyber|comedy|tension|corporate|cinematic). Omit to return all tracks; unknown mood → empty tracks list.",
                 },
             },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "import_office",
+        "description": "Import a local .pptx (stdlib zip/XML) or .pdf (optional pypdf) into a validated Presenter deck. write=false dry-run returns slug/slides; write=true saves decks/<slug>.json and refuses existing files unless overwrite=true. Layout is text-only hero_3d conversion — not a pixel-perfect PowerPoint port. When-not: Markdown → import_markdown; JSON ideas → idea_to_deck. Always review before render_deck.",
+        "annotations": {
+            "title": "Import PPTX/PDF Deck",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "minLength": 1, "description": "Path to .pptx or .pdf (absolute or repo-relative)"},
+                "slug": {"type": "string", "description": "Optional deck slug; default derived from filename stem"},
+                "lang": {"type": "string", "enum": ["en", "ru"], "default": "en", "description": "Deck language for default voice"},
+                "write": {"type": "boolean", "default": False, "description": "When true, write decks/<slug>.json"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing deck when write=true"},
+            },
+            "required": ["source"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "transcript_cut",
+        "description": "Descript-like v1: plan or cut media by deleting words from a caption transcript that is a keep-order subsequence of original word timings. dry_run=true (default) returns keep intervals only; dry_run=false requires src+dest and runs ffmpeg concat of kept ranges (audio|video). Refuses reorder/insert. Honesty: not phonetic ASR realign. When-not: caption retime/warp_audio → build_deck path; full Short → make_short_cutdown; energy windows → find_semantic_shorts.",
+        "annotations": {
+            "title": "Transcript Word-Delete Cut",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "captions": {"type": "array", "description": "Caption cues with words[{w,start,end}] or start_sec/end_sec/text"},
+                "edited_text": {"type": "string", "minLength": 1, "description": "Edited transcript (deletions only; keep order)"},
+                "dry_run": {"type": "boolean", "default": True, "description": "When true (default), return intervals only"},
+                "src": {"type": "string", "description": "Source media path when dry_run=false"},
+                "dest": {"type": "string", "description": "Output media path when dry_run=false"},
+                "kind": {"type": "string", "enum": ["audio", "video"], "default": "audio", "description": "Cut audio-only or A/V"},
+            },
+            "required": ["captions", "edited_text"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "screen_reframe",
+        "description": "Screen-demo saliency plan or 9:16 render for UI recordings (motion energy + optional cursor-bright blob proxy). render=false (default) returns focus_x plan; render=true writes 1080x1920 via static crop at median motion focus. Face tracking stays in reframe_viral — this tool disables face track for honesty. Source must be 16:9. When-not: talking-head face track → external reframe_viral CLI; semantic Short windows → find_semantic_shorts.",
+        "annotations": {
+            "title": "Screen Saliency Reframe",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "src": {"type": "string", "minLength": 1, "description": "Path to 16:9 screen-demo MP4"},
+                "start": {"type": "number", "default": 0, "description": "Window start seconds"},
+                "duration": {"type": "number", "description": "Window duration seconds (default: full remaining, capped 180)"},
+                "cursor_boost": {"type": "boolean", "default": True, "description": "Boost small bright motion blobs as cursor proxy"},
+                "render": {"type": "boolean", "default": False, "description": "When true, render 9:16 MP4; when false, plan only"},
+                "out": {"type": "string", "description": "Optional output path when render=true"},
+            },
+            "required": ["src"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "find_semantic_shorts",
+        "description": "Hybrid Short window finder: RMS energy + caption keyword density (EN/RU CTA cues). Requires captions list or captions_path — refuses silent energy-only (use reframe_viral CLI for that). Returns top non-overlapping 30–60s windows with score/keyword_density. Honesty: proxy, not LLM semantics. When-not: transcript word-delete → transcript_cut; screen UI crop → screen_reframe; validated Short deck JSON → make_short_cutdown.",
+        "annotations": {
+            "title": "Find Semantic Short Windows",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "src": {"type": "string", "minLength": 1, "description": "Path to 16:9 master MP4"},
+                "captions": {"type": "array", "description": "Inline caption cues with timings/words"},
+                "captions_path": {"type": "string", "description": "Path to captions JSON (list or {captions:[...]})"},
+                "length": {"type": "number", "default": 45, "description": "Clip length seconds (30..60)"},
+                "clips": {"type": "integer", "default": 3, "minimum": 1, "maximum": 10, "description": "Top windows to return"},
+            },
+            "required": ["src"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "write_provenance_sidecar",
+        "description": "Write <media>.provenance.json sidecar bound to SHA-256 of the file (C2PA-style provenance without binary Content Credentials embed). overwrite=false refuses existing sidecar. claims are operator strings only — secrets keys in extra are refused. Honesty: c2pa_binary_embedded=false always. When-not: does not replace Media QA or render_deck; call after a finished out/<slug>.mp4.",
+        "annotations": {
+            "title": "Write Provenance Sidecar",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "media": {"type": "string", "minLength": 1, "description": "Path to media file (e.g. out/slug.mp4)"},
+                "claims": {"type": "array", "items": {"type": "string"}, "description": "Optional human claims to record"},
+                "action": {"type": "string", "default": "render", "description": "Action label (render|cut|reframe|…)"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Replace existing sidecar"},
+            },
+            "required": ["media"],
             "additionalProperties": False,
         },
     },
@@ -1222,6 +1342,31 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             "sfx_library",
         ],
     },
+    "import_office": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "written": _BOOL, "slug": _STR, "slides": _INT, "path": _STR},
+        "required": ["ok", "written", "slug", "slides"],
+    },
+    "transcript_cut": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "dry_run": _BOOL, "intervals": {"type": "array"}, "kept_sec": {"type": "number"}},
+        "required": ["ok"],
+    },
+    "screen_reframe": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "focus_x": {"type": "number"}, "mode": _STR, "honesty": _STR},
+        "required": ["ok"],
+    },
+    "find_semantic_shorts": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "method": _STR, "windows": {"type": "array"}, "honesty": _STR},
+        "required": ["ok", "windows"],
+    },
+    "write_provenance_sidecar": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "sidecar": _STR, "sha256": _STR, "c2pa_binary_embedded": _BOOL},
+        "required": ["ok", "sidecar", "sha256", "c2pa_binary_embedded"],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1470,6 +1615,52 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             brand_kit=str(arguments.get("brand_kit") or "").strip(),
             override_existing=bool(arguments.get("override_existing", False)),
             write=bool(arguments.get("write", False)),
+        )
+
+    if name == "import_office":
+        return _import_office(
+            source=str(arguments.get("source") or ""),
+            slug=str(arguments.get("slug") or "").strip() or None,
+            lang=str(arguments.get("lang") or "en"),
+            write=bool(arguments.get("write", False)),
+            overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "transcript_cut":
+        return _transcript_cut(
+            captions=arguments.get("captions"),
+            edited_text=str(arguments.get("edited_text") or ""),
+            dry_run=bool(arguments.get("dry_run", True)),
+            src=str(arguments.get("src") or "").strip(),
+            dest=str(arguments.get("dest") or "").strip(),
+            kind=str(arguments.get("kind") or "audio"),
+        )
+
+    if name == "screen_reframe":
+        return _screen_reframe(
+            src=str(arguments.get("src") or ""),
+            start=float(arguments.get("start", 0) or 0),
+            duration=arguments.get("duration"),
+            cursor_boost=bool(arguments.get("cursor_boost", True)),
+            render=bool(arguments.get("render", False)),
+            out=str(arguments.get("out") or "").strip() or None,
+        )
+
+    if name == "find_semantic_shorts":
+        return _find_semantic_shorts(
+            src=str(arguments.get("src") or ""),
+            captions=arguments.get("captions"),
+            captions_path=str(arguments.get("captions_path") or "").strip() or None,
+            length=float(arguments.get("length") or 45),
+            clips=int(arguments.get("clips") or 3),
+        )
+
+    if name == "write_provenance_sidecar":
+        return _write_provenance_sidecar(
+            media=str(arguments.get("media") or ""),
+            claims=arguments.get("claims") if isinstance(arguments.get("claims"), list) else [],
+            action=str(arguments.get("action") or "render"),
+            overwrite=bool(arguments.get("overwrite", False)),
         )
 
     if name == "list_actors":
@@ -1875,6 +2066,96 @@ def _list_assets(*, kind: str = "all", limit: int = 100) -> dict:
     }
 
 
+def _import_office(
+    *,
+    source: str,
+    slug: str | None = None,
+    lang: str = "en",
+    write: bool = False,
+    overwrite: bool = False,
+) -> dict:
+    od = _lazy_import("office_deck", feature="import_office")
+    res = od.import_office_file(source, slug=slug, lang=lang, write=write, overwrite=overwrite)
+    return {k: v for k, v in res.items() if k != "deck"}
+
+
+def _transcript_cut(
+    *,
+    captions: object,
+    edited_text: str,
+    dry_run: bool = True,
+    src: str = "",
+    dest: str = "",
+    kind: str = "audio",
+) -> dict:
+    tc = _lazy_import("transcript_cut", feature="transcript_cut")
+    if not isinstance(captions, list):
+        raise ValueError("captions must be a list")
+    words = tc.extract_words_from_captions(captions)
+    intervals = tc.plan_keep_intervals(words, edited_text)
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "intervals": [{"start": s, "end": e} for s, e in intervals],
+            "kept_sec": round(sum(e - s for s, e in intervals), 3),
+            "honesty": "subsequence deletion plan; not phonetic realign",
+        }
+    if not src or not dest:
+        raise ValueError("src and dest required when dry_run=false")
+    return tc.cut_from_captions(captions, edited_text, src, dest, kind=kind)
+
+
+def _screen_reframe(
+    *,
+    src: str,
+    start: float = 0.0,
+    duration: object = None,
+    cursor_boost: bool = True,
+    render: bool = False,
+    out: str | None = None,
+) -> dict:
+    sr = _lazy_import("screen_reframe", feature="screen_reframe")
+    dur = float(duration) if duration is not None else None
+    if render:
+        return sr.reframe_screen_demo(src, out, start=start, duration=dur, cursor_boost=cursor_boost)
+    return sr.plan_screen_focus(src, start=start, duration=dur, cursor_boost=cursor_boost)
+
+
+def _find_semantic_shorts(
+    *,
+    src: str,
+    captions: object = None,
+    captions_path: str | None = None,
+    length: float = 45.0,
+    clips: int = 3,
+) -> dict:
+    ss = _lazy_import("semantic_shorts", feature="find_semantic_shorts")
+    return ss.find_semantic_windows(
+        src,
+        captions=captions if isinstance(captions, list) else None,
+        captions_path=captions_path,
+        clip_sec=length,
+        top_n=clips,
+    )
+
+
+def _write_provenance_sidecar(
+    *,
+    media: str,
+    claims: list | None = None,
+    action: str = "render",
+    overwrite: bool = False,
+) -> dict:
+    cp = _lazy_import("c2pa_sidecar", feature="write_provenance_sidecar")
+    return cp.write_provenance_sidecar(
+        media,
+        action=action,
+        claims=[str(c) for c in (claims or [])],
+        overwrite=overwrite,
+    )
+
+
 def _import_markdown(*, markdown: str, write: bool = False, overwrite: bool = False) -> dict:
     """Parse and validate Markdown into a deck JSON; write to decks/<slug>.json only when write=True."""
     from md_deck import DECK_SLUG_RE, MAX_MARKDOWN_BYTES, MarkdownDeckExists, MarkdownImportError
@@ -1921,13 +2202,15 @@ def _translate_deck(
     overwrite: bool = False,
     offline_only: bool = False,
 ) -> dict:
-    """Translate a deck between RU and EN via translate_deck.py; fails closed before LLM on overwrite conflict."""
-    if target_lang not in {"en", "ru"}:
-        raise ValueError(f"unsupported target_lang {target_lang!r}; use 'en' or 'ru'")
+    """Translate a deck via translate_deck.py; fails closed before LLM on overwrite conflict."""
+    td = _lazy_import("translate_deck", feature="translate_deck")
+    allowed = getattr(td, "SUPPORTED_TARGET_LANGS", {"en", "ru"})
+    if target_lang not in allowed:
+        raise ValueError(f"unsupported target_lang {target_lang!r}; allowed: {sorted(allowed)}")
     se = _lazy_import("slide_edit", feature="translate_deck")
     src_path = se.resolve_deck_file(DECKS_DIR, deck_arg)
     deck = se.load_deck_file(src_path)
-    base_slug = re.sub(r"-(en|ru)$", "", str(deck["slug"]))
+    base_slug = re.sub(r"-(en|ru|de|es|fr|pt|zh)$", "", str(deck["slug"]))
     out_slug = _safe_slug(f"{base_slug}-{target_lang}")
     out_path = DECKS_DIR / f"{out_slug}.json"
     if write and out_path.exists() and not overwrite:

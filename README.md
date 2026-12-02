@@ -251,7 +251,7 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP server (35 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
+## MCP server (40 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
@@ -273,7 +273,7 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 35 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 40 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 Or use one of the two container profiles in the `Dockerfile`:
 

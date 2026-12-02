@@ -1,6 +1,6 @@
 # DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-02 · **Tip / PyPI:** `v0.1.36` / `dup-presenter==0.1.36`  
+**Date:** 2026-12-03 · **Tip / PyPI:** working tip (Unreleased) after `v0.1.36`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
 
@@ -9,9 +9,10 @@
 | Surface | State |
 |---------|--------|
 | Slide types (`ALLOWED_TYPES`) | **28** (incl. `universe_inside_3d`, `cinema_stage`) |
-| MCP tools | **35** (stdio + HTTP) |
+| MCP tools | **40** (stdio + HTTP) |
 | Director presets | **7** (`cinema_cosmos` … `saas_product`, `creator_clean`) |
-| Brand kits | **4** (`dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`) |
+| Brand kits | **4** (`dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`) + optional `enforce` |
+| Translate langs | en/ru + de/es/fr/pt/zh (Edge; no Silero twin for long-tail) |
 | Cinema providers | ComfyUI, Runway, fal, Kling, Luma, Veo via `cinema_router` |
 | Oneshot | `cinema_oneshot` + mandatory `--budget`, async JobRunner **202**, `plan_source` template\|script\|llm |
 | Vendor schema packs | `docs/evidence/vendor_schema/*` — **`verified_live=false` until live labs** |
@@ -22,7 +23,7 @@
 1. **Deterministic product video as code** — Remotion 4 deck → broadcast H.264 + LUFS + Media QA fail-closed.
 2. **Industrial gates** — schema, storyboard SHA bind, claim audit, egress APPROVE, offline Privacy Lock, no silent synthetic cinema.
 3. **Hybrid 3D** — Three.js + optional Blender Cycles + OTIO handoff.
-4. **Agent surface** — MCP 35 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
+4. **Agent surface** — MCP 40 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
 5. **Cloud cinema router** — FLF gated on verified schema; honest `chain_first_frame` for Runway gen4_turbo.
 6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (P0 studio strip, **0.1.34**).
 7. **Light / SaaS corridor** — presets `saas_product` / `creator_clean`, kit `saas-clean`, demo `saas-product-demo` (**0.1.35**).
@@ -38,22 +39,22 @@
 | Multi-ref identity | Kling / Pika | `oneshot_refs` stills | Multi-ref **lock** not claimed |
 | Edit uploaded clip by prompt | Kling / Luma Modify | Stock + Remotion cut | No prompt-rework product tool |
 | 4K finish | Vendor upscale paths | `--uhd` local; cloud upscale `productized=false` | Cloud schema + soak |
-| C2PA | Veo | Receipt `c2pa: not_embedded` | Binary embed open |
+| C2PA | Veo | Receipt + JSON sidecar (`c2pa_sidecar`); binary not embedded | Binary embed open |
 
 ### B. Motion / presentation studios (CapCut, Remotion Studio, Descript)
 
 | Capability | Leaders | Presenter today | Gap |
 |------------|---------|-----------------|-----|
-| WYSIWYG NLE | CapCut / Remotion Studio | Console + JSON/MCP; cinema_clip trim/split | Deeper timeline scrub (non-goal: CapCut clone) |
-| Transcript-first cut | Descript | Captions retime + `warp_audio` atempo | Phonetic word-delete→cut open |
+| WYSIWYG NLE | CapCut / Remotion Studio | Console timeline scrub seek + cinema_clip trim/split | CapCut-grade NLE **non-goal** |
+| Transcript-first cut | Descript | Captions retime + `transcript_cut` subsequence delete | Phonetic ASR realign still open |
 | Template marketplace | CapCut | Director presets + video_pack | Consumer marketplace **non-goal** |
 
 ### C. Avatar / VO / LMS (HeyGen, Synthesia, Eleven)
 
 | Capability | Leaders | Presenter today | Gap |
 |------------|---------|-----------------|-----|
-| Persistent avatar | HeyGen / Eleven | `cinema_stage` + HeyGen opt-in | Eleven Avatars; live HeyGen evidence |
-| 100+ lang dubbing | SaaS suites | RU↔EN `translate_deck` | Long-tail matrix |
+| Persistent avatar | HeyGen / Eleven | `cinema_stage` + HeyGen opt-in + `avatar_lab` | Eleven Avatars; live HeyGen evidence |
+| 100+ lang dubbing | SaaS suites | en/ru + de/es/fr/pt/zh | Broader matrix / offline twins |
 | LMS | Synthesia | Minimal SCORM 1.2 | Full LMS suite |
 
 ## Shipped roadmap (closed on disk)
@@ -63,6 +64,7 @@
 | ≤0.1.31 | Vendor stubs + budget keep + async oneshot + Coverr/B-roll + planner/refs + Remotion skills + warp_audio + OptiX honesty | **DONE** |
 | 0.1.34 | Console P0 studio strip | **DONE** |
 | 0.1.35 | Light SaaS corridor (presets/kit/demo) | **DONE** |
+| Unreleased | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE on disk** (push on «залей») |
 
 ## Still open (ordered backlog)
 
@@ -80,14 +82,14 @@
 
 ### P2 — studio / SaaS surface
 
-1. Deeper console timeline scrub / multi-clip preview (not CapCut clone).
-2. Transcript → media cut (Descript-grade) beyond atempo.
-3. More light demo decks on `saas_product` / `corporate_blue` — **DONE** (`saas-feature-launch`, `saas-changelog`, `saas-tutorial` + `saas-product-demo`).
+1. Deeper multi-clip NLE preview beyond scrub seek — **partial** (scrub + clip trim; CapCut clone non-goal).
+2. Phonetic ASR realign beyond subsequence `transcript_cut` — open.
+3. More light demo decks on `saas_product` / `corporate_blue` — **DONE**.
 4. Help gallery: light vs cosmos thumbs.
 
 ### P3 — distribution (only if vertical ordered)
 
-Binary C2PA · cloud upscale productize · Eleven Avatars · SCORM suite · langs beyond RU↔EN.
+Binary C2PA embed · cloud upscale productize · Eleven Avatars · SCORM suite · langs beyond current seven.
 
 ## Explicit non-goals
 

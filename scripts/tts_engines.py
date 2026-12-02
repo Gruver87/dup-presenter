@@ -55,10 +55,20 @@ class TTSEngineError(RuntimeError):
 
 
 def speaker_lang(speaker: str) -> str:
-    """Map a speaker id to its language code (ru | en)."""
+    """Map a speaker id to its language code (ru | en | de | es | fr | pt | zh)."""
     s = str(speaker or "")
     if s in KOKORO_VOICE_IDS or s in SILERO_EN_VOICE_IDS or s.startswith("en_"):
         return "en"
+    if s.startswith("de_"):
+        return "de"
+    if s.startswith("es_"):
+        return "es"
+    if s.startswith("fr_"):
+        return "fr"
+    if s.startswith("pt_"):
+        return "pt"
+    if s.startswith("zh_"):
+        return "zh"
     return "ru"
 
 
@@ -69,6 +79,8 @@ def speaker_engine(speaker: str) -> str:
         return "kokoro_v1"
     if s in SILERO_EN_VOICE_IDS or s.startswith("en_"):
         return "silero_v3_en"
+    if s.startswith(("de_", "es_", "fr_", "pt_", "zh_")) or s in {"dmitry", "svetlana"}:
+        return "edge_tts"
     return "silero_v5_ru"
 
 

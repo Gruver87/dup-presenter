@@ -29,6 +29,38 @@ from plan_deck import ollama_chat, openai_compatible_chat  # noqa: E402
 
 CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
 
+# Primary pair remains RU↔EN. Long-tail langs use Edge neural TTS (egress required; no Silero twin).
+SUPPORTED_TARGET_LANGS = frozenset({"en", "ru", "de", "es", "fr", "pt", "zh"})
+LANG_DISPLAY = {
+    "en": "English",
+    "ru": "Russian",
+    "de": "German",
+    "es": "Spanish",
+    "fr": "French",
+    "pt": "Portuguese",
+    "zh": "Simplified Chinese",
+}
+VOICE_FOR_LANG = {
+    "en": {
+        "engine": "kokoro_v1",
+        "lang": "en",
+        "speaker": "am_michael",
+        "rate": "100%",
+    },
+    "ru": {
+        "engine": "edge_tts",
+        "lang": "ru",
+        "speaker": "dmitry",
+        "fallback_speaker": "eugene",
+        "rate": "95%",
+    },
+    "de": {"engine": "edge_tts", "lang": "de", "speaker": "de_conrad", "rate": "98%"},
+    "es": {"engine": "edge_tts", "lang": "es", "speaker": "es_alonso", "rate": "98%"},
+    "fr": {"engine": "edge_tts", "lang": "fr", "speaker": "fr_henri", "rate": "98%"},
+    "pt": {"engine": "edge_tts", "lang": "pt", "speaker": "pt_duarte", "rate": "98%"},
+    "zh": {"engine": "edge_tts", "lang": "zh", "speaker": "zh_yunxi", "rate": "98%"},
+}
+
 
 class DeckTranslationError(RuntimeError):
     """Fail-closed error during deck translation."""
@@ -106,19 +138,30 @@ def translate_deck(
     isochronous: bool = True,
     reference_resolved: dict | None = None,
 ) -> dict:
-    """Translate a deck into target_lang ('en' or 'ru') with optional isochronous timing lock."""
-    if target_lang not in {"en", "ru"}:
-        raise DeckTranslationError(f"Unsupported target language {target_lang!r}; use 'en' or 'ru'")
+    """Translate a deck into ``target_lang`` with optional isochronous timing lock."""
+    if target_lang not in SUPPORTED_TARGET_LANGS:
+        raise DeckTranslationError(
+            f"Unsupported target language {target_lang!r}; allowed: {sorted(SUPPORTED_TARGET_LANGS)}"
+        )
 
     slides_in = [_extract_translatable(s) for s in (deck.get("slides") or [])]
-    lang_name = "English" if target_lang == "en" else "Russian"
-    extra_rules = (
-        "- Output MUST contain ZERO Cyrillic characters.\n"
-        "- Use concise, natural engineering English suitable for spoken narration.\n"
-        if target_lang == "en"
-        else "- Use natural Russian engineering phrasing; prefer 'список наблюдения' (not вотчлист), "
-             "'загрузка данных' (not инжест), 'нативный модуль'.\n"
-    )
+    lang_name = LANG_DISPLAY[target_lang]
+    if target_lang == "en":
+        extra_rules = (
+            "- Output MUST contain ZERO Cyrillic characters.\n"
+            "- Use concise, natural engineering English suitable for spoken narration.\n"
+        )
+    elif target_lang == "ru":
+        extra_rules = (
+            "- Use natural Russian engineering phrasing; prefer 'список наблюдения' (not вотчлист), "
+            "'загрузка данных' (not инжест), 'нативный модуль'.\n"
+        )
+    else:
+        extra_rules = (
+            f"- Write natural spoken {lang_name} suitable for product narration.\n"
+            "- Keep brand tokens (DUP Labs, DUP Protocol, Rust, Python) untranslated.\n"
+            "- Do not mix scripts inappropriately; keep numbers and metrics exact.\n"
+        )
     system = (
         f"You are a technical presentation translator. Translate the JSON array of slides into {lang_name}.\n"
         "STRICT RULES:\n"
@@ -147,7 +190,7 @@ def translate_deck(
         )
 
     out = copy.deepcopy(deck)
-    base_slug = re.sub(r"-(en|ru)$", "", str(deck["slug"]))
+    base_slug = re.sub(r"-(en|ru|de|es|fr|pt|zh)$", "", str(deck["slug"]))
     out["slug"] = f"{base_slug}-{target_lang}"
     out["lang"] = target_lang
     out["slides"] = [_merge_translated(orig, tr) for orig, tr in zip(deck["slides"], translated_list)]
@@ -158,22 +201,10 @@ def translate_deck(
             check_blob = json.dumps(_extract_translatable(s), ensure_ascii=False)
             if CYRILLIC_RE.search(check_blob):
                 raise DeckTranslationError(f"Slide {s['id']} still contains Cyrillic after EN translation")
-        out["voice"] = {
-            "engine": "kokoro_v1",
-            "lang": "en",
-            "speaker": "am_michael",
-            "rate": "100%",
-            "ambient_volume": float((deck.get("voice") or {}).get("ambient_volume", 0.14)),
-        }
-    else:
-        out["voice"] = {
-            "engine": "edge_tts",
-            "lang": "ru",
-            "speaker": "dmitry",
-            "fallback_speaker": "eugene",
-            "rate": "95%",
-            "ambient_volume": float((deck.get("voice") or {}).get("ambient_volume", 0.14)),
-        }
+    voice_out = dict(VOICE_FOR_LANG[target_lang])
+    voice_out["ambient_volume"] = float((deck.get("voice") or {}).get("ambient_volume", 0.14))
+    voice_out["mode"] = "single"
+    out["voice"] = voice_out
 
     if isochronous:
         ref = extract_reference_timings(deck, resolved_deck=reference_resolved)
@@ -204,9 +235,14 @@ def translate_deck(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="DUP Presenter deck translator (RU <-> EN)")
+    parser = argparse.ArgumentParser(description="DUP Presenter deck translator (en/ru + de/es/fr/pt/zh)")
     parser.add_argument("deck", help="Source deck JSON")
-    parser.add_argument("--to", required=True, choices=["en", "ru"], help="Target language")
+    parser.add_argument(
+        "--to",
+        required=True,
+        choices=sorted(SUPPORTED_TARGET_LANGS),
+        help="Target language",
+    )
     parser.add_argument("--out", default="", help="Output path (defaults to decks/<slug>-<lang>.json)")
     parser.add_argument("--offline-only", action="store_true", help="Force local Ollama only (no cloud LLM)")
     parser.add_argument("--no-isochronous", action="store_true", help="Disable isochronous timing lock (0.92x..1.12x)")

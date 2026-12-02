@@ -520,6 +520,16 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           </div>
         </details>
         <details style="margin-bottom:14px;">
+          <summary style="cursor:pointer;font-size:0.9rem;">Импорт PPTX / PDF → deck</summary>
+          <div style="margin-top:8px;" class="row" style="flex-wrap:wrap;gap:8px;align-items:end;">
+            <input type="file" id="officeImportFile" accept=".pptx,.pdf" />
+            <label class="check" style="margin:0;font-size:0.76rem;"><input type="checkbox" id="officeOverwrite"/><span>overwrite</span></label>
+            <button class="btn" id="officeImportBtn" type="button">Импортировать Office</button>
+            <span id="officeImportMsg" style="font-size:0.82rem;color:var(--muted);"></span>
+          </div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:6px;">PPTX через stdlib zip/XML; PDF — optional <code>pypdf</code>. После импорта проверь колоду перед render.</div>
+        </details>
+        <details style="margin-bottom:14px;">
           <summary style="cursor:pointer;font-size:0.9rem;">Студийные инструменты (doctor, claims, translate, brand, советчик, Video Pack)</summary>
           <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
             <div class="row" style="flex-wrap:wrap;gap:8px;">
@@ -545,6 +555,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
                 <select id="translateLangSelect" style="width:auto;">
                   <option value="en">EN</option>
                   <option value="ru">RU</option>
+                  <option value="de">DE</option>
+                  <option value="es">ES</option>
+                  <option value="fr">FR</option>
+                  <option value="pt">PT</option>
+                  <option value="zh">ZH</option>
                 </select>
               </div>
               <label class="check" style="margin:0;font-size:0.76rem;"><input type="checkbox" id="translateOfflineOnly"/><span>offline LLM</span></label>
@@ -650,7 +665,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <h3 style="margin:0;">Таймлайн (перетаскивай слайды для смены порядка + аудиодорожка озвучки)</h3>
           <span id="tlMeta" class="pill" style="font-size:0.72rem;">—</span>
         </div>
-        <div id="tlMsg" style="font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Перетащи любой блок на соседний, чтобы переставить слайды в деке. Клик по ▶ — прослушать озвучку слайда.</div>
+        <div id="tlMsg" style="font-size:0.78rem;color:var(--muted);margin-bottom:4px;">Перетащи блок — порядок. Клик — seek в master MP4 (если есть) + подсветка карточки. ▶ — WAV озвучки.</div>
+        <div class="row" style="gap:8px;align-items:center;margin-bottom:6px;">
+          <input type="range" id="tlScrub" min="0" max="1000" value="0" step="1" style="flex:1;" title="Preview scrub (master MP4)" />
+          <span id="tlScrubTime" style="font-size:0.75rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);min-width:4.5rem;">0.0s</span>
+        </div>
         <div id="timelineStrip" class="tl-strip"></div>
       </div>
 

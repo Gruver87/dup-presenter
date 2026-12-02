@@ -99,6 +99,51 @@ def dispatch_post(h: Any, srv: Any) -> None:
     parsed = urlparse(h.path)
     path = parsed.path
 
+    # Binary PPTX/PDF → deck import (office_deck).
+    if path == "/api/import-office" and "application/json" not in (h.headers.get("Content-Type") or "").lower():
+        qs = parse_qs(parsed.query)
+        filename = (qs.get("filename") or ["deck.pptx"])[0].strip() or "deck.pptx"
+        slug_q = (qs.get("slug") or [""])[0].strip()
+        lang_q = (qs.get("lang") or ["en"])[0].strip().lower() or "en"
+        overwrite = (qs.get("overwrite") or ["0"])[0].strip().lower() in {"1", "true", "yes"}
+        ext = Path(filename).suffix.lower()
+        if ext not in {".pptx", ".pdf"}:
+            h._json(400, {"ok": False, "error": f"unsupported office format {ext!r}; use .pptx or .pdf"})
+            return
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "empty office upload"})
+            return
+        if length > MAX_UPLOAD_BYTES:
+            h._json(413, {"ok": False, "error": f"file exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB"})
+            return
+        raw = h.rfile.read(length)
+        up_dir = WORK_DIR / "_office_import"
+        up_dir.mkdir(parents=True, exist_ok=True)
+        up_path = up_dir / Path(filename).name
+        up_path.write_bytes(raw)
+        try:
+            from office_deck import OfficeDeckError, import_office_file
+
+            res = import_office_file(
+                up_path,
+                slug=slug_q or None,
+                lang=lang_q if lang_q in {"en", "ru"} else "en",
+                write=True,
+                overwrite=overwrite,
+            )
+        except OfficeDeckError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, {k: v for k, v in res.items() if k != "deck"})
+        return
+
     # Binary upload for live voice / podcast recordings (Descript-style Voice-to-Deck).
     if path == "/api/voice-to-deck/upload":
         qs = parse_qs(parsed.query)
@@ -1266,9 +1311,6 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         target_lang = str(body.get("target_lang") or "").strip().lower()
-        if target_lang not in {"en", "ru"}:
-            h._json(400, {"ok": False, "error": "target_lang must be 'en' or 'ru'"})
-            return
         write = bool(body.get("write", False))
         overwrite = bool(body.get("overwrite", False))
         offline_only = bool(body.get("offline_only", False))
@@ -1277,8 +1319,14 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
             return
         try:
-            from translate_deck import DeckTranslationError, translate_deck
+            from translate_deck import SUPPORTED_TARGET_LANGS, DeckTranslationError, translate_deck
 
+            if target_lang not in SUPPORTED_TARGET_LANGS:
+                h._json(
+                    400,
+                    {"ok": False, "error": f"target_lang must be one of {sorted(SUPPORTED_TARGET_LANGS)}"},
+                )
+                return
             deck = json.loads(deck_path.read_text(encoding="utf-8"))
             translated = translate_deck(deck, target_lang=target_lang, offline_only=offline_only)
             out_slug = str(translated.get("slug") or f"{slug}-{target_lang}")
@@ -2174,6 +2222,152 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         h._json(200, res)
         return
+
+    if path == "/api/import-office":
+        source = str(body.get("source") or "").strip()
+        if not source:
+            h._json(400, {"ok": False, "error": "source path required (or POST binary to /api/import-office)"})
+            return
+        try:
+            from office_deck import OfficeDeckError, import_office_file
+
+            res = import_office_file(
+                source,
+                slug=str(body.get("slug") or "").strip() or None,
+                lang=str(body.get("lang") or "en").strip().lower() or "en",
+                write=bool(body.get("write", True)),
+                overwrite=bool(body.get("overwrite", False)),
+            )
+        except OfficeDeckError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, {k: v for k, v in res.items() if k != "deck"})
+        return
+
+    if path == "/api/transcript/cut":
+        try:
+            from transcript_cut import TranscriptCutError, cut_from_captions, plan_keep_intervals, extract_words_from_captions
+
+            captions = body.get("captions")
+            if not isinstance(captions, list):
+                h._json(400, {"ok": False, "error": "captions must be a list of cues with words/timings"})
+                return
+            edited = str(body.get("edited_text") or "")
+            dry = bool(body.get("dry_run", True))
+            words = extract_words_from_captions(captions)
+            intervals = plan_keep_intervals(words, edited)
+            if dry:
+                h._json(
+                    200,
+                    {
+                        "ok": True,
+                        "dry_run": True,
+                        "intervals": [{"start": s, "end": e} for s, e in intervals],
+                        "kept_sec": round(sum(e - s for s, e in intervals), 3),
+                        "honesty": "subsequence deletion plan; pass dry_run=false + src/dest to cut",
+                    },
+                )
+                return
+            src = str(body.get("src") or "").strip()
+            dest = str(body.get("dest") or "").strip()
+            if not src or not dest:
+                h._json(400, {"ok": False, "error": "src and dest required when dry_run=false"})
+                return
+            kind = str(body.get("kind") or "audio").strip().lower()
+            res = cut_from_captions(captions, edited, src, dest, kind=kind)
+            h._json(200, res)
+            return
+        except TranscriptCutError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/reframe/screen":
+        try:
+            from screen_reframe import ScreenReframeError, plan_screen_focus, reframe_screen_demo
+
+            src = str(body.get("src") or "").strip()
+            if not src:
+                slug = _valid_slug(str(body.get("slug") or ""))
+                src = str(OUT_DIR / f"{slug}.mp4")
+            start = float(body.get("start", 0.0))
+            duration = body.get("duration")
+            duration_f = float(duration) if duration is not None else None
+            cursor_boost = bool(body.get("cursor_boost", True))
+            if bool(body.get("render", False)):
+                res = reframe_screen_demo(
+                    src,
+                    body.get("out") or None,
+                    start=start,
+                    duration=duration_f,
+                    cursor_boost=cursor_boost,
+                )
+            else:
+                res = plan_screen_focus(src, start=start, duration=duration_f, cursor_boost=cursor_boost)
+            h._json(200, res)
+            return
+        except (ScreenReframeError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/shorts/semantic":
+        try:
+            from semantic_shorts import SemanticShortsError, find_semantic_windows
+
+            src = str(body.get("src") or "").strip()
+            if not src:
+                slug = _valid_slug(str(body.get("slug") or ""))
+                src = str(OUT_DIR / f"{slug}.mp4")
+            caps = body.get("captions")
+            caps_path = str(body.get("captions_path") or "").strip() or None
+            res = find_semantic_windows(
+                src,
+                captions=caps if isinstance(caps, list) else None,
+                captions_path=caps_path,
+                clip_sec=float(body.get("length") or 45),
+                top_n=int(body.get("clips") or 3),
+            )
+            h._json(200, res)
+            return
+        except (SemanticShortsError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/provenance/write":
+        try:
+            from c2pa_sidecar import C2PASidecarError, write_provenance_sidecar
+
+            media = str(body.get("media") or "").strip()
+            if not media:
+                slug = _valid_slug(str(body.get("slug") or ""))
+                media = str(OUT_DIR / f"{slug}.mp4")
+            claims = body.get("claims") if isinstance(body.get("claims"), list) else []
+            res = write_provenance_sidecar(
+                media,
+                tool=str(body.get("tool") or "dup-presenter"),
+                action=str(body.get("action") or "render"),
+                claims=[str(c) for c in claims],
+                overwrite=bool(body.get("overwrite", False)),
+            )
+            h._json(200, res)
+            return
+        except (C2PASidecarError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
 
     h._json(404, {"ok": False, "error": "Not found"})
 

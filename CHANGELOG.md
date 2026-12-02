@@ -4,6 +4,14 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Competitive backlog P0–P3 (studio surface)
+
+- **P0 honesty:** Fal live `verified_live` still false without TTY egress APPROVE; lab runner remains `vendor_schema_lab_fal_tail.py --live`.
+- **P1:** `office_deck` PPTX (stdlib) / PDF (optional pypdf) → deck; console `/api/import-office` + MCP `import_office`. `transcript_cut` word-delete → keep intervals / ffmpeg cut; `/api/transcript/cut` + MCP `transcript_cut`.
+- **P2:** `screen_reframe` motion/cursor-proxy 9:16 for UI demos; console timeline scrub seek on master MP4.
+- **P3:** brand kit `enforce` lock (`brand_kits.enforce` / `brand_kit_enforce`); translate langs **de/es/fr/pt/zh** (Edge neural, no Silero twin); `semantic_shorts` hybrid windows; `c2pa_sidecar` JSON provenance (binary C2PA still not embedded); `avatar_lab` readiness (`verified_live=false`).
+- **MCP:** tool count **35 → 40** (`import_office`, `transcript_cut`, `screen_reframe`, `find_semantic_shorts`, `write_provenance_sidecar`). Do not claim a new Glama score until a fresh public scan. Soak not claimed.
+
 ## [0.1.36] - 2026-12-02
 
 Tagged at `571d717`, published to PyPI (`dup-presenter==0.1.36`) via OIDC Trusted Publishing (run `46968655268`).

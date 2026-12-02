@@ -1,15 +1,15 @@
-# MCP tool map (35 tools) — when / when-not
+# MCP tool map (40 tools) — when / when-not
 
-Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **35**. Glama TDQS rewards explicit routing among siblings.
+Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **40**. Glama TDQS rewards explicit routing among siblings.
 
 ## Agent order (happy path)
 
 1. `list_decks` → pick path  
-2. Optional: `generate_ideas` → `idea_to_deck` **or** `import_markdown`  
+2. Optional: `generate_ideas` → `idea_to_deck` **or** `import_markdown` / `import_office`  
 3. `critique_deck` (creative) / `deck_doctor` (technical) / `audit_deck_claims` (facts vs repo)  
 4. `auto_fix_deck` only for the three safe fixes  
-5. `render_deck` → poll `render_status` → `run_media_qa` → `build_publish_pack`  
-6. Optional: `make_short_cutdown`, `plan_video_pack` (preview only), `run_batch_factory` (matrix)
+5. `render_deck` → poll `render_status` → `run_media_qa` → `build_publish_pack` / optional `write_provenance_sidecar`  
+6. Optional: `make_short_cutdown`, `find_semantic_shorts`, `plan_video_pack` (preview only), `run_batch_factory` (matrix)
 
 Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).
 
@@ -18,7 +18,7 @@ Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).
 | Group | Tools | Use when | Do not confuse with |
 |-------|-------|----------|---------------------|
 | Discover | `list_decks`, `list_assets`, `list_brands`, `list_actors`, `list_music_catalog` | Inventory before edits | — |
-| Ideate | `generate_ideas`, `idea_to_deck`, `import_markdown` | New deck from topic/MD | `critique_deck` on existing |
+| Ideate | `generate_ideas`, `idea_to_deck`, `import_markdown`, `import_office` | New deck from topic/MD/PPTX | `critique_deck` on existing |
 | Creative QA | `critique_deck`, `auto_fix_deck` | Structure/score/safe fixes | `deck_doctor`, `audit_deck_claims` |
 | Technical QA | `deck_doctor`, `storyboard_status` | Pre-render / gate status | `critique_deck` |
 | Facts | `audit_deck_claims` | Numbers/symbols vs `--repo` | doctor/critique |
@@ -28,11 +28,13 @@ Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).
 | Publish text | `build_publish_pack` | After render → `out/` copy | plan / batch |
 | Batch matrix | `run_batch_factory` | RU/EN + Short + otio under `work/batch/` | single `translate_deck` / plan |
 | Slides CRUD | `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` | Edit one deck | — |
-| Locale | `translate_deck`, `pronunciation_dictionary` | One deck / TTS dict | batch factory |
+| Locale | `translate_deck`, `pronunciation_dictionary` | One deck / TTS dict (en/ru + de/es/fr/pt/zh) | batch factory |
 | Cinema paid | `cinema_oneshot` | Cloud FLF/chain mini-blockbuster + budget | Remotion `render_deck` alone |
 | Export | `export_otio`, `export_blender_stage`, `merge_videos` | NLE / Blender / concat | — |
-| Brand | `apply_brand_kit` | Apply `config/brands` | — |
-| Short | `make_short_cutdown` | One 9:16 deck JSON | batch shorts |
+| Brand | `apply_brand_kit` | Apply `config/brands` (enforce lock when kit.enforce) | — |
+| Short | `make_short_cutdown`, `find_semantic_shorts` | Short deck JSON / hybrid windows | energy-only reframe_viral |
+| Edit media | `transcript_cut`, `screen_reframe` | Word-delete cut / UI saliency 9:16 | `make_short_cutdown` |
+| Provenance | `write_provenance_sidecar` | JSON sidecar SHA-256 (not binary C2PA) | Media QA |
 
 ## Ambiguous trio (Glama coherence)
 

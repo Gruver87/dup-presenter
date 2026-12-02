@@ -252,7 +252,14 @@ from render_quality import (  # noqa: E402
     uhd_frame_size,
     validate_render_block,
 )
-from edge_engine import EDGE_RU_VOICES, EdgeEngineError, edge_allowed, edge_available, synth_edge_with_timings  # noqa: E402
+from edge_engine import (  # noqa: E402
+    EDGE_RU_VOICES,
+    EDGE_VOICES,
+    EdgeEngineError,
+    edge_allowed,
+    edge_available,
+    synth_edge_with_timings,
+)
 from tts_adapters import (  # noqa: E402
     TTSAdapterError,
     is_adapter_speaker,
@@ -342,19 +349,46 @@ CINEMATIC_TRANSITION_SFX: dict[str, str] = {
 ALLOWED_CAPTION_STYLES = {"box", "karaoke", "bold", "minimal", "highlight"}
 ALLOWED_MEDIA_ENGINES = frozenset({"offthread", "media"})
 ASPECT_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
-ALLOWED_SPEAKERS_BY_LANG = {
-    "ru": {"xenia", "eugene", "aidar", "baya", "kseniya"} | set(EDGE_RU_VOICES),
-    "en": set(SILERO_EN_VOICE_IDS) | set(KOKORO_VOICE_IDS),
+_EDGE_BY_LANG = {
+    "ru": {"dmitry", "svetlana"},
+    "de": {"de_conrad", "de_katja"},
+    "es": {"es_alonso", "es_elvira"},
+    "fr": {"fr_henri", "fr_denise"},
+    "pt": {"pt_duarte", "pt_fernanda"},
+    "zh": {"zh_yunxi", "zh_xiaoxiao"},
 }
-ALLOWED_SPEAKERS = ALLOWED_SPEAKERS_BY_LANG["ru"] | ALLOWED_SPEAKERS_BY_LANG["en"]
+ALLOWED_SPEAKERS_BY_LANG = {
+    "ru": {"xenia", "eugene", "aidar", "baya", "kseniya"} | _EDGE_BY_LANG["ru"],
+    "en": set(SILERO_EN_VOICE_IDS) | set(KOKORO_VOICE_IDS),
+    "de": set(_EDGE_BY_LANG["de"]),
+    "es": set(_EDGE_BY_LANG["es"]),
+    "fr": set(_EDGE_BY_LANG["fr"]),
+    "pt": set(_EDGE_BY_LANG["pt"]),
+    "zh": set(_EDGE_BY_LANG["zh"]),
+}
+ALLOWED_SPEAKERS = set().union(*ALLOWED_SPEAKERS_BY_LANG.values())
 DEFAULT_PARTNER = {
     "eugene": "xenia", "xenia": "eugene", "aidar": "xenia", "baya": "eugene", "kseniya": "eugene",
     "dmitry": "eugene", "svetlana": "eugene",
+    "de_conrad": "de_katja", "de_katja": "de_conrad",
+    "es_alonso": "es_elvira", "es_elvira": "es_alonso",
+    "fr_henri": "fr_denise", "fr_denise": "fr_henri",
+    "pt_duarte": "pt_fernanda", "pt_fernanda": "pt_duarte",
+    "zh_yunxi": "zh_xiaoxiao", "zh_xiaoxiao": "zh_yunxi",
     "en_1": "en_0", "en_0": "en_1", "en_5": "en_2", "en_2": "en_5", "en_10": "en_21", "en_21": "en_10",
     **KOKORO_PARTNERS,
 }
-DEFAULT_SPEAKER_BY_LANG = {"ru": "dmitry", "en": KOKORO_DEFAULT}
+DEFAULT_SPEAKER_BY_LANG = {
+    "ru": "dmitry",
+    "en": KOKORO_DEFAULT,
+    "de": "de_conrad",
+    "es": "es_alonso",
+    "fr": "fr_henri",
+    "pt": "pt_duarte",
+    "zh": "zh_yunxi",
+}
 # Offline voice used for the whole deck when the online voice is unavailable (no internet / Edge error).
+# Non-RU Edge langs have no offline Silero twin — Privacy Lock / Edge failure refuses the deck.
 OFFLINE_FALLBACK_BY_LANG = {"ru": "eugene"}
 EDGE_DECK_RETRY_PAUSE_SEC = 20
 
@@ -488,11 +522,12 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
             raise DeckValidationError(f"music.spectral_carve_db must be in [-24, 0], got {carve_db}")
 
     if "brand_kit" in deck and deck["brand_kit"] is not None:
-        from brand_kits import BrandKitError, load_brand_kit
+        from brand_kits import BrandKitError, enforce_brand_kit_or_raise, load_brand_kit
 
         bk_id = str(deck["brand_kit"]).strip()
         try:
             load_brand_kit(bk_id)
+            enforce_brand_kit_or_raise(deck)
         except BrandKitError as exc:
             raise DeckValidationError(str(exc)) from exc
 
@@ -1623,7 +1658,7 @@ class VoiceSynth:
             if ssml:
                 raise TTSAdapterError(f"voice_ssml is not supported by adapter voice {speaker!r}")
             return synth_adapter_speaker(speaker, plain, SR, rate=self.rate), []
-        if speaker in EDGE_RU_VOICES:
+        if speaker in EDGE_VOICES:
             # Edge reads plain text; apply the same Latin->Cyrillic respelling as Silero so brand names are voiced.
             audio, boundaries = synth_edge_with_timings(speaker, normalize_ru_ssml(plain), SR, rate=self.rate)
             # Edge voices measured -10..-13 dB sibilance/speech (Silero -19..-20 dB). Gentle de-essing:
@@ -1883,11 +1918,11 @@ def synthesize_deck(
         if isinstance(a, dict) and a.get("voice")
     ]
     online = (
-        speaker_a in EDGE_RU_VOICES
-        or (use_partner and speaker_b in EDGE_RU_VOICES)
-        or any(v in EDGE_RU_VOICES for v in stage_voices)
+        speaker_a in EDGE_VOICES
+        or (use_partner and speaker_b in EDGE_VOICES)
+        or any(v in EDGE_VOICES for v in stage_voices)
     )
-    has_stage_edge = any(v in EDGE_RU_VOICES for v in stage_voices)
+    has_stage_edge = any(v in EDGE_VOICES for v in stage_voices)
     fallback_kw = {**extra_kw, "force_edge_fallback": fallback} if has_stage_edge else extra_kw
 
     if offline_only and (
@@ -1904,18 +1939,29 @@ def synthesize_deck(
             raise DeckValidationError("--offline-only forbids online stock background downloads (background.enabled=true)")
         if (deck.get("render") or {}).get("real_media") is True:
             raise DeckValidationError("--offline-only forbids render.real_media / Smart Real-Media sourcing")
+        if online and lang not in OFFLINE_FALLBACK_BY_LANG:
+            raise DeckValidationError(
+                f"--offline-only forbids Edge TTS for lang={lang!r} (no offline Silero twin; use en/ru local voices)"
+            )
         if online:
             print(f"[offline-only] skipping online Edge TTS -> local offline voice '{fallback}'")
             return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     if not online:
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
+
+    def _edge_offline_or_refuse(reason: str) -> dict:
+        if lang not in OFFLINE_FALLBACK_BY_LANG:
+            raise DeckValidationError(
+                f"Edge TTS unavailable ({reason}) for lang={lang!r}; no offline Silero twin — refuse"
+            )
+        print(f"[voice] {reason} -> offline fallback '{fallback}' for the whole deck")
+        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
+
     if not edge_allowed():
-        print(f"[voice] no egress grant for Edge TTS (internet off or not approved) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
+        return _edge_offline_or_refuse("no egress grant for Edge TTS (internet off or not approved)")
     if not edge_available():
-        print(f"[voice] no connection to Edge TTS -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
+        return _edge_offline_or_refuse("no connection to Edge TTS")
     try:
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
@@ -1925,8 +1971,7 @@ def synthesize_deck(
     try:
         return _synthesize_deck_with(deck, speaker_a, speaker_b, voice_used=speaker_a, **extra_kw)
     except EdgeEngineError as exc:
-        print(f"[voice] Edge TTS failed again ({exc}) -> offline fallback '{fallback}' for the whole deck")
-        return _synthesize_deck_with(deck, fallback, fallback, voice_used=fallback, **fallback_kw)
+        return _edge_offline_or_refuse(f"Edge TTS failed again ({exc})")
 
 
 def _synthesize_deck_with(
@@ -2025,7 +2070,7 @@ def _synthesize_deck_with(
                 aid = str(raw_t["actor"])
                 act = actor_map[aid]
                 eff_voice = str(act.get("voice") or speaker_a)
-                if force_edge_fallback and eff_voice in EDGE_RU_VOICES:
+                if force_edge_fallback and eff_voice in EDGE_VOICES:
                     eff_voice = force_edge_fallback
                 stage_turn_jobs.append({
                     "actor": aid,

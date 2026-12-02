@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -16,19 +17,20 @@ import mcp_server as m  # noqa: E402
 
 
 class TestMcpTdqsHygiene(unittest.TestCase):
-    def test_exactly_35_tools(self) -> None:
-        self.assertEqual(len(m.TOOLS), 35)
+    def test_exactly_40_tools(self) -> None:
+        self.assertEqual(len(m.TOOLS), 40)
 
     def test_hygiene_passes(self) -> None:
         errs = hygiene.check_tools(list(m.TOOLS))
         self.assertEqual(errs, [], msg="\n".join(errs))
 
-    def test_readme_claims_35(self) -> None:
+    def test_readme_claims_40(self) -> None:
         for name in ("README.md", "README.ru.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn("35", text)
+            self.assertTrue(re.search(r"40\s+tools|40\s+инструмент", text, flags=re.I))
             self.assertNotIn("Tools (34)", text)
             self.assertNotIn("Инструменты (34)", text)
+            self.assertNotIn("Tools (35)", text)
 
 
 if __name__ == "__main__":

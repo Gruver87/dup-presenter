@@ -208,6 +208,15 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h.wfile.write(data)
         return
 
+    if path == "/api/avatar/lab":
+        try:
+            from avatar_lab import avatar_lab_status
+
+            h._json(200, avatar_lab_status())
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/brands":
         try:
             from brand_kits import BrandKitError, list_brand_kits

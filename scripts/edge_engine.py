@@ -25,10 +25,22 @@ from secret_guard import (
     redact_secrets,
 )
 
-EDGE_RU_VOICES = {
+# Neural Edge voices (egress + APPROVE required). RU kept for offline Silero fallback pairing.
+EDGE_VOICES = {
     "dmitry": "ru-RU-DmitryNeural",
     "svetlana": "ru-RU-SvetlanaNeural",
+    "de_conrad": "de-DE-ConradNeural",
+    "de_katja": "de-DE-KatjaNeural",
+    "es_alonso": "es-ES-AlvaroNeural",
+    "es_elvira": "es-ES-ElviraNeural",
+    "fr_henri": "fr-FR-HenriNeural",
+    "fr_denise": "fr-FR-DeniseNeural",
+    "pt_duarte": "pt-PT-DuarteNeural",
+    "pt_fernanda": "pt-BR-FranciscaNeural",
+    "zh_yunxi": "zh-CN-YunxiNeural",
+    "zh_xiaoxiao": "zh-CN-XiaoxiaoNeural",
 }
+EDGE_RU_VOICES = {k: v for k, v in EDGE_VOICES.items() if k in {"dmitry", "svetlana"}}
 EDGE_HOST = "speech.platform.bing.com"
 
 
@@ -135,9 +147,9 @@ def synth_edge_with_timings(
     attempts: int = 5,
 ) -> tuple[np.ndarray, list[dict]]:
     """Synthesize one utterance with Edge neural voice. Returns (mono float32 at sr, word timing events)."""
-    voice = EDGE_RU_VOICES.get(speaker)
+    voice = EDGE_VOICES.get(speaker)
     if voice is None:
-        raise EdgeEngineError(f"unknown Edge speaker {speaker!r}; allowed: {sorted(EDGE_RU_VOICES)}")
+        raise EdgeEngineError(f"unknown Edge speaker {speaker!r}; allowed: {sorted(EDGE_VOICES)}")
     if not text.strip():
         raise EdgeEngineError("empty text for Edge TTS")
     require_edge_egress(text)

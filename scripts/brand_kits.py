@@ -47,6 +47,7 @@ ALLOWED_KIT_KEYS = frozenset(
         "sfx",
         "music",
         "outro_defaults",
+        "enforce",
     }
 )
 
@@ -93,6 +94,8 @@ def validate_brand_kit(data: Any, *, expected_id: str | None = None) -> dict[str
         )
     if "burn_captions" in data and not isinstance(data["burn_captions"], bool):
         raise BrandKitError(f"Brand kit {kit_id!r}: burn_captions must be boolean")
+    if "enforce" in data and not isinstance(data["enforce"], bool):
+        raise BrandKitError(f"Brand kit {kit_id!r}: enforce must be boolean")
 
     if "transition" in data:
         tr = data["transition"]
@@ -247,4 +250,49 @@ def apply_brand_kit(
                         changes.append(f"slide {slide.get('id', '?')}.{k} set from kit")
 
     out["brand_kit"] = kit["id"]
+    if kit.get("enforce") is True:
+        out["brand_kit_enforce"] = True
     return out, changes
+
+
+def assert_brand_kit_enforced(
+    deck: dict[str, Any],
+    *,
+    brands_dir: Path | None = None,
+) -> list[str]:
+    """When kit ``enforce=true`` (or deck ``brand_kit_enforce``), refuse scalar drift.
+
+    Returns a list of violation strings (empty = ok). Callers that need fail-closed
+    should raise ``BrandKitError`` if the list is non-empty.
+    """
+    kit_id = deck.get("brand_kit")
+    if kit_id is None or not str(kit_id).strip():
+        return []
+    kit = load_brand_kit(str(kit_id).strip(), brands_dir=brands_dir)
+    enforce = bool(kit.get("enforce")) or bool(deck.get("brand_kit_enforce"))
+    if not enforce:
+        return []
+    violations: list[str] = []
+    for scalar_key in ("brand", "theme", "aspect", "caption_style", "burn_captions"):
+        if scalar_key not in kit:
+            continue
+        if deck.get(scalar_key) != kit[scalar_key]:
+            violations.append(
+                f"{scalar_key}: deck={deck.get(scalar_key)!r} kit={kit[scalar_key]!r}"
+            )
+    return violations
+
+
+def enforce_brand_kit_or_raise(
+    deck: dict[str, Any],
+    *,
+    brands_dir: Path | None = None,
+) -> None:
+    """Fail-closed gate used by ``validate_deck`` / doctor when enforce is on."""
+    bad = assert_brand_kit_enforced(deck, brands_dir=brands_dir)
+    if bad:
+        raise BrandKitError(
+            "brand_kit enforce lock: deck diverges from kit — "
+            + "; ".join(bad)
+            + ". Re-apply with override_existing=true or set enforce=false on the kit."
+        )

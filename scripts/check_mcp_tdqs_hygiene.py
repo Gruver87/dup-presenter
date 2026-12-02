@@ -33,6 +33,11 @@ SIBLING_ROUTING: dict[str, tuple[str, ...]] = {
     "export_blender_stage": ("render_deck",),
     "export_otio": ("render_deck",),
     "get_slide": ("preview_stills",),
+    "import_office": ("import_markdown",),
+    "transcript_cut": ("make_short_cutdown",),
+    "screen_reframe": ("find_semantic_shorts",),
+    "find_semantic_shorts": ("transcript_cut",),
+    "write_provenance_sidecar": ("render_deck",),
 }
 
 
@@ -43,8 +48,8 @@ class TdqsHygieneError(RuntimeError):
 def check_tools(tools: list[dict]) -> list[str]:
     errors: list[str] = []
     names = {str(t.get("name") or "") for t in tools}
-    if len(tools) != 35:
-        errors.append(f"expected 35 tools, got {len(tools)}")
+    if len(tools) != 40:
+        errors.append(f"expected 40 tools, got {len(tools)}")
     for t in tools:
         name = str(t.get("name") or "")
         desc = str(t.get("description") or "").strip()
