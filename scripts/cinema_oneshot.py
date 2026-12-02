@@ -589,6 +589,11 @@ def run_oneshot(
     """
     if offline_only:
         raise CinemaOneshotError("--offline-only forbids Cinema Oneshot cloud generation")
+    # Budget gate first: refuse missing --budget before provider/key discovery.
+    if budget is None:
+        raise CinemaOneshotError(
+            "--budget is required (credit limit for this run); refuse silent unlimited spend"
+        )
     clean_slug = validate_slug(slug)
     use_tier = str(tier or "previs").strip().lower()
     if use_tier not in {"previs", "hero"}:

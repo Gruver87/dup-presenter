@@ -70,7 +70,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.26"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.27"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -385,11 +385,11 @@ TOOLS = [
                 "budget": {"type": "integer", "minimum": 1, "description": "Mandatory credit limit for this run; fail-closed when below estimate"},
                 "duration": {"type": "integer", "minimum": 10, "maximum": 40, "default": 20, "description": "Target length seconds (multiple of 5)"},
                 "provider": {"type": "string", "default": "auto", "description": "auto|runway|fal|kling|luma|veo"},
-                "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs"},
+                "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs", "description": "previs (draft) or hero (1080p; needs approve_all)"},
                 "approve_all": {"type": "boolean", "default": False, "description": "Required for hero tier"},
                 "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
                 "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render)"},
-                "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru"},
+                "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Deck/VO language ru|en"},
             },
             "required": ["topic", "slug", "budget"],
             "additionalProperties": False,

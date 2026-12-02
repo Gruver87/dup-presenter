@@ -5,7 +5,7 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **34 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **35 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
 
@@ -53,6 +53,7 @@ Before authoring or directing any new video:
    - `render_slide_clip` — render one slide into an animated `mp4` or two-pass palette `gif` (`draft: true` default) to verify 3D motion and karaoke timing in seconds.
 
 5. **Full render, Media QA, and distribution / NLE handoff**
+   - `cinema_oneshot` — continuous mini-blockbuster (topic → keyframes → FLF/Runway chain → one `cinema_clip`); requires mandatory `budget` credits; fail-closed without keys (no synthetic fallback).
    - `render_deck` — starts a background render (`draft: true` first, then `draft: false` for release master).
    - `render_status` — poll by `slug` until `status` is `finished` and inspect `exit_code`.
    - `run_media_qa` — mandatory fail-closed gate on the rendered MP4. Publish only when `ok` is `true` and `hard_fails == 0`.
