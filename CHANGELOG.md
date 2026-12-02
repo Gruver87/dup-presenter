@@ -4,9 +4,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.29
+## [0.1.30] - 2026-12-02
 
-### Fixed (expert audit 2026-12-02)
+Target release: v0.1.30 (PyPI publish run id filled after tag-push OIDC).
+
+### Fixed in 0.1.30 (expert audit)
 
 - **UHD H.264 High@5.1** end-to-end (`broadcast_encode`, Remotion stitcher, HQ final, `color_pipeline` grade, `media_upscale`); refuse 4.1 for frames >1920.
 - **ComfyUI router**: `dest_dir` kwarg + copy to `out_path`; refuse `kind=video` on T2I path.

@@ -1,6 +1,6 @@
 # DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-02 · **Repo tip:** working tree (post expert audit) · **Version on PyPI:** `dup-presenter==0.1.29` · **Next ship:** pending «залей»  
+**Date:** 2026-12-02 · **Target release:** `v0.1.30` · **Prior PyPI:** `dup-presenter==0.1.29`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Full defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md).
 
