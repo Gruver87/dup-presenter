@@ -1403,7 +1403,7 @@ async function poll() {
       if (!Number.isFinite(budget) || budget < 1) { $("cinemaOneshotMsg").textContent = "Укажите --budget (лимит кредитов ≥ 1)."; return; }
       if (tier === "hero" && !approve_all) { $("cinemaOneshotMsg").textContent = "Для hero включите approve-all."; return; }
       if (!confirm(`Запустить Cinema Oneshot ~${duration}s (${mode}) для «${topic}» (budget=${budget})? Это платный cloud-вызов.`)) return;
-      $("cinemaOneshotMsg").textContent = "Oneshot: keyframes → I2V → master… может занять несколько минут.";
+      $("cinemaOneshotMsg").textContent = "Oneshot (async): keyframes → I2V → master… смотри Live Log / job badge.";
       const r = await fetch("/api/cinema/oneshot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1426,13 +1426,12 @@ async function poll() {
         $("cinemaOneshotMsg").textContent = "Отказ: " + (d.error || r.status);
         return;
       }
+      // 202 Accepted — JobRunner owns the long run; poll() refreshes STATE.job.
       $("cinemaOneshotMsg").textContent =
-        `OK · ${d.mode || "?"} · ${d.continuity_mode || "?"} · mid=${d.supports_mid_keyframes ? "yes" : "no"} · audio=${d.native_audio_kept ? "kept" : "off"} · master=${d.master || "?"} · ${d.honesty || ""}`;
-      if (d.budget && $("cinemaBudget")) {
-        $("cinemaBudget").textContent = d.budget.unlimited
-          ? `Без локального лимита (сегодня: ${d.budget.spent_credits} кр.) · Защита секретов: ВКЛ`
-          : `Лимит: осталось ${d.budget.remaining_credits} из ${d.budget.cap_credits} кр. · Защита секретов: ВКЛ`;
-      }
+        `Запущено async · slug=${d.slug || slug} · step=${d.step || "cinema_oneshot"} · смотри Live Log`;
+      CURRENT_SLUG = d.slug || slug;
+      try { document.querySelector('[data-tab="logs"]').click(); } catch (_) { /* optional tab */ }
+      poll();
     };
   }
 
@@ -1509,8 +1508,13 @@ async function poll() {
   $("saveRenderBtn").disabled = busy;
   $("mergeBtn").disabled = busy;
   $("ttUploadBtn").disabled = busy;
+  if ($("cinemaOneshotBtn")) $("cinemaOneshotBtn").disabled = busy;
 
   if (LAST_JOB_STATUS === "running" && job.status === "ok" && job.slug) {
+    if (job.step === "cinema_oneshot" && $("cinemaOneshotMsg")) {
+      $("cinemaOneshotMsg").textContent =
+        `OK async · slug=${job.slug} · смотри decks/${job.slug}.json + public/cinema/${job.slug}/oneshot_master.mp4`;
+    }
     if (job.step === "merge") showMergedPreview(job.slug);
     else {
       loadDeck(job.slug);
@@ -1522,6 +1526,9 @@ async function poll() {
         }
       });
     }
+  }
+  if (LAST_JOB_STATUS === "running" && job.status === "error" && job.step === "cinema_oneshot" && $("cinemaOneshotMsg")) {
+    $("cinemaOneshotMsg").textContent = `Oneshot FAIL · slug=${job.slug || "?"} · смотри Live Log`;
   }
   if (busy) {
     ["sbBuildBtn", "sbApproveBtn", "sbRevokeBtn", "sbMasterBtn"].forEach((id) => { $(id).disabled = true; });

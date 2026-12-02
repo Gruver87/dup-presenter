@@ -374,7 +374,7 @@ TOOLS = [
     },
     {
         "name": "cinema_oneshot",
-        "description": "Build Cinema Oneshot from a fixed alpine-cabin/meteor/tsunami beat template (topic is appended to prompts, not a free-form planner): keyframes → FLF/long_take or Runway-chain I2V → cinema_clip deck + master. Prefer fal/kling/luma/veo for FLF; Luma mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. C2PA not embedded (receipt JSON only). Paid cloud; fails closed without keys/egress/budget.",
+        "description": "Build Cinema Oneshot from a fixed alpine-cabin/meteor/tsunami beat template (topic is appended to prompts, not a free-form planner): keyframes → FLF/long_take or Runway-chain I2V → cinema_clip deck + master. Prefer fal/kling/luma/veo for FLF; Luma mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. C2PA not embedded (receipt JSON only). Paid cloud; fails closed without keys/egress/budget. LONG-RUNNING: prefer MCP Tasks (params.task) so the client does not block for minutes; console uses JobRunner async POST /api/cinema/oneshot → 202.",
         "annotations": {
             "title": "Cinema Oneshot",
             "readOnlyHint": False,
@@ -398,6 +398,9 @@ TOOLS = [
                 "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
                 "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render inside run_oneshot)"},
                 "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Deck/VO language ru|en"},
+                "plan_source": {"type": "string", "enum": ["template", "script", "llm"], "default": "template", "description": "template=fixed disaster; script=operator beats JSON; llm=planned beats"},
+                "plan_script": {"type": "string", "description": "JSON beats string when plan_source=script"},
+                "ref_pack": {"type": "string", "description": "Optional assets/oneshot_refs pack id (identity stills; multi-ref lock not claimed)"},
             },
             "required": ["topic", "slug", "budget"],
             "additionalProperties": False,
@@ -1341,6 +1344,9 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             hq=bool(arguments.get("hq", False)),
             lang=str(arguments.get("lang") or "ru"),
             budget=int(arguments["budget"]),
+            plan_source=str(arguments.get("plan_source") or "template"),
+            plan_script=arguments.get("plan_script"),
+            ref_pack=str(arguments.get("ref_pack") or "").strip() or None,
         )
 
     if name == "generate_ideas":

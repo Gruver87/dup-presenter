@@ -112,6 +112,16 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         })
         return
 
+    if path == "/api/media/catalog":
+        try:
+            from media_catalog import media_catalog_status
+
+            offline = (qs.get("offline_only") or ["0"])[0].strip().lower() in {"1", "true", "yes"}
+            h._json(200, media_catalog_status(offline_only=offline))
+        except Exception as exc:  # noqa: BLE001 — surface catalog errors honestly
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/qa/videos":
         videos = sorted(p.stem for p in OUT_DIR.glob("*.mp4") if p.is_file())
         h._json(200, {"ok": True, "videos": videos})

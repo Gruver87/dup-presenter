@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import re
+from pathlib import Path
 from typing import Any
 
 _WORD_RE = re.compile(r"\S+")
@@ -155,3 +156,125 @@ def apply_retime_to_slide(slide: dict[str, Any], edited_text: str) -> dict[str, 
     if "voice_ssml" in out:
         out.pop("voice_ssml", None)
     return out
+
+
+def _atempo_chain(rate: float) -> str:
+    """Single-stage ffmpeg atempo (must be within 0.5..2.0)."""
+    remaining = float(rate)
+    if remaining < 0.5 or remaining > 2.0:
+        raise TranscriptRetimeError(
+            f"audio warp rate {remaining:.3f} outside 0.5..2.0; refuse extreme rubber-band"
+        )
+    return f"atempo={remaining:.6f}"
+
+
+def warp_voice_audio(
+    src: Path,
+    dest: Path,
+    *,
+    source_duration_sec: float,
+    target_duration_sec: float,
+) -> dict[str, Any]:
+    """Time-stretch ``src`` audio to ``target_duration_sec`` via ffmpeg atempo (no pitch claim).
+
+    Fail-closed if ffmpeg missing, durations invalid, or rate outside 0.5..2.0.
+    """
+    import subprocess
+
+    src_p = Path(src)
+    dest_p = Path(dest)
+    if not src_p.is_file():
+        raise TranscriptRetimeError(f"voice_audio missing: {src_p}")
+    try:
+        src_dur = float(source_duration_sec)
+        tgt_dur = float(target_duration_sec)
+    except (TypeError, ValueError) as exc:
+        raise TranscriptRetimeError(f"durations must be float: {exc}") from exc
+    if src_dur <= 0.05 or tgt_dur <= 0.05:
+        raise TranscriptRetimeError(f"durations too small: src={src_dur} tgt={tgt_dur}")
+    rate = src_dur / tgt_dur  # >1 = speed up to fit shorter target
+    filt = _atempo_chain(rate)
+
+    from audio_fx import find_ffmpeg
+
+    ffmpeg = find_ffmpeg()
+    dest_p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest_p.with_suffix(dest_p.suffix + ".part")
+    cmd = [
+        str(ffmpeg),
+        "-y",
+        "-i",
+        str(src_p),
+        "-filter:a",
+        filt,
+        "-vn",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        str(tmp),
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 256:
+        tmp.unlink(missing_ok=True)
+        tail = (r.stderr or r.stdout or "")[-400:]
+        raise TranscriptRetimeError(f"ffmpeg atempo failed (exit {r.returncode}): {tail}")
+    tmp.replace(dest_p)
+    return {
+        "ok": True,
+        "src": str(src_p),
+        "dest": str(dest_p),
+        "source_duration_sec": round(src_dur, 3),
+        "target_duration_sec": round(tgt_dur, 3),
+        "atempo_rate": round(rate, 4),
+        "filter": filt,
+        "honesty": "ffmpeg atempo time-stretch; not Descript-grade phonetic alignment",
+    }
+
+
+def apply_retime_with_audio(
+    slide: dict[str, Any],
+    edited_text: str,
+    *,
+    public_root: Path,
+    warp_audio: bool = False,
+) -> tuple[dict[str, Any], list[str]]:
+    """Retime captions; optionally warp ``voice_audio`` to the new caption span.
+
+    Returns (slide, warnings). When ``warp_audio`` is false, keeps prior honesty warning.
+    """
+    warnings: list[str] = []
+    out = apply_retime_to_slide(slide, edited_text)
+    caps = out.get("captions") or []
+    if not caps:
+        return out, warnings
+    new_span = float(caps[-1]["end_sec"]) - float(caps[0]["start_sec"])
+    va = str(out.get("voice_audio") or "").strip()
+    if not va:
+        return out, warnings
+    if not warp_audio:
+        warnings.append(
+            "voice_audio present: retime updates voice_text/captions only; pass warp_audio=true for atempo"
+        )
+        return out, warnings
+
+    src = Path(public_root) / va.replace("\\", "/")
+    old_caps = slide.get("captions") or []
+    if old_caps:
+        try:
+            old_span = float(old_caps[-1]["end_sec"]) - float(old_caps[0]["start_sec"])
+        except (TypeError, ValueError, KeyError):
+            old_span = new_span
+    else:
+        old_span = float(slide.get("min_duration_sec") or new_span)
+
+    dest = src.with_name(src.stem + "_retimed" + src.suffix)
+    info = warp_voice_audio(src, dest, source_duration_sec=old_span, target_duration_sec=new_span)
+    try:
+        rel = dest.relative_to(Path(public_root)).as_posix()
+    except ValueError:
+        rel = dest.as_posix()
+    out["voice_audio"] = rel
+    out["voice_audio_retime"] = info
+    warnings.append(info["honesty"])
+    return out, warnings

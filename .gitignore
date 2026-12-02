@@ -21,6 +21,10 @@ public/music/
 public/ui_recordings/
 assets/music/*
 !assets/music/README-empty.txt
+# Curated B-roll binaries (manifest is committed; files fetched per machine)
+assets/broll_pack/files/
+# Oneshot character/product reference images (manifest committed; binaries local)
+assets/oneshot_refs/files/
 
 # AI-generated cinema clips (Grok Imagine) are large binaries; regenerate per machine, do not commit.
 # decks/big-bang-cinema-real.json expects them; build_deck.py fails closed if they are missing.

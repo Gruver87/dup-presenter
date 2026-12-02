@@ -42,6 +42,7 @@ from cinema_router import (  # noqa: E402
     router_status,
 )  # CLOUD_ADAPTER_SPECS used for long_take max_take_sec
 from secret_guard import install_egress_guard  # noqa: E402
+from vendor_schema import is_verified_live  # noqa: E402
 
 install_egress_guard()
 
@@ -730,6 +731,18 @@ def generate_keyframe_pair(
     return start_path, end_path, mid_path, receipts
 
 
+def _schema_allows_flf(provider: str) -> bool:
+    spec = CLOUD_ADAPTER_SPECS.get(str(provider or "").strip().lower()) or {}
+    feat = str(spec.get("flf_evidence_feature") or "")
+    return (not feat) or is_verified_live(feat)
+
+
+def _schema_allows_mid(provider: str) -> bool:
+    spec = CLOUD_ADAPTER_SPECS.get(str(provider or "").strip().lower()) or {}
+    feat = str(spec.get("mid_evidence_feature") or "")
+    return (not feat) or is_verified_live(feat)
+
+
 def generate_beat_clip(
     beat: OneshotBeat,
     *,
@@ -742,21 +755,41 @@ def generate_beat_clip(
     route_fn: GenerateFn | None = None,
     mid_image: Path | None = None,
 ) -> dict[str, Any]:
-    """I2V for one beat. FLF/long_take pass end (+ optional mid); chain refuses end to runway."""
+    """I2V for one beat. FLF/long_take pass end (+ optional mid); chain refuses end to runway.
+
+    When vendor FLF/mid schema is unverified, soft-degrades to start-only (or start+end without mid)
+    and labels the receipt — never silent FLF claim.
+    """
     gen = route_fn or route_generate
     mode = continuity_mode.strip().lower()
-    mid_paths = [mid_image] if mid_image is not None and mid_image.is_file() else None
-    ratio = "1920:1080" if tier == "hero" else "1280:720"
+    schema_notes: list[str] = []
+    use_end = end_image
+    use_mid = mid_image
     if mode in ("flf", "long_take"):
-        if end_image is None or not end_image.is_file():
+        # Caller must supply end_image; soft-omit only when schema is unverified.
+        if use_end is None or not use_end.is_file():
             raise CinemaOneshotError(f"{mode} requires end_image for beat {beat.id}")
+        if not _schema_allows_flf(provider):
+            schema_notes.append(f"flf_omitted_unverified_schema:{provider}")
+            use_end = None
+        if use_mid is not None and not _schema_allows_mid(provider):
+            schema_notes.append(f"mid_omitted_unverified_schema:{provider}")
+            use_mid = None
+        if mode == "long_take" and use_end is None:
+            raise CinemaOneshotError(
+                f"long_take on {provider!r} needs verified FLF schema "
+                f"(docs/evidence/vendor_schema); refuse start-only long_take claim"
+            )
+    mid_paths = [use_mid] if use_mid is not None and use_mid.is_file() else None
+    ratio = "1920:1080" if tier == "hero" else "1280:720"
+    if mode in ("flf", "long_take") and use_end is not None:
         res = gen(
             provider,
             "video",
             prompt=beat.motion_prompt,
             out_path=out_mp4,
             image_path=start_image,
-            end_image_path=end_image,
+            end_image_path=use_end,
             mid_image_paths=mid_paths,
             duration=beat.duration_sec,
             ratio=ratio,
@@ -768,9 +801,11 @@ def generate_beat_clip(
             "first_last_frame": True,
             "mid_keyframes": bool(mid_paths),
             "long_take": mode == "long_take",
+            "schema_notes": schema_notes,
         }
-    elif mode == "chain_first_frame":
-        # Runway and other first-frame-only models: motion prompt carries end intent.
+    elif mode == "flf" and use_end is None:
+        # Soft-degraded: FLF requested but vendor schema unverified.
+        schema_notes.append("continuity_soft_degraded_to_chain_first_frame")
         res = gen(
             provider,
             "video",
@@ -779,10 +814,34 @@ def generate_beat_clip(
             image_path=start_image,
             end_image_path=None,
             duration=beat.duration_sec,
-            ratio="1280:720",
+            ratio=ratio,
+            tier=tier,
+        )
+        res = {
+            **res,
+            "continuity_mode": "chain_first_frame",
+            "requested_continuity_mode": "flf",
+            "first_last_frame": False,
+            "schema_notes": schema_notes,
+        }
+    elif mode == "chain_first_frame":
+        res = gen(
+            provider,
+            "video",
+            prompt=beat.motion_prompt,
+            out_path=out_mp4,
+            image_path=start_image,
+            end_image_path=None,
+            duration=beat.duration_sec,
+            ratio="1280:720" if provider == "runway" else ratio,
             tier=tier if provider != "runway" else "previs",
         )
-        res = {**res, "continuity_mode": "chain_first_frame", "first_last_frame": False}
+        res = {
+            **res,
+            "continuity_mode": "chain_first_frame",
+            "first_last_frame": False,
+            "schema_notes": schema_notes,
+        }
     else:
         raise CinemaOneshotError(f"unknown continuity_mode {continuity_mode!r}")
     if not out_mp4.is_file():
@@ -834,11 +893,17 @@ def run_oneshot(
     budget: int | None = None,
     route_fn: GenerateFn | None = None,
     skip_generate: bool = False,
+    plan_source: str = "template",
+    plan_script: list[dict[str, Any]] | str | None = None,
+    ref_pack: str | None = None,
 ) -> dict[str, Any]:
     """Full oneshot job. skip_generate is test-only (assemble/deck from existing clips).
 
     ``budget`` is mandatory (CLI ``--budget`` / API ``budget``). Under-budget or missing
     provider keys fail closed — never silent synthetic media.
+
+    ``plan_source``: ``template`` (default disaster) | ``script`` | ``llm``.
+    ``ref_pack``: optional id under ``assets/oneshot_refs/`` (identity stills; honesty-labeled).
     """
     if offline_only:
         raise CinemaOneshotError("--offline-only forbids Cinema Oneshot cloud generation")
@@ -883,7 +948,28 @@ def run_oneshot(
     # long_take uses FLF semantics on a single continuous clip
     video_continuity = "long_take" if use_mode == "long_take" else continuity
 
-    beats = plan_beats(topic, duration_sec, mode=use_mode, provider=prov)
+    from oneshot_planner import OneshotPlannerError, resolve_plan
+    from oneshot_refs import load_ref_pack
+
+    try:
+        beats, plan_meta = resolve_plan(
+            topic,
+            total_sec=duration_sec,
+            mode=use_mode,
+            provider=prov,
+            plan_source=plan_source,
+            script=plan_script,
+            offline_only=False,  # cloud oneshot already refused offline_only above
+        )
+    except OneshotPlannerError as exc:
+        raise CinemaOneshotError(str(exc)) from exc
+
+    ref_meta: dict[str, Any] | None = None
+    if ref_pack:
+        try:
+            ref_meta = load_ref_pack(ref_pack)
+        except Exception as exc:  # noqa: BLE001 — surface as oneshot error
+            raise CinemaOneshotError(f"ref_pack: {exc}") from exc
     est = estimate_oneshot_credits(beats, provider=prov if prov != "runway" else "runway", tier=use_tier)
     budget_limit = enforce_budget_limit(budget, est)
     budget_snap = budget_status()
@@ -964,11 +1050,13 @@ def run_oneshot(
                             "path",
                             "credits",
                             "continuity_mode",
+                            "requested_continuity_mode",
                             "first_last_frame",
                             "mid_keyframes",
                             "long_take",
                             "task_id",
                             "model",
+                            "schema_notes",
                         )
                     },
                 }
@@ -994,7 +1082,11 @@ def run_oneshot(
         keep_native_audio=native_audio_kept,
     )
 
-    honesty_bits = [ONESHOT_STORY_HONESTY]
+    plan_label = str((plan_meta or {}).get("plan_label") or "template")
+    if plan_label == "template":
+        honesty_bits = [ONESHOT_STORY_HONESTY]
+    else:
+        honesty_bits = [str((plan_meta or {}).get("honesty") or f"plan_source={plan_label}")]
     if video_continuity == "long_take":
         honesty_bits.append("long_take single continuous FLF clip (no stitch)")
     elif continuity == "flf":
@@ -1011,19 +1103,28 @@ def run_oneshot(
         honesty_bits.append(
             "native audio kept + LUFS" if native_audio_kept else "native audio requested but absent on clips"
         )
+    if ref_meta:
+        honesty_bits.append(
+            f"ref_pack={ref_meta.get('id')}: {ref_meta.get('honesty') or 'identity stills labeled; multi-ref lock not claimed'}"
+        )
     honesty_bits.append("c2pa: not_embedded (receipt JSON only; no Content Credentials binary)")
 
+    flf_delivered = any(bool(r.get("first_last_frame")) for r in receipts if r.get("kind") == "video")
     report = {
         "ok": True,
         "schema": "dup-cinema-oneshot/1",
         "slug": clean_slug,
         "topic": topic,
-        "story_template": ONESHOT_STORY_TEMPLATE,
+        "story_template": ONESHOT_STORY_TEMPLATE if plan_label == "template" else None,
+        "plan_source": str((plan_meta or {}).get("plan_source") or "template"),
+        "plan_label": plan_label,
+        "ref_pack": ref_meta,
         "provider": prov,
         "image_provider": image_provider,
         "mode": use_mode,
         "continuity_mode": video_continuity,
-        "first_last_frame": video_continuity in ("flf", "long_take"),
+        "first_last_frame": flf_delivered,
+        "first_last_frame_requested": video_continuity in ("flf", "long_take"),
         "supports_mid_keyframes": supports_mid,
         "keep_native_audio": keep_native_audio,
         "native_audio_kept": native_audio_kept,
@@ -1098,10 +1199,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hq", action="store_true", help="Pass --hq to build_deck (implies --render)")
     parser.add_argument("--lang", default="ru", choices=["ru", "en"])
     parser.add_argument("--voice-text", default="", help="Optional VO override")
+    parser.add_argument(
+        "--plan-source",
+        default="template",
+        choices=["template", "script", "llm"],
+        help="template (fixed disaster) | script (JSON beats) | llm (planned)",
+    )
+    parser.add_argument(
+        "--plan-script",
+        default="",
+        help="Path to JSON beats file when --plan-source=script",
+    )
+    parser.add_argument(
+        "--ref-pack",
+        default="",
+        help="Optional assets/oneshot_refs pack id (identity stills; lock not claimed)",
+    )
     args = parser.parse_args(argv)
 
     try:
         t0 = time.time()
+        script_payload: list | str | None = None
+        if args.plan_source == "script":
+            if not args.plan_script:
+                raise CinemaOneshotError("--plan-source=script requires --plan-script PATH")
+            script_path = Path(args.plan_script)
+            if not script_path.is_file():
+                raise CinemaOneshotError(f"--plan-script not found: {script_path}")
+            script_payload = script_path.read_text(encoding="utf-8")
         report = run_oneshot(
             args.topic,
             slug=args.slug,
@@ -1117,6 +1242,9 @@ def main(argv: list[str] | None = None) -> int:
             lang=args.lang,
             voice_text=args.voice_text or None,
             budget=int(args.budget),
+            plan_source=str(args.plan_source),
+            plan_script=script_payload,
+            ref_pack=str(args.ref_pack or "").strip() or None,
         )
         report["elapsed_sec"] = round(time.time() - t0, 1)
         keys = (

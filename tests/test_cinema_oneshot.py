@@ -186,17 +186,20 @@ class TestCinemaOneshot(unittest.TestCase):
                 Path(kwargs["out_path"]).write_bytes(b"\x00" * 200)
                 return {"ok": True, "provider": provider, "path": str(kwargs["out_path"]), "model": "ray-2", "task_id": "t1"}
 
-            res = co.generate_beat_clip(
-                beat,
-                start_image=start,
-                end_image=end,
-                out_mp4=out,
-                provider="luma",
-                continuity_mode="long_take",
-                tier="previs",
-                route_fn=fake_route,
-                mid_image=mid,
-            )
+            with mock.patch.object(co, "_schema_allows_flf", return_value=True), mock.patch.object(
+                co, "_schema_allows_mid", return_value=True
+            ):
+                res = co.generate_beat_clip(
+                    beat,
+                    start_image=start,
+                    end_image=end,
+                    out_mp4=out,
+                    provider="luma",
+                    continuity_mode="long_take",
+                    tier="previs",
+                    route_fn=fake_route,
+                    mid_image=mid,
+                )
             self.assertTrue(res["long_take"])
             self.assertTrue(res["mid_keyframes"])
             self.assertEqual(calls[0].get("mid_image_paths"), [mid])

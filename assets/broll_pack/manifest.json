@@ -1,0 +1,41 @@
+{
+  "schema": "dup-broll-pack/1",
+  "title": "DUP Presenter curated hero B-roll (offline-capable)",
+  "license_notes": "Entries point at Mixkit Free Stock Video URLs (Mixkit License — free for commercial; do not redistribute as a stock pack). Coverr entries require COVERR_API_KEY + attribution on Demo tier. Run: python scripts/fetch_broll_pack.py. Binaries are gitignored under assets/broll_pack/files/.",
+  "director_presets": ["cinematic_epic", "product_clean", "nature_calm", "tech_neon"],
+  "items": [
+    {
+      "id": "mixkit-aerial-coast-01",
+      "preset_tags": ["cinematic_epic", "nature_calm"],
+      "source": "mixkit",
+      "title": "Aerial ocean coastline (operator must verify Mixkit Free page before fetch)",
+      "page": "https://mixkit.co/free-stock-video/",
+      "download_url": "",
+      "file": "assets/broll_pack/files/mixkit-aerial-coast-01.mp4",
+      "credit": "Video from Mixkit (Free Stock Video License)",
+      "notes": "download_url left empty — operator fills verified direct mp4 URL from Mixkit Free page before fetch_broll_pack"
+    },
+    {
+      "id": "mixkit-city-night-01",
+      "preset_tags": ["tech_neon", "cinematic_epic"],
+      "source": "mixkit",
+      "title": "City night lights (operator must verify Mixkit Free page before fetch)",
+      "page": "https://mixkit.co/free-stock-video/",
+      "download_url": "",
+      "file": "assets/broll_pack/files/mixkit-city-night-01.mp4",
+      "credit": "Video from Mixkit (Free Stock Video License)",
+      "notes": "download_url left empty until operator pins a Free-tier direct URL"
+    },
+    {
+      "id": "coverr-product-desk-01",
+      "preset_tags": ["product_clean"],
+      "source": "coverr",
+      "title": "Product desk / workspace (search via Coverr API)",
+      "page": "https://coverr.co",
+      "coverr_query": "product desk workspace",
+      "file": "assets/broll_pack/files/coverr-product-desk-01.mp4",
+      "credit": "Video · Coverr (attribution required on Demo tier)",
+      "notes": "Fetched via coverr_adapter when COVERR_API_KEY is set"
+    }
+  ]
+}

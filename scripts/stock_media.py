@@ -35,7 +35,7 @@ UNSPLASH_PHOTO_SEARCH = "https://api.unsplash.com/search/photos"
 FREESOUND_TEXT_SEARCH = "https://freesound.org/apiv2/search/text/"
 MAX_DOWNLOAD_BYTES = 80 * 1024 * 1024
 QUERY_RE = re.compile(r"^[A-Za-z][A-Za-z \-]{1,59}$")
-PROVIDERS = ("pexels", "pixabay")
+PROVIDERS = ("pexels", "pixabay", "coverr")
 
 
 class StockMediaError(RuntimeError):
@@ -52,7 +52,13 @@ def load_media_keys() -> dict[str, str]:
                 continue
             k, v = line.split("=", 1)
             v = v.strip().strip('"').strip("'")
-            if k.strip() in {"PEXELS_API_KEY", "PIXABAY_API_KEY", "UNSPLASH_API_KEY", "FREESOUND_API_KEY"} and v:
+            if k.strip() in {
+                "PEXELS_API_KEY",
+                "PIXABAY_API_KEY",
+                "COVERR_API_KEY",
+                "UNSPLASH_API_KEY",
+                "FREESOUND_API_KEY",
+            } and v:
                 keys[k.strip()] = v
     for name in (*MEDIA_KEY_NAMES, "UNSPLASH_API_KEY", "FREESOUND_API_KEY"):
         if credstore_available():
@@ -74,7 +80,12 @@ def validate_query(query: str) -> str:
 def _key_for(provider: str) -> str:
     if provider not in PROVIDERS:
         raise StockMediaError(f"Unknown stock provider {provider!r}; allowed: {list(PROVIDERS)}")
-    name = "PEXELS_API_KEY" if provider == "pexels" else "PIXABAY_API_KEY"
+    if provider == "coverr":
+        name = "COVERR_API_KEY"
+    elif provider == "pexels":
+        name = "PEXELS_API_KEY"
+    else:
+        name = "PIXABAY_API_KEY"
     key = load_media_keys().get(name, "")
     if not key:
         raise StockMediaError(
@@ -118,6 +129,25 @@ def search_clip(provider: str, query: str, aspect: str) -> dict[str, Any]:
 
     q = validate_query(query)
     portrait = aspect == "9:16"
+    if provider == "coverr":
+        from coverr_adapter import CoverrAdapterError, search_videos
+
+        try:
+            hits = search_videos(q, aspect=aspect, limit=5)
+        except CoverrAdapterError as exc:
+            raise StockMediaError(str(exc)) from exc
+        if not hits:
+            raise StockMediaError(f"No landscape/portrait HD clip found on coverr for {q!r}")
+        h0 = hits[0]
+        return {
+            "id": str(h0["id"]),
+            "provider": "coverr",
+            "author": str(h0.get("author") or "Coverr"),
+            "page": str(h0.get("page") or "https://coverr.co"),
+            "link": str(h0["link"]),
+            "width": int(h0.get("width") or 0),
+            "height": int(h0.get("height") or 0),
+        }
     key = _key_for(provider)
     orientation = "portrait" if portrait else "landscape"
     try:
@@ -177,13 +207,22 @@ def search_stock_items(
     import httpx
 
     prov = (provider or "").strip().lower()
-    if prov not in {"pexels", "pixabay"}:
+    if prov not in {"pexels", "pixabay", "coverr"}:
         raise StockMediaError(f"Unsupported stock provider: {provider!r}")
     want = "video" if str(kind).strip().lower() == "video" else "image"
     q = validate_query(query)
-    key = _key_for(prov)
     lim = max(1, min(12, int(limit)))
     out: list[dict[str, Any]] = []
+    if prov == "coverr":
+        if want != "video":
+            raise StockMediaError("Coverr adapter supports video (and music via coverr_adapter.search_audios), not still images")
+        from coverr_adapter import CoverrAdapterError, search_videos
+
+        try:
+            return search_videos(q, limit=lim)[:lim]
+        except CoverrAdapterError as exc:
+            raise StockMediaError(str(exc)) from exc
+    key = _key_for(prov)
     try:
         with httpx.Client(timeout=25.0) as client:
             if prov == "pexels" and want == "video":
@@ -334,12 +373,14 @@ def fetch_background(provider: str, query: str, aspect: str, slug: str, slide_id
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"{slide_id}.mp4"
     shutil.copyfile(cached, dest)
+    label = {"pexels": "Pexels", "pixabay": "Pixabay", "coverr": "Coverr"}.get(clip["provider"], clip["provider"])
     return {
         "video_file": f"stock/{slug}/{slide_id}.mp4",
-        "credit": f"Video: {clip['author']} · {'Pexels' if clip['provider'] == 'pexels' else 'Pixabay'}",
+        "credit": f"Video: {clip['author']} · {label}",
         "credit_url": clip["page"],
         "provider": clip["provider"],
         "query": validate_query(query),
+        "attribution_required": clip["provider"] in {"pexels", "coverr"},
     }
 
 
@@ -349,7 +390,7 @@ def write_credits(slug: str, items: list[dict[str, Any]]) -> Path | None:
         return None
     out = ROOT / "out" / f"{slug}_credits.txt"
     out.parent.mkdir(parents=True, exist_ok=True)
-    lines = ["Stock video credits (free licenses: Pexels / Pixabay)", ""]
+    lines = ["Stock video credits (free licenses: Pexels / Pixabay / Coverr)", ""]
     for it in items:
         lines.append(f"- slide {it['slide']}: {it['credit']} — {it['credit_url']}")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")

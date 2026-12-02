@@ -1,0 +1,9 @@
+{
+  "feature": "heygen_status_endpoint",
+  "verified_live": false,
+  "verified_at": null,
+  "model": null,
+  "honesty": "HeyGen video status path (/v1 vs /v2) \u2014 unverified live",
+  "lab_command": null,
+  "redacted_notes": null
+}

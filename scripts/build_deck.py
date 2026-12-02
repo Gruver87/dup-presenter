@@ -466,8 +466,10 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
 
     bg = deck.get("background") or {}
     if bg.get("enabled"):
-        if bg.get("provider", "pixabay") not in {"pexels", "pixabay"}:
-            raise DeckValidationError(f"background.provider must be pexels or pixabay, got {bg.get('provider')!r}")
+        if bg.get("provider", "pixabay") not in {"pexels", "pixabay", "coverr"}:
+            raise DeckValidationError(
+                f"background.provider must be pexels, pixabay, or coverr, got {bg.get('provider')!r}"
+            )
     music = deck.get("music") or {}
     if music.get("enabled"):
         vol = float(music.get("volume", 0.12))

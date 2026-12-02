@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from cinema_api import (
+    BudgetKeepReservation,
     CinemaApiError,
     _download_file,
     _encode_image_data_uri,
@@ -37,6 +38,7 @@ from cinema_api import (
     generate_image_runway,
     generate_video_runway,
 )
+from vendor_schema import is_verified_live, vendor_schema_status  # noqa: E402
 from comfyui_adapter import ComfyUIError, probe_comfyui, queue_workflow
 from secret_guard import (
     SecretLeakError,
@@ -65,12 +67,14 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "env_var": "FAL_KEY",
         "endpoint": "https://queue.fal.run",
         "supports_1080p": True,
+        # FLF advertised only when docs/evidence/vendor_schema/fal_previs_tail_frame.json is verified_live.
         "supports_first_last_frame": True,
         "supports_mid_keyframes": False,
         "supports_native_audio": False,
         "max_take_sec": 10,
         "default_video_model": "fal-ai/kling-video/v2.1/pro/image-to-video",
         "previs_video_model": "fal-ai/wan-i2v",
+        "flf_evidence_feature": "fal_previs_tail_frame",
     },
     "kling": {
         "env_var": "KLING_API_KEY",
@@ -82,6 +86,7 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "supports_native_audio": True,
         "max_take_sec": 30,
         "default_video_model": "kling-v2-1",
+        "native_audio_evidence_feature": "kling_native_audio",
     },
     "luma": {
         "env_var": "LUMA_API_KEY",
@@ -92,6 +97,7 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "supports_native_audio": False,
         "max_take_sec": 20,
         "default_video_model": "ray-2",
+        "mid_evidence_feature": "luma_mid_keyframes",
     },
     "veo": {
         "env_var": "VEO_API_KEY",
@@ -102,6 +108,8 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "supports_native_audio": True,
         "max_take_sec": 8,
         "default_video_model": "veo-3.0-generate-preview",
+        "flf_evidence_feature": "veo_last_frame",
+        "download_evidence_feature": "veo_download_auth",
     },
 }
 
@@ -286,6 +294,14 @@ def _generate_video_fal(
         # before enabling paid egress (no live key in this environment).
         "resolution": resolution,
     }
+    flf_verified = is_verified_live("fal_previs_tail_frame")
+    flf_requested = end_image_path is not None
+    if flf_requested and not flf_verified:
+        raise CinemaRouterError(
+            "Fal FLF (tail_image_url) is unverified_schema until "
+            "docs/evidence/vendor_schema/fal_previs_tail_frame.json has verified_live=true; "
+            "omit end_image_path or use luma/kling/veo"
+        )
     if end_image_path is not None:
         payload["tail_image_url"] = _encode_image_data_uri(end_image_path)
 
@@ -303,6 +319,7 @@ def _generate_video_fal(
         response_url = str(queued.get("response_url") or "")
         if not status_url.startswith("https://queue.fal.run/") or not response_url.startswith("https://queue.fal.run/"):
             raise CinemaRouterError(f"Fal queue returned untrusted polling URLs: {queued}")
+        task_id = str(queued.get("request_id") or queued.get("id") or "")
         deadline = time.monotonic() + max(5.0, float(poll_timeout_sec))
         while time.monotonic() < deadline:
             st = _http_json("GET", status_url, headers=headers)
@@ -319,9 +336,10 @@ def _generate_video_fal(
                     "kind": "video",
                     "model": endpoint_model,
                     "tier": tier,
-                    "first_last_frame": end_image_path is not None,
+                    "first_last_frame": flf_requested and flf_verified,
+                    "schema_verified_live": flf_verified if flf_requested else None,
                     "mid_keyframes": 0,
-                    "task_id": str(queued.get("request_id") or queued.get("id") or ""),
+                    "task_id": task_id,
                     "out_path": str(out_path),
                     "credits": cost,
                     "native_audio_claimed": False,
@@ -329,7 +347,11 @@ def _generate_video_fal(
             if state in {"FAILED", "CANCELLED", "CANCELED"}:
                 raise CinemaRouterError(f"Fal task failed: {st.get('error') or state}")
             time.sleep(poll_interval_sec)
-        raise CinemaRouterError(f"Fal task timed out after {poll_timeout_sec:.0f}s")
+        raise BudgetKeepReservation(
+            f"Fal task timed out after {poll_timeout_sec:.0f}s (reservation kept — task may still bill)",
+            task_id=task_id,
+            provider="fal",
+        )
 
     return _with_budget(cost, {"provider": "fal", "model": endpoint_model, "duration": duration, "tier": tier}, _run)
 
@@ -365,6 +387,18 @@ def _generate_video_cloud_direct(
         raise CinemaRouterError(
             f"provider {provider!r} does not support mid-keyframes in this adapter; use luma "
             f"or omit mid_image_paths"
+        )
+    mid_feature = str(spec.get("mid_evidence_feature") or "")
+    if mids and mid_feature and not is_verified_live(mid_feature):
+        raise CinemaRouterError(
+            f"provider {provider!r} mid-keyframes require verified_live evidence "
+            f"({mid_feature}); omit mid_image_paths or write the evidence pack"
+        )
+    flf_feature = str(spec.get("flf_evidence_feature") or "")
+    if end_image_path is not None and flf_feature and not is_verified_live(flf_feature):
+        raise CinemaRouterError(
+            f"provider {provider!r} FLF/last-frame requires verified_live evidence "
+            f"({flf_feature}); omit end_image_path or write the evidence pack"
         )
     max_take = int(spec.get("max_take_sec") or 10)
     if int(duration) > max_take:
@@ -463,6 +497,10 @@ def _generate_video_cloud_direct(
                 if not media_url:
                     raise CinemaRouterError(f"{provider} task {task_id} succeeded without an HTTPS video URL")
                 _download_file(media_url, out_path)
+                native_claimed = bool(spec.get("supports_native_audio"))
+                audio_feat = str(spec.get("native_audio_evidence_feature") or "")
+                if native_claimed and audio_feat and not is_verified_live(audio_feat):
+                    native_claimed = False
                 return {
                     "ok": True,
                     "provider": provider,
@@ -472,15 +510,25 @@ def _generate_video_cloud_direct(
                     "resolution": resolution,
                     "first_last_frame": end_image_path is not None,
                     "mid_keyframes": len(mids),
+                    "schema_verified_live": {
+                        "flf": (not flf_feature) or is_verified_live(flf_feature),
+                        "mid": (not mids) or (not mid_feature) or is_verified_live(mid_feature),
+                        "native_audio": (not audio_feat) or is_verified_live(audio_feat),
+                    },
                     "task_id": str(task_id),
                     "out_path": str(out_path),
                     "credits": cost,
-                    "native_audio_claimed": bool(spec.get("supports_native_audio")),
+                    "native_audio_claimed": native_claimed,
                 }
             if state in {"FAILED", "CANCELLED", "CANCELED", "ERROR"} or st.get("error"):
                 raise CinemaRouterError(f"{provider} task {task_id} failed: {st.get('error') or st.get('failure_reason') or state}")
             time.sleep(poll_interval_sec)
-        raise CinemaRouterError(f"{provider} task {task_id} timed out after {poll_timeout_sec:.0f}s")
+        raise BudgetKeepReservation(
+            f"{provider} task {task_id} timed out after {poll_timeout_sec:.0f}s "
+            f"(reservation kept — task may still bill)",
+            task_id=str(task_id),
+            provider=provider,
+        )
 
     return _with_budget(
         cost,
@@ -505,21 +553,38 @@ def router_status() -> dict[str, Any]:
             "error": None if comfy_up else (comfy.get("reason") or comfy.get("error")),
         }
     }
+    schema = vendor_schema_status()
     for name, spec in CLOUD_ADAPTER_SPECS.items():
         env_var = str(spec["env_var"])
         has_key = bool(os.environ.get(env_var, "").strip())
+        flf_feat = str(spec.get("flf_evidence_feature") or "")
+        mid_feat = str(spec.get("mid_evidence_feature") or "")
+        audio_feat = str(spec.get("native_audio_evidence_feature") or "")
+        flf_ok = (not flf_feat) or is_verified_live(flf_feat)
+        mid_ok = (not mid_feat) or is_verified_live(mid_feat)
+        audio_ok = (not audio_feat) or is_verified_live(audio_feat)
         providers[name] = {
             "tier": "cloud",
             "configured": has_key,
             "env_var": env_var,
             "endpoint": spec["endpoint"],
             "supports_1080p": bool(spec.get("supports_1080p")),
-            "supports_first_last_frame": bool(spec.get("supports_first_last_frame")),
-            "supports_mid_keyframes": bool(spec.get("supports_mid_keyframes")),
-            "supports_native_audio": bool(spec.get("supports_native_audio")),
+            "supports_first_last_frame": bool(spec.get("supports_first_last_frame")) and flf_ok,
+            "supports_mid_keyframes": bool(spec.get("supports_mid_keyframes")) and mid_ok,
+            "supports_native_audio": bool(spec.get("supports_native_audio")) and audio_ok,
             "max_take_sec": int(spec.get("max_take_sec") or 10),
             "default_video_model": spec.get("default_video_model"),
             "implemented": True,
+            "schema_verified_live": {
+                "flf": flf_ok,
+                "mid": mid_ok,
+                "native_audio": audio_ok,
+            },
+            "honesty": (
+                None
+                if (flf_ok and mid_ok and audio_ok)
+                else "some capabilities gated until docs/evidence/vendor_schema/* verified_live=true"
+            ),
         }
     active: str | None = None
     if providers["comfyui"]["reachable"]:
@@ -536,6 +601,7 @@ def router_status() -> dict[str, Any]:
         "default_provider": active,
         "providers": providers,
         "budget": budget_status(),
+        "vendor_schema": schema,
     }
 
 

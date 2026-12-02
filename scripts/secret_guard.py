@@ -77,6 +77,7 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "GH_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
     "PEXELS_API_KEY": frozenset({"api.pexels.com"}),
     "PIXABAY_API_KEY": frozenset({"pixabay.com"}),
+    "COVERR_API_KEY": frozenset({"api.coverr.co", "storage.coverr.co"}),
     "TRIPO_API_KEY": frozenset({"api.tripo3d.ai", "openapi.tripo3d.ai"}),
     "FAL_KEY": frozenset({"queue.fal.run"}),
     "KLING_API_KEY": frozenset({"api.klingai.com"}),
@@ -116,6 +117,9 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "videos.pexels.com",
         "pixabay.com",
         "cdn.pixabay.com",
+        "api.coverr.co",
+        "storage.coverr.co",
+        "coverr.co",
         "github.com",
         "api.github.com",
         "raw.githubusercontent.com",
@@ -140,6 +144,7 @@ ALLOWED_OUTBOUND_SUFFIXES: tuple[str, ...] = (
     ".tripo3d.ai",
     ".pexels.com",
     ".pixabay.com",
+    ".coverr.co",
 )
 
 # Always-blocked threat indicators (even before allow-list check).

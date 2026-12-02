@@ -1,0 +1,9 @@
+{
+  "feature": "veo_last_frame",
+  "verified_live": false,
+  "verified_at": null,
+  "model": null,
+  "honesty": "Veo lastFrame / end-image conditioning \u2014 unverified on veo-3.0-generate-preview",
+  "lab_command": null,
+  "redacted_notes": null
+}

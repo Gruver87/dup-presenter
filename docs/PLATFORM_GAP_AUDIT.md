@@ -72,6 +72,24 @@
 
 ## Priority backlog (strengthen product, ordered)
 
+### Post-0.1.30 roadmap (approved 2026-12-02) — working tree
+
+| Step | Item | State |
+|------|------|--------|
+| P0 | Vendor schema evidence + router/oneshot gates | **DONE** (stubs `verified_live=false`) |
+| P0 | Budget keep-on-timeout + default cap 150 | **DONE** |
+| P0 | Async oneshot (JobRunner 202 + MCP Tasks note) | **DONE** |
+| P1 | Coverr adapter + egress/attribution | **DONE** |
+| P1 | Pexels Videos first-class B-roll + media_catalog | **DONE** |
+| P1 | Local curated B-roll pack manifest | **DONE** (binaries operator-fetched) |
+| P1b | Free-form planner (`template\|script\|llm`) | **DONE** |
+| P1b | Character/product ref packs | **DONE** (stills; multi-ref lock not claimed) |
+| P2 | Remotion Agent Skills ops path | **DONE** (docs + install script; not auto-installed) |
+| P2 | Transcript audio warp (`warp_audio` atempo) | **DONE** (0.5..2.0; not Descript-grade) |
+| P2 | Cycles OptiX honesty | **DONE** (`docs/CYCLES_OPTIX.md`) |
+
+Live vendor labs / 48h soak / binary C2PA / Eleven Avatars — still open. No «залей» this change.
+
 ### P0 — correctness / ops (do first)
 
 1. Keep **tag-push → PyPI** + CI green as non-negotiable release ritual (no “push main and stop”). — **policy on disk** (`.cursor/rules/release-and-no-subagents.mdc`); not re-run this change.
@@ -80,21 +98,21 @@
 
 ### P1 — cinema parity with 2026 gens
 
-1. **Mid-keyframe / multi-ref** adapter for Kling/Luma (beyond start+end). — **DONE for Luma** (`supports_mid_keyframes`); Kling stays start+tail in this adapter (honest refuse mid).
+1. **Mid-keyframe / multi-ref** adapter for Kling/Luma (beyond start+end). — **DONE for Luma** (`supports_mid_keyframes`); Kling stays start+tail in this adapter (honest refuse mid). Live schema still unverified until evidence `verified_live=true`.
 2. Optional **native-audio** ingest when provider returns soundtrack (Veo/Kling) + LUFS still fail-closed. — **DONE** (`--keep-native-audio` / assemble + `normalize_mp4_loudness`).
 3. Optional **single continuous take** mode (provider max duration) without forced 5/10 stitch when FLF long-take available. — **DONE** (`--mode long_take` + `max_take_sec` gate).
 4. Generation receipt in `oneshot_report.json` (model/task_id/continuity + `c2pa: not_embedded`). — **DONE (receipt fields)**; binary C2PA still open.
-5. Expert audit P0 (ComfyUI kwarg, Veo stitch cap, EN speaker, UHD@5.1, destruction stems). — **DONE in working tree**; not on PyPI until next «залей».
+5. Expert audit P0 (ComfyUI kwarg, Veo stitch cap, EN speaker, UHD@5.1, destruction stems). — **DONE**; shipped in **0.1.30**.
 
 ### P2 — studio UX / avatar
 
 1. Deeper console timeline (trim/split cinema_clip) without leaving JSON. — **DONE** (`cinema_clip_edit` + NaN/SFX/VO fixes).
 2. Optional **avatar adapter** (Eleven Avatars or HeyGen) behind egress + budget — fail-closed, never default. — **DONE (HeyGen opt-in)** + `/api/avatar/status`.
-3. Transcript-edit → retime — **PARTIAL** (`transcript_retime` updates text/captions; **does not** retime `voice_audio`; TTS may overwrite captions at render).
+3. Transcript-edit → retime — **DONE captions + optional `warp_audio` atempo** (phonetic Descript-grade alignment still open).
 
 ### P3 — finish / distribution
 
-1. Product **4K** Remotion path + Media QA ceilings. — **DONE** (`--uhd`, High@5.1, QA 50 Mbps). Soak not claimed. PyPI 0.1.29 shipped UHD flag; **5.1 level fix is working-tree only** until next release.
+1. Product **4K** Remotion path + Media QA ceilings. — **DONE** (`--uhd`, High@5.1, QA 50 Mbps). Soak not claimed. **0.1.30** includes 5.1.
 2. Cloud upscale adapter (optional). — **Honest refuse** (`cloud_upscale.py`, `productized=false`) + `/api/upscale/status`.
 3. SCORM / embed pack if training vertical is in scope. — **DONE minimal SCORM 1.2** (complete on video `ended`; pack root hardened).
 

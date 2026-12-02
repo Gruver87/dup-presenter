@@ -885,11 +885,16 @@ def dispatch_post(h: Any, srv: Any) -> None:
 
     if path == "/api/transcript/retime":
         try:
-            from transcript_retime import TranscriptRetimeError, apply_retime_to_slide
+            from transcript_retime import (
+                TranscriptRetimeError,
+                apply_retime_to_slide,
+                apply_retime_with_audio,
+            )
 
             slug = _valid_slug(str(body.get("slug") or ""))
             slide_id = str(body.get("slide_id") or "").strip()
             edited = str(body.get("edited_text") or "")
+            warp_audio = bool(body.get("warp_audio", False))
             if not slide_id:
                 h._json(400, {"ok": False, "error": "slide_id is required"})
                 return
@@ -905,18 +910,23 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 return
             warnings: list[str] = []
             slide0 = slides[idx]
-            if slide0.get("voice_audio"):
-                warnings.append(
-                    "voice_audio present: retime updates voice_text/captions only; recorded audio is not retimed"
-                )
             if slide0.get("voice_ssml"):
                 warnings.append("voice_ssml dropped by retime (plain voice_text wins)")
             if slide0.get("dialogue"):
                 warnings.append("dialogue field present; retime does not rewrite dialogue turns")
             warnings.append(
-                "build_deck TTS alignment may overwrite captions at render; retime is transcript/text-first v1"
+                "build_deck TTS alignment may overwrite captions at render unless voice_audio is bound"
             )
-            slides[idx] = apply_retime_to_slide(slides[idx], edited)
+            if warp_audio or slide0.get("voice_audio"):
+                slides[idx], audio_warn = apply_retime_with_audio(
+                    slides[idx],
+                    edited,
+                    public_root=ROOT / "public",
+                    warp_audio=warp_audio,
+                )
+                warnings.extend(audio_warn)
+            else:
+                slides[idx] = apply_retime_to_slide(slides[idx], edited)
             validate_deck(deck, check_assets=False)
             tmp = deck_path.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -931,9 +941,35 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 "slug": slug,
                 "slide_id": slide_id,
                 "captions": slides[idx].get("captions"),
+                "voice_audio": slides[idx].get("voice_audio"),
+                "warp_audio": warp_audio,
                 "warnings": warnings,
             },
         )
+        return
+
+    if path == "/api/broll/search":
+        try:
+            from broll_media import BrollMediaError, search_broll
+
+            query = str(body.get("query") or "").strip()
+            if len(query) < 2:
+                h._json(400, {"ok": False, "error": "query too short"})
+                return
+            provider = str(body.get("provider") or "pexels").strip().lower()
+            offline_only = bool(body.get("offline_only", False))
+            limit = int(body.get("limit") or 6)
+            items = search_broll(
+                query,
+                provider=provider,
+                aspect=str(body.get("aspect") or "16:9"),
+                limit=limit,
+                offline_only=offline_only,
+            )
+        except (BrollMediaError, ValueError, TypeError, SecretLeakError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "provider": provider, "query": query, "items": items})
         return
 
     if path == "/api/scorm/pack":
@@ -951,17 +987,18 @@ def dispatch_post(h: Any, srv: Any) -> None:
         return
 
     if path == "/api/cinema/oneshot":
+        # Async via JobRunner (same pattern as /api/generate) — oneshot can take minutes.
         _load_user_env_into_os()
         topic = str(body.get("topic") or "").strip()
         if len(topic) < 8:
             h._json(400, {"ok": False, "error": "topic must be at least 8 characters"})
             return
         try:
-            from cinema_oneshot import CinemaOneshotError, run_oneshot
-            from cinema_router import CinemaRouterError
-
             slug = _valid_slug(str(body.get("slug") or "cinema-oneshot"))
             duration = int(body.get("duration") or 20)
+            if not (10 <= duration <= 40):
+                h._json(400, {"ok": False, "error": "duration must be 10..40"})
+                return
             tier = str(body.get("tier") or "previs").strip().lower()
             provider = str(body.get("provider") or "auto").strip().lower()
             mode = str(body.get("mode") or "stitched").strip().lower()
@@ -969,26 +1006,55 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 h._json(400, {"ok": False, "error": "budget is required (credit limit for this run)"})
                 return
             budget = int(body.get("budget"))
-            res = run_oneshot(
+            if budget < 1:
+                h._json(400, {"ok": False, "error": "budget must be >= 1"})
+                return
+            if tier == "hero" and not bool(body.get("approve_all", False)):
+                h._json(400, {"ok": False, "error": "tier=hero requires approve_all"})
+                return
+            lang = "en" if str(body.get("lang") or "ru").strip().lower() == "en" else "ru"
+            voice_text = str(body.get("voice_text") or "").strip()
+            hq = bool(body.get("hq", False))
+            render = bool(body.get("render", False)) or hq
+            cmd = [
+                sys.executable,
+                str(SCRIPTS / "cinema_oneshot.py"),
+                "--topic",
                 topic,
-                slug=slug,
-                duration_sec=duration,
-                provider=provider,
-                tier=tier,
-                mode=mode,
-                keep_native_audio=bool(body.get("keep_native_audio", False)),
-                approve_all=bool(body.get("approve_all", False)),
-                offline_only=bool(body.get("offline_only", False)),
-                render=bool(body.get("render", False)),
-                hq=bool(body.get("hq", False)),
-                lang=str(body.get("lang") or "ru"),
-                voice_text=str(body.get("voice_text") or "").strip() or None,
-                budget=budget,
-            )
-        except (CinemaOneshotError, CinemaApiError, CinemaRouterError, SecretLeakError, ValueError, TypeError) as exc:
+                "--slug",
+                slug,
+                "--duration",
+                str(duration),
+                "--budget",
+                str(budget),
+                "--provider",
+                provider,
+                "--tier",
+                tier,
+                "--mode",
+                mode,
+                "--lang",
+                lang,
+            ]
+            if bool(body.get("keep_native_audio", False)):
+                cmd.append("--keep-native-audio")
+            if bool(body.get("approve_all", False)):
+                cmd.append("--approve-all")
+            if bool(body.get("offline_only", False)):
+                cmd.append("--offline-only")
+            if render:
+                cmd.append("--render")
+            if hq:
+                cmd.append("--hq")
+            if voice_text:
+                cmd += ["--voice-text", voice_text]
+        except (ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
-        h._json(200, res)
+        if not srv.JOBS.start("cinema_oneshot", slug, cmd):
+            h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
+            return
+        h._json(202, {"ok": True, "slug": slug, "step": "cinema_oneshot", "async": True})
         return
 
     if path == "/api/workspace/list":

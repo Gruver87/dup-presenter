@@ -1,0 +1,26 @@
+{
+  "schema": "dup-oneshot-refs/1",
+  "honesty": "Reference packs hold local identity stills. Cinema adapters do not yet claim Kling/Pika multi-ref lock; files are for operator keyframes and future wiring.",
+  "packs": [
+    {
+      "id": "demo-product",
+      "title": "Demo product pack (operator drops stills)",
+      "kind": "product",
+      "honesty": "Place 1–3 product stills under assets/oneshot_refs/files/demo-product/; multi-ref lock not claimed",
+      "files": [
+        {"role": "hero", "file": "assets/oneshot_refs/files/demo-product/hero.jpg"},
+        {"role": "angle", "file": "assets/oneshot_refs/files/demo-product/angle.jpg"}
+      ]
+    },
+    {
+      "id": "demo-character",
+      "title": "Demo character pack (operator drops stills)",
+      "kind": "character",
+      "honesty": "Place face/body stills under assets/oneshot_refs/files/demo-character/; identity lock not claimed",
+      "files": [
+        {"role": "face", "file": "assets/oneshot_refs/files/demo-character/face.jpg"},
+        {"role": "full", "file": "assets/oneshot_refs/files/demo-character/full.jpg"}
+      ]
+    }
+  ]
+}

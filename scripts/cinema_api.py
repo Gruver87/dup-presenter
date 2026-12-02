@@ -6,9 +6,10 @@ Supports:
   2. Official Runway Dev API (`RUNWAYML_API_SECRET`) for:
        - Text-to-Image (`POST /v1/text_to_image`)
        - Image-to-Video (`POST /v1/image_to_video`)
-  3. Daily credit budget (`DUP_CINEMA_DAILY_CREDITS`; default unlimited / None when unset)
-     enforced BEFORE every paid call and released on exception (may over-refund poll timeouts —
-     receipts remain the spend audit trail; treat budget as soft reservation).
+  3. Daily credit budget (`DUP_CINEMA_DAILY_CREDITS`; **default 150** credits/day when unset).
+     Set ``DUP_CINEMA_DAILY_CREDITS=unlimited`` for no cap. Reserve before every paid call;
+     refund only on definitive pre-spend / hard failure. Poll timeouts and post-submit
+     unknown outcomes **keep** the reservation (``BudgetKeepReservation``).
 
 Fail-closed policy:
   - Never hardcodes secrets; reads `RUNWAYML_API_SECRET` from Windows environment only.
@@ -49,7 +50,8 @@ RUNWAY_API_BASE = "https://api.dev.runwayml.com/v1"
 RUNWAY_API_VERSION = "2024-11-06"
 DEFAULT_HTTP_TIMEOUT_SEC = 30.0
 DEFAULT_POLL_INTERVAL_SEC = 3.0
-DEFAULT_DAILY_CAP_CREDITS: int | None = None
+# Fail-closed default spend ceiling when env is unset (1 credit ≈ $0.01 → $1.50/day).
+DEFAULT_DAILY_CAP_CREDITS: int = 150
 CREDIT_USD = 0.01
 DEFAULT_CINEMA_STYLE = (
     "cinematic, dark observatory hall, volumetric cyan light, floating dust, "
@@ -72,6 +74,19 @@ _BUDGET_LOCK = threading.Lock()
 
 class CinemaApiError(RuntimeError):
     """Raised when a Cinema API request is misconfigured or fails (fail-closed)."""
+
+
+class BudgetKeepReservation(CinemaApiError):
+    """Paid work may already be billing — do not refund the reservation.
+
+    Raised for poll timeouts and other post-submit unknown outcomes. The ledger
+    keeps the reserved credits and logs ``unknown_outcome``.
+    """
+
+    def __init__(self, message: str, *, task_id: str = "", provider: str = "") -> None:
+        super().__init__(message)
+        self.task_id = str(task_id or "")
+        self.provider = str(provider or "")
 
 
 # ---------------------------------------------------------------------------
@@ -108,14 +123,25 @@ def cinema_api_status() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def daily_cap_credits() -> int | None:
-    """Return optional daily credit cap if DUP_CINEMA_DAILY_CREDITS is set, else None (unlimited)."""
+    """Return daily credit cap.
+
+    - unset → ``DEFAULT_DAILY_CAP_CREDITS`` (150)
+    - ``unlimited`` / ``none`` / ``-1`` → no cap (explicit)
+    - non-negative int → that cap
+    """
     raw = os.environ.get("DUP_CINEMA_DAILY_CREDITS", "").strip()
     if not raw:
-        return DEFAULT_DAILY_CAP_CREDITS
+        return int(DEFAULT_DAILY_CAP_CREDITS)
+    if raw.lower() in {"unlimited", "none", "inf"}:
+        return None
     try:
         value = int(raw)
     except ValueError as exc:
-        raise CinemaApiError("DUP_CINEMA_DAILY_CREDITS должен быть целым числом") from exc
+        raise CinemaApiError(
+            "DUP_CINEMA_DAILY_CREDITS must be an integer, 'unlimited', or unset"
+        ) from exc
+    if value == -1:
+        return None
     if value < 0:
         raise CinemaApiError("DUP_CINEMA_DAILY_CREDITS не может быть отрицательным")
     return value
@@ -204,10 +230,42 @@ def _release(cost: int, meta: dict[str, Any]) -> None:
         _write_budget_locked(data)
 
 
+def _log_unknown_outcome(cost: int, meta: dict[str, Any]) -> None:
+    """Keep reservation; append audit row for post-submit ambiguous failures."""
+    with _BUDGET_LOCK:
+        data = _read_budget_locked()
+        data["log"].append(
+            {
+                "ts": int(time.time()),
+                "event": "unknown_outcome",
+                "cost": cost,
+                "kept_reservation": True,
+                **meta,
+            }
+        )
+        data["log"] = data["log"][-200:]
+        _write_budget_locked(data)
+
+
 def _with_budget(cost: int, meta: dict[str, Any], call: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """Reserve credits, run call; refund only on definitive failure before/at known abort.
+
+    ``BudgetKeepReservation`` (poll timeout / unknown post-submit) keeps the spend.
+    """
     _reserve(cost, meta)
     try:
         return call()
+    except BudgetKeepReservation as exc:
+        _log_unknown_outcome(
+            cost,
+            {
+                **meta,
+                "task_id": exc.task_id,
+                "provider": exc.provider or meta.get("provider"),
+                "error": str(exc)[:300],
+            },
+        )
+        raise
     except BaseException:
         _release(cost, meta)
         raise
@@ -320,7 +378,12 @@ def _poll_runway_task(
             reason = str(task.get("failure") or task.get("failureCode") or status)
             raise CinemaApiError(f"Runway task {task_id} failed: {reason}")
         time.sleep(poll_interval_sec)
-    raise CinemaApiError(f"Runway task {task_id} timed out after {poll_timeout_sec:.0f}s")
+    raise BudgetKeepReservation(
+        f"Runway task {task_id} timed out after {poll_timeout_sec:.0f}s "
+        f"(reservation kept — task may still bill)",
+        task_id=task_id,
+        provider="runway",
+    )
 
 
 def _download_file(url: str, out_path: Path, *, timeout: float = 60.0) -> Path:

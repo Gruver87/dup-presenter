@@ -4,6 +4,20 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Added
+
+- **P0 vendor schema honesty**: `scripts/vendor_schema.py` + `docs/evidence/vendor_schema/*` stubs (`verified_live=false` until live labs). Cinema router gates FLF/mid/fal tail; oneshot soft-omits unverified FLF/mid with `schema_notes` (long_take still refuses start-only).
+- **P0 budget ledger**: default daily cap **150** credits (`DUP_CINEMA_DAILY_CREDITS`); `BudgetKeepReservation` — poll timeout / unknown post-submit **keeps** spend (no silent refund).
+- **P0 async oneshot**: console `POST /api/cinema/oneshot` → JobRunner **202**; MCP docs prefer Tasks. Soft UI polls Live Log.
+- **P1 Coverr**: `coverr_adapter.py` (video + music), egress allow-list, `COVERR_API_KEY`, deck `background.provider=coverr`.
+- **P1 B-roll / catalog**: `broll_media.py` (Pexels Videos first-class), curated `assets/broll_pack/`, `fetch_broll_pack.py`, `media_catalog` + `GET /api/media/catalog`, `POST /api/broll/search`.
+- **P1b planner / refs**: `oneshot_planner.py` (`template|script|llm`) + report `plan_label`; `oneshot_refs` packs (identity stills; multi-ref lock **not** claimed).
+- **P2**: Remotion Agent Skills ops doc + `install_remotion_skills.ps1`; transcript `warp_audio` via ffmpeg atempo; `docs/CYCLES_OPTIX.md` honesty.
+
+### Honesty
+
+- Vendor evidence packs remain `verified_live=false` until live labs. Soak not claimed. No push/tag until operator «залей».
+
 ## [0.1.30] - 2026-12-02
 
 Tagged at `c854e48`, published to PyPI (`dup-presenter==0.1.30`) via OIDC Trusted Publishing (run `46934185480`).
