@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-02
+
+Target release: v0.1.34
+
 ### Console P0 (studio strip)
 
 - Edit → Studio tools: **Deck Doctor** (`POST /api/doctor`), **Claim Audit** (`POST /api/claim-audit`), **Translate** dry-run default (`POST /api/translate-deck`), **Brand kit** dry-run default (`GET /api/brands`, `POST /api/brands/apply`).

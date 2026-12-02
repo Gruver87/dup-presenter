@@ -21,7 +21,7 @@
 3. Beginner path: [GETTING_STARTED.md](GETTING_STARTED.md).  
 4. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Latest software tag: **`v0.1.33`** (see `CHANGELOG.md` / PyPI).
+Latest software tag: **`v0.1.34`** (see `CHANGELOG.md` / PyPI).
 
 ## Positioning (honest)
 
