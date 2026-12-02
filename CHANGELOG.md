@@ -4,7 +4,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-### Added (local, not tagged)
+## [0.1.29] - 2026-12-02
+
+Target release: v0.1.29 (PyPI publish run id filled after tag-push OIDC).
+
+### Added in 0.1.29
 
 - **Cinema Oneshot P0/P1**: `--mode stitched|long_take`, mid-keyframe path (Luma `supports_mid_keyframes`), `--keep-native-audio` + in-place LUFS, hero/destruction fail-closed vs Runway chain, richer `oneshot_report` receipts (`model`/`task_id`/`mid_keyframes`/`long_take`). Console + MCP wired. Docs: 28 slide types / 35 MCP in `skills/…/deck-schema.md` + SKILL.
 - **Router**: `CLOUD_ADAPTER_SPECS` flags (`supports_mid_keyframes`, `max_take_sec`, `supports_native_audio`); Luma ordered `frame0..N` keyframes; refuse mid on non-Luma adapters.
@@ -25,8 +29,6 @@ Tagged at `063ae1f`, published to PyPI (`dup-presenter==0.1.28`) via OIDC Truste
 - **Cycles photoreal polish**: shared helpers `scripts/blender_fpv_scene.py` (anti-firefly `sample_clamp_indirect=10`, `volume_step_rate=1.5`, Fog Glow `mix=-0.6`, lens dispersion `0.004`, Nishita sky reserve/fallback); wired into `blender_stage_export.py` / `blender_universe_scene.py`.
 - **Docs sync (28 templates)**: README + README.ru — 28 slide types with flagship `universe_inside_3d` (FPV-style 360°), Idea Engine `--multi-agent`, Quick start `--hq`, italic license footnote; Multi-Angle Look gate in `skills/dup-presenter/SKILL.md` + `docs/VISUAL_CONTRACT.md`.
 - **PyPI publish trigger hardening**: `.github/workflows/publish-pypi.yml` publishes on `push` of `v*.*.*` tags only (GitHub `release:published` did not start a run for `v0.1.27` from `gh release create`; keeping both triggers would race duplicate uploads).
-
-Target release: v0.1.28
 
 ## [0.1.27] - 2026-12-02
 
