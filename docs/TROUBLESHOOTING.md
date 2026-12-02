@@ -1,4 +1,4 @@
-# Troubleshooting (fail-closed)
+﻿# Troubleshooting (fail-closed)
 
 Presenter refuses broken inputs instead of painting green. This page maps common refusals to fixes.
 

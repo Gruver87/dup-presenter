@@ -1,4 +1,4 @@
-# Rule: Deck Schema, Brand Kits & Slide Types
+﻿# Rule: Deck Schema, Brand Kits & Slide Types
 
 ## Top-Level Deck Fields
 

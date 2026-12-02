@@ -1,4 +1,4 @@
-# Security Policy
+﻿# Security Policy
 
 ## Scope & Threat Model
 
@@ -17,7 +17,7 @@ Key security boundaries enforced by the repository:
 
 ## Supported Versions
 
-Only the latest commit on `main` and the latest tagged release (`v0.1.37`) receive fixes.
+Only the latest commit on `main` and the latest tagged release (`v0.1.38`) receive fixes.
 
 ## Reporting a Vulnerability
 

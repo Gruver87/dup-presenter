@@ -1,4 +1,4 @@
-# For recruiters — one page
+﻿# For recruiters — one page
 
 **Product:** [DUP Presenter](https://github.com/Gruver87/dup-presenter) by **DUP Labs** (author: Uladzimir Dabranski).  
 **Tagline:** Declarative JSON/Markdown decks → neural TTS + Remotion 4 3D → −16 LUFS MP4 + fail-closed Media QA — local studio, not a SaaS editor.
@@ -21,7 +21,7 @@
 3. Beginner path: [GETTING_STARTED.md](GETTING_STARTED.md).  
 4. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Latest software tag: **`v0.1.37`** (see `CHANGELOG.md` / PyPI).
+Latest software tag: **`v0.1.38`** (see `CHANGELOG.md` / PyPI).
 
 ## Positioning (honest)
 

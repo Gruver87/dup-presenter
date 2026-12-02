@@ -1,6 +1,6 @@
-# DUP Presenter — platform & technical gap audit
+﻿# DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.37` / `dup-presenter==0.1.37`  
+**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.38` / `dup-presenter==0.1.38`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
 
@@ -25,7 +25,7 @@
 3. **Hybrid 3D** — Three.js + optional Blender Cycles + OTIO handoff.
 4. **Agent surface** — MCP 40 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
 5. **Cloud cinema router** — FLF gated on verified schema; honest `chain_first_frame` for Runway gen4_turbo.
-6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (**0.1.34**) + competitive strip (transcript/screen/semantic/provenance/avatar/vendor) + budget audit/release (post-0.1.37).
+6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (**0.1.34**) + competitive strip (transcript/screen/semantic/provenance/avatar/vendor) + budget audit/release (**0.1.38**).
 7. **Light / SaaS corridor** — presets `saas_product` / `creator_clean`, kit `saas-clean`, demo `saas-product-demo` (**0.1.35**).
 
 ## Competitive map (honest residual gaps)
@@ -65,6 +65,7 @@
 | 0.1.34 | Console P0 studio strip | **DONE** |
 | 0.1.35 | Light SaaS corridor (presets/kit/demo) | **DONE** |
 | 0.1.37 | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE** |
+| 0.1.38 | Audit backlog: budget UX, llm oneshot default, ASR realign, identity-lock claim gate, console competitive strip | **DONE** |
 
 ## Still open (ordered backlog)
 

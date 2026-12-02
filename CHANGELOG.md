@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-03
+
+Target release: v0.1.38
+
 ### Post-0.1.37 audit backlog (P0→P2 wiring)
 
 - **P0 budget UX:** `budget_status` surfaces `unknown_outcomes_today` / `unknown_kept_credits`; `budget_audit` + `budget_release(confirm=true)`; console `GET /api/cinema/budget`, `POST /api/cinema/budget/release`.
@@ -14,7 +18,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - **P1 Kling mid / native-audio:** gates on evidence packs (`kling_mid_keyframes`, `kling_native_audio`); `verified_live` still false until TTY labs.
 - **P1 cloud upscale:** productized only when `cloud_upscale_submit` verified_live (still false).
 - **P2 C2PA / HeyGen:** `embed_c2pa_binary` refuse honesty; `avatar_lab` readiness (`verified_live=false`).
-- **Honesty:** no fake `verified_live`; soak / Glama 5.0 not claimed.
+- **Honesty:** no fake `verified_live`; soak / Glama 5.0 not claimed. MCP remains **40** tools.
 
 ## [0.1.37] - 2026-12-03
 

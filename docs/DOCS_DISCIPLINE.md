@@ -1,4 +1,4 @@
-# Памятка: как вести документацию DUP Presenter
+﻿# Памятка: как вести документацию DUP Presenter
 
 Рабочая дисциплина для людей и агентов. Цель — Remotion-класс IA + Glama TDQS + fail-closed honesty DUP Labs. Не Docusaurus в каждой итерации: markdown-first, пока не закажете сайт.
 

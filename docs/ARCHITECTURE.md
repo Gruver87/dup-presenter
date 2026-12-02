@@ -1,4 +1,4 @@
-# Architecture — DUP Presenter
+﻿# Architecture — DUP Presenter
 
 DUP Presenter separates **declarative deck authoring & fail-closed validation (Python)** from **deterministic 3D frame rendering (TypeScript / React / Remotion 4)** and **broadcast audio mastering / verification (FFmpeg + Media QA Gate)**.
 

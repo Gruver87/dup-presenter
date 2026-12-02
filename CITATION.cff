@@ -1,4 +1,4 @@
-cff-version: 1.2.0
+﻿cff-version: 1.2.0
 title: "DUP Presenter"
 message: >-
   If you use DUP Presenter in engineering demos, product walkthroughs, or
@@ -33,7 +33,7 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.37"
+version: "0.1.38"
 date-released: "2026-12-02"
 identifiers:
   - type: url
@@ -92,4 +92,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.37"
+  version: "0.1.38"

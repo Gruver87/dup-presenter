@@ -1,4 +1,4 @@
-# Remotion Agent Skills (optional alignment)
+﻿# Remotion Agent Skills (optional alignment)
 
 **Status:** documented ops path — not a required Presenter build dependency.  
 **Honesty:** DUP Presenter already ships `skills/dup-presenter/` (our MCP Skill). Remotion’s first-party Agent Skills are complementary; we do **not** copy WebMCP wholesale.
