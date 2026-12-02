@@ -1,6 +1,6 @@
 # DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-02 · **Tip / PyPI:** `v0.1.35` / `dup-presenter==0.1.35`  
+**Date:** 2026-12-02 · **Tip / PyPI:** `v0.1.36` / `dup-presenter==0.1.36`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
 
