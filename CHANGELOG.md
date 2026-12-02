@@ -4,11 +4,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-02
+
+Target release: v0.1.35
+
 ### Light / SaaS visual surface (P2)
 
 - Director presets: `saas_product` (`corporate_blue`, 16:9), `creator_clean` (`minimal_light`, 9:16 bold) — console preset select wired.
 - Brand kit `saas-clean` (`config/brands/saas-clean.json`).
-- Demo deck [`decks/saas-product-demo.json`](decks/saas-product-demo.json); README EN/RU + GETTING_STARTED corridor (Cosmos flagship unchanged).
+- Demo deck [`decks/saas-product-demo.json`](decks/saas-product-demo.json); README EN/RU + GETTING_STARTED corridor (Cosmos flagship unchanged). Lab render: Media QA PASS (−16 LUFS) — soak not claimed.
 
 ## [0.1.34] - 2026-12-02
 
