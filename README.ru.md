@@ -24,6 +24,17 @@
 
 Создаёт воспроизводимые продуктовые 3D-презентации (16:9 и 9:16) с живым кодом, реальными скриншотами, записями UI, голографической 3D-архитектурой, KPI-метриками и проверкой фактов по исходникам репозитория — **без ручного видеомонтажа**.
 
+### Первые 10 минут
+
+Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · one-click: [`.\scripts\first_run.ps1`](scripts/first_run.ps1) · [docs hub](docs/README.md)
+
+```powershell
+.\scripts\first_run.ps1
+python scripts/console_server.py --open
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
+# → out/studio-universal-demo-v2.mp4
+```
+
 ---
 
 ## Демо-видео (GitHub Releases)
@@ -208,56 +219,29 @@ python scripts/build_deck.py decks/md-talk-demo.json --render
 
 ## Быстрый старт
 
-> Для быстрого первого теста (≈1 минута видео) используйте `decks/studio-universal-demo-v2.json` вместо `radar-pro.json` в командах ниже.
+Новичкам: **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [ONE_CLICK.md](docs/ONE_CLICK.md) · [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ```powershell
-# Установка зависимостей
-npm ci
-pip install numpy scipy httpx playwright edge-tts kokoro-onnx faster-whisper
+.\scripts\first_run.ps1
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
-# Полная сборка + рендер + -16 LUFS + Media QA + Publish Pack
-python scripts/build_deck.py decks/radar-pro.json --render
-
-# High Quality 1080p мастер (--hq: near-lossless PNG + deband + CAS + CRF 15)
-python scripts/build_deck.py decks/radar-pro.json --render --hq
-
-# Быстрый предпросмотр ОДНОГО слайда (секунды вместо минут)
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --hq
 python scripts/build_deck.py decks/radar-pro.json --only-slide s5 --render
-
-# Снять по 1 PNG-кадру с каждого слайда без полного MP4 (Multi-Angle Look перед долгим 3D)
 python scripts/build_deck.py decks/radar-pro.json --preview-stills
-
-# Строгий офлайн-режим (Privacy Lock: без сетевых TTS и стоков)
 python scripts/build_deck.py decks/radar-pro.json --offline-only --render
 
-# Аудит фактов де́ка по реальному репозиторию перед сборкой
 python scripts/claim_audit.py decks/radar-pro.json --repo C:\path\to\repo
-
-# Сделать вертикальный 9:16 Short (~50-60 сек) из 16:9 де́ка
 python scripts/make_cutdown.py decks/radar-pro.json
-
-# Перевести дек RU <-> EN (сохраняя код, числа и URL)
 python scripts/translate_deck.py decks/radar-pro.json --to en
-
-# Автосъёмка чистого UI / сценария через Playwright
-python scripts/capture_ui.py --url http://127.0.0.1:8080 --out live_ui.png --focus-selector "table"
-python scripts/record_ui.py --scenario <ваш-сценарий>.json   # формат: см. docstring в scripts/record_ui.py
-
-# Запустить локальную веб-консоль (поддержка Markdown-импорта и выбора caption_style)
 python scripts/console_server.py --open
-
-# Запустить MCP-сервер (stdio JSON-RPC 2.0 для Cursor / Claude)
 python scripts/mcp_server.py
-
-# Опубликовать MP4 (>100 МБ) и Publish Pack в GitHub Release
-python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
 ## MCP-сервер (35 инструментов — stdio и `--http` Streamable HTTP, 4 ресурса каталога + по одному на каждую деку, 3 промпта)
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (и Streamable HTTP 2025-11-25 через `--http --port 8795`). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. Старт сервера использует только стандартную библиотеку Python (тяжёлые зависимости `numpy`/`scipy`/`pillow`/`httpx` подгружаются лениво с fail-closed подсказкой). В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
-- Инструменты (34): `list_decks`, `list_assets` (локальные 3D GLB/изображения/видео/аудио в `public/`), `list_brands`, `apply_brand_kit` (переиспользуемые Brand Kit из `config/brands/*.json`, dry-run по умолчанию), `list_actors` (актёры/сцены 3D Cinema Stage + проверка Blender), `list_music_catalog` (локальный каталог `assets/music/` с DSP-паспортами + 10 процедурных SFX), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (правки слайдов работают в режиме dry-run, пока не передан `write: true`; каждый результат обязан пройти `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed проверка на кириллицу), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `export_otio` (экспорт OpenTimelineIO `.otio` для DaVinci Resolve / Premiere Pro / Kdenlive), `export_blender_stage` (экспорт и headless-мастер Blender Cycles/EEVEE), `run_batch_factory` (Multi-Lang Batch Factory: RU/EN, 9:16 Shorts, `.otio`, обложки, SHA-256 манифест), `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` возвращает уменьшенные PNG инлайн), `render_slide_clip` (анимированный клип одного слайда в MP4 или GIF).
+- Инструменты (**35**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (только план; не publish pack / не batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (после рендера → текст в `out/`), `cinema_oneshot` (платный cloud mini-blockbuster; предпочтительно MCP Tasks), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (матрица языков под `work/batch/`), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Матрица when/when-not: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Ресурсы: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<файл>`.
 - Промпты: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` описывает пайплайн и правила для агентов.

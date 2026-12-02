@@ -201,7 +201,7 @@ TOOLS = [
     },
     {
         "name": "plan_video_pack",
-        "description": "Validate a deck and return a multi-format build plan: 16:9 main video, optional 9:16 Short, optional translation and a 1280x720 thumbnail. Read-only planning step: it renders nothing and writes nothing. Use it before render_deck or build_publish_pack to see what will be produced. For an actual render use render_deck.",
+        "description": "Read-only multi-format BUILD PLAN only (no files written, no MP4). Returns the intended 16:9 main, optional 9:16 Short, optional translation, and 1280x720 thumbnail steps so an agent can preview cost/scope. Use BEFORE render_deck. Do NOT use for social/YouTube text files (that is build_publish_pack, after render). Do NOT use to materialize RU/EN+Short+.otio batch artifacts (that is run_batch_factory). For a single Short deck JSON use make_short_cutdown; for cover PNG only use render_thumbnail.",
         "annotations": {
             "title": "Plan Video Pack",
             "readOnlyHint": True,
@@ -336,7 +336,7 @@ TOOLS = [
     },
     {
         "name": "build_publish_pack",
-        "description": "Generate YouTube chapters, social post copy, LinkedIn copy and metadata.json from deck_resolved.json, which build_deck.py creates during a render. Run it after a successful render. Writes four files into out/ with the slug in their names, overwriting existing files with the same names. Returns their paths (chapters, post_copy, linkedin, metadata). Same input gives the same output.",
+        "description": "AFTER a successful render: write YouTube chapters, social/LinkedIn post copy, and metadata.json from deck_resolved.json into out/<slug>_*. Overwrites same-named pack files. Not a planner (use plan_video_pack before render) and not a multi-lang batch (use run_batch_factory). Does not render video — run render_deck first, then optionally run_media_qa, then this pack.",
         "annotations": {
             "title": "Build Publish Pack",
             "readOnlyHint": False,
@@ -354,7 +354,7 @@ TOOLS = [
     },
     {
         "name": "deck_doctor",
-        "description": "Pre-render diagnostics without rendering: schema check, Cyrillic in EN decks, missing screenshots or music, overwrite risk, length and render-time estimates. Read-only. Returns {ok, errors, warnings, estimates}. Run it before render_deck; render_deck refuses when errors are present.",
+        "description": "Technical pre-render diagnostics (schema, missing assets, EN Cyrillic, overwrite risk, duration estimates). Read-only; renders nothing. Run before render_deck (render_deck refuses on errors). Not creative advice (use critique_deck) and not fact-check against a repo (use audit_deck_claims). Not storyboard approval state (use storyboard_status).",
         "annotations": {
             "title": "Deck Doctor",
             "readOnlyHint": True,
@@ -817,7 +817,7 @@ TOOLS = [
     },
     {
         "name": "run_batch_factory",
-        "description": "Multi-Lang Batch Factory: turn one validated source deck into multi-language variants (RU/EN), 9:16 vertical Short cutdowns, OpenTimelineIO (.otio) NLE timelines, offline 16:9 + 9:16 PNG cover cards, and a SHA-256 batch_manifest.json under work/batch/<slug>/. Dry-run by default (dry_run=true). Set dry_run=false to write artifacts; optionally translate=true (requires LLM) or render=true.",
+        "description": "Multi-Lang Batch Factory for ONE source deck → many artifacts under work/batch/<slug>/: RU/EN deck variants, 9:16 Shorts, .otio NLE timelines, offline cover PNGs, SHA-256 batch_manifest.json. Dry-run default (dry_run=true). Not plan_video_pack (that only returns a plan JSON with no writes). Not build_publish_pack (that writes YouTube/social text after a single render into out/). Use when you need a language/format matrix; use translate_deck for a single RU↔EN deck file; use render_deck for one MP4.",
         "annotations": {
             "title": "Run Multi-Lang Batch Factory",
             "readOnlyHint": False,

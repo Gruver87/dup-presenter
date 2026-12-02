@@ -1,0 +1,42 @@
+# DUP Presenter — documentation hub
+
+Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.31** · MCP **35** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
+
+## Pick your corridor
+
+| Audience | Start here |
+|----------|------------|
+| **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [ONE_CLICK.md](ONE_CLICK.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) |
+| **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) |
+| **Recruiter** | [FOR_RECRUITERS.md](FOR_RECRUITERS.md) |
+| **Company / procurement** | [FOR_COMPANIES.md](FOR_COMPANIES.md) · [SECURITY.md](../SECURITY.md) |
+
+## Feature guides (post-0.1.31)
+
+| Guide | Topic |
+|-------|-------|
+| [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md) | Cinema Oneshot — async, budget, planner |
+| [guides/MEDIA_CATALOG.md](guides/MEDIA_CATALOG.md) | Coverr / B-roll / media catalog |
+| [guides/WARP_AUDIO.md](guides/WARP_AUDIO.md) | Transcript `warp_audio` (ffmpeg atempo) |
+| [CYCLES_OPTIX.md](CYCLES_OPTIX.md) | Blender Cycles OptiX honesty |
+
+## Reference
+
+| Doc | Role |
+|-----|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Hybrid Python + Remotion layout |
+| [DECK_SCHEMA.md](DECK_SCHEMA.md) | Deck JSON contract |
+| [VISUAL_CONTRACT.md](VISUAL_CONTRACT.md) | Cinema asset rules |
+| [REMOTION_AGENT_SKILLS.md](REMOTION_AGENT_SKILLS.md) | Remotion Agent Skills ops |
+| [PLATFORM_GAP_AUDIT.md](PLATFORM_GAP_AUDIT.md) | Honest gaps vs SaaS editors |
+| [UPSCALE.md](UPSCALE.md) | RealESRGAN ops |
+| Root [README.md](../README.md) / [README.ru.md](../README.ru.md) | Product overview + demos |
+| [CHANGELOG.md](../CHANGELOG.md) | Versioned releases |
+
+## How we write docs
+
+**[DOCS_DISCIPLINE.md](DOCS_DISCIPLINE.md)** — памятка: коридоры аудиторий, sync tool count / Glama TDQS, beginner DX, honesty, checklist перед merge. Cursor rule: `.cursor/rules/docs-discipline.mdc`.
+
+## Honesty
+
+No invented 48h soak or mainnet claims. Glama scores: quote only a public scan you can point at. Demo MP4s live in GitHub Releases, not git LFS.

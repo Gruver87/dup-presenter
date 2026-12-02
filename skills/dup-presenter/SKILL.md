@@ -1,6 +1,6 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 34-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 35-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
@@ -53,18 +53,19 @@ Before authoring or directing any new video:
    - `render_slide_clip` — render one slide into an animated `mp4` or two-pass palette `gif` (`draft: true` default) to verify 3D motion and karaoke timing in seconds.
 
 5. **Full render, Media QA, and distribution / NLE handoff**
-   - `cinema_oneshot` — continuous mini-blockbuster (topic → keyframes → FLF/Runway chain → one `cinema_clip`); requires mandatory `budget` credits; fail-closed without keys (no synthetic fallback).
+   - `cinema_oneshot` — paid cloud mini-blockbuster (topic → planner → keyframes → FLF/chain → one `cinema_clip`); mandatory `budget`; prefer MCP Tasks / console JobRunner 202; fail-closed without keys (no synthetic fallback). See `docs/guides/CINEMA_ONESHOT.md`.
    - `render_deck` — starts a background render (`draft: true` first, then `draft: false` for release master).
    - `render_status` — poll by `slug` until `status` is `finished` and inspect `exit_code`.
    - `run_media_qa` — mandatory fail-closed gate on the rendered MP4. Publish only when `ok` is `true` and `hard_fails == 0`.
    - `storyboard_status` — inspect SHA-256 storyboard publish gate for a slug.
-   - `build_publish_pack` — YouTube chapters, post copy, LinkedIn copy, and `metadata.json` in `out/`.
-   - `plan_video_pack` / `make_short_cutdown` / `render_thumbnail` — build plan, 9:16 Short cutdown, and 1280×720 cover PNG.
+   - `plan_video_pack` — **read-only** multi-format plan (no writes). Not publish text; not batch factory. See `docs/MCP_TOOL_MAP.md`.
+   - `build_publish_pack` — **after** render: YouTube chapters, post/LinkedIn copy, `metadata.json` in `out/` (not a planner).
+   - `make_short_cutdown` / `render_thumbnail` — one 9:16 Short deck JSON / one 1280×720 cover PNG.
    - `translate_deck` — RU ↔ EN translation with fail-closed Cyrillic check on EN output (dry-run unless `write: true`).
    - `merge_videos` — stitch 2+ rendered `out/<slug>.mp4` files with shifted `.srt`/`.vtt` captions.
    - `export_otio` — export an OpenTimelineIO `.otio` timeline (video clips, chapter markers, narration WAVs, music bed) for DaVinci Resolve, Premiere Pro, or Kdenlive.
    - `export_blender_stage` — export a `cinema_stage` slide into a headless Blender Cycles/EEVEE `scene.py` + `scene_manifest.json` (`write: false`, `render: false` by default; supports `device: auto|gpu|cpu`, `frame_range`, and `master: true` for broadcast H.264 + ASS speaker/karaoke overlays + `-16 LUFS` + fail-closed Media QA).
-   - `run_batch_factory` — Multi-Lang Batch Factory: turn one validated source deck into RU/EN variants, 9:16 vertical Short cutdowns, `.otio` timelines, offline 16:9 + 9:16 PNG cover cards, and a SHA-256 `work/batch/<slug>/batch_manifest.json` (`dry_run: true` by default).
+   - `run_batch_factory` — Multi-Lang Batch Factory under `work/batch/<slug>/` (RU/EN, Shorts, `.otio`, covers, SHA-256 manifest; `dry_run: true` by default). Not `plan_video_pack` / not `build_publish_pack`.
 
 ## Resources and Prompts
 

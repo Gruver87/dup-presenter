@@ -193,7 +193,7 @@
           { "id": "st2", "side": "left", "badge": "ГОЛОС", "title": "Нейронный голос", "detail": "Silero, Kokoro, Edge, ElevenLabs", "metric": "Караоке", "color": "#38bdf8" },
           { "id": "st3", "side": "left", "badge": "ГРАФИКА", "title": "3D + Blender + Gen-4", "detail": "Three.js, живые VRM, Runway AI", "metric": "12 тем", "color": "#a855f7" },
           { "id": "st4", "side": "right", "badge": "АУДИО", "title": "Музыкальный режиссёр", "detail": "Mute, Boost, Switch точно на Drop", "metric": "Eleven SFX", "color": "#f59e0b" },
-          { "id": "st5", "side": "right", "badge": "АГЕНТЫ", "title": "MCP-сервер", "detail": "Полное управление из Cursor и Claude", "metric": "34 tools", "color": "#22c55e" },
+          { "id": "st5", "side": "right", "badge": "АГЕНТЫ", "title": "MCP-сервер", "detail": "Полное управление из Cursor и Claude", "metric": "35 tools", "color": "#22c55e" },
           { "id": "st6", "side": "right", "badge": "ЗАЩИТА", "title": "Media QA Gate", "detail": "LUFS, True Peak, тишина, Lanczos+CAS", "metric": "−16 LUFS", "color": "#f43f5e" }
         ]
       },

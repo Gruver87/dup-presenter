@@ -1,0 +1,19 @@
+---
+description: DUP Presenter documentation IA, Glama TDQS sync, and fail-closed doc claims
+globs: docs/**/*.md,README.md,README.ru.md,llms.txt,skills/**/*.md,CHANGELOG.md,scripts/mcp_server.py
+alwaysApply: false
+---
+
+# Docs discipline (Presenter)
+
+Full memo: `docs/DOCS_DISCIPLINE.md`.
+
+## When editing docs or MCP tool surface
+
+1. Pick audience corridor: Operator (`GETTING_STARTED`) / Agent (`MCP_TOOL_MAP` + Skill) / Org (`FOR_*`).
+2. Update `docs/README.md` hub + root `llms.txt` when adding pages.
+3. Keep tool count == `len(TOOLS)` across README EN/RU, Skill frontmatter, MCP_TOOL_MAP, REPO_PROFILE, showcase deck metrics. Do **not** rename tools for TDQS.
+4. Ambiguous siblings need explicit «Use X not Y» in descriptions + tool map (`plan_video_pack` ≠ `build_publish_pack` ≠ `run_batch_factory`).
+5. Run `python scripts/check_mcp_tdqs_hygiene.py` and `tests/test_docs_hub_drift.py` / `test_mcp_tdqs_hygiene.py`.
+6. CHANGELOG Unreleased: no Glama 5.0 / soak / mainnet without on-disk or public-scan proof.
+7. Beginner path stays three steps + `scripts/first_run.ps1`; do not bloat README Quick start.

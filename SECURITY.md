@@ -4,6 +4,8 @@
 
 `dup-presenter` is a local-first presentation build and rendering engine (Python + TypeScript / Remotion 4 + FFmpeg + Playwright). It is **not** a public multi-tenant web service.
 
+Procurement / Privacy Lock / Remotion license / egress posture for buyers: **[docs/FOR_COMPANIES.md](docs/FOR_COMPANIES.md)**.
+
 Key security boundaries enforced by the repository:
 
 1. **No secrets in Git:** `secrets/`, `.env`, upload tokens (e.g. TikTok/GitHub credentials), and local recordings are excluded via `.gitignore`. Never commit API keys, OAuth tokens, or private screenshots.

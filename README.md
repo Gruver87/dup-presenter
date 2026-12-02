@@ -26,6 +26,17 @@ It builds reproducible product 3D presentations (16:9 and 9:16) with live code, 
 
 **English** · [Русский](README.ru.md)
 
+### First 10 minutes
+
+New here? → **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** · one-click: [`.\scripts\first_run.ps1`](scripts/first_run.ps1) · [docs hub](docs/README.md)
+
+```powershell
+.\scripts\first_run.ps1
+python scripts/console_server.py --open
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
+# → out/studio-universal-demo-v2.mp4
+```
+
 ---
 
 ## Demo videos (GitHub Releases)
@@ -210,56 +221,30 @@ Supported types: `hero_3d`, `outro_3d`, `kpi`, `timeline`. An unclear line, an u
 
 ## Quick start
 
-> For a quick first test (~1 min of video), use `decks/studio-universal-demo-v2.json` instead of `radar-pro.json` in the commands below.
+Beginners: **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (3 steps) · [ONE_CLICK.md](docs/ONE_CLICK.md) · [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ```powershell
-# Install dependencies
-npm ci
-pip install numpy scipy httpx playwright edge-tts kokoro-onnx faster-whisper
+.\scripts\first_run.ps1
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
-# Full build + render + -16 LUFS + Media QA + Publish Pack
-python scripts/build_deck.py decks/radar-pro.json --render
-
-# High Quality 1080p master (--hq: near-lossless PNG intermediate + deband + CAS + CRF 15)
-python scripts/build_deck.py decks/radar-pro.json --render --hq
-
-# Quick preview of ONE slide (seconds instead of minutes)
+# HQ / single-slide / stills / Privacy Lock
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --hq
 python scripts/build_deck.py decks/radar-pro.json --only-slide s5 --render
-
-# Save one PNG frame per slide without a full MP4 render (Multi-Angle Look before long 3D MP4)
 python scripts/build_deck.py decks/radar-pro.json --preview-stills
-
-# Strict offline mode (Privacy Lock: no network TTS and no stock sources)
 python scripts/build_deck.py decks/radar-pro.json --offline-only --render
 
-# Audit the deck's facts against a real repository before the build
 python scripts/claim_audit.py decks/radar-pro.json --repo C:\path\to\repo
-
-# Make a vertical 9:16 Short (~50–60 s) from a 16:9 deck
 python scripts/make_cutdown.py decks/radar-pro.json
-
-# Translate a deck RU <-> EN (keeping code, numbers and URLs)
 python scripts/translate_deck.py decks/radar-pro.json --to en
-
-# Automatic capture of a clean UI / scenario with Playwright
-python scripts/capture_ui.py --url http://127.0.0.1:8080 --out live_ui.png --focus-selector "table"
-python scripts/record_ui.py --scenario <your-scenario>.json   # format: see the docstring in scripts/record_ui.py
-
-# Start the local web console (Markdown import and caption_style selection supported)
 python scripts/console_server.py --open
-
-# Start the MCP server (stdio JSON-RPC 2.0 for Cursor / Claude)
 python scripts/mcp_server.py
-
-# Publish an MP4 (>100 MB) and the Publish Pack to a GitHub Release
-python scripts/github_release_uploader.py --mp4 out/radar-pro.mp4 --repo Gruver87/dup-presenter --dry-run
 ```
 
 ## MCP server (35 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
-- Tools (34): `list_decks`, `list_assets` (local `public/` 3D GLB/images/videos/audio), `list_brands`, `apply_brand_kit` (reusable Brand Kits from `config/brands/*.json`, dry-run default), `list_actors` (3D Cinema Stage actors/stages + host Blender probe), `list_music_catalog` (local `assets/music/` DSP passports + 10 procedural SFX), `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` (slide edits are dry-run unless `write: true`; every result must pass `validate_deck`), `import_markdown`, `translate_deck` (`RU <-> EN`, fail-closed Cyrillic check), `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack`, `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack`, `merge_videos`, `export_otio` (OpenTimelineIO `.otio` timeline export for DaVinci Resolve / Premiere Pro / Kdenlive), `export_blender_stage` (headless Blender Cycles/EEVEE export & broadcast master), `run_batch_factory` (Multi-Lang Batch Factory: RU/EN, 9:16 Shorts, `.otio`, covers, SHA-256 manifest), `deck_doctor`, `render_deck`, `render_status`, `preview_stills` (`include_images: true` returns downscaled PNGs inline), `render_slide_clip` (single-slide animated MP4 or palette GIF).
+- Tools (**35**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (read-only plan; not publish pack / not batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (after render → out/ social text), `cinema_oneshot` (paid cloud mini-blockbuster; prefer MCP Tasks), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (multi-lang matrix under work/batch/), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Full when/when-not matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<file>`.
 - Prompts: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` describes the pipeline and the rules for agents.

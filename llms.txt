@@ -1,0 +1,47 @@
+# DUP Presenter
+
+> Local-first declarative 3D presentation / cinema studio (DUP Labs). JSON/Markdown deck → neural TTS + Remotion 4 → −16 LUFS MP4 + Media QA. MCP server with 35 tools. Not a hosted SaaS. Not DUP Protocol L1.
+
+Repo: https://github.com/Gruver87/dup-presenter
+PyPI: dup-presenter
+Tag: v0.1.31
+Glama: https://glama.ai/mcp/servers/Gruver87/dup-presenter
+
+## Start
+
+- [Getting started](docs/GETTING_STARTED.md): three steps, Windows-first
+- [One-click](docs/ONE_CLICK.md): scripts/first_run.ps1 + Docker lite/full
+- [Docs hub](docs/README.md): audience corridors
+- [Docs discipline](docs/DOCS_DISCIPLINE.md): how to maintain docs / TDQS / honesty
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Glossary](docs/GLOSSARY.md)
+
+## Agents / MCP
+
+- [MCP tool map](docs/MCP_TOOL_MAP.md): when / when-not for all 35 tools
+- Skill: skills/dup-presenter/SKILL.md
+- Server: scripts/mcp_server.py (stdio & Streamable HTTP)
+- Ambiguous trio: plan_video_pack (read-only plan) ≠ build_publish_pack (out/ text) ≠ run_batch_factory (work/batch/)
+
+## Product guides
+
+- [Cinema Oneshot](docs/guides/CINEMA_ONESHOT.md)
+- [Media catalog / Coverr](docs/guides/MEDIA_CATALOG.md)
+- [warp_audio](docs/guides/WARP_AUDIO.md)
+- [Cycles OptiX honesty](docs/CYCLES_OPTIX.md)
+
+## Reference
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Deck schema](docs/DECK_SCHEMA.md)
+- [Visual contract](docs/VISUAL_CONTRACT.md)
+- [For recruiters](docs/FOR_RECRUITERS.md)
+- [For companies](docs/FOR_COMPANIES.md)
+- [Security](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
+## Optional
+
+- [Platform gap audit](docs/PLATFORM_GAP_AUDIT.md)
+- [Remotion Agent Skills](docs/REMOTION_AGENT_SKILLS.md)
+- [Upscale](docs/UPSCALE.md)

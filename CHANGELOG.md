@@ -4,6 +4,16 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Docs / Glama coherence (reconstruction)
+
+- Docs hub [`docs/README.md`](docs/README.md), beginner path [`GETTING_STARTED.md`](docs/GETTING_STARTED.md) (+ RU), [`ONE_CLICK.md`](docs/ONE_CLICK.md), [`TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md), [`GLOSSARY.md`](docs/GLOSSARY.md).
+- Audience packs [`FOR_RECRUITERS.md`](docs/FOR_RECRUITERS.md), [`FOR_COMPANIES.md`](docs/FOR_COMPANIES.md); [`llms.txt`](llms.txt); guides under `docs/guides/` (Cinema Oneshot, media catalog, warp_audio).
+- MCP: tool count **35** synced (README EN/RU, Skill frontmatter); [`MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md); TDQS hygiene gate `scripts/check_mcp_tdqs_hygiene.py` + tests; disambiguation for `plan_video_pack` / `build_publish_pack` / `run_batch_factory`.
+- One-click [`scripts/first_run.ps1`](scripts/first_run.ps1) + optional [`docker-compose.yml`](docker-compose.yml) profiles over Dockerfile lite/full.
+- `.github/REPO_PROFILE.md` → `v0.1.31` / 35 tools; SECURITY links company pack.
+- Honesty: do **not** claim Glama 5.0 / new public score without a fresh glama.ai scan; soak / mainnet not claimed.
+- Maintainer memo: [`docs/DOCS_DISCIPLINE.md`](docs/DOCS_DISCIPLINE.md) + Cursor rule `.cursor/rules/docs-discipline.mdc`.
+
 ## [0.1.31] - 2026-12-02
 
 Tagged at `2e08491`, published to PyPI (`dup-presenter==0.1.31`) via OIDC Trusted Publishing (run `46939745473`).

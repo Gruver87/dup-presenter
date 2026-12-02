@@ -1,0 +1,32 @@
+# Optional Compose profiles over existing Dockerfile targets (lite / full).
+# Not a new engine — see docs/ONE_CLICK.md.
+
+services:
+  presenter-lite:
+    profiles: ["lite"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: lite
+    image: dup-presenter:lite
+    stdin_open: true
+    tty: true
+    volumes:
+      - ./decks:/app/decks
+      - ./out:/app/out
+      - ./work:/app/work
+
+  presenter-full:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: full
+    image: dup-presenter:full
+    stdin_open: true
+    tty: true
+    volumes:
+      - ./decks:/app/decks
+      - ./out:/app/out
+      - ./work:/app/work
+      - ./public:/app/public
