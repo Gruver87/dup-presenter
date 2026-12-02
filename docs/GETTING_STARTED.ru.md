@@ -68,7 +68,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only 
 | Задача | Действие |
 |--------|----------|
 | Short 9:16 | `make_cutdown.py` → рендер `*-short.json` |
-| SaaS / светлый корпоративный вид | [`decks/saas-product-demo.json`](../decks/saas-product-demo.json) или пресет `saas_product` / brand kit `saas-clean` (консоль Edit). Вертикаль: `creator_clean`. Инвестор light: `tech_pitch` / `investor-clean`. |
+| SaaS / светлый корпоративный вид | Деки `saas-product-demo`, `saas-feature-launch`, `saas-changelog`, `saas-tutorial` — или пресет `saas_product` / brand kit `saas-clean` (консоль Edit). Вертикаль: `creator_clean`. Инвестор light: `tech_pitch` / `investor-clean`. |
 | HQ | `--hq` |
 | MCP / агент | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) |
 | Ошибки | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) |

@@ -1,0 +1,93 @@
+{
+  "slug": "saas-tutorial",
+  "lang": "en",
+  "brand": "PRODUCT",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.0 },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOW TO",
+      "type": "hero_3d",
+      "title": "From deck to MP4 in five steps",
+      "subtitle": "Tutorial · light corporate theme",
+      "voice_text": "From deck to MP4 in five steps. This tutorial stays on the light corporate path.",
+      "pills": [
+        { "name": "Validate", "color": "#2563eb" },
+        { "name": "Render", "color": "#0ea5e9" },
+        { "name": "QA", "color": "#64748b" }
+      ],
+      "cube_faces": ["HOW", "DECK", "TTS", "MP4", "QA", "LIGHT"]
+    },
+    {
+      "id": "s2",
+      "tag": "STEPS",
+      "type": "timeline",
+      "title": "Operator path",
+      "voice_text": "Open the console, apply saas product or saas-clean, run deck doctor, then build with offline only when you need Privacy Lock.",
+      "bullets": [
+        { "title": "Open", "desc": "console_server.py --open" },
+        { "title": "Style", "desc": "Preset saas_product" },
+        { "title": "Doctor", "desc": "Pre-render strip" },
+        { "title": "Build", "desc": "build_deck --render" },
+        { "title": "Check", "desc": "Media QA PASS" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "COMMANDS",
+      "type": "kpi",
+      "title": "Commands that matter",
+      "voice_text": "First run installs the toolchain. Build deck renders. Offline only refuses cloud stock and cloud cinema.",
+      "kpis": [
+        { "value": "first_run", "label": "Bootstrap" },
+        { "value": "build_deck", "label": "Render path" },
+        { "value": "offline", "label": "Privacy Lock" }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "NOTE",
+      "type": "quote",
+      "title": "Tutorials should teach the gate, not hide it.",
+      "subtitle": "DUP Presenter · tutorial template",
+      "voice_text": "Tutorials should teach the gate, not hide it."
+    },
+    {
+      "id": "s5",
+      "tag": "DOCS",
+      "type": "outro_3d",
+      "title": "Keep going",
+      "subtitle": "GETTING_STARTED · decks/saas-tutorial.json",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "Local studio · not hosted SaaS",
+      "badges": [
+        { "name": "corporate_blue", "color": "#2563eb" },
+        { "name": "docs", "color": "#0ea5e9" }
+      ],
+      "cube_faces": ["DOCS", "HELP", "MCP", "DECK", "MP4", "LIGHT"],
+      "voice_text": "Keep going. Use Getting Started and the Help tab when you need the checklist."
+    }
+  ]
+}

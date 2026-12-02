@@ -72,7 +72,11 @@ The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP 
 
 ### 4. SaaS / light corporate corridor (`corporate_blue`)
 
-- Deck: [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — short product walkthrough (no crypto/cosmos claims).
+- Decks (no crypto/cosmos claims):
+  - [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — product walkthrough
+  - [`decks/saas-feature-launch.json`](decks/saas-feature-launch.json) — feature announce
+  - [`decks/saas-changelog.json`](decks/saas-changelog.json) — weekly notes film
+  - [`decks/saas-tutorial.json`](decks/saas-tutorial.json) — operator how-to
 - Director preset `saas_product` (16:9) · brand kit `saas-clean` · vertical creator path: preset `creator_clean` (9:16, `minimal_light`).
 - Investor light path remains `tech_pitch` / brand kit `investor-clean` (`minimal_light`).
 

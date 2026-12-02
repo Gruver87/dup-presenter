@@ -2,8 +2,8 @@
   "feature": "fal_previs_tail_frame",
   "verified_live": false,
   "verified_at": null,
-  "model": null,
-  "honesty": "fal-ai/wan-i2v tail_image_url / end frame \u2014 unverified against live Fal schema",
-  "lab_command": null,
-  "redacted_notes": null
+  "model": "fal-ai/wan/v2.7/image-to-video",
+  "honesty": "Public Fal docs (2026-12-02): fal-ai/wan-i2v has NO end/tail frame field. FLF belongs on fal-ai/wan/v2.7/image-to-video with end_image_url (not tail_image_url). Adapter updated; verified_live stays false until a paid live lab with egress APPROVE queue.fal.run writes redacted request/response here.",
+  "lab_command": "python scripts/egress_approve.py --host queue.fal.run --ttl-min 30 --uses 20 && python scripts/vendor_schema_lab_fal_tail.py --live",
+  "redacted_notes": "Schema probe (docs only, not a live billable call): wan-i2v request props = prompt, image_url, resolution, aspect_ratio, … — no tail_image_url/end_image_url. wan/v2.7/image-to-video documents end_image_url for first+last-frame. Sources: fal.ai/models/fal-ai/wan/v2.7/image-to-video/api ; modelschemas.com/schemas/fal/video/fal-ai/wan-i2v"
 }

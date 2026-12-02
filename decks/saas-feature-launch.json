@@ -1,0 +1,92 @@
+{
+  "slug": "saas-feature-launch",
+  "lang": "en",
+  "brand": "PRODUCT",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.0 },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "LAUNCH",
+      "type": "hero_3d",
+      "title": "New: Shared workspaces",
+      "subtitle": "Feature launch · light SaaS corridor",
+      "voice_text": "New shared workspaces. Invite your team, keep roles clear, and ship the feature film without a neon trailer.",
+      "pills": [
+        { "name": "Teams", "color": "#2563eb" },
+        { "name": "Roles", "color": "#0ea5e9" },
+        { "name": "Audit log", "color": "#64748b" }
+      ],
+      "cube_faces": ["NEW", "TEAM", "ROLES", "AUDIT", "SAAS", "LIGHT"]
+    },
+    {
+      "id": "s2",
+      "tag": "WHY",
+      "type": "kpi",
+      "title": "Why it matters",
+      "voice_text": "Operators get one place for decks, reviews, and publish packs — without floaty marketing claims.",
+      "kpis": [
+        { "value": "1 workspace", "label": "Per product team" },
+        { "value": "RBAC", "label": "Viewer / editor" },
+        { "value": "export", "label": "MP4 + captions" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "FLOW",
+      "type": "timeline",
+      "title": "Launch in four beats",
+      "voice_text": "Announce the feature, show the workflow, prove the gate, then point viewers to docs.",
+      "bullets": [
+        { "title": "Announce", "desc": "Clear title and audience" },
+        { "title": "Show", "desc": "Short workflow steps" },
+        { "title": "Prove", "desc": "Fail-closed QA note" },
+        { "title": "Link", "desc": "Docs and next action" }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "NOTE",
+      "type": "quote",
+      "title": "Ship the feature film in the product’s own voice.",
+      "subtitle": "DUP Presenter · feature launch template",
+      "voice_text": "Ship the feature film in the product's own voice."
+    },
+    {
+      "id": "s5",
+      "tag": "CTA",
+      "type": "outro_3d",
+      "title": "Try shared workspaces",
+      "subtitle": "Preset saas_product · deck saas-feature-launch",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/saas-feature-launch.json",
+      "badges": [
+        { "name": "corporate_blue", "color": "#2563eb" },
+        { "name": "saas-clean", "color": "#0ea5e9" }
+      ],
+      "cube_faces": ["TRY", "DOCS", "DECK", "MP4", "QA", "LIGHT"],
+      "voice_text": "Try shared workspaces. Open the feature launch deck, render locally, and keep claims honest."
+    }
+  ]
+}

@@ -73,7 +73,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only 
 | Want | Do |
 |------|----|
 | Vertical Short | `python scripts/make_cutdown.py decks/studio-universal-demo-v2.json` then render the `*-short.json` |
-| SaaS / light corporate look | Open [`decks/saas-product-demo.json`](../decks/saas-product-demo.json) or apply preset `saas_product` / brand kit `saas-clean` (console Edit). Vertical creator: `creator_clean`. Investor light: `tech_pitch` / `investor-clean`. |
+| SaaS / light corporate look | Decks: `saas-product-demo`, `saas-feature-launch`, `saas-changelog`, `saas-tutorial` — or apply preset `saas_product` / brand kit `saas-clean` (console Edit). Vertical: `creator_clean`. Investor light: `tech_pitch` / `investor-clean`. |
 | HQ master | add `--hq` to `build_deck.py --render` |
 | Agent / MCP | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · root README MCP section · Skill `skills/dup-presenter/` |
 | Stuck | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) |

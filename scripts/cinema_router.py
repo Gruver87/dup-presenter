@@ -67,13 +67,15 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "env_var": "FAL_KEY",
         "endpoint": "https://queue.fal.run",
         "supports_1080p": True,
-        # FLF advertised only when docs/evidence/vendor_schema/fal_previs_tail_frame.json is verified_live.
+        # FLF = fal-ai/wan/v2.7/image-to-video + end_image_url (NOT fal-ai/wan-i2v).
+        # Advertised only when docs/evidence/vendor_schema/fal_previs_tail_frame.json is verified_live.
         "supports_first_last_frame": True,
         "supports_mid_keyframes": False,
         "supports_native_audio": False,
-        "max_take_sec": 10,
+        "max_take_sec": 15,
         "default_video_model": "fal-ai/kling-video/v2.1/pro/image-to-video",
         "previs_video_model": "fal-ai/wan-i2v",
+        "flf_video_model": "fal-ai/wan/v2.7/image-to-video",
         "flf_evidence_feature": "fal_previs_tail_frame",
     },
     "kling": {
@@ -277,33 +279,43 @@ def _generate_video_fal(
             "Fal adapter does not support mid-keyframes in this repo; use provider=luma "
             "or omit mid_image_paths (start+end FLF only)"
         )
-    # Tier selects the model: previs -> cheap 720p draft model, hero -> native 1080p model.
     fal_spec = CLOUD_ADAPTER_SPECS["fal"]
-    tier_default = str(fal_spec["previs_video_model"]) if tier == "previs" else str(fal_spec["default_video_model"])
-    endpoint_model = (model or tier_default).strip().lstrip("/")
-    resolution = "720p" if tier == "previs" else "1080p"
-    if not endpoint_model.startswith("fal-ai/"):
-        raise CinemaRouterError(f"Unsupported Fal model path {endpoint_model!r}; expected 'fal-ai/...'")
-    url = f"https://queue.fal.run/{endpoint_model}"
-    payload: dict[str, Any] = {
-        "prompt": prompt,
-        "image_url": _encode_image_data_uri(image_path),
-        "duration": str(int(duration)),
-        "aspect_ratio": "16:9" if ratio in ("1920:1080", "1280:720", "16:9") else ratio,
-        # NOTE: field name follows the Fal queue convention; verify against the live model schema
-        # before enabling paid egress (no live key in this environment).
-        "resolution": resolution,
-    }
     flf_verified = is_verified_live("fal_previs_tail_frame")
     flf_requested = end_image_path is not None
     if flf_requested and not flf_verified:
         raise CinemaRouterError(
-            "Fal FLF (tail_image_url) is unverified_schema until "
+            "Fal FLF (end_image_url on fal-ai/wan/v2.7/image-to-video) is unverified_schema until "
             "docs/evidence/vendor_schema/fal_previs_tail_frame.json has verified_live=true; "
             "omit end_image_path or use luma/kling/veo"
         )
+    # Tier selects start-only models; FLF forces wan/v2.7 (public schema: end_image_url — not wan-i2v).
+    if flf_requested:
+        endpoint_model = str(model or fal_spec["flf_video_model"]).strip().lstrip("/")
+        resolution = "720p" if tier == "previs" else "1080p"
+    else:
+        tier_default = str(fal_spec["previs_video_model"]) if tier == "previs" else str(fal_spec["default_video_model"])
+        endpoint_model = (model or tier_default).strip().lstrip("/")
+        resolution = "720p" if tier == "previs" else "1080p"
+    if not endpoint_model.startswith("fal-ai/"):
+        raise CinemaRouterError(f"Unsupported Fal model path {endpoint_model!r}; expected 'fal-ai/...'")
+    if flf_requested and "wan-i2v" in endpoint_model and "v2.7" not in endpoint_model:
+        raise CinemaRouterError(
+            f"Fal FLF refuses model {endpoint_model!r}: fal-ai/wan-i2v has no end/tail frame field; "
+            f"use {fal_spec['flf_video_model']!r} with end_image_url"
+        )
+    url = f"https://queue.fal.run/{endpoint_model}"
+    # wan-i2v historically took duration as string; wan/v2.7 documents DurationEnum as int seconds.
+    duration_val: int | str = int(duration) if flf_requested else str(int(duration))
+    payload: dict[str, Any] = {
+        "prompt": prompt,
+        "image_url": _encode_image_data_uri(image_path),
+        "duration": duration_val,
+        "resolution": resolution,
+    }
+    if not flf_requested:
+        payload["aspect_ratio"] = "16:9" if ratio in ("1920:1080", "1280:720", "16:9") else ratio
     if end_image_path is not None:
-        payload["tail_image_url"] = _encode_image_data_uri(end_image_path)
+        payload["end_image_url"] = _encode_image_data_uri(end_image_path)
 
     headers = {
         "Authorization": f"Key {api_key}",

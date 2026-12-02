@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Gap audit + Fal FLF honesty + SaaS demo pack
+
+- Refresh [`docs/PLATFORM_GAP_AUDIT.md`](docs/PLATFORM_GAP_AUDIT.md) to tip **v0.1.35** (console P0 + SaaS corridor marked DONE; ordered open backlog).
+- Fal FLF: public schema probe — `fal-ai/wan-i2v` has **no** end/tail frame; adapter uses `fal-ai/wan/v2.7/image-to-video` + `end_image_url`. Evidence pack updated; **`verified_live` still false** until interactive egress + `scripts/vendor_schema_lab_fal_tail.py --live`.
+- Light demo decks: `saas-feature-launch`, `saas-changelog`, `saas-tutorial` (plus existing `saas-product-demo`).
+
 ## [0.1.35] - 2026-12-02
 
 Tagged at `d9539ac`, published to PyPI (`dup-presenter==0.1.35`) via OIDC Trusted Publishing (run `46965603364`).

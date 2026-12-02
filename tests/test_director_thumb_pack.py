@@ -44,12 +44,18 @@ class DirectorThumbPackTests(unittest.TestCase):
                 self.assertEqual(applied["caption_style"], "bold")
 
     def test_saas_product_demo_deck_validates(self) -> None:
-        deck_path = ROOT / "decks" / "saas-product-demo.json"
-        deck = json.loads(deck_path.read_text(encoding="utf-8"))
-        validate_deck(deck)
-        self.assertEqual(deck.get("director_preset"), "saas_product")
-        self.assertEqual(deck.get("theme"), "corporate_blue")
-        self.assertEqual(deck.get("brand_kit"), "saas-clean")
+        for stem in (
+            "saas-product-demo",
+            "saas-feature-launch",
+            "saas-changelog",
+            "saas-tutorial",
+        ):
+            deck_path = ROOT / "decks" / f"{stem}.json"
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            validate_deck(deck)
+            self.assertEqual(deck.get("director_preset"), "saas_product")
+            self.assertEqual(deck.get("theme"), "corporate_blue")
+            self.assertEqual(deck.get("brand_kit"), "saas-clean")
 
     def test_unknown_director_preset_fails_closed(self) -> None:
         with self.assertRaises(DirectorPresetError):

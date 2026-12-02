@@ -151,10 +151,12 @@ class TestPhase4RouterPrevisAndGuards(unittest.TestCase):
             # With FAL_KEY set + mocked queue transport, First-Last Frame payload is sent and budget tracked
             def fake_http(method: str, url: str, *, headers: dict, payload: dict | None = None, timeout: float = 30.0) -> dict:
                 if method == "POST":
-                    self.assertIn("tail_image_url", payload or {})
+                    self.assertIn("end_image_url", payload or {})
+                    self.assertNotIn("tail_image_url", payload or {})
+                    self.assertIn("wan/v2.7/image-to-video", url)
                     return {
-                        "status_url": "https://queue.fal.run/fal-ai/kling-video/requests/r1/status",
-                        "response_url": "https://queue.fal.run/fal-ai/kling-video/requests/r1",
+                        "status_url": "https://queue.fal.run/fal-ai/wan/v2.7/image-to-video/requests/r1/status",
+                        "response_url": "https://queue.fal.run/fal-ai/wan/v2.7/image-to-video/requests/r1",
                     }
                 if url.endswith("/status"):
                     return {"status": "COMPLETED"}

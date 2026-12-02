@@ -1,0 +1,91 @@
+{
+  "slug": "saas-changelog",
+  "lang": "en",
+  "brand": "PRODUCT",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.0 },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "RELEASE",
+      "type": "hero_3d",
+      "title": "What’s new this week",
+      "subtitle": "Changelog film · corporate_blue",
+      "voice_text": "What's new this week. Three improvements you can verify on disk — not a hype reel.",
+      "pills": [
+        { "name": "Changelog", "color": "#2563eb" },
+        { "name": "Verified", "color": "#0ea5e9" },
+        { "name": "Local", "color": "#64748b" }
+      ],
+      "cube_faces": ["NEW", "FIX", "DOCS", "QA", "SAAS", "LIGHT"]
+    },
+    {
+      "id": "s2",
+      "tag": "ITEMS",
+      "type": "timeline",
+      "title": "This release",
+      "voice_text": "Studio strip for doctor and brand kits, a light SaaS corridor, and honest Fal first-last-frame field names.",
+      "bullets": [
+        { "title": "Studio strip", "desc": "Doctor, claims, translate, brand" },
+        { "title": "SaaS look", "desc": "saas_product and saas-clean" },
+        { "title": "Fal FLF", "desc": "end_image_url on wan v2.7" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "PROOF",
+      "type": "kpi",
+      "title": "Counted, not invented",
+      "voice_text": "Presets, brand kits, and MCP tools are counted in the repository. Soak is not claimed from a changelog film.",
+      "kpis": [
+        { "value": "7 presets", "label": "Director catalog" },
+        { "value": "4 kits", "label": "Brand kits" },
+        { "value": "35 tools", "label": "MCP surface" }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "NOTE",
+      "type": "quote",
+      "title": "A changelog video should match the CHANGELOG file.",
+      "subtitle": "DUP Presenter · honesty",
+      "voice_text": "A changelog video should match the CHANGELOG file."
+    },
+    {
+      "id": "s5",
+      "tag": "NEXT",
+      "type": "outro_3d",
+      "title": "Read the notes",
+      "subtitle": "CHANGELOG.md · decks/saas-changelog.json",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "No soak claim from this film",
+      "badges": [
+        { "name": "corporate_blue", "color": "#2563eb" },
+        { "name": "fail-closed", "color": "#64748b" }
+      ],
+      "cube_faces": ["READ", "DIFF", "TAG", "PYPI", "QA", "LIGHT"],
+      "voice_text": "Read the notes. Render this deck when you want a calm weekly update film."
+    }
+  ]
+}

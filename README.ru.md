@@ -70,8 +70,12 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 
 ### 4. SaaS / светлый корпоративный коридор (`corporate_blue`)
 
-- Дека: [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — короткий product walkthrough (без crypto/cosmos-claims).
-- Пресет `saas_product` (16:9) · brand kit `saas-clean` · вертикаль для техноблогеров: `creator_clean` (9:16, `minimal_light`).
+- Деки (без crypto/cosmos-claims):
+  - [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — product walkthrough
+  - [`decks/saas-feature-launch.json`](decks/saas-feature-launch.json) — анонс фичи
+  - [`decks/saas-changelog.json`](decks/saas-changelog.json) — weekly notes
+  - [`decks/saas-tutorial.json`](decks/saas-tutorial.json) — how-to оператора
+- Пресет `saas_product` (16:9) · brand kit `saas-clean` · вертикаль: `creator_clean` (9:16, `minimal_light`).
 - Инвесторский светлый путь: `tech_pitch` / brand kit `investor-clean` (`minimal_light`).
 
 ---
