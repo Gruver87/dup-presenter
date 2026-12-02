@@ -1491,7 +1491,6 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         try:
             from real_media_sourcing import RealMediaError, apply_real_media_to_deck
-            from build_deck import DeckValidationError, validate_deck
 
             deck = json.loads(deck_path.read_text(encoding="utf-8"))
             source = str(body.get("source") or "all").strip().lower()
@@ -1565,8 +1564,6 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         pick = choices[alt_index]
         try:
-            from build_deck import DeckValidationError, validate_deck
-
             deck = json.loads(deck_path.read_text(encoding="utf-8"))
             slide = next((s for s in deck.get("slides") or [] if s.get("id") == slide_id), None)
             if slide is None:
