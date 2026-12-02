@@ -1,6 +1,6 @@
 # DUP Presenter — documentation hub
 
-Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.36** · MCP **40** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
+Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.37** · MCP **40** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
 
 ## Pick your corridor
 

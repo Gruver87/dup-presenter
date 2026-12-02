@@ -47,7 +47,7 @@
 - Локальный gate: `python scripts/check_mcp_tdqs_hygiene.py` + `tests/test_mcp_tdqs_hygiene.py`.
 - После push на default branch — maintainer **rescan** на Glama.  
   **Запрещено** писать «Glama 5.0 / A+» без актуальной публичной цифры/скрина со скана.
-- Tool-count штраф («слишком много tools») **не** лечится сжатием 35→15 без отдельного breaking product decision.
+- Tool-count штраф («слишком много tools») **не** лечится сжатием 40→15 без отдельного breaking product decision.
 
 ## Beginner DX
 

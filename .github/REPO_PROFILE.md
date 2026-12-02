@@ -19,8 +19,8 @@ gh repo edit Gruver87/dup-presenter --homepage "https://github.com/Gruver87/dup-
 | **Description** | DUP Presenter (DUP Labs) — Declarative 3D presentation engine: JSON/MD deck -> neural TTS + karaoke captions -> Remotion 4 3D slides -> -16 LUFS MP4 + Media QA Gate + MCP (40 tools). |
 | **Homepage** | `https://github.com/Gruver87/dup-presenter#readme` |
 | **Default branch** | `main` |
-| **Latest software tag** | `v0.1.36` |
-| **PyPI** | `dup-presenter==0.1.36` |
+| **Latest software tag** | `v0.1.37` |
+| **PyPI** | `dup-presenter==0.1.37` |
 | **Showcase media releases** | `media-dup-labs-universe-director-cut` (+ EN) · `media-dup-protocol-cosmos` · `media-radar-showcase-v2` |
 | **Docs hub** | `docs/README.md` · beginner `docs/GETTING_STARTED.md` |
 | **MCP / Glama** | 40 tools · [glama.ai/mcp/servers/Gruver87/dup-presenter](https://glama.ai/mcp/servers/Gruver87/dup-presenter) |

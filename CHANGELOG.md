@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-03
+
+Target release: v0.1.37
+
 ### Competitive backlog P0–P3 (studio surface)
 
 - **P0 honesty:** Fal live `verified_live` still false without TTY egress APPROVE; lab runner remains `vendor_schema_lab_fal_tail.py --live`.

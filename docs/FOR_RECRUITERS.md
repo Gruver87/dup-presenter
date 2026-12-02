@@ -10,7 +10,7 @@
 | Orchestration / CLI / MCP | Python 3.12+ |
 | Motion / 3D slides | TypeScript, Remotion 4, Three.js |
 | Audio | FFmpeg loudnorm, Edge/Kokoro/Silero TTS, karaoke captions |
-| Agent surface | MCP **35** tools (stdio + Streamable HTTP), Agent Skill |
+| Agent surface | MCP **40** tools (stdio + Streamable HTTP), Agent Skill |
 | Quality | Media QA Gate, claim audit vs real repos, CI on GitHub Actions |
 | Packaging | PyPI `dup-presenter`, Docker `lite`/`full` |
 
@@ -21,7 +21,7 @@
 3. Beginner path: [GETTING_STARTED.md](GETTING_STARTED.md).  
 4. Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Latest software tag: **`v0.1.36`** (see `CHANGELOG.md` / PyPI).
+Latest software tag: **`v0.1.37`** (see `CHANGELOG.md` / PyPI).
 
 ## Positioning (honest)
 

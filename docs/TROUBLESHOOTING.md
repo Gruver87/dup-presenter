@@ -36,7 +36,7 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 |---------|-----|
 | Confused `plan_video_pack` vs publish vs batch | Read [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) — plan is read-only; publish writes `out/` text; batch writes `work/batch/` |
 | `cinema_oneshot` cost / budget refuse | Daily credit ledger; set budget; APPROVE egress where required |
-| Tool count ≠ 35 on Glama | Tip may be ahead of last Glama scan — compare `len(TOOLS)` locally |
+| Tool count ≠ 40 on Glama | Tip may be ahead of last Glama scan — compare `len(TOOLS)` locally |
 
 ## Media QA
 

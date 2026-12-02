@@ -1,6 +1,6 @@
 # DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-03 · **Tip / PyPI:** working tip (Unreleased) after `v0.1.36`  
+**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.37` / `dup-presenter==0.1.37`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
 
@@ -64,7 +64,7 @@
 | ≤0.1.31 | Vendor stubs + budget keep + async oneshot + Coverr/B-roll + planner/refs + Remotion skills + warp_audio + OptiX honesty | **DONE** |
 | 0.1.34 | Console P0 studio strip | **DONE** |
 | 0.1.35 | Light SaaS corridor (presets/kit/demo) | **DONE** |
-| Unreleased | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE on disk** (push on «залей») |
+| 0.1.37 | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE** |
 
 ## Still open (ordered backlog)
 

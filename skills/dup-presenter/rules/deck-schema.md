@@ -53,7 +53,7 @@ voice: Today we ship version one point zero with full OpenTimelineIO export.
 ## [kpi] Verified Numbers
 voice: Six hundred eighty eight automated tests pass on CI.
 - 688 :: passing pytest checks
-- 35 :: MCP tools
+- 40 :: MCP tools
 
 ## [outro_3d] Try It Locally
 url: https://github.com/Gruver87/dup-presenter
