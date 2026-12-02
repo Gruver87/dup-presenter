@@ -4,13 +4,20 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.25 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+Target release: v0.1.26 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
 
-### Fixed & Added in 0.1.25
+### Added in 0.1.26
 
 - **Multi-Agent Consensus (optional)**: `scripts/multi_agent.py` — fan-out to `MULTI_AGENT_MODELS`, judge picks idea JSON; real-media `--consensus` metadata voting (no vision v1); JSONL `out/<slug>_multi_agent.jsonl`; Idea Engine `--multi-agent`, build_deck/console/MCP hooks; fail-closed when survivors &lt;2.
 - **Smart Real-Media (`--real-media`)**: optional fail-closed orchestrator `scripts/real_media_sourcing.py` ranks Pexels/Pixabay/archive candidates via LLM metadata JSON, downloads into `public/visual/<slug>/`, wires `cinema_clip`/`broll_cinematic`, refuses under `--offline-only` (no silent synthetic fallback). Console checkbox + Media Hub override API.
 - **`universe_inside_3d` productization**: slide type + `src/universe3d/` + `UniverseInside3D.tsx`, deck `dup-labs-universe-3d-inside`, Tripo card→GLB capture (`hero_capture_paid.py` with honest sha/bytes/`tripo_card_emblem_v1` gate + `--resync-manifest`), fail-closed `deck_floor` enum (`glass_deck` pin), egress docs/host `openapi.tripo3d.ai`, asset recipe `docs/UNIVERSE_INSIDE_3D_ASSETS.md`, HQ regen `scripts/regen_universe3d_hq_frames.py`. Hub `dup-labs-hub` wired in CAPTURE paths (bake still needs interactive egress APPROVE). Floor A/B/L session debris quarantined under `work/quarantine/`.
+
+## [0.1.25] - 2026-11-30
+
+Tagged at `d861ef0`, published to PyPI (`dup-presenter==0.1.25`) via OIDC Trusted Publishing (run `46516131433`).
+
+### Fixed & Added in 0.1.25
+
 - **`src/BeforeAfterSlide.tsx` layout & LowerThird clearance** (#5): Before/After comparison cards now span full 100% width inside `SlideChrome` and reserve bottom clearance whenever `slide.lower_third` is active so `LowerThirdOverlay` never overlaps the verdict pill.
 - **`scripts/cinema_router.py` live probe key mapping** (#5): mapped `comfyui_adapter.probe_comfyui()`'s `available` / `reason` keys cleanly into `router_status()` and auto-routing, with regression tests in `tests/test_stage_e_router_sources.py`.
 - **1-click OpenTimelineIO (`.otio`) export in local console** (#6): added `POST /api/export/otio` (`scripts/console_post_routes.py`, inheriting `ConsoleHandler` loopback `Host` + `Origin` / `Sec-Fetch-Site` guards), `#sbOtioBtn` next to `#sbQualitySel` in tab `02 · Editor`, and unit tests (`tests/test_console_otio_route.py`).
