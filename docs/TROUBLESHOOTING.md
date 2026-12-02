@@ -6,11 +6,14 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
-| `Node.js not found` | Node not on PATH | Install Node **22** LTS; reopen shell |
-| `Python not found` | Wrong interpreter | `py -3.12` or put Python 3.12+ on PATH |
+| Want UI without local Node/Python | Host toolchain wall | `.\scripts\docker_console.ps1` → http://127.0.0.1:8787 ([ONE_CLICK.md](ONE_CLICK.md)) |
+| `--bind 0.0.0.0` refused | Missing `--allow-lan` | Default is loopback; LAN bind only for Docker publish |
+| Want MP4 without API keys | Cloud TTS/stock path | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` (Privacy Lock) |
+| `Node.js not found` | Node not on PATH | Install Node **22** LTS; reopen shell — or use Docker console |
+| `Python not found` | Wrong interpreter | `py -3.12` or put Python 3.12+ on PATH — or use Docker console |
 | `npm ci failed` | Network / lock drift | Retry; do not hand-edit `package-lock.json` casually |
 | `deck_doctor` FAIL on demo | Truncated clone / dirty demo JSON | `git status`; restore `decks/studio-universal-demo-v2.json` |
-| Render tools fail after `uvx` / wheel | Bundle has no Remotion/`public/` | Use git checkout or Docker `full` |
+| Render tools fail after `uvx` / wheel | Bundle has no Remotion/`public/` | Use git checkout or Docker `full` / `console` |
 
 ## Build / render
 
@@ -26,8 +29,8 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 
 | Symptom | Fix |
 |---------|-----|
-| Page unreachable | Must be `http://127.0.0.1:<port>/` — not LAN bind by default |
-| Foreign Host / CORS refusal | DNS-rebinding / cross-site POST protection — stay on loopback |
+| Page unreachable | Host: `http://127.0.0.1:8790/` · Docker: `http://127.0.0.1:8787/` — not open LAN by default |
+| Foreign Host / CORS refusal | DNS-rebinding / cross-site POST protection — stay on loopback URL |
 | Cinema oneshot 202 but “nothing happens” | Soft UI polls Live Log; check JobRunner; paid keys + budget |
 
 ## MCP

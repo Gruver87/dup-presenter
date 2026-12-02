@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Onboarding (low-risk, no .exe)
+
+- Docker Compose profile **`console`**: `docker compose --profile console up --build` / `scripts/docker_console.ps1` → **http://127.0.0.1:8787** (host bind loopback-only; in-container `0.0.0.0` only with `--allow-lan`).
+- Console: `--bind` / `DUP_CONSOLE_BIND` + `--allow-lan` / `DUP_CONSOLE_ALLOW_LAN` (fail-closed; default remains `127.0.0.1:8790`).
+- `first_run.ps1 -OfflineDemo`: Privacy Lock demo render without cloud keys.
+- Docs/Help: short A/B happy path in ONE_CLICK + GETTING_STARTED (+RU). Soak / consumer `.exe` not claimed.
+
 ## [0.1.38] - 2026-12-03
 
 Tagged at `153f9c3`, published to PyPI (`dup-presenter==0.1.38`) via OIDC Trusted Publishing (run `46981680316`).

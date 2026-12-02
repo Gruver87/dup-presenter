@@ -15,58 +15,51 @@ No Remotion experience required. Full CLI catalog stays in the root [README](../
 
 Optional: Edge / Kokoro / Silero TTS pins via `requirements-tts.txt` (pass `-WithTts` to first-run).
 
-## Three steps
+## Happy path (pick one)
 
-### 1) One-click install + smoke
+| Path | Command | Result |
+|------|---------|--------|
+| **A · Host install** | `.\scripts\first_run.ps1` | deps + `deck_doctor` smoke |
+| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | demo MP4, **no cloud keys** |
+| **B · Docker console** | `.\scripts\docker_console.ps1` | UI at **http://127.0.0.1:8787** |
 
-From the repo root:
+Details: [ONE_CLICK.md](ONE_CLICK.md). No `.exe`; Docker still needs Docker Desktop.
+
+### 1) One-click install + smoke (path A)
 
 ```powershell
 .\scripts\first_run.ps1
 ```
 
-What it does (fail-closed):
-
-1. Checks Node + Python  
-2. `npm ci`  
-3. `pip install -r requirements.txt`  
-4. Runs `deck_doctor` on `decks/studio-universal-demo-v2.json`  
-
-Details / Docker: [ONE_CLICK.md](ONE_CLICK.md).
+Fail-closed: Node 22 + Python → `npm ci` → `pip install -r requirements.txt` → `deck_doctor` on `studio-universal-demo-v2`.
 
 ### 2) Open the local console
+
+Host (default port **8790**):
 
 ```powershell
 python scripts/console_server.py --open
 ```
 
-Binds **127.0.0.1 only**. In the console:
+Docker (port **8787**): `.\scripts\docker_console.ps1` — binds published as `127.0.0.1:8787` only.
 
-- Tab **06 · Help / Справка** — First 10 minutes checklist, docs links, media catalog status, Privacy Lock notes.
-- Tab **02 · Editor** → open `studio-universal-demo-v2` (or use **Открыть demo** on the Help tab).
-- Studio tools strip: **Deck Doctor** / **Claim Audit** before render; **Translate** / **Brand kit** default dry-run (check **write** to save).
-- Media Hub → **B-roll / Coverr / local pack** → search → **Вставить в слайд**; **Статус каталога** (`/api/media/catalog`).
-- Cinema Oneshot is async (HTTP 202 → Live Log); UI exposes `plan_source` / `plan_script` / Privacy Lock `offline_only` — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
+In the console: tab **06 · Help** → **Открыть demo** → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
 
 ### 3) Render the demo (~1 minute of video)
 
-```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
-```
+Privacy Lock (recommended first MP4 — no network TTS/stock):
 
-When it finishes, look in:
+```powershell
+.\scripts\first_run.ps1 -SkipNpm -OfflineDemo
+# same as:
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+```
 
 | Artifact | Path |
 |----------|------|
 | Master MP4 | `out/studio-universal-demo-v2.mp4` |
 | Media QA | `out/studio-universal-demo-v2_qa.json` |
-| Captions / chapters / publish text | `out/studio-universal-demo-v2.*` (`.srt` / `.vtt` / `_chapters.txt` / …) |
-
-Offline Privacy Lock (no network TTS / stock):
-
-```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
-```
+| Captions / chapters / publish text | `out/studio-universal-demo-v2.*` |
 
 ## What next
 

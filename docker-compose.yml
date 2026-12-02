@@ -1,5 +1,13 @@
-# Optional Compose profiles over existing Dockerfile targets (lite / full).
+# Optional Compose profiles over existing Dockerfile targets (lite / full / console).
 # Not a new engine — see docs/ONE_CLICK.md.
+#
+# Happy path (console in browser, no local Python/Node install):
+#   docker compose --profile console up --build
+#   → http://127.0.0.1:8787
+#
+# MCP stdio images (unchanged):
+#   docker compose --profile lite up --build
+#   docker compose --profile full up --build
 
 services:
   presenter-lite:
@@ -30,3 +38,35 @@ services:
       - ./out:/app/out
       - ./work:/app/work
       - ./public:/app/public
+
+  # Local web console published to host loopback. Uses full image so Remotion render
+  # from the UI can work; still fail-closed without keys / egress APPROVE for cloud.
+  presenter-console:
+    profiles: ["console"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: full
+    image: dup-presenter:console
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      DUP_CONSOLE_BIND: "0.0.0.0"
+      DUP_CONSOLE_ALLOW_LAN: "1"
+      DUP_IMAGE_PROFILE: full
+      DUP_REMOTION_GL: swangle
+    entrypoint: ["python", "/app/scripts/console_server.py"]
+    command:
+      - "--port"
+      - "8787"
+      - "--bind"
+      - "0.0.0.0"
+      - "--allow-lan"
+      - "--no-auto-ollama"
+    volumes:
+      - ./decks:/app/decks
+      - ./out:/app/out
+      - ./work:/app/work
+      - ./public:/app/public
+      - ./assets:/app/assets:ro
+      - ./config:/app/config:ro

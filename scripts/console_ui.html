@@ -1220,12 +1220,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <div class="panel">
         <h2 style="margin-top:0;" data-i18n="help_h2">Справка оператора · First 10 minutes</h2>
         <ol style="margin:0 0 12px 1.2rem;font-size:0.9rem;line-height:1.55;color:var(--ink);">
-          <li>Установка: <code>.\scripts\first_run.ps1</code> (Node 22 + pip + smoke <code>deck_doctor</code>).</li>
-          <li>Консоль: <code>python scripts/console_server.py --open</code> (только <code>127.0.0.1</code>).</li>
-          <li>Демо-дек: в редакторе открой <code>studio-universal-demo-v2</code> → <b>Deck Doctor</b> (студийные инструменты) → сохрани/собери → MP4 в <code>out/</code>.</li>
-          <li>B-roll: Media Hub → поиск → <b>Вставить в слайд</b>. Translate/Brand — dry-run, пока не включишь write.</li>
-          <li>CLI то же: <code>python scripts/build_deck.py decks/studio-universal-demo-v2.json --render</code>.</li>
+          <li><b>Happy path A:</b> <code>.\scripts\first_run.ps1</code> → затем <code>-SkipNpm -OfflineDemo</code> (MP4 без cloud-ключей).</li>
+          <li><b>Happy path B:</b> <code>.\scripts\docker_console.ps1</code> → <code>http://127.0.0.1:8787</code> (Docker Desktop; без локального Python/Node для UI).</li>
+          <li>Здесь: <b>Открыть demo</b> → Deck Doctor → сборка. Host-консоль по умолчанию <code>127.0.0.1:8790</code>.</li>
         </ol>
+        <p style="font-size:0.82rem;color:var(--muted);margin:0 0 10px;">Дальше по желанию: B-roll / Translate / Brand (dry-run) · Cinema Oneshot только с ключами + egress. Нет .exe и нет silent cloud.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <button class="btn sm primary" id="helpOpenDemoBtn" type="button">Открыть demo в редакторе</button>
           <button class="btn sm" id="helpRefreshCatalogBtn" type="button">Обновить media catalog</button>
@@ -1236,7 +1235,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <h3 style="margin-top:0;">Документация (на диске / GitHub)</h3>
         <ul style="margin:0;padding-left:1.2rem;font-size:0.88rem;line-height:1.6;">
           <li><a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/GETTING_STARTED.md" target="_blank" rel="noopener">GETTING_STARTED</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/ONE_CLICK.md" target="_blank" rel="noopener">ONE_CLICK</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener">TROUBLESHOOTING</a></li>
-          <li><a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/README.md" target="_blank" rel="noopener">Docs hub</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/MCP_TOOL_MAP.md" target="_blank" rel="noopener">MCP tool map (35)</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/llms.txt" target="_blank" rel="noopener">llms.txt</a></li>
+          <li><a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/README.md" target="_blank" rel="noopener">Docs hub</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/MCP_TOOL_MAP.md" target="_blank" rel="noopener">MCP tool map (40)</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/llms.txt" target="_blank" rel="noopener">llms.txt</a></li>
           <li><a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/guides/CINEMA_ONESHOT.md" target="_blank" rel="noopener">Cinema Oneshot</a> · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/guides/MEDIA_CATALOG.md" target="_blank" rel="noopener">Media catalog / Coverr</a></li>
           <li><a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/FOR_COMPANIES.md" target="_blank" rel="noopener">FOR_COMPANIES</a> (Privacy Lock, Remotion license) · <a href="https://github.com/Gruver87/dup-presenter/blob/main/docs/DOCS_DISCIPLINE.md" target="_blank" rel="noopener">DOCS_DISCIPLINE</a></li>
         </ul>
@@ -1250,7 +1249,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           Не claim soak / mainnet / Glama 5.0 без свежего скана.
         </p>
         <p style="font-size:0.86rem;line-height:1.5;color:var(--muted);margin:0;">
-          MCP (Cursor/Claude): <code>python scripts/mcp_server.py</code> или <code>uvx dup-presenter</code> — 35 tools; маршрутизация в MCP_TOOL_MAP.
+          MCP (Cursor/Claude): <code>python scripts/mcp_server.py</code> или <code>uvx dup-presenter</code> — 40 tools; маршрутизация в MCP_TOOL_MAP.
         </p>
       </div>
     </section>

@@ -26,7 +26,7 @@
 
 ### Первые 10 минут
 
-Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · one-click: [`.\scripts\first_run.ps1`](scripts/first_run.ps1) · [docs hub](docs/README.md)
+Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker UI: [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
 
 ```powershell
 .\scripts\first_run.ps1

@@ -421,9 +421,35 @@ def _replace_existing_console(port: int) -> None:
     raise RuntimeError(f"port 127.0.0.1:{port} did not free within 5s after stopping pid={pid}")
 
 
+def resolve_console_bind(bind: str, *, allow_lan: bool) -> str:
+    """Return bind address. Default loopback; 0.0.0.0 only with explicit --allow-lan (Docker)."""
+    host = str(bind or "127.0.0.1").strip().lower()
+    if host in {"127.0.0.1", "localhost"}:
+        return "127.0.0.1"
+    if host in {"0.0.0.0", "::"}:
+        if not allow_lan:
+            raise ValueError(
+                "bind 0.0.0.0/:: requires --allow-lan (Docker/console-publish only); "
+                "default remains 127.0.0.1"
+            )
+        return "0.0.0.0" if host == "0.0.0.0" else "::"
+    raise ValueError("bind must be 127.0.0.1 or 0.0.0.0 (with --allow-lan)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="DUP Presenter local web console")
     parser.add_argument("--port", type=int, default=8790)
+    parser.add_argument(
+        "--bind",
+        default=os.environ.get("DUP_CONSOLE_BIND", "127.0.0.1"),
+        help="Listen address (default 127.0.0.1; 0.0.0.0 only with --allow-lan / DUP_CONSOLE_ALLOW_LAN=1)",
+    )
+    parser.add_argument(
+        "--allow-lan",
+        action="store_true",
+        default=str(os.environ.get("DUP_CONSOLE_ALLOW_LAN", "")).strip().lower() in {"1", "true", "yes"},
+        help="Permit --bind 0.0.0.0 for Docker port-publish; Host guard still localhost/127.0.0.1 only",
+    )
     parser.add_argument("--open", action="store_true", help="Open browser on start")
     parser.add_argument("--no-auto-ollama", action="store_true", help="Do not auto-start Ollama on startup")
     parser.add_argument(
@@ -432,6 +458,12 @@ def main() -> int:
         help="If another DUP Presenter Console is already listening on --port, stop it first (refuses foreign processes)",
     )
     args = parser.parse_args()
+
+    try:
+        bind_host = resolve_console_bind(str(args.bind), allow_lan=bool(args.allow_lan))
+    except ValueError as exc:
+        print(f"[console] ERROR: {exc}", file=sys.stderr)
+        return 2
 
     if args.replace_existing:
         try:
@@ -447,9 +479,15 @@ def main() -> int:
         f"tts_ru={'OK' if st['silero_ru_ready'] else 'auto'} | tts_en={'OK' if st['silero_en_ready'] else 'auto'} | "
         f"ffmpeg={'OK' if st['ffmpeg_ready'] else 'MISSING'} | remotion={'OK' if st['remotion_ready'] else 'MISSING'}"
     )
-    server = _DupConsoleServer(("127.0.0.1", args.port), ConsoleHandler)
+    server = _DupConsoleServer((bind_host, args.port), ConsoleHandler)
+    # Operators always open via loopback URL even when container binds 0.0.0.0.
     url = f"http://127.0.0.1:{args.port}"
-    print(f"[console] DUP Presenter Console listening on {url}")
+    print(f"[console] DUP Presenter Console listening on {bind_host}:{args.port} (open {url})")
+    if bind_host != "127.0.0.1":
+        print(
+            "[console] honesty: --allow-lan binds all interfaces inside the process/container; "
+            "map only localhost ports on the host; Host/Origin guard still refuses foreign sites"
+        )
     if args.open:
         webbrowser.open(url)
     set_approval_renewer(_renew_internet_approval)

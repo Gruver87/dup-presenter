@@ -6,12 +6,15 @@
 #   .\scripts\first_run.ps1
 #   .\scripts\first_run.ps1 -SkipNpm
 #   .\scripts\first_run.ps1 -WithTts
+#   .\scripts\first_run.ps1 -OfflineDemo   # Privacy Lock render, no cloud keys
+#   .\scripts\docker_console.ps1          # alternate: Docker → http://127.0.0.1:8787
 
 [CmdletBinding()]
 param(
     [switch]$SkipNpm,
     [switch]$WithTts,
-    [switch]$OpenConsole
+    [switch]$OpenConsole,
+    [switch]$OfflineDemo
 )
 
 $ErrorActionPreference = "Stop"
@@ -102,15 +105,34 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "  deck_doctor: ok"
 
+# --- optional offline demo MP4 (no cloud keys / no egress) ---
+if ($OfflineDemo) {
+    Write-Step "Offline demo render (Privacy Lock: --offline-only, no cloud keys)"
+    Write-Host "  This may take several minutes (Remotion + offline TTS fallback)..." -ForegroundColor Yellow
+    & python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+    if ($LASTEXITCODE -ne 0) {
+        Fail "offline demo render failed (exit $LASTEXITCODE). See docs/TROUBLESHOOTING.md"
+    }
+    $mp4 = Join-Path $Root "out\studio-universal-demo-v2.mp4"
+    if (-not (Test-Path $mp4)) {
+        Fail "offline demo finished but out/studio-universal-demo-v2.mp4 missing"
+    }
+    Write-Host "  offline demo OK → $mp4" -ForegroundColor Green
+}
+
 # --- next steps ---
 Write-Host ""
 Write-Host "First run OK." -ForegroundColor Green
 Write-Host ""
-Write-Host "Next (pick one):" -ForegroundColor Cyan
-Write-Host "  1) Console:  python scripts/console_server.py --open"
-Write-Host "  2) Demo MP4: python scripts/build_deck.py decks/studio-universal-demo-v2.json --render"
-Write-Host "     Output:   out/studio-universal-demo-v2.mp4  (+ _qa.json, captions)"
-Write-Host "  3) Docs:     docs/GETTING_STARTED.md  |  docs/ONE_CLICK.md"
+Write-Host "Happy path (pick one):" -ForegroundColor Cyan
+Write-Host "  1) Console:       python scripts/console_server.py --open"
+Write-Host "  2) Offline MP4:   .\scripts\first_run.ps1 -SkipNpm -OfflineDemo"
+Write-Host "  3) Docker UI:     .\scripts\docker_console.ps1   → http://127.0.0.1:8787"
+Write-Host "  4) Docs:          docs/GETTING_STARTED.md  |  docs/ONE_CLICK.md"
+if (-not $OfflineDemo) {
+    Write-Host ""
+    Write-Host "  Tip: -OfflineDemo renders demo without cloud keys (Privacy Lock)." -ForegroundColor Yellow
+}
 Write-Host ""
 
 if ($OpenConsole) {

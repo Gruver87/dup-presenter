@@ -28,7 +28,7 @@ It builds reproducible product 3D presentations (16:9 and 9:16) with live code, 
 
 ### First 10 minutes
 
-New here? → **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** · one-click: [`.\scripts\first_run.ps1`](scripts/first_run.ps1) · [docs hub](docs/README.md)
+New here? → **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker UI: [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
 
 ```powershell
 .\scripts\first_run.ps1

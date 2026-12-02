@@ -15,53 +15,43 @@
 
 Опционально: TTS-пины (`requirements-tts.txt`) — флаг `-WithTts` у first-run.
 
-## Три шага
+## Happy path (выбери один)
 
-### 1) One-click установка + smoke
+| Путь | Команда | Результат |
+|------|---------|-----------|
+| **A · Host** | `.\scripts\first_run.ps1` | deps + smoke `deck_doctor` |
+| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | демо MP4 **без cloud-ключей** |
+| **B · Docker UI** | `.\scripts\docker_console.ps1` | консоль **http://127.0.0.1:8787** |
 
-Из корня репозитория:
+Подробнее: [ONE_CLICK.md](ONE_CLICK.md). Без `.exe`; для Docker нужен Docker Desktop.
+
+### 1) One-click установка + smoke (путь A)
 
 ```powershell
 .\scripts\first_run.ps1
 ```
 
-Fail-closed: Node/Python → `npm ci` → `pip install -r requirements.txt` → `deck_doctor` на `decks/studio-universal-demo-v2.json`.
+Fail-closed: Node/Python → `npm ci` → `pip` → `deck_doctor` на `studio-universal-demo-v2`.
 
-Подробнее / Docker: [ONE_CLICK.md](ONE_CLICK.md).
+### 2) Консоль
 
-### 2) Локальная консоль
+Host (порт **8790**): `python scripts/console_server.py --open`  
+Docker (порт **8787**): `.\scripts\docker_console.ps1`
 
-```powershell
-python scripts/console_server.py --open
-```
+Вкладка **06 · Справка** → **Открыть demo** → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
 
-Только **127.0.0.1**.
+### 3) Рендер демо
 
-- Вкладка **06 · Справка** — чеклист 10 минут, ссылки на docs, статус media catalog, Privacy Lock.
-- **02 · Редактор** → `studio-universal-demo-v2` (или кнопка «Открыть demo» в Справке).
-- Студийные инструменты: **Deck Doctor** / **Claim Audit** до рендера; **Translate** / **Brand kit** по умолчанию dry-run (галочка **write** — запись на диск).
-- Media Hub → B-roll / Coverr / local pack → поиск → **Вставить в слайд**; «Статус каталога».
-- Cinema Oneshot — async 202 → Live Log; в UI: `plan_source` / `plan_script` / Privacy Lock `offline_only` — гайд [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
-
-### 3) Рендер демо (~1 минута видео)
+Privacy Lock (рекомендуемый первый MP4):
 
 ```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
+.\scripts\first_run.ps1 -SkipNpm -OfflineDemo
 ```
-
-Результат:
 
 | Артефакт | Путь |
 |----------|------|
 | Master MP4 | `out/studio-universal-demo-v2.mp4` |
 | Media QA | `out/studio-universal-demo-v2_qa.json` |
-| Субтитры / главы / publish | `out/studio-universal-demo-v2.*` |
-
-Privacy Lock:
-
-```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
-```
 
 ## Дальше
 

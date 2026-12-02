@@ -1,6 +1,9 @@
 # One-click first run
 
-## Windows (recommended)
+**Goal:** see the console or a demo MP4 with the shortest honest path.  
+No `.exe`, no silent cloud, no disabled egress.
+
+## A) Windows host (recommended if Node+Python already installed)
 
 ```powershell
 git clone https://github.com/Gruver87/dup-presenter.git
@@ -15,46 +18,67 @@ Flags:
 | `-SkipNpm` | Skip `npm ci` (Node deps already installed) |
 | `-WithTts` | Also `pip install -r requirements-tts.txt` |
 | `-OpenConsole` | After smoke OK, start `console_server.py --open` |
+| `-OfflineDemo` | Render `studio-universal-demo-v2` with `--offline-only` (no cloud keys) |
 
-Script path: [`scripts/first_run.ps1`](../scripts/first_run.ps1).
+Script: [`scripts/first_run.ps1`](../scripts/first_run.ps1).
 
-After success, open the console (`python scripts/console_server.py --open`) → tab **06 · Help** for the checklist, or render:
+Offline demo only (after a successful first_run):
 
 ```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
+.\scripts\first_run.ps1 -SkipNpm -OfflineDemo
 ```
 
-## Docker (existing Dockerfile targets)
+Output: `out/studio-universal-demo-v2.mp4` (+ QA / captions).
 
-No new engine — profiles reuse `Dockerfile` targets `lite` / `full`.
+## B) Docker console (no local Python/Node for the UI)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/). Builds the existing `full` image and publishes the console on **loopback only**.
+
+```powershell
+.\scripts\docker_console.ps1
+```
+
+Or:
 
 ```bash
-# Validate / MCP tools that do not need Remotion
-docker build --target lite -t dup-presenter:lite .
-docker run -i --rm dup-presenter:lite
-
-# Full render toolchain (Node + Remotion + Chromium + TTS pins)
-docker build --target full -t dup-presenter:full .
-docker run -i --rm -v "%CD%/out:/app/out" -v "%CD%/decks:/app/decks" dup-presenter:full
+docker compose --profile console up --build
 ```
 
-Optional Compose (same targets):
+Then open **http://127.0.0.1:8787**.
+
+Honesty:
+
+- Port map is `127.0.0.1:8787` (not `0.0.0.0` on the host).
+- Inside the container the process binds `0.0.0.0` only with explicit `--allow-lan` / `DUP_CONSOLE_ALLOW_LAN=1`.
+- Host/Origin guard still refuses foreign browser sites.
+- Cloud cinema / stock still need keys + egress APPROVE — not invented by Compose.
+- First build of `full` is large (Node + Remotion + Chromium).
+
+Script: [`scripts/docker_console.ps1`](../scripts/docker_console.ps1) · Compose: [`docker-compose.yml`](../docker-compose.yml).
+
+## C) MCP / images without the web UI
 
 ```bash
-docker compose --profile lite up --build
-docker compose --profile full up --build
+docker compose --profile lite up --build   # MCP tools, no Remotion
+docker compose --profile full up --build   # MCP + render toolchain
 ```
-
-See [`docker-compose.yml`](../docker-compose.yml).
-
-## PyPI / uvx (MCP without checkout)
 
 ```bash
 uvx dup-presenter
-# or: pip install dup-presenter && dup-presenter
 ```
 
-Bundled home unpacks scripts/decks/config/skills. **Render tools** still need a git checkout + Node Remotion (`DUP_PRESENTER_HOME` must point at a real checkout) or the `full` image. See root README MCP section.
+`uvx` / wheel: MCP without checkout; **render tools** still need a git checkout + Remotion or the `full` / `console` image.
+
+## Local console (non-Docker)
+
+Default bind remains loopback:
+
+```powershell
+python scripts/console_server.py --open
+# http://127.0.0.1:8790
+```
+
+Do **not** pass `--bind 0.0.0.0` on a laptop without understanding `--allow-lan` (Docker publish path only).
 
 ## Related
 
