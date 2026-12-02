@@ -341,7 +341,6 @@ def torus_knot_ribbon(name, collection, *, R=0.85, band_width=0.09, thickness=0.
     for i in range(segs + 1):
         t = (i / segs) * math.pi * 2
         # Standard (p,q) torus knot
-        ct, st = math.cos(t), math.sin(t)
         r = R * (0.55 + 0.45 * math.cos(q * t))
         x = r * math.cos(p * t) * scale
         y = r * math.sin(p * t) * scale
@@ -956,7 +955,6 @@ def build_agent_skills(col):
         y = (t - 0.5) * 2.2
         a = t * math.pi * 4.0
         r = 0.5
-        mid = (math.cos(a) * 0.01, math.sin(a) * 0.01, y)
         # approximate rung
         rung = cylinder(f"dna_rung_{i}", 0.018, r * 2, col, location=(0, 0, y), vertices=8)
         rung.rotation_euler = (0, math.pi / 2, a)
