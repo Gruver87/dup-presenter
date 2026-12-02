@@ -6,6 +6,8 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [0.1.34] - 2026-12-02
 
+Tagged at `d63126e`, published to PyPI (`dup-presenter==0.1.34`) via OIDC Trusted Publishing (run `46959549595`).
+
 Target release: v0.1.34
 
 ### Console P0 (studio strip)
