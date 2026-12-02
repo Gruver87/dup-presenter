@@ -17,6 +17,8 @@ Before authoring or directing any new video:
    - **Act 2 (Escalation + Climax with Musical Drop)**: build tension with varied camera scales, vivid 3D metaphors, and a dramatic turn backed by `music_cue` (`mute` before the pivotal insight → `boost` or `switch` on the climax).
    - **Act 3 (Epic Finale)**: wide establishing payoff, crisp conclusion, and memorable closing image (`outro_3d`).
 4. **Scene Diversity & Reference Quality**: NEVER place two slides of the same `type` back-to-back — alternate large-scale 3D scenes, `cinema_stage` 3D character animation, dynamic charts/infographics, and native 1080p+ cinema footage. Follow `docs/VISUAL_CONTRACT.md` (1080p+ sources only, native 3D or Blender Cycles/EEVEE for complex scenes, `--hq` final master).
+5. **Real Photogrammetric 3D Scans First (Zero Primitive-Cube Scenes)**: For any cinematic 3D scene (`cinema_stage`, Blender renders), ALWAYS use real CC0 / Public Domain 3D `.glb`/`.gltf` scans and PBR materials (**Poly Haven**, **NASA 3D Resources**, **ambientCG**, **Smithsonian CC0**) before authoring geometry — never build furniture, spacecraft, or props out of primitive cubes. All fetched attributions must be written into `_visual_credits.txt` and `_post_copy.md`. For `universe_inside_3d`, prefer Tripo card-emblem GLBs (`tripo_card_emblem_v1`, egress host `openapi.tripo3d.ai`) per `docs/UNIVERSE_INSIDE_3D_ASSETS.md`; never silent-fallback when a capture path is listed.
+6. **Human-Vision Asset Filter & Source Separation**: Apply strict cinema curation — ban 1:1 square images in 16:9 (`aspect` `1.50..2.45`), require `>= 1920×1080` for cinema slots, fetch `raw`/`full` URLs only, verify `HTTP 200` + MIME + magic bytes. Use **Production Cinema** sources (NASA Images/3D, Wikimedia, Openverse, Unsplash, Poly Haven, ambientCG, Smithsonian 3D, Freesound CC0); NEVER put **Dev-only** (`Lorem Picsum`, `AI Horde`) or **CV-training** (`Open Images`, `COCO`, `Roboflow`) images into production decks. For maximum photorealism on hero shots, render via **Blender 5.3 Cycles (`AgX` + `OIDN` + `f/2.2` + `Glare`)** and wire as `cinema_clip`.
 
 ## Golden Workflow (run in order; stop on first error)
 
@@ -44,7 +46,8 @@ Before authoring or directing any new video:
    - `critique_deck` / `auto_fix_deck` — quality review and safe deterministic fixes (dry-run unless `write: true`).
    - `deck_doctor` — fail-closed schema, asset, Cyrillic-leak, overwrite-risk, and duration check. Do not render while `ok` is `false`.
 
-4. **Visual & motion spot-check before full render**
+4. **Visual & motion spot-check before full render (Multi-Angle Visual Self-Check — Mandatory)**
+   - **Multi-Angle Gate (`blender-mcp` pattern)**: Before launching any long master render (Remotion `--hq` or Blender Cycles animation), render and inspect verification stills from **multiple angles** (`wide` establishing shot, `eye_level` camera view, and `closeup` material inspection) and verify with your own eyes: zero floating/ungrounded objects, zero flat-sticker windows or road rectangles, real 3D bevels/recessed frames, physical glass/puddles/SSS, and balanced AgX exposure without clipped glare. Use `media_qa.validate_multi_angle_stills()` to enforce this fail-closed.
    - `preview_stills` — render static PNG frames (`only_slide` for one slide; `include_images: true` returns downscaled PNGs inline).
    - `render_slide_clip` — render one slide into an animated `mp4` or two-pass palette `gif` (`draft: true` default) to verify 3D motion and karaoke timing in seconds.
 

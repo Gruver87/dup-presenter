@@ -67,7 +67,29 @@ ALLOWED_TYPES = {
     "animated_chart",
     "cinema_stage",
     "before_after",
+    "universe_inside_3d",
 }
+ALLOWED_UNIVERSE_3D_SCENES = frozenset({
+    "u0_genesis_universe",
+    "u1_protocol_l1",
+    "u2_presenter_studio",
+    "u3_market_radar",
+    "u4_trust_plane",
+    "u5_dup_lab",
+    "u6_policy_gate",
+    "u7_experimental_lab",
+    "u8_evidence_graph",
+    "u9_convergence",
+    "u10_constellation_15",
+    "u11_presenter_finale",
+})
+ALLOWED_DECK_FLOOR_STYLES = frozenset({
+    "obsidian_plinth",
+    "glass_deck",
+    "techno_circuit",
+    "reactor_pit",
+    "cinema_live",
+})
 ALLOWED_RADAR_ARENA_MODES = frozenset({"core_army", "live_candles", "trap_gauntlet", "integer_vault"})
 ALLOWED_RADAR_HEART_SCENES = frozenset({
     "core_birth",
@@ -453,6 +475,11 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
         duck_db = float(music["duck_db"])
         if not -24.0 <= duck_db <= 0.0:
             raise DeckValidationError(f"music.duck_db must be in [-24, 0], got {duck_db}")
+    if "spectral_carve_db" in music:
+        # Opt-in Phase 3 stem carve: 1-4 kHz presence band is cut from the music score during speech.
+        carve_db = float(music["spectral_carve_db"])
+        if not -24.0 <= carve_db <= 0.0:
+            raise DeckValidationError(f"music.spectral_carve_db must be in [-24, 0], got {carve_db}")
 
     if "brand_kit" in deck and deck["brand_kit"] is not None:
         from brand_kits import BrandKitError, load_brand_kit
@@ -784,6 +811,15 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 cf = cc["crossfade_frames"]
                 if isinstance(cf, bool) or not isinstance(cf, int) or not (0 <= cf <= 30):
                     raise DeckValidationError(f"Slide {sid}: cinema.crossfade_frames must be an int in [0, 30]")
+            if cc.get("cut_style") is not None:
+                cs = str(cc["cut_style"]).strip().lower()
+                if cs not in {"hard", "dissolve", "beat_sync"}:
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema.cut_style {cc['cut_style']!r} unsupported; allowed: ['beat_sync', 'dissolve', 'hard']"
+                    )
+                cc["cut_style"] = cs
+                if cc.get("crossfade_frames") is None and cs in {"hard", "beat_sync"}:
+                    cc["crossfade_frames"] = 0
             if cc.get("letterbox") is not None and not isinstance(cc["letterbox"], bool):
                 raise DeckValidationError(f"Slide {sid}: cinema.letterbox must be a boolean")
 
@@ -793,8 +829,8 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 raise DeckValidationError(f"Slide {sid}: cinema_clip cannot set both cinema.src and cinema.shots")
 
             if shots is not None:
-                if not isinstance(shots, list) or not (1 <= len(shots) <= 8):
-                    raise DeckValidationError(f"Slide {sid}: cinema.shots must contain 1..8 shot objects")
+                if not isinstance(shots, list) or not (1 <= len(shots) <= 16):
+                    raise DeckValidationError(f"Slide {sid}: cinema.shots must contain 1..16 shot objects")
                 for sh_idx, sh in enumerate(shots):
                     if not isinstance(sh, dict):
                         raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}] must be an object")
@@ -1192,6 +1228,79 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     f"Slide {sid}: before_after requires either before_image+after_image or before_points/after_points"
                 )
 
+        if stype == "universe_inside_3d":
+            u3 = slide.get("universe3d")
+            if not isinstance(u3, dict):
+                raise DeckValidationError(f"Slide {sid}: universe_inside_3d requires a universe3d object")
+            u_scene = u3.get("scene")
+            if u_scene not in ALLOWED_UNIVERSE_3D_SCENES:
+                raise DeckValidationError(
+                    f"Slide {sid}: universe3d.scene must be one of {sorted(ALLOWED_UNIVERSE_3D_SCENES)}"
+                )
+            u_badge = u3.get("badge")
+            if u_badge is not None and not isinstance(u_badge, str):
+                raise DeckValidationError(f"Slide {sid}: universe3d.badge must be a string")
+            u_mode = u3.get("overlay_mode")
+            if u_mode is not None and u_mode not in ("cinema_dominant", "spatial_3d"):
+                raise DeckValidationError(
+                    f"Slide {sid}: universe3d.overlay_mode must be 'cinema_dominant' or 'spatial_3d'"
+                )
+            u_shots = u3.get("shots")
+            if not isinstance(u_shots, list) or not (1 <= len(u_shots) <= 2):
+                raise DeckValidationError(f"Slide {sid}: universe3d.shots must be a list of 1..2 video shots")
+            for sh_idx, sh in enumerate(u_shots):
+                if not isinstance(sh, dict):
+                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}] must be an object")
+                sh_rel = _validate_safe_public_rel(sh.get("src"), f"universe3d.shots[{sh_idx}].src", sid)
+                if Path(sh_rel).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
+                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src must be a video file")
+                if check_assets and not (PUBLIC_DIR / sh_rel).is_file():
+                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src not found: {PUBLIC_DIR / sh_rel}")
+            g_frames = u3.get("gallery_frames")
+            if g_frames is not None:
+                if not isinstance(g_frames, list) or len(g_frames) > 4:
+                    raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames must be a list of 0..4 image paths")
+                for g_idx, g_rel in enumerate(g_frames):
+                    clean_g = _validate_safe_public_rel(g_rel, f"universe3d.gallery_frames[{g_idx}]", sid)
+                    if Path(clean_g).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                        raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] must be an image")
+                    if check_assets and not (PUBLIC_DIR / clean_g).is_file():
+                        raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] not found: {PUBLIC_DIR / clean_g}")
+            deck_floor = u3.get("deck_floor")
+            if deck_floor is not None:
+                if deck_floor not in ALLOWED_DECK_FLOOR_STYLES:
+                    raise DeckValidationError(
+                        f"Slide {sid}: universe3d.deck_floor must be one of {sorted(ALLOWED_DECK_FLOOR_STYLES)}"
+                    )
+                if deck_floor == "cinema_live":
+                    floor_vid = u3.get("deck_floor_video")
+                    if floor_vid is not None:
+                        fv = _validate_safe_public_rel(floor_vid, "universe3d.deck_floor_video", sid)
+                        if Path(fv).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
+                            raise DeckValidationError(
+                                f"Slide {sid}: universe3d.deck_floor_video must be a video file"
+                            )
+                        if check_assets and not (PUBLIC_DIR / fv).is_file():
+                            raise DeckValidationError(
+                                f"Slide {sid}: universe3d.deck_floor_video not found: {PUBLIC_DIR / fv}"
+                            )
+                    clip_sec = u3.get("deck_floor_clip_sec")
+                    if clip_sec is not None and (
+                        not _is_number(clip_sec) or not (1.0 <= float(clip_sec) <= 120.0)
+                    ):
+                        raise DeckValidationError(
+                            f"Slide {sid}: universe3d.deck_floor_clip_sec must be in 1..120"
+                        )
+            if check_assets and not (PUBLIC_DIR / "cinema" / "universe3d_skybox_360.jpg").is_file():
+                raise DeckValidationError(
+                    f"Slide {sid}: universe_inside_3d requires public/cinema/universe3d_skybox_360.jpg"
+                )
+
+        for jl_key in ("audio_lead_sec", "audio_lag_sec"):
+            if slide.get(jl_key) is not None:
+                jv = slide[jl_key]
+                if not _is_number(jv) or not (0.0 <= float(jv) <= 1.5):
+                    raise DeckValidationError(f"Slide {sid}: {jl_key} must be in [0.0, 1.5]")
         if slide.get("lower_third") is not None:
             lt = slide["lower_third"]
             if not isinstance(lt, dict) or not str(lt.get("name") or "").strip():
@@ -1435,8 +1544,19 @@ def attach_music(deck: dict, resolved: dict) -> None:
     dest_dir.mkdir(parents=True, exist_ok=True)
     resolved_slides = resolved.get("slides") or []
     has_cues = any(isinstance(sl, dict) and sl.get("music_cue") is not None for sl in resolved_slides)
-    if has_cues and float(resolved.get("total_seconds") or 0.0) > 0.0:
+    carve_db = m.get("spectral_carve_db")
+    # The carve lives in the directed-score path; if requested it must run there (never silently skipped).
+    needs_score = has_cues or carve_db is not None
+    if needs_score and float(resolved.get("total_seconds") or 0.0) > 0.0:
         dest = dest_dir / f"{deck['slug']}_score.wav"
+        # Global speech windows (slide start + slide-local window) for the 1-4 kHz vocal-pocket carve.
+        global_speech: list[tuple[float, float]] = []
+        if carve_db is not None:
+            for sl in resolved_slides:
+                base = float(sl.get("start_sec") or 0.0)
+                for win in sl.get("speech_windows") or []:
+                    if isinstance(win, (list, tuple)) and len(win) >= 2:
+                        global_speech.append((base + float(win[0]), base + float(win[1])))
         try:
             score_info = render_music_score(
                 resolved_slides,
@@ -1444,9 +1564,13 @@ def attach_music(deck: dict, resolved: dict) -> None:
                 chosen,
                 dest,
                 music_dir=MUSIC_DIR,
+                speech_windows_global=global_speech if carve_db is not None else None,
+                spectral_carve_db=float(carve_db) if carve_db is not None else None,
             )
         except MusicDirectorError as exc:
             raise DeckValidationError(f"music_director: {exc}") from exc
+        resolved["music_spectral_carve_db"] = float(carve_db) if carve_db is not None else None
+        resolved["music_speech_windows_count"] = len(global_speech)
         resolved["music_file"] = f"music/{dest.name}"
         resolved["music_volume"] = float(m.get("volume", 0.12))
         resolved["music_tracks_used"] = score_info["tracks_used"]
@@ -2404,6 +2528,36 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run the legacy second-pass broadcast_encode.py after Remotion instead of single-pass broadcast encoding",
     )
+    parser.add_argument(
+        "--triage-shots",
+        action="store_true",
+        help="Run Phase 1 Shot Ingest Triage & Motion Gate on cinema_clip video shots before TTS/render (fail-closed)",
+    )
+    parser.add_argument(
+        "--triage-profile",
+        default="cinema",
+        choices=["cinema", "standard"],
+        help="Profile for --triage-shots (default: cinema)",
+    )
+    parser.add_argument(
+        "--montage",
+        default=None,
+        choices=["cinematic", "action", "contemplative"],
+        help=(
+            "Phase 2 montage: rebuild cinema_clip shots as beat/speech-aligned hard cuts (planner from the deck's "
+            "music track) and apply J/L-cut voice offsets. Writes out/<slug>_montage_plan.json."
+        ),
+    )
+    parser.add_argument(
+        "--cinema-grade",
+        default=None,
+        metavar="LUT",
+        help=(
+            "Phase 3 post step: apply the 2-stage cinema grade (auto match + 3D .cube LUT + grain + BT.709) "
+            "to the finished master MP4 before loudness normalization. LUT name from assets/luts "
+            "(dup_obsidian_cyan | dup_kodak_2383 | dup_neutral_filmic). Not applied to --draft."
+        ),
+    )
     return parser
 
 
@@ -2461,6 +2615,44 @@ def main() -> int:
             return 2
     deck = resolve_brand_kit(deck)
     deck = resolve_director_preset(deck)
+    if args.montage:
+        # Phase 2 wiring: rebuild cinema_clip shots as beat/speech-aligned hard cuts with J/L-cut offsets.
+        # The storyboard gate approves the ORIGINAL deck fingerprint, so an edit it did not see is refused.
+        if args.require_storyboard and args.render and not args.draft:
+            print(
+                "[ERROR] --montage rewrites cinema shots after the storyboard fingerprint; "
+                "combine it with --draft or drop --require-storyboard. Refusing.",
+                file=sys.stderr,
+            )
+            return 2
+        from montage_planner import MontagePlannerError, apply_montage_plan_to_deck  # noqa: E402
+
+        music_cfg_m = deck.get("music") or {}
+        montage_music: Path | None = None
+        if music_cfg_m.get("enabled"):
+            if music_cfg_m.get("file"):
+                montage_music = MUSIC_DIR / Path(str(music_cfg_m["file"])).name
+            else:
+                _mf = sorted(p for p in MUSIC_DIR.glob("*") if p.is_file() and p.suffix.lower() in MUSIC_EXTS)
+                montage_music = _mf[0] if _mf else None
+            if montage_music is not None and not montage_music.is_file():
+                print(f"[ERROR] --montage: music track not found: {montage_music}", file=sys.stderr)
+                return 2
+        try:
+            deck, montage_report = apply_montage_plan_to_deck(
+                deck, music_path=montage_music, mode=str(args.montage), enable_jl_cuts=True
+            )
+        except MontagePlannerError as exc:
+            print(f"[ERROR] --montage: {exc}", file=sys.stderr)
+            return 2
+        montage_out = ROOT / "out" / f"{deck.get('slug')}_montage_plan.json"
+        montage_out.parent.mkdir(parents=True, exist_ok=True)
+        montage_out.write_text(json.dumps(montage_report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(
+            f"[montage] mode={montage_report['mode']} bpm={montage_report['music_bpm']} "
+            f"chapters={montage_report['chapters_planned']} shots={montage_report['total_shots']} "
+            f"-> {montage_out.name}"
+        )
     try:
         resolve_deck_sfx(deck)  # named SFX cues -> src (generates public/sfx/library/ if needed)
     except SfxLibraryError as exc:
@@ -2468,6 +2660,46 @@ def main() -> int:
         return 2
     # Annotated COPY: the source file on disk is never written by the build (pipeline item 4).
     deck = prepare_deck(deck)
+
+    triage_cfg = deck.get("shot_triage")
+    triage_enabled = bool(args.triage_shots)
+    triage_profile = str(args.triage_profile or "cinema")
+    if isinstance(triage_cfg, bool):
+        triage_enabled = triage_enabled or triage_cfg
+    elif isinstance(triage_cfg, dict):
+        if triage_cfg.get("enabled", True):
+            triage_enabled = True
+        if triage_cfg.get("profile"):
+            triage_profile = str(triage_cfg["profile"])
+    elif triage_cfg is not None:
+        print("[ERROR] deck.shot_triage must be a boolean or object", file=sys.stderr)
+        return 2
+
+    if triage_enabled:
+        from shot_triage import ShotTriageError, triage_deck_shots  # noqa: E402
+
+        try:
+            triage_res = triage_deck_shots(
+                deck,
+                public_dir=PUBLIC_DIR,
+                profile=triage_profile,
+                write_strips=True,
+                enforce=True,
+            )
+            print(
+                f"[triage] ok | profile={triage_profile} checked={triage_res['checked_shots']} "
+                f"PASS={triage_res['passed']} TRIM={triage_res['trimmed']} REJECT={triage_res['rejected']}"
+            )
+            for tr in triage_res["shots"]:
+                if tr["verdict"] == "TRIM" and tr.get("recommended_trim"):
+                    print(
+                        f"[triage:trim] {tr['slide_ref']} ({tr['rel_path']}): "
+                        f"recommended start_sec={tr['recommended_trim']['start_sec']} "
+                        f"end_sec={tr['recommended_trim']['end_sec']}"
+                    )
+        except ShotTriageError as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
     try:
         render_quality, quality_note = resolve_render_quality(deck, cli_hq=args.hq, draft=args.draft)
     except RenderQualityError as exc:
@@ -2532,6 +2764,16 @@ def main() -> int:
         credits_lines = collect_credits_lines(str(deck["slug"]), resolved)
         if credits_lines:
             resolved["credits_lines"] = credits_lines
+            try:
+                out_dir = ROOT / "out"
+                out_dir.mkdir(parents=True, exist_ok=True)
+                credits_file = out_dir / f"{deck['slug']}_visual_credits.txt"
+                credits_file.write_text(
+                    "Visual credits (CC0 / Public Domain / CC BY):\n" + "\n".join(credits_lines) + "\n",
+                    encoding="utf-8",
+                )
+            except OSError:
+                pass
         bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
@@ -2603,12 +2845,17 @@ def main() -> int:
             frame = min(max(0, total_frames - 1), max(0, int(round(mid_sec * fps))))
             out_png = stills_dir / f"{s['id']}.png"
             stills_spec.append({"frame": frame, "output": str(out_png)})
+        still_scale = max(1.0, float(effective_scale))
         _run_remotion_job({
             "mode": "stills",
             "compositionId": "DupPresenter",
             "stills": stills_spec,
+            "scale": still_scale,
         })
-        print(f"[OK] Rendered {len(resolved['slides'])} slide stills -> {stills_dir}")
+        print(
+            f"[OK] Rendered {len(resolved['slides'])} slide stills "
+            f"(scale={still_scale:g}) -> {stills_dir}"
+        )
 
     if args.render:
         out_stem = f"{resolved['slug']}_draft" if args.draft else resolved["slug"]
@@ -2690,6 +2937,17 @@ def main() -> int:
                 )
             else:
                 print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/14M, crf={effective_crf})")
+        if args.cinema_grade and not args.draft:
+            from color_pipeline import ColorPipelineError, grade_master_in_place  # noqa: E402
+
+            try:
+                grade_rep = grade_master_in_place(out_mp4, lut=str(args.cinema_grade))
+            except ColorPipelineError as exc:
+                raise RuntimeError(f"--cinema-grade failed (master left untouched): {exc}") from exc
+            print(
+                f"[grade] cinema grade lut={args.cinema_grade} -> {out_mp4.name} "
+                f"(match={grade_rep.get('match_params')}, cached={grade_rep.get('cached')})"
+            )
         loudnorm_applied = False
         loudness_profile = resolve_loudness_profile(deck.get("audio") or {})
         if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):

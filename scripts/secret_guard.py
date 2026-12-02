@@ -77,8 +77,11 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "GH_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
     "PEXELS_API_KEY": frozenset({"api.pexels.com"}),
     "PIXABAY_API_KEY": frozenset({"pixabay.com"}),
-    "TRIPO_API_KEY": frozenset({"api.tripo3d.ai"}),
+    "TRIPO_API_KEY": frozenset({"api.tripo3d.ai", "openapi.tripo3d.ai"}),
     "FAL_KEY": frozenset({"queue.fal.run"}),
+    "KLING_API_KEY": frozenset({"api.klingai.com"}),
+    "LUMA_API_KEY": frozenset({"api.lumalabs.ai"}),
+    "VEO_API_KEY": frozenset({"generativelanguage.googleapis.com"}),
     "TIKTOK_ACCESS_TOKEN": frozenset({"open.tiktokapis.com"}),
     "TIKTOK_REFRESH_TOKEN": frozenset({"open.tiktokapis.com"}),
     "TIKTOK_CLIENT_KEY": frozenset({"open.tiktokapis.com"}),
@@ -117,7 +120,12 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "raw.githubusercontent.com",
         "uploads.github.com",
         "api.tripo3d.ai",
+        "openapi.tripo3d.ai",
+        "cdn.tripo3d.ai",
         "queue.fal.run",
+        "api.klingai.com",
+        "api.lumalabs.ai",
+        "generativelanguage.googleapis.com",
         "open.tiktokapis.com",
         "speech.platform.bing.com",
     }
@@ -126,6 +134,7 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
 # were removed: anyone can host content there, so they must never receive credentials or data.
 ALLOWED_OUTBOUND_SUFFIXES: tuple[str, ...] = (
     ".runwayml.com",
+    ".tripo3d.ai",
     ".pexels.com",
     ".pixabay.com",
 )

@@ -1,7 +1,7 @@
 """Fail-closed Image-to-3D (.glb) backend for DUP Presenter 3D Studio.
 
 Supported external Image-to-3D providers (via environment variables):
-  1. TRIPO_API_KEY -> Tripo3D v2 API (https://api.tripo3d.ai/v2/openapi)
+  1. TRIPO_API_KEY -> Tripo3D OpenAPI v3 (https://openapi.tripo3d.ai/v3)
   2. FAL_KEY       -> Fal.ai TripoSR queue API (https://queue.fal.run/fal-ai/triposr)
 
 Fail-closed policy:
@@ -29,12 +29,16 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = ROOT / "public"
 MODELS_DIR = PUBLIC_DIR / "models3d"
 
-MAX_GLB_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_GLB_BYTES = 100 * 1024 * 1024  # 100 MB (Tripo PBR hero meshes)
 MAX_IMG_BYTES = 20 * 1024 * 1024  # 20 MB source image
-TRIPO_BASE = "https://api.tripo3d.ai/v2/openapi"
+# Tripo OpenAPI v3 (v2 / api.tripo3d.ai returns 403 for new keys)
+TRIPO_BASE = "https://openapi.tripo3d.ai/v3"
+TRIPO_MODEL = "v3.1-20260211"
+# Web/Remotion-friendly cap (Tripo H3.1 default can exceed 50–80 MB)
+TRIPO_FACE_LIMIT = 120_000
 FAL_TRIPOSR_URL = "https://queue.fal.run/fal-ai/triposr"
 FAL_QUEUE_PREFIX = "https://queue.fal.run/"
-POLL_TIMEOUT_SEC = 180.0
+POLL_TIMEOUT_SEC = 300.0
 POLL_INTERVAL_SEC = 2.5
 
 
@@ -129,7 +133,7 @@ def _download_glb(url: str) -> bytes:
 
 
 def _generate_via_tripo3d(image_bytes: bytes, ext: str, api_key: str) -> bytes:
-    """Tripo3D v2: upload image -> create image_to_model task -> poll -> download GLB."""
+    """Tripo OpenAPI v3: POST /files → POST /generation/image-to-model → poll /tasks/{id}."""
     boundary = f"----DupPresenter{hashlib.md5(image_bytes[:64]).hexdigest()[:12]}"
     mime = {".png": "image/png", ".webp": "image/webp"}.get(ext, "image/jpeg")
     part_head = (
@@ -139,7 +143,7 @@ def _generate_via_tripo3d(image_bytes: bytes, ext: str, api_key: str) -> bytes:
     ).encode("utf-8")
     body = part_head + image_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
     up_req = urllib.request.Request(
-        f"{TRIPO_BASE}/upload",
+        f"{TRIPO_BASE}/files",
         data=body,
         headers={
             "Authorization": f"Bearer {api_key}",
@@ -148,28 +152,40 @@ def _generate_via_tripo3d(image_bytes: bytes, ext: str, api_key: str) -> bytes:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(up_req, timeout=30) as resp:
+        with urllib.request.urlopen(up_req, timeout=60) as resp:
             up_data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:400]
+        raise Studio3DError(f"Tripo3D upload HTTP {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
         raise Studio3DError(f"Tripo3D upload failed: {exc}") from exc
 
-    image_token = ((up_data.get("data") or {}).get("image_token")) or ""
-    if not image_token:
-        raise Studio3DError(f"Tripo3D upload returned no image_token: {up_data}")
+    file_token = ((up_data.get("data") or {}).get("file_token")) or ""
+    if not file_token:
+        raise Studio3DError(f"Tripo3D upload returned no file_token: {up_data}")
 
     task_payload = {
-        "type": "image_to_model",
-        "file": {"type": ext.lstrip("."), "file_token": image_token},
+        "input": file_token,
+        "model": TRIPO_MODEL,
+        "texture": True,
+        "pbr": True,
+        "texture_quality": "standard",
+        "orientation": "align_image",
+        "face_limit": TRIPO_FACE_LIMIT,
+        "geometry_quality": "standard",
     }
     task_req = urllib.request.Request(
-        f"{TRIPO_BASE}/task",
+        f"{TRIPO_BASE}/generation/image-to-model",
         data=json.dumps(task_payload).encode("utf-8"),
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(task_req, timeout=30) as resp:
+        with urllib.request.urlopen(task_req, timeout=60) as resp:
             task_data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:400]
+        raise Studio3DError(f"Tripo3D task HTTP {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
         raise Studio3DError(f"Tripo3D task creation failed: {exc}") from exc
 
@@ -180,25 +196,33 @@ def _generate_via_tripo3d(image_bytes: bytes, ext: str, api_key: str) -> bytes:
     deadline = time.monotonic() + POLL_TIMEOUT_SEC
     while time.monotonic() < deadline:
         poll_req = urllib.request.Request(
-            f"{TRIPO_BASE}/task/{task_id}",
+            f"{TRIPO_BASE}/tasks/{task_id}",
             headers={"Authorization": f"Bearer {api_key}"},
             method="GET",
         )
         try:
-            with urllib.request.urlopen(poll_req, timeout=20) as resp:
+            with urllib.request.urlopen(poll_req, timeout=30) as resp:
                 st_data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:400]
+            raise Studio3DError(f"Tripo3D poll HTTP {exc.code}: {detail}") from exc
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             raise Studio3DError(f"Tripo3D poll failed: {exc}") from exc
         info = st_data.get("data") or {}
         status = str(info.get("status") or "").lower()
         if status == "success":
             out = info.get("output") or {}
-            glb_url = out.get("pbr_model") or out.get("model") or ""
+            glb_url = (
+                out.get("model_url")
+                or out.get("pbr_model")
+                or out.get("model")
+                or ""
+            )
             if not glb_url:
                 raise Studio3DError(f"Tripo3D finished without model URL: {info}")
             return _download_glb(str(glb_url))
-        if status in {"failed", "cancelled", "unknown"}:
-            raise Studio3DError(f"Tripo3D task failed (status={status})")
+        if status in {"failed", "cancelled", "canceled", "unknown"}:
+            raise Studio3DError(f"Tripo3D task failed (status={status}): {info}")
         time.sleep(POLL_INTERVAL_SEC)
     raise Studio3DError(f"Tripo3D task timed out after {int(POLL_TIMEOUT_SEC)}s")
 

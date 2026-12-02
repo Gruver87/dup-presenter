@@ -62,13 +62,22 @@ MAX_VIDEO_BYTES = 80 * 1024 * 1024
 MIN_ASSET_BYTES = 20_000
 IMAGE_MIN_LONG = 1280
 IMAGE_MIN_SHORT = 720
+IMAGE_MIN_LONG_CINEMA = 1920
+IMAGE_MIN_SHORT_CINEMA = 1080
 IMAGE_MAX_LONG = 8192
-IMAGE_RATIO = (1.0, 2.4)
+# Human-Vision Art Direction filter: ban 1:1 square images in 16:9 slots!
+IMAGE_RATIO = (1.50, 2.45)
+IMAGE_RATIO_9_16 = (0.45, 0.70)
 VIDEO_MIN_W = 1280
 VIDEO_MIN_H = 720
-VIDEO_RATIO = (1.3, 2.5)
+VIDEO_RATIO = (1.35, 2.50)
 VIDEO_MIN_SEC = 1.0
 VIDEO_MAX_SEC = 120.0
+
+ALLOWED_MEDIA_MIME: dict[str, frozenset[str]] = {
+    "image": frozenset({"image/jpeg", "image/jpg", "image/png", "image/webp", "application/octet-stream", "binary/octet-stream"}),
+    "video": frozenset({"video/mp4", "video/webm", "application/octet-stream", "binary/octet-stream"}),
+}
 
 ALLOWED_EXT: dict[str, frozenset[str]] = {
     "image": frozenset({".jpg", ".jpeg", ".png", ".webp"}),
@@ -152,20 +161,32 @@ def _url_ext(url: str) -> str:
     return Path(urlsplit(url).path).suffix.lower()
 
 
-def _dims_ok(kind: str, w: int | None, h: int | None) -> str | None:
+def _dims_ok(
+    kind: str,
+    w: int | None,
+    h: int | None,
+    *,
+    target_aspect: str = "16:9",
+    cinema_profile: bool = False,
+) -> str | None:
     """Return a rejection reason, or None. Unknown dimensions pass here and are checked after download."""
     if not w or not h:
         return None
     ratio = w / h
     if kind == "image":
-        if max(w, h) < IMAGE_MIN_LONG or min(w, h) < IMAGE_MIN_SHORT:
+        min_long = IMAGE_MIN_LONG_CINEMA if cinema_profile else IMAGE_MIN_LONG
+        min_short = IMAGE_MIN_SHORT_CINEMA if cinema_profile else IMAGE_MIN_SHORT
+        if max(w, h) < min_long or min(w, h) < min_short:
             return "too_small"
         if max(w, h) > IMAGE_MAX_LONG:
             return "too_large"  # decode/memory cost in the renderer; Ken Burns does not need more
-        if not (IMAGE_RATIO[0] <= ratio <= IMAGE_RATIO[1]):
+        ratio_bounds = IMAGE_RATIO_9_16 if target_aspect == "9:16" else IMAGE_RATIO
+        if not (ratio_bounds[0] <= ratio <= ratio_bounds[1]):
             return "aspect"
     else:
-        if w < VIDEO_MIN_W or h < VIDEO_MIN_H:
+        min_w = IMAGE_MIN_LONG_CINEMA if cinema_profile else VIDEO_MIN_W
+        min_h = IMAGE_MIN_SHORT_CINEMA if cinema_profile else VIDEO_MIN_H
+        if w < min_w or h < min_h:
             return "too_small"
         if not (VIDEO_RATIO[0] <= ratio <= VIDEO_RATIO[1]):
             return "aspect"
@@ -354,11 +375,15 @@ def _download(source: str, url: str, kind: str, tmp: Path) -> tuple[str, int, st
         ) as client:
             with client.stream("GET", url) as r:
                 r.raise_for_status()
+                if r.status_code != 200:
+                    raise VisualSourcingError(f"{source}: asset returned HTTP {r.status_code}, expected 200")
                 if not arc.asset_host_allowed(source, str(r.url)):
                     raise VisualSourcingError(f"{source}: redirected to a host outside the allow-list")
-                ctype = (r.headers.get("content-type") or "").lower()
-                if "html" in ctype or "json" in ctype:
-                    raise VisualSourcingError(f"{source}: asset URL returned {ctype!r}, not media")
+                ctype_raw = (r.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+                if "html" in ctype_raw or "json" in ctype_raw or "xml" in ctype_raw:
+                    raise VisualSourcingError(f"{source}: asset URL returned {ctype_raw!r}, not media")
+                if ctype_raw and ctype_raw not in ALLOWED_MEDIA_MIME.get(kind, frozenset()):
+                    raise VisualSourcingError(f"{source}: unsupported MIME type {ctype_raw!r} for {kind}")
                 declared = r.headers.get("content-length")
                 if declared and declared.isdigit() and int(declared) > cap:
                     raise VisualSourcingError(f"{source}: declared size {declared} exceeds {cap} bytes")

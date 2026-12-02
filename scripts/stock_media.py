@@ -31,6 +31,8 @@ PEXELS_SEARCH = "https://api.pexels.com/v1/videos/search"
 PEXELS_PHOTO_SEARCH = "https://api.pexels.com/v1/search"
 PIXABAY_SEARCH = "https://pixabay.com/api/videos/"
 PIXABAY_PHOTO_SEARCH = "https://pixabay.com/api/"
+UNSPLASH_PHOTO_SEARCH = "https://api.unsplash.com/search/photos"
+FREESOUND_TEXT_SEARCH = "https://freesound.org/apiv2/search/text/"
 MAX_DOWNLOAD_BYTES = 80 * 1024 * 1024
 QUERY_RE = re.compile(r"^[A-Za-z][A-Za-z \-]{1,59}$")
 PROVIDERS = ("pexels", "pixabay")
@@ -50,9 +52,9 @@ def load_media_keys() -> dict[str, str]:
                 continue
             k, v = line.split("=", 1)
             v = v.strip().strip('"').strip("'")
-            if k.strip() in {"PEXELS_API_KEY", "PIXABAY_API_KEY"} and v:
+            if k.strip() in {"PEXELS_API_KEY", "PIXABAY_API_KEY", "UNSPLASH_API_KEY", "FREESOUND_API_KEY"} and v:
                 keys[k.strip()] = v
-    for name in MEDIA_KEY_NAMES:
+    for name in (*MEDIA_KEY_NAMES, "UNSPLASH_API_KEY", "FREESOUND_API_KEY"):
         if credstore_available():
             stored = get_secret(name)
             if stored:
@@ -351,6 +353,110 @@ def write_credits(slug: str, items: list[dict[str, Any]]) -> Path | None:
     for it in items:
         lines.append(f"- slide {it['slide']}: {it['credit']} — {it['credit_url']}")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def search_unsplash_photos(
+    query: str,
+    *,
+    orientation: str = "landscape",
+    per_page: int = 6,
+    min_width: int = 1920,
+    min_height: int = 1080,
+) -> list[dict[str, Any]]:
+    """Search Unsplash API for high-res cinematic photography (free key, fail-closed, no 1:1 squares in 16:9)."""
+    q = validate_query(query)
+    key = load_media_keys().get("UNSPLASH_API_KEY", "").strip()
+    if not key:
+        raise StockMediaError("UNSPLASH_API_KEY is missing (add free key to secrets/media_keys.env or env)")
+    import httpx
+
+    orient = orientation if orientation in {"landscape", "portrait"} else "landscape"
+    params = {"query": q, "orientation": orient, "per_page": max(1, min(per_page, 20))}
+    headers = {"Authorization": f"Client-ID {key}", "Accept-Version": "v1"}
+    try:
+        r = httpx.get(UNSPLASH_PHOTO_SEARCH, params=params, headers=headers, timeout=20.0)
+        r.raise_for_status()
+        data = r.json()
+    except Exception as exc:
+        raise StockMediaError(f"Unsplash search failed: {exc}") from exc
+
+    out: list[dict[str, Any]] = []
+    for item in data.get("results") or []:
+        w = int(item.get("width") or 0)
+        h = int(item.get("height") or 0)
+        if orient == "landscape":
+            if w < min_width or h < min_height or not (1.50 <= (w / max(1, h)) <= 2.45):
+                continue
+        else:
+            if h < min_width or w < min_height or not (0.45 <= (w / max(1, h)) <= 0.70):
+                continue
+        raw_url = str((item.get("urls") or {}).get("raw") or "")
+        if not raw_url.startswith("https://"):
+            continue
+        sep = "&" if "?" in raw_url else "?"
+        full_url = f"{raw_url}{sep}w=2560&q=90&fm=jpg&auto=format"
+        author = str((item.get("user") or {}).get("name") or "Unsplash Photographer")
+        page = str((item.get("links") or {}).get("html") or "https://unsplash.com")
+        out.append({
+            "id": str(item.get("id") or ""),
+            "provider": "unsplash",
+            "width": w,
+            "height": h,
+            "url": full_url,
+            "author": author,
+            "page": page,
+            "credit": f"Photo by {author} on Unsplash ({page})",
+        })
+    return out
+
+
+def search_freesound_audio(
+    query: str,
+    *,
+    per_page: int = 6,
+    max_duration_sec: float = 60.0,
+) -> list[dict[str, Any]]:
+    """Search Freesound API v2 for CC0 / CC-BY real foley & ambient recordings (free key, fail-closed)."""
+    q = validate_query(query)
+    key = load_media_keys().get("FREESOUND_API_KEY", "").strip()
+    if not key:
+        raise StockMediaError("FREESOUND_API_KEY is missing (add free key to secrets/media_keys.env or env)")
+    import httpx
+
+    params = {
+        "query": q,
+        "filter": f'license:"Creative Commons 0" duration:[0.5 TO {max_duration_sec:.1f}]',
+        "fields": "id,name,username,license,duration,url,previews",
+        "page_size": max(1, min(per_page, 20)),
+        "token": key,
+    }
+    try:
+        r = httpx.get(FREESOUND_TEXT_SEARCH, params=params, timeout=20.0)
+        r.raise_for_status()
+        data = r.json()
+    except Exception as exc:
+        raise StockMediaError(f"Freesound search failed: {exc}") from exc
+
+    out: list[dict[str, Any]] = []
+    for item in data.get("results") or []:
+        previews = item.get("previews") or {}
+        audio_url = str(previews.get("preview-hq-mp3") or previews.get("preview-hq-ogg") or "")
+        if not audio_url.startswith("https://"):
+            continue
+        user = str(item.get("username") or "Freesound Author")
+        page = str(item.get("url") or "https://freesound.org")
+        out.append({
+            "id": str(item.get("id") or ""),
+            "provider": "freesound",
+            "name": str(item.get("name") or ""),
+            "duration_sec": float(item.get("duration") or 0.0),
+            "license": str(item.get("license") or "CC0"),
+            "url": audio_url,
+            "author": user,
+            "page": page,
+            "credit": f"Audio '{item.get('name')}' by {user} on Freesound (CC0, {page})",
+        })
     return out
 
 

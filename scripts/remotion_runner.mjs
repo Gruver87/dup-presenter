@@ -163,6 +163,7 @@ async function main() {
       if (stills.length === 0) {
         throw new Error("mode='stills' requires a non-empty stills array");
       }
+      const stillScale = typeof job.scale === "number" && job.scale > 0 ? job.scale : 1;
       for (const item of stills) {
         const outPath = path.resolve(item.output);
         fs.mkdirSync(path.dirname(outPath), { recursive: true });
@@ -176,10 +177,11 @@ async function main() {
           puppeteerInstance: browser,
           chromiumOptions,
           imageFormat: "png",
+          scale: stillScale,
           overwrite: true,
           licenseKey: "free-license",
         });
-        console.log(`[remotion:still] frame=${frame} -> ${path.basename(outPath)}`);
+        console.log(`[remotion:still] frame=${frame} scale=${stillScale} -> ${path.basename(outPath)}`);
       }
       return;
     }

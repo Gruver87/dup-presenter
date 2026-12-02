@@ -1,0 +1,296 @@
+{
+  "slug": "dup-inside-360",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.18,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.13,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "92%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "d01",
+      "type": "cinema_clip",
+      "tag": "ВХОД В ЭКРАН · 360° ИЗНУТРИ",
+      "title": "Камера входит внутрь кадра",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 1.1 }
+      ],
+      "cinema": {
+        "badge": "360° CAMERA INSIDE THE SCENE · BLENDER CYCLES · 1K PANORAMA",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/vr360_inside_a.mp4", "duration_sec": 5.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/obsidian_metrics.mp4", "duration_sec": 9.5, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Вы входите в экран. Камера летит внутрь трёхмерной сцены и поворачивается на триста шестьдесят градусов, а колонны данных вокруг неё продолжают светиться."
+    },
+    {
+      "id": "d02",
+      "type": "radar_heart_3d",
+      "tag": "MARKET RADAR · СНИМОК ДАННЫХ · НЕ LIVE",
+      "title": "Market Radar на сохранённом снимке",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 7.5 }
+      ],
+      "heart3d": {
+        "scene": "presenter_core",
+        "bg_video": "cinema/dup_02_presenter_hd.mp4",
+        "bg_tint": "rgba(6, 14, 22, 0.42)",
+        "bg_opacity": 0.85,
+        "world_title": "Market Radar · снимок для демонстрации",
+        "emblem_label": "DUP Presenter · Market Radar",
+        "headline": "Радар показан по сохранённому снимку",
+        "repo_caption": "Снимок данных, не живой поток",
+        "repo_url": "https://github.com/Gruver87/dup-presenter",
+        "chips": ["Снимок, не live", "Без торговых сигналов", "Без выдуманных цен"],
+        "disclaimer": "Демонстрация архитектуры. Не торговый сигнал и не инвестиционная рекомендация."
+      },
+      "voice_text": "Market Radar на этом кадре показан по сохранённому снимку данных. Это не живой поток, не торговый сигнал и не инвестиционная рекомендация."
+    },
+    {
+      "id": "d03",
+      "type": "cinema_stage",
+      "tag": "ГЛАВА 01 · СЦЕНА КАК КОД · ВЕДУЩИЕ",
+      "title": "Ведущие говорят из того же файла",
+      "voice_text": "Ведущие говорят прямо на сцене. Реплики, эмоции и выбор камер записаны в тот же JSON-файл, что и весь фильм.",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "Cinema Stage · ведущие, липсинк, камеры",
+        "caption": "Реплики и эмоции из JSON · Камеры wide / closeup / over-shoulder · Blender",
+        "actors": [
+          { "id": "alicia-director", "label": "Алисия", "slot": "left", "voice": "kseniya", "scale": 1.0 },
+          { "id": "vrm-architect", "label": "Ария", "slot": "right", "voice": "eugene", "scale": 1.0 }
+        ],
+        "turns": [
+          {
+            "actor": "alicia-director",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Привет! Мы стоим внутри 3D-сцены. Всё, что вы видите, описано в одном файле: кадры, музыка, субтитры и камеры."
+          },
+          {
+            "actor": "vrm-architect",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "Камера переключается между общим планом, крупным планом и ракурсом из-за плеча. Сцену можно экспортировать в Blender одной командой."
+          },
+          {
+            "actor": "alicia-director",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "Своего персонажа в формате VRM или GLB можно подключить тем же способом."
+          }
+        ]
+      }
+    },
+    {
+      "id": "d04",
+      "type": "protocol_cosmos",
+      "tag": "ГЛАВА 02 · ШЕСТЬ СТАНЦИЙ ВОКРУГ ЯДРА",
+      "title": "Шесть станций вокруг ядра",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 }
+      ],
+      "cosmos": {
+        "core_title": "DUP PRESENTER",
+        "core_subtitle": "ONE JSON → 3D CINEMA",
+        "core_badges": ["27 типов слайдов", "12 тем", "FAIL-CLOSED"],
+        "stations": [
+          { "id": "st1", "side": "left", "badge": "СЦЕНАРИЙ", "title": "Декларативный JSON", "detail": "Строгая схема и Idea Engine", "metric": "27 типов", "color": "#00f5d4" },
+          { "id": "st2", "side": "left", "badge": "ГОЛОС", "title": "Локальный голос", "detail": "Silero и Kokoro без облака", "metric": "Караоке", "color": "#38bdf8" },
+          { "id": "st3", "side": "left", "badge": "ГРАФИКА", "title": "3D и Blender", "detail": "Three.js, Cycles, VRM", "metric": "12 тем", "color": "#a855f7" },
+          { "id": "st4", "side": "right", "badge": "АУДИО", "title": "Музыкальный режиссёр", "detail": "Анализ битов, дроп и тишина", "metric": "BPM из аудио", "color": "#f59e0b" },
+          { "id": "st5", "side": "right", "badge": "АГЕНТЫ", "title": "MCP-сервер", "detail": "Управление сборкой из Cursor", "metric": "stdio + HTTP", "color": "#22c55e" },
+          { "id": "st6", "side": "right", "badge": "ЗАЩИТА", "title": "Media QA Gate", "detail": "LUFS, True Peak, тишина, битрейт", "metric": "−16 LUFS", "color": "#f43f5e" }
+        ]
+      },
+      "voice_text": "Шесть станций работают вокруг одного ядра. Сценарий, голос, трёхмерная графика, музыка, агенты и контроль качества связаны одним JSON-файлом."
+    },
+    {
+      "id": "d05",
+      "type": "cinema_clip",
+      "tag": "ГЛАВА 03 · ВНУТРИ КОЛЬЦА · ОБЪЁМНЫЕ КОЛОННЫ",
+      "title": "Камера стоит внутри кольца",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 5.0 }
+      ],
+      "cinema": {
+        "badge": "ГЛАВА 03 · VOLUMETRIC COLUMNS · BLENDER · ВЗГЛЯД ОТ ПОЛА К ЯДРУ",
+        "grade": "vivid",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/vr360_inside_b.mp4", "duration_sec": 5.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/dp_02_volumetric_columns.mp4", "duration_sec": 6.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Второй облёт изнутри. Камера стоит в кольце и поднимает взгляд от пола к ядру. Объёмные колонны и дымка рендерятся в Blender, а не в браузере."
+    },
+    {
+      "id": "d06",
+      "type": "ui_recording",
+      "tag": "ГЛАВА 04 · ЛОКАЛЬНАЯ КОНСОЛЬ · ЗАПИСЬ",
+      "title": "Локальная студия в браузере",
+      "sfx": [
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 0.2 }
+      ],
+      "recording": {
+        "src": "ui_recordings/showreel-console-clip.mp4",
+        "caption": "Запись локальной консоли DUP Presenter на 127.0.0.1"
+      },
+      "voice_text": "Это запись локальной консоли. Идеи, редактор сцен, просмотр моделей и запуск рендера работают на вашем компьютере."
+    },
+    {
+      "id": "d07",
+      "type": "code_split",
+      "tag": "ГЛАВА 05 · СТРОГИЙ ЭКСПОРТ",
+      "title": "Мастер-кодирование без тихих подмен",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.15 }
+      ],
+      "bullets": [
+        { "title": "Битрейт", "desc": "Потолок 14 Мбит/с для 1080p-мастера, проверка Media QA до выпуска" },
+        { "title": "Резкость", "desc": "Адаптивная резкость CAS с силой 0.35 без ореолов" },
+        { "title": "Ошибка вместо подмены", "desc": "Нет файла, нет фильтра или провал QA останавливают выпуск" }
+      ],
+      "code": {
+        "filename": "scripts/broadcast_encode.py",
+        "lines": [
+          { "text": "DEFAULT_CRF = 16", "color": "#7dd3fc" },
+          { "text": "DEFAULT_PRESET = \"slow\"", "color": "#a7f3d0" },
+          { "text": "DEFAULT_MAXRATE = \"14M\"  # 1080p master ceiling", "color": "#a7f3d0" },
+          { "text": "DEFAULT_CAS_STRENGTH = 0.35", "color": "#e2e8f0" },
+          { "text": "def broadcast_encode(...):  # raises on missing input", "color": "#fca5a5" }
+        ]
+      },
+      "voice_text": "Экспорт построен на строгих правилах. Потолок битрейта, адаптивная резкость и проверка качества. Если файла нет или проверка падает, выпуск останавливается, а не подменяется заглушкой."
+    },
+    {
+      "id": "d08",
+      "type": "ledger_layers",
+      "tag": "ГЛАВА 06 · ОТ ИДЕИ ДО ПУБЛИКАЦИИ",
+      "title": "Три стадии выпуска",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.15 }
+      ],
+      "layers": [
+        {
+          "id": "l1",
+          "name": "Сборка",
+          "tech": "JSON-дека · Silero / Kokoro · Three.js · Blender",
+          "desc": "Сцены, голос, камеры и музыка собираются из одного описания",
+          "guarantee": "Весь фильм лежит в коде",
+          "accent": "#00f5d4"
+        },
+        {
+          "id": "l2",
+          "name": "Проверка",
+          "tech": "Триаж кадров · Media QA · аудит заявлений",
+          "desc": "Фейковое движение камеры и провал громкости отсеиваются",
+          "guarantee": "Брак не уходит в эфир",
+          "accent": "#38bdf8"
+        },
+        {
+          "id": "l3",
+          "name": "Публикация",
+          "tech": "MP4 −16 LUFS · SRT / VTT · главы · OTIO · обложка",
+          "desc": "Файлы для монтажа и для платформ создаются автоматически",
+          "guarantee": "Каждый выпуск с отчётом QA",
+          "accent": "#f59e0b"
+        }
+      ],
+      "voice_text": "Выпуск идёт в три стадии. Сборка из одного описания, проверка качества и публикация с отчётом. Каждый этап можно повторить и проверить."
+    },
+    {
+      "id": "d09",
+      "type": "bento_grid",
+      "tag": "ГЛАВА 07 · ЧТО ВНУТРИ",
+      "title": "Функции проекта в одном месте",
+      "sfx": [
+        { "src": "sfx/eleven/pop_bubble.mp3", "at_sec": 0.15 }
+      ],
+      "bento": {
+        "columns": 3,
+        "cards": [
+          { "title": "Форматы", "value": "16:9 + 9:16", "subtitle": "Один JSON даёт кинофильм и вертикальный ролик", "accent": "cyan" },
+          { "title": "Темы", "value": "12", "subtitle": "Оформление задаётся в деке, без правок кода", "accent": "violet" },
+          { "title": "Музыка", "value": "BPM-резка", "subtitle": "Монтаж по битам и дропам, тишина по команде", "accent": "amber", "span": 2 },
+          { "title": "Монтаж", "value": "OTIO", "subtitle": "Экспорт таймлайна для профессионального монтажа", "accent": "green" },
+          { "title": "Качество", "value": "CRF 16", "subtitle": "Медленное кодирование, проверка QA до выпуска", "accent": "red", "span": 2 }
+        ],
+        "footnote": "Ключевые функции покрыты автотестами. Набор проверок проходит перед каждым мастером."
+      },
+      "voice_text": "Широкий экран и вертикальный формат из одного файла. Двенадцать тем. Монтаж по битам. Экспорт таймлайна. Кодирование с контролем качества."
+    },
+    {
+      "id": "d10",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ · КОНВЕРГЕНЦИЯ",
+      "title": "Всё сходится в одном кадре",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 1.2 }
+      ],
+      "cinema": {
+        "badge": "ФИНАЛ · 360° · VOLUMETRIC · CINEMA STAGE · MEDIA QA",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_09_finale_hd.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/obsidian_console_portal.mp4", "duration_sec": 8.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Камера, объём, живые ведущие, рендер Blender и контроль качества сходятся в один фильм. Всё собрано из одного описания."
+    },
+    {
+      "id": "d11",
+      "type": "outro_3d",
+      "tag": "DUP PRESENTER",
+      "title": "Соберите свой фильм из кода",
+      "subtitle": "Открытый код · видео собрано из JSON · R&D-проект",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "Один JSON — один фильм",
+      "badges": ["JSON → MP4", "27 типов слайдов", "−16 LUFS"],
+      "cube_faces": ["DUP", "JSON", "360", "3D", "LUFS", "QA"],
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 3.0,
+        "fade_sec": 0.6
+      },
+      "sfx": [
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 0.2 }
+      ],
+      "voice_text": "Всё это собрано автономно из одного описания. Исходный код открыт, а репозиторий ссылкой ниже."
+    }
+  ]
+}

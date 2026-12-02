@@ -1,0 +1,474 @@
+{
+  "slug": "dup-labs-universe-3d-inside",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 18,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.12,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "86%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "u0",
+      "type": "universe_inside_3d",
+      "tag": "ПРОЛОГ · РОЖДЕНИЕ ВСЕЛЕННОЙ DUP LABS",
+      "title": "Закон Fail-Closed",
+      "subtitle": "",
+      "voice_text": "Обычный софт ломается тихо. Ложные зелёные статусы, слепые агенты, утечки ключей и рискованные сделки без тормозов. Из этого хаоса родилась другая архитектура — Вселенная ДАП Лабс. В её центре сияет главное ядро суверенной инженерии, а вокруг него по орбитам движутся восемь живых систем. Все они подчиняются одному закону: если система не уверена — она отказывает, а не притворяется исправной.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Обычный софт ломается тихо.<break time=\"250ms\"/> Ложные зелёные статусы, слепые агенты, утечки ключей и рискованные сделки без тормозов.<break time=\"250ms\"/> Из этого хаоса родилась другая архитектура — Вселенная ДАП Лабс.<break time=\"250ms\"/> В её центре сияет главное ядро суверенной инженерии, а вокруг него по орбитам движутся восемь живых систем.<break time=\"250ms\"/> Все они подчиняются одному закону: если система не уверена — она отказывает, а не притворяется исправной.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u0_genesis_universe",
+        "badge": "ПРОЛОГ · DUP LABS · СОЗДАНО НА ДВИЖКЕ DUP-PRESENTER",
+        "shots": [
+          {
+            "src": "cinema/u_00_genesis_pulse.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_00_solar_intro_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u0_0.png",
+          "cinema/universe3d_frames/hq/u0_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "zoom-blur"
+    },
+    {
+      "id": "u1",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 01 · DUP-PROTOCOL",
+      "title": "Гибридный L1: Rust + Python",
+      "subtitle": "",
+      "voice_text": "Первое ядро — дап протокол, фундамент блокчейна первого уровня. Плетёный сапфирово-хромовый узел раскрывает три точные шестерни. Внутри горячий путь на языке Раст мгновенно проверяет криптографию и запаковывает состояние в хранилище Рокс Ди Би, а Питон строго оркестрирует правила. Три независимых узла образуют отказоустойчивую сеть либ-пи-ту-пи: любой поддельный блок разбивается о барьер, не попадая в цепь.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Первое ядро — дап протокол, фундамент блокчейна первого уровня.<break time=\"250ms\"/> Плетёный сапфирово-хромовый узел раскрывает три точные шестерни.<break time=\"250ms\"/> Внутри горячий путь на языке Раст мгновенно проверяет криптографию и запаковывает состояние в хранилище Рокс Ди Би, а Питон строго оркестрирует правила.<break time=\"250ms\"/> Три независимых узла образуют отказоустойчивую сеть либ-пи-ту-пи: любой поддельный блок разбивается о барьер, не попадая в цепь.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u1_protocol_l1",
+        "badge": "ГЛАВА 01 · DUP-PROTOCOL · RUST HOTPATH + LIBP2P MESH",
+        "shots": [
+          {
+            "src": "cinema/dup_01_protocol_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_01_protocol_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u1_0.png",
+          "cinema/universe3d_frames/hq/u1_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "light-leak"
+    },
+    {
+      "id": "u2",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 02 · DUP-PRESENTER",
+      "title": "Автономная киностудия",
+      "subtitle": "",
+      "voice_text": "Второе ядро — дап презентер, автономная киностудия для инженеров и продуктов. Гранёный золотой кристалл раскрывается как диафрагма кинокамеры с латунными шестернями и сапфировой оптикой. Речевая дорожка, синхронизация каждого слова, трёхмерные сцены, переходы и оркестровый мастеринг сливаются в единый луч. На выходе рождается фильм Full HD с автоматической проверкой звука и картинки.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Второе ядро — дап презентер, автономная киностудия для инженеров и продуктов.<break time=\"250ms\"/> Гранёный золотой кристалл раскрывается как диафрагма кинокамеры с латунными шестернями и сапфировой оптикой.<break time=\"250ms\"/> Речевая дорожка, синхронизация каждого слова, трёхмерные сцены, переходы и оркестровый мастеринг сливаются в единый луч.<break time=\"250ms\"/> На выходе рождается фильм Full HD с автоматической проверкой звука и картинки.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u2_presenter_studio",
+        "badge": "ГЛАВА 02 · DUP-PRESENTER · 3D OPTICS & NEURAL CINEMA",
+        "shots": [
+          {
+            "src": "cinema/dup_02_presenter_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_02_presenter_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u2_0.png",
+          "cinema/universe3d_frames/hq/u2_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "zoom-blur"
+    },
+    {
+      "id": "u3",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 03 · DUP-MARKET-RADAR",
+      "title": "Спотовый кокпит и телеметрия",
+      "subtitle": "",
+      "voice_text": "Третье ядро — маркет радар, глаза и телеметрия рынка в реальном времени. Хромовый гироскоп раскрывает изумрудный хронометр. Его лазерный луч непрерывно сканирует спотовый рынок, находит резкие часовые импульсы и экстремумы фандинга и отправляет честные дайджесты в Телеграм и мобильный кокпит. А внизу горит красный контур: авто-торговля фьючерсами заблокирована на уровне архитектуры навсегда.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Третье ядро — маркет радар, глаза и телеметрия рынка в реальном времени.<break time=\"250ms\"/> Хромовый гироскоп раскрывает изумрудный хронометр.<break time=\"250ms\"/> Его лазерный луч непрерывно сканирует спотовый рынок, находит резкие часовые импульсы и экстремумы фандинга и отправляет честные дайджесты в Телеграм и мобильный кокпит.<break time=\"250ms\"/> А внизу горит красный контур: авто-торговля фьючерсами заблокирована на уровне архитектуры навсегда.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u3_market_radar",
+        "badge": "ГЛАВА 03 · DUP-MARKET-RADAR · LIVE SPOT COCKPIT & PWA",
+        "shots": [
+          {
+            "src": "cinema/dup_03_market_radar_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_03_radar_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u3_0.png",
+          "cinema/universe3d_frames/hq/u3_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "light-leak"
+    },
+    {
+      "id": "u4",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 04 · DUP-SKILL-TRUST-PLANE",
+      "title": "Доверие для ИИ-агентов",
+      "subtitle": "",
+      "voice_text": "Четвёртое ядро — скилл траст плэйн, плоскость проверяемого доверия для ИИ-агентов. Аметистовый кристалл расходится, открывая серебряное хранилище с точными шестернями. Каждый навык проходит криптографическую аттестацию: проверенный паспорт с подписью издателя зажигается изумрудным светом и работает локально без единого секретного ключа, а любой поддельный осколок мгновенно блокируется на входе.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Четвёртое ядро — скилл траст плэйн, плоскость проверяемого доверия для ИИ-агентов.<break time=\"250ms\"/> Аметистовый кристалл расходится, открывая серебряное хранилище с точными шестернями.<break time=\"250ms\"/> Каждый навык проходит криптографическую аттестацию: проверенный паспорт с подписью издателя зажигается изумрудным светом и работает локально без единого секретного ключа, а любой поддельный осколок мгновенно блокируется на входе.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u4_trust_plane",
+        "badge": "ГЛАВА 04 · DUP-SKILL-TRUST-PLANE · ZERO-KEY VERIFICATION",
+        "shots": [
+          {
+            "src": "cinema/dup_04_trust_plane_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_04_trust_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u4_0.png",
+          "cinema/universe3d_frames/hq/u4_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "zoom-blur"
+    },
+    {
+      "id": "u5",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 05 · DUP-LAB",
+      "title": "Портал запуска одной командой",
+      "subtitle": "",
+      "voice_text": "Пятое ядро — дап лаб, единая точка входа во всю экосистему. Хрустальный лотос расцветает и запускает центральную хромовую турбину. Одна команда в терминале запускает цепную реакцию на Windows, Linux и macOS: автоматически разворачивается рабочая среда, подключаются проверенные навыки и оживает локальный Эм Си Пи узел без утечки секретов. Дни ручной настройки сжимаются в секунды.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Пятое ядро — дап лаб, единая точка входа во всю экосистему.<break time=\"250ms\"/> Хрустальный лотос расцветает и запускает центральную хромовую турбину.<break time=\"250ms\"/> Одна команда в терминале запускает цепную реакцию на Windows, Linux и macOS: автоматически разворачивается рабочая среда, подключаются проверенные навыки и оживает локальный Эм Си Пи узел без утечки секретов.<break time=\"250ms\"/> Дни ручной настройки сжимаются в секунды.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u5_dup_lab",
+        "badge": "ГЛАВА 05 · DUP-LAB · ONE-COMMAND ECOSYSTEM PORTAL",
+        "shots": [
+          {
+            "src": "cinema/dup_05_dup_lab_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_05_lab_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u5_0.png",
+          "cinema/universe3d_frames/hq/u5_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "light-leak"
+    },
+    {
+      "id": "u6",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 06 · DUP-POLICY-GATE",
+      "title": "Детерминированный фаервол сделок",
+      "subtitle": "",
+      "voice_text": "Шестое ядро — полиси гейт, последний рубеж защиты реального капитала. Тяжёлый титановый щит раздвигается как дверь банковского сейфа, открывая стальные шестерни-затворы. Когда поток рискованных ордеров с плечом и фьючерсами несётся к рынку, гидравлический замок захлопывается и гасит каждую опасную попытку. Проходит только выверенный спотовый луч в пределах лимитов, оставляя неизменяемую печать аудита.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Шестое ядро — полиси гейт, последний рубеж защиты реального капитала.<break time=\"250ms\"/> Тяжёлый титановый щит раздвигается как дверь банковского сейфа, открывая стальные шестерни-затворы.<break time=\"250ms\"/> Когда поток рискованных ордеров с плечом и фьючерсами несётся к рынку, гидравлический замок захлопывается и гасит каждую опасную попытку.<break time=\"250ms\"/> Проходит только выверенный спотовый луч в пределах лимитов, оставляя неизменяемую печать аудита.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u6_policy_gate",
+        "badge": "ГЛАВА 06 · DUP-POLICY-GATE · HARD PRE-ORDER FIREWALL",
+        "shots": [
+          {
+            "src": "cinema/dup_06_policy_gate_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_06_policy_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u6_0.png",
+          "cinema/universe3d_frames/hq/u6_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "zoom-blur"
+    },
+    {
+      "id": "u7",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 07 · DUP-PROTOCOL-EXPERIMENTAL",
+      "title": "Изолированная лаборатория будущего",
+      "subtitle": "",
+      "voice_text": "Седьмое ядро — протокол экспериментал, изолированный реактор будущей эпохи. Хромовый трилистник раскрывает плазменное сердце, наглухо отделённое от промышленной сети. Внутри защитного купола смарт-контракты И Ви Эм выдерживают ураган нативного фаззинга и реоргов, а опытная защита от дальних атак отражает волны из прошлого, доказывая свою прочность прежде, чем попадёт в основу.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Седьмое ядро — протокол экспериментал, изолированный реактор будущей эпохи.<break time=\"250ms\"/> Хромовый трилистник раскрывает плазменное сердце, наглухо отделённое от промышленной сети.<break time=\"250ms\"/> Внутри защитного купола смарт-контракты И Ви Эм выдерживают ураган нативного фаззинга и реоргов, а опытная защита от дальних атак отражает волны из прошлого, доказывая свою прочность прежде, чем попадёт в основу.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u7_experimental_lab",
+        "badge": "ГЛАВА 07 · DUP-PROTOCOL-EXPERIMENTAL · FRONTIER R&D SANDBOX",
+        "shots": [
+          {
+            "src": "cinema/dup_07_experimental_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_07_experimental_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u7_0.png",
+          "cinema/universe3d_frames/hq/u7_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "light-leak"
+    },
+    {
+      "id": "u8",
+      "type": "universe_inside_3d",
+      "tag": "ГЛАВА 08 · DUP-EVIDENCE-GRAPH",
+      "title": "Машинная честность и доказательства",
+      "subtitle": "",
+      "voice_text": "Восьмое ядро — эвиденс граф, верховный судья инженерной честности. Геодезическая решётка кристаллов раскрывается как астролябия с золотым механизмом. Золотой сканер проверяет каждое заявление о готовности: если за ним стоит запечатанный пак тестов и сорокавосьмичасового прогона на диске, узел вспыхивает алмазным светом. Но любой пустой зелёный пузырь без доказательств разбивается в пыль.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Восьмое ядро — эвиденс граф, верховный судья инженерной честности.<break time=\"250ms\"/> Геодезическая решётка кристаллов раскрывается как астролябия с золотым механизмом.<break time=\"250ms\"/> Золотой сканер проверяет каждое заявление о готовности: если за ним стоит запечатанный пак тестов и сорокавосьмичасового прогона на диске, узел вспыхивает алмазным светом.<break time=\"250ms\"/> Но любой пустой зелёный пузырь без доказательств разбивается в пыль.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u8_evidence_graph",
+        "badge": "ГЛАВА 08 · DUP-EVIDENCE-GRAPH · CLAIM ↔ DISK PACK PROOF",
+        "shots": [
+          {
+            "src": "cinema/dup_08_evidence_graph_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_08_evidence_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u8_0.png",
+          "cinema/universe3d_frames/hq/u8_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "zoom-blur"
+    },
+    {
+      "id": "u9",
+      "type": "universe_inside_3d",
+      "tag": "ФИНАЛ · ВЕЛИКОЕ ОБЪЕДИНЕНИЕ",
+      "title": "DUP Labs — Единая галактика кода",
+      "subtitle": "",
+      "voice_text": "Восемь ядер сливают свои лучи в едином резонансе. Здесь нет магии на словах и нет тихих компромиссов. Есть только точная механика, прозрачный исходный код и доказательства на диске.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">Восемь ядер сливают свои лучи в едином резонансе.<break time=\"250ms\"/> Здесь нет магии на словах и нет тихих компромиссов.<break time=\"250ms\"/> Есть только точная механика, прозрачный исходный код и доказательства на диске.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u9_convergence",
+        "badge": "ФИНАЛ · DUP LABS · 8 ЯДЕР · 15 РЕПОЗИТОРИЕВ",
+        "shots": [
+          {
+            "src": "cinema/u_09_convergence_supernova.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_09_finale_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u9_0.png",
+          "cinema/universe3d_frames/hq/u9_1.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "light-leak"
+    },
+    {
+      "id": "u10",
+      "type": "universe_inside_3d",
+      "tag": "КАРТА ЭКОСИСТЕМЫ · GITHUB.COM/GRUVER87",
+      "title": "Центральное ядро и все 15 репозиториев",
+      "subtitle": "",
+      "voice_text": "В самом центре — наш главный репозиторий Грювер восемьдесят семь. А вокруг него в орбитальном кольце — все пятнадцать открытых проектов ДАП Лабс. Каждый адрес перед вами: переходите, проверяйте код и убедитесь сами.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">В самом центре — наш главный репозиторий Грювер восемьдесят семь.<break time=\"250ms\"/> А вокруг него в орбитальном кольце — все пятнадцать открытых проектов ДАП Лабс.<break time=\"250ms\"/> Каждый адрес перед вами: переходите, проверяйте код и убедитесь сами.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u10_constellation_15",
+        "badge": "",
+        "shots": [
+          {
+            "src": "cinema/u10_constellation_links.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video",
+            "clip_duration_sec": 12.0
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u10_0.png"
+        ],
+        "deck_floor": "glass_deck"
+      },
+      "transition": "fade"
+    },
+    {
+      "id": "u11",
+      "type": "universe_inside_3d",
+      "tag": "СОЗДАНО С ПОМОЩЬЮ DUP-PRESENTER",
+      "title": "github.com/Gruver87/dup-presenter",
+      "subtitle": "",
+      "voice_text": "И главный финал: весь этот фильм — от сценария и голоса до монтажа и контроля качества — был создан автономно с помощью нашего репозитория дап презентер. Ссылка прямо на экране.",
+      "voice_ssml": "<speak><prosody rate=\"86%\">И главный финал: весь этот фильм — от сценария и голоса до монтажа и контроля качества — был создан автономно с помощью нашего репозитория дап презентер.<break time=\"250ms\"/> Ссылка прямо на экране.</prosody></speak>",
+      "universe3d": {
+        "overlay_mode": "spatial_3d",
+        "scene": "u11_presenter_finale",
+        "badge": "",
+        "shots": [
+          {
+            "src": "cinema/u11_created_with_presenter.mp4",
+            "duration_sec": 9.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video",
+            "clip_duration_sec": 9.0
+          }
+        ],
+        "gallery_frames": [
+          "cinema/universe3d_frames/hq/u11_0.png"
+        ],
+        "deck_floor": "glass_deck"
+      }
+    }
+  ],
+  "width": 1920,
+  "height": 1080,
+  "render": {
+    "quality": "high"
+  }
+}

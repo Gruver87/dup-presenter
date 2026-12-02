@@ -170,6 +170,7 @@ export interface CaptionCue {
 }
 
 export type CinemaGrade = "none" | "cinema_warm" | "cinema_cold" | "noir" | "vivid";
+export type CinemaCutStyle = "hard" | "dissolve" | "beat_sync";
 
 export interface CinemaShot {
   src: string;
@@ -182,6 +183,8 @@ export interface CinemaShot {
   pan_x?: number;
   pan_y?: number;
   audio_volume?: number;
+  audio_lead_sec?: number;
+  audio_lag_sec?: number;
   clip_duration_sec?: number;
 }
 
@@ -196,6 +199,7 @@ export interface CinemaClipData {
   end_sec?: number;
   playback_rate?: number;
   audio_volume?: number;
+  cut_style?: CinemaCutStyle;
   crossfade_frames?: number;
   letterbox?: boolean;
   grade?: CinemaGrade;
@@ -406,6 +410,32 @@ export interface BeforeAfterData {
   verdict?: string;
 }
 
+export interface UniverseInside3DData {
+  scene:
+    | "u0_genesis_universe"
+    | "u1_protocol_l1"
+    | "u2_presenter_studio"
+    | "u3_market_radar"
+    | "u4_trust_plane"
+    | "u5_dup_lab"
+    | "u6_policy_gate"
+    | "u7_experimental_lab"
+    | "u8_evidence_graph"
+    | "u9_convergence"
+    | "u10_constellation_15"
+    | "u11_presenter_finale";
+  badge?: string;
+  overlay_mode?: "cinema_dominant" | "spatial_3d";
+  shots: CinemaShot[];
+  gallery_frames?: string[];
+  /** Lab preview / spatial deck: replace neon floor. */
+  deck_floor?: "obsidian_plinth" | "glass_deck" | "techno_circuit" | "reactor_pit" | "cinema_live";
+  /** Video plate for `cinema_live` (e.g. cinema/radar3d/radar_3d_06_integer_core.mp4). */
+  deck_floor_video?: string;
+  /** Loop length for floor video; default 10s. */
+  deck_floor_clip_sec?: number;
+}
+
 export interface ResolvedSlide {
   id: string;
   num: string;
@@ -437,7 +467,8 @@ export interface ResolvedSlide {
     | "device_showcase"
     | "animated_chart"
     | "cinema_stage"
-    | "before_after";
+    | "before_after"
+    | "universe_inside_3d";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -483,6 +514,10 @@ export interface ResolvedSlide {
   animated_chart?: AnimatedChartData;
   cinema_stage?: CinemaStageData;
   before_after?: BeforeAfterData;
+  universe3d?: UniverseInside3DData;
+  /** Optional J-cut lead / L-cut lag audio overlap in seconds (0..1.5). */
+  audio_lead_sec?: number;
+  audio_lag_sec?: number;
   /** Optional broadcast speaker lower-third chyron overlay. */
   lower_third?: LowerThirdData;
   /** Audio-reactive overlay driven by the slide's narration (default "off"). */

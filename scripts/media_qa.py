@@ -393,6 +393,130 @@ def run_media_qa(
     }
 
 
+def validate_multi_angle_stills(
+    stills_dir: Path | str,
+    required_angles: tuple[str, ...] = ("wide", "eye_level", "closeup"),
+    min_bytes: int = 8192,
+) -> dict:
+    """Fail-closed Multi-Angle Visual Self-Check gate (blender-mcp pattern).
+
+    Verifies that pre-render verification PNG stills from multiple angles exist on disk,
+    carry valid PNG magic bytes, and exceed ``min_bytes`` before committing to a long master render.
+    """
+    base = Path(stills_dir)
+    if not base.is_dir():
+        raise MediaQAError(f"Multi-angle stills directory missing: {base}")
+    found: dict[str, dict] = {}
+    missing: list[str] = []
+    for angle in required_angles:
+        matches = sorted(base.glob(f"*{angle}*.png"))
+        if not matches:
+            missing.append(angle)
+            continue
+        p = matches[0]
+        raw = p.read_bytes()
+        if len(raw) < min_bytes or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise MediaQAError(f"Invalid or corrupt verification still for angle '{angle}': {p} ({len(raw)} bytes)")
+        found[angle] = {"path": str(p), "bytes": len(raw)}
+    if missing:
+        raise MediaQAError(
+            f"Multi-angle visual self-check incomplete in {base}: missing required angles {missing} "
+            f"(required: {list(required_angles)})"
+        )
+    return {"ok": True, "stills_dir": str(base), "angles": found}
+
+
+def measure_audio_mix_defects(
+    media_path: Path | str,
+    *,
+    sr: int = 48000,
+    click_sigma: float = 12.0,
+    hiss_hf_ratio_threshold: float = 0.65,
+    max_voice_jump_db: float = 9.0,
+) -> dict:
+    """Measure cinema mix defects (edit clicks, hiss windows, voice level jumps — OpenDubStage QC).
+
+    Decodes audio via full ffmpeg (``imageio-ffmpeg`` preferred) to 48 kHz mono float32 and returns:
+      - ``click_count``: abrupt impulse discontinuities (``|d2x|`` spike far above local RMS)
+      - ``hiss_window_count``: 0.5s quiet windows dominated by >6 kHz broadband hiss
+      - ``max_voice_jump_db``: largest 1.0s active-window RMS jump (flags mismatched narrator takes)
+      - ``ok``: True when ``click_count == 0``, ``hiss_window_count == 0``, and ``max_voice_jump_db <= limit``.
+    """
+    import numpy as np
+
+    path = Path(media_path)
+    if not path.is_file():
+        raise MediaQAError(f"Audio/media file not found for mix defect QC: {path}")
+    ffmpeg = _find_video_qa_ffmpeg()
+    cmd = [
+        str(ffmpeg), "-hide_banner", "-loglevel", "error",
+        "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "pipe:1",
+    ]
+    res = subprocess.run(cmd, capture_output=True, timeout=60)
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", errors="replace")[-300:]
+        raise MediaQAError(f"ffmpeg decode failed in measure_audio_mix_defects: {err}")
+    y = np.frombuffer(res.stdout, dtype=np.float32).astype(np.float64)
+    if y.size < sr // 4:
+        raise MediaQAError(f"Audio too short for mix defect QC ({y.size} samples): {path}")
+
+    # 1. Click / pop impulse detector via second-difference spikes spaced >= 10ms apart
+    d2 = np.abs(np.diff(y, n=2))
+    # Robust noise floor estimate using MAD (never blown up by the clicks themselves)
+    mad = float(np.median(d2)) * 1.4826 + 1e-6
+    local_rms = float(np.sqrt(np.mean(y * y))) + 1e-6
+    click_thr = max(click_sigma * mad, 0.25 * local_rms, 0.18)
+    raw_idx = np.flatnonzero(d2 > click_thr)
+    clicks: list[float] = []
+    min_gap = int(0.01 * sr)
+    last_i = -min_gap * 2
+    for idx in raw_idx:
+        if int(idx) - last_i >= min_gap:
+            clicks.append(round(float(idx) / float(sr), 4))
+            last_i = int(idx)
+
+    # 2. Hiss window detector: 0.5s windows with quiet-to-moderate RMS (-52..-18 dBFS) where >6 kHz dominates
+    win_n = int(0.5 * sr)
+    n_wins = max(1, y.size // win_n)
+    freqs = np.fft.rfftfreq(win_n, d=1.0 / float(sr))
+    hf_mask = freqs >= 6000.0
+    hiss_windows: list[float] = []
+    for w_idx in range(n_wins):
+        seg = y[w_idx * win_n : (w_idx + 1) * win_n]
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        if rms < 0.0025 or rms > 0.18:
+            continue
+        spec = np.abs(np.fft.rfft(seg * np.hanning(win_n))) ** 2
+        tot = float(np.sum(spec)) + 1e-12
+        hf_ratio = float(np.sum(spec[hf_mask])) / tot
+        if hf_ratio >= hiss_hf_ratio_threshold:
+            hiss_windows.append(round(w_idx * 0.5, 2))
+
+    # 3. Active-window level jump detector (1.0s windows above -32 dBFS)
+    sec_n = sr
+    n_secs = y.size // sec_n
+    active_dbs: list[float] = []
+    for s_idx in range(n_secs):
+        seg = y[s_idx * sec_n : (s_idx + 1) * sec_n]
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        if rms >= 0.025:  # ~ -32 dBFS active speech/program
+            active_dbs.append(20.0 * float(np.log10(rms)))
+    max_jump = 0.0
+    for i in range(1, len(active_dbs)):
+        max_jump = max(max_jump, abs(active_dbs[i] - active_dbs[i - 1]))
+
+    ok = (len(clicks) == 0) and (len(hiss_windows) == 0) and (max_jump <= max_voice_jump_db)
+    return {
+        "ok": ok,
+        "click_count": len(clicks),
+        "click_times": clicks[:20],
+        "hiss_window_count": len(hiss_windows),
+        "hiss_times": hiss_windows[:20],
+        "max_voice_jump_db": round(max_jump, 2),
+        "voice_jump_limit_db": max_voice_jump_db,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="DUP Presenter Media QA Gate")
     parser.add_argument("mp4", help="Path to rendered MP4 file")

@@ -48,6 +48,7 @@ MARKER_COLORS: dict[str, str] = {
     "device_showcase": "BLUE",
     "animated_chart": "GREEN",
     "cinema_stage": "MAGENTA",
+    "before_after": "ORANGE",
 }
 
 
@@ -356,16 +357,21 @@ def build_otio_timeline(
             if half >= 1:
                 video_children.append(_transition(half, half, fps, style=tr_style))
 
-        # Audio track (A1): align with slide start + voice_delay_sec
+        # Audio track (A1): align with slide start + voice_delay_sec, applying J-cut / L-cut overlaps
         delay_frames = int(round(float(slide.get("voice_delay_sec") or 0.0) * fps))
-        target_audio_start = start_frame + max(0, delay_frames)
+        j_lead_sec = max(0.0, min(1.5, float(slide.get("audio_lead_sec") or 0.0)))
+        l_lag_sec = max(0.0, min(1.5, float(slide.get("audio_lag_sec") or 0.0)))
+        lead_frames = int(round(j_lead_sec * fps))
+        lag_frames = int(round(l_lag_sec * fps))
+        target_audio_start = max(audio_cursor, start_frame + max(0, delay_frames) - lead_frames)
+        eff_lead_frames = max(0, (start_frame + max(0, delay_frames)) - target_audio_start)
         if target_audio_start > audio_cursor:
             audio_children.append(_gap(float(target_audio_start - audio_cursor), fps, name=f"gap_before_{sid}"))
             audio_cursor = target_audio_start
 
         voice_rel = str(slide.get("voice_file") or "").strip()
         voice_abs = (p_dir / voice_rel) if voice_rel else None
-        a_dur = max(1, dur_frames - max(0, delay_frames))
+        a_dur = max(1, dur_frames - max(0, delay_frames) + eff_lead_frames + lag_frames)
         if voice_abs is not None and voice_abs.is_file():
             a_ref = _external_ref(voice_abs, float(a_dur), fps, name=voice_abs.name)
         else:
@@ -381,7 +387,14 @@ def build_otio_timeline(
                 "enabled": True,
                 "markers": [],
                 "media_references": {"DEFAULT_MEDIA": a_ref},
-                "metadata": {"dup_presenter": {"slide_id": sid, "voice_file": voice_rel or None}},
+                "metadata": {
+                    "dup_presenter": {
+                        "slide_id": sid,
+                        "voice_file": voice_rel or None,
+                        "j_cut_lead_sec": round(eff_lead_frames / fps, 3),
+                        "l_cut_lag_sec": round(lag_frames / fps, 3),
+                    }
+                },
                 "name": f"VO · {sid}",
                 "source_range": _time_range(0.0, float(a_dur), fps),
             }

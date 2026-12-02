@@ -173,6 +173,15 @@ def library_src(name: str) -> str:
     return f"{LIBRARY_REL_PREFIX}/{name}.wav"
 
 
+def ensure_library_sfx(name: str, public_dir: Path | None = None) -> str:
+    """Ensure a single named SFX WAV exists under ``public/sfx/library/`` and return its relative path."""
+    rel = library_src(name)
+    target = (Path(public_dir) if public_dir is not None else (ROOT / "public")) / rel
+    if not target.is_file():
+        ensure_library()
+    return rel
+
+
 def ensure_library(sr: int = SR) -> dict[str, Any]:
     """(Re)generate every library effect and write the manifest. Deterministic: same bytes each run."""
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)

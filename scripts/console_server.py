@@ -125,7 +125,8 @@ def _internet_managed_hosts() -> list[str]:
     if os.environ.get("RUNWAYML_API_SECRET", "").strip():
         hosts.append("api.dev.runwayml.com")
     if os.environ.get("TRIPO_API_KEY", "").strip():
-        hosts.append("api.tripo3d.ai")
+        hosts.append("openapi.tripo3d.ai")
+        hosts.append("cdn.tripo3d.ai")
     if os.environ.get("FAL_KEY", "").strip():
         hosts.append("queue.fal.run")
     hosts.append(EDGE_HOST)  # Edge TTS needs no key, but the voice text leaves the computer

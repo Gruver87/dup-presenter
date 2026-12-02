@@ -1068,7 +1068,8 @@ export const CinemaClipSlide: React.FC<UniversalSlideProps> = ({ slide, dur, the
   const { fps } = useVideoConfig();
   const cc = slide.cinema || {};
   const loopEnabled = cc.loop !== false;
-  const rawCrossfade = typeof cc.crossfade_frames === "number" ? Math.max(0, Math.min(30, cc.crossfade_frames)) : 12;
+  const defaultXfade = cc.cut_style === "hard" || cc.cut_style === "beat_sync" ? 0 : 12;
+  const rawCrossfade = typeof cc.crossfade_frames === "number" ? Math.max(0, Math.min(30, cc.crossfade_frames)) : defaultXfade;
   const gradeFilter = CINEMA_GRADE_FILTER[cc.grade ?? "none"];
   const showLetterbox = cc.letterbox === true && !isPortrait;
 

@@ -296,16 +296,25 @@ def render_music_score(
     music_dir: Path = MUSIC_DIR,
     catalog: dict[str, Any] | None = None,
     sr: int = SCORE_SR,
+    speech_windows_global: list[tuple[float, float]] | None = None,
+    spectral_carve_db: float | None = None,
 ) -> dict[str, Any]:
     """Render a deterministic, peak-safe 48 kHz stereo music score following per-slide ``music_cue``s.
 
+    When ``spectral_carve_db`` is given together with ``speech_windows_global`` (absolute seconds on the
+    deck timeline), the 1-4 kHz vocal presence band is carved out of the score during those windows
+    (``spectral_carve_music``), so dialogue sits in its own spectral pocket. Carve is applied after the
+    cue/gain pass and before the peak guard.
+
     Returns an audit dictionary with ``score_file``, ``sha256``, ``tracks_used``, ``cues_applied``,
-    and ``peak``.
+    ``peak`` and ``spectral_carve_db``.
     """
     if total_sec <= 0.0:
         raise MusicDirectorError(f"total_sec must be > 0, got {total_sec}")
     if not default_track.is_file():
         raise MusicDirectorError(f"default music track not found: {default_track}")
+    if spectral_carve_db is not None and speech_windows_global is None:
+        raise MusicDirectorError("spectral_carve_db requires speech_windows_global (fail-closed)")
 
     cat = catalog if catalog is not None else load_music_catalog(music_dir)
     total_samples = max(1, int(round(total_sec * sr)))
@@ -416,6 +425,14 @@ def render_music_score(
                     }
                 )
 
+    if spectral_carve_db is not None and speech_windows_global:
+        score = spectral_carve_music(
+            score,
+            speech_windows_global,
+            sr=sr,
+            carve_db=float(spectral_carve_db),
+        )
+
     # Peak safety: uniform headroom scaling if boost pushed any sample above PEAK_CEILING (no hard clip).
     peak = float(np.max(np.abs(score))) if score.size else 0.0
     if peak > PEAK_CEILING:
@@ -431,4 +448,208 @@ def render_music_score(
         "tracks_used": tracks_used,
         "cues_applied": cues_applied,
         "peak": round(peak, 4),
+        "spectral_carve_db": float(spectral_carve_db) if spectral_carve_db is not None else None,
     }
+
+
+def _speech_activity_envelope(
+    n_samples: int,
+    speech_windows: list[tuple[float, float]] | list[list[float]],
+    *,
+    sr: int = SCORE_SR,
+    attack_sec: float = 0.08,
+    release_sec: float = 0.22,
+) -> np.ndarray:
+    """Build a smooth ``[0.0, 1.0]`` speech-activity envelope with raised-cosine ramps."""
+    env = np.zeros(n_samples, dtype=np.float32)
+    if not speech_windows or n_samples <= 0:
+        return env
+    atk = max(1, int(round(max(0.005, attack_sec) * sr)))
+    rel = max(1, int(round(max(0.005, release_sec) * sr)))
+    for win in speech_windows:
+        if len(win) < 2:
+            continue
+        t0, t1 = float(win[0]), float(win[1])
+        if t1 <= t0:
+            continue
+        i0 = max(0, int(round(t0 * sr)))
+        i1 = min(n_samples, int(round(t1 * sr)))
+        if i1 <= i0:
+            continue
+        env[i0:i1] = 1.0
+        # Smooth pre-attack ramp before i0
+        a0 = max(0, i0 - atk)
+        if i0 > a0:
+            ramp = 0.5 * (1.0 - np.cos(np.linspace(0.0, math.pi, i0 - a0, dtype=np.float32)))
+            env[a0:i0] = np.maximum(env[a0:i0], ramp)
+        # Smooth release tail after i1
+        r1 = min(n_samples, i1 + rel)
+        if r1 > i1:
+            ramp = 0.5 * (1.0 + np.cos(np.linspace(0.0, math.pi, r1 - i1, dtype=np.float32)))
+            env[i1:r1] = np.maximum(env[i1:r1], ramp)
+    return env
+
+
+def spectral_carve_music(
+    music: np.ndarray,
+    speech_windows: list[tuple[float, float]] | list[list[float]],
+    *,
+    sr: int = SCORE_SR,
+    carve_db: float = -6.5,
+    low_hz: float = 1000.0,
+    high_hz: float = 4000.0,
+    attack_sec: float = 0.08,
+    release_sec: float = 0.22,
+) -> np.ndarray:
+    """Carve ONLY the vocal presence band (1–4 kHz) out of ``music`` during speech windows.
+
+    Preserves sub-bass weight (<1 kHz) and airy shimmer (>4 kHz) so music stays cinematic while
+    dialogue sits clearly in the center pocket (OpenDubStage pattern).
+    """
+    if music.ndim != 2 or music.shape[1] != 2:
+        raise MusicDirectorError(f"spectral_carve_music expects stereo (N, 2) array, got shape {music.shape}")
+    if not (-24.0 <= carve_db <= 0.0):
+        raise MusicDirectorError(f"carve_db must be in [-24.0, 0.0], got {carve_db}")
+    if not (200.0 <= low_hz < high_hz <= sr * 0.45):
+        raise MusicDirectorError(f"Invalid presence band [{low_hz}, {high_hz}] Hz for sr={sr}")
+
+    n = music.shape[0]
+    if n < 64 or not speech_windows or abs(carve_db) < 1e-3:
+        return music.astype(np.float32, copy=True)
+
+    from scipy.signal import butter, sosfiltfilt
+
+    sos = butter(4, [low_hz, high_hz], btype="bandpass", fs=sr, output="sos")
+    presence = np.empty_like(music, dtype=np.float32)
+    for ch in range(2):
+        presence[:, ch] = sosfiltfilt(sos, music[:, ch].astype(np.float64)).astype(np.float32)
+
+    env = _speech_activity_envelope(n, speech_windows, sr=sr, attack_sec=attack_sec, release_sec=release_sec)[:, None]
+    target_gain = float(10.0 ** (carve_db / 20.0))
+    # Remove (1 - target_gain) * env fraction of the presence band only
+    carved = music.astype(np.float32) - presence * ((1.0 - target_gain) * env)
+    return carved.astype(np.float32)
+
+
+def mix_four_stem_cinema(
+    *,
+    duration_sec: float,
+    voice: np.ndarray | None = None,
+    music: np.ndarray | None = None,
+    ambience: np.ndarray | None = None,
+    foley_cues: list[dict[str, Any]] | None = None,
+    speech_windows: list[tuple[float, float]] | list[list[float]] | None = None,
+    sr: int = SCORE_SR,
+    ambience_gain_db: float = -18.0,
+    music_gain_db: float = -9.5,
+    carve_db: float = -6.5,
+    dest_wav: Path | None = None,
+) -> dict[str, Any]:
+    """Mix 4 cinema stems (Voice + Continuous Ambience + Spectrally-Carved Music + Action Foley).
+
+    Returns peak-guarded stereo float32 mix (plus writes ``dest_wav`` if provided) and per-stem
+    RMS telemetry. Fail-closed on invalid gains or sample-rate/shape errors.
+    """
+    if not _is_number(duration_sec) or float(duration_sec) <= 0.0:
+        raise MusicDirectorError(f"duration_sec must be > 0, got {duration_sec!r}")
+    total_samples = max(1, int(round(float(duration_sec) * sr)))
+
+    def _to_stereo(arr: np.ndarray | None) -> np.ndarray:
+        if arr is None or arr.size == 0:
+            return np.zeros((total_samples, 2), dtype=np.float32)
+        a = np.asarray(arr, dtype=np.float32)
+        if a.ndim == 1:
+            a = np.column_stack([a, a])
+        if a.ndim != 2 or a.shape[1] != 2:
+            raise MusicDirectorError(f"Stem must be 1D mono or (N, 2) stereo, got {a.shape}")
+        out = np.zeros((total_samples, 2), dtype=np.float32)
+        copy_n = min(total_samples, a.shape[0])
+        out[:copy_n] = a[:copy_n]
+        return out
+
+    # Stem 1: Dialogue (anchor)
+    stem_voice = _to_stereo(voice)
+
+    # Stem 2: Continuous atmospheric room-tone/drone bed (never dead air)
+    if ambience is not None and ambience.size > 0:
+        amb_raw = np.asarray(ambience, dtype=np.float32)
+        if amb_raw.ndim == 1:
+            amb_raw = np.column_stack([amb_raw, amb_raw])
+        stem_amb = _slice_looped(amb_raw, 0, total_samples, sr) * float(10.0 ** (ambience_gain_db / 20.0))
+    else:
+        stem_amb = np.zeros((total_samples, 2), dtype=np.float32)
+
+    # Stem 3: Music with 1–4 kHz spectral carve during active speech windows
+    if music is not None and music.size > 0:
+        mus_raw = np.asarray(music, dtype=np.float32)
+        if mus_raw.ndim == 1:
+            mus_raw = np.column_stack([mus_raw, mus_raw])
+        mus_full = _slice_looped(mus_raw, 0, total_samples, sr) * float(10.0 ** (music_gain_db / 20.0))
+        stem_music = spectral_carve_music(mus_full, speech_windows or [], sr=sr, carve_db=carve_db)
+    else:
+        stem_music = np.zeros((total_samples, 2), dtype=np.float32)
+
+    # Stem 4: Action-frame Foley cues with 5ms anti-click micro-fades
+    stem_foley = np.zeros((total_samples, 2), dtype=np.float32)
+    placed_foley = 0
+    fade_n = max(1, int(round(0.005 * sr)))
+    for idx, cue in enumerate(foley_cues or []):
+        if not isinstance(cue, dict):
+            raise MusicDirectorError(f"foley_cues[{idx}] must be an object")
+        at_sec = float(cue.get("at_sec", 0.0))
+        if at_sec < 0.0:
+            raise MusicDirectorError(f"foley_cues[{idx}].at_sec must be >= 0, got {at_sec}")
+        gain_db = float(cue.get("gain_db", -6.0))
+        if cue.get("samples") is not None:
+            raw_f = np.asarray(cue["samples"], dtype=np.float32)
+            if raw_f.ndim == 1:
+                raw_f = np.column_stack([raw_f, raw_f])
+        elif cue.get("path"):
+            raw_f = _decode_stereo_f32(Path(cue["path"]), target_sr=sr)
+        else:
+            raise MusicDirectorError(f"foley_cues[{idx}] requires 'samples' or 'path'")
+        if raw_f.shape[0] == 0:
+            continue
+        f_gain = float(10.0 ** (gain_db / 20.0))
+        clip = raw_f.copy() * f_gain
+        fn = min(fade_n, clip.shape[0] // 2)
+        if fn > 1:
+            ramp = np.linspace(0.0, 1.0, fn, dtype=np.float32)[:, None]
+            clip[:fn] *= ramp
+            clip[-fn:] *= ramp[::-1]
+        i0 = int(round(at_sec * sr))
+        if i0 >= total_samples:
+            continue
+        i1 = min(total_samples, i0 + clip.shape[0])
+        stem_foley[i0:i1] += clip[: i1 - i0]
+        placed_foley += 1
+
+    mix = stem_voice + stem_amb + stem_music + stem_foley
+    peak = float(np.max(np.abs(mix))) if mix.size else 0.0
+    if peak > PEAK_CEILING:
+        mix *= PEAK_CEILING / peak
+        peak = float(np.max(np.abs(mix)))
+
+    def _rms_db(arr: np.ndarray) -> float:
+        rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
+        return round(20.0 * math.log10(max(rms, 1e-7)), 2)
+
+    out_info: dict[str, Any] = {
+        "duration_sec": round(total_samples / float(sr), 3),
+        "sr": sr,
+        "peak": round(peak, 4),
+        "foley_placed": placed_foley,
+        "stem_rms_db": {
+            "voice": _rms_db(stem_voice),
+            "ambience": _rms_db(stem_amb),
+            "music": _rms_db(stem_music),
+            "foley": _rms_db(stem_foley),
+            "mix": _rms_db(mix),
+        },
+        "mix": mix.astype(np.float32),
+    }
+    if dest_wav is not None:
+        _write_wav_stereo_16(dest_wav, mix, sr=sr)
+        out_info["dest_wav"] = str(dest_wav)
+        out_info["sha256"] = hashlib.sha256(dest_wav.read_bytes()).hexdigest()
+    return out_info

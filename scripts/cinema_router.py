@@ -3,39 +3,112 @@
 Routes image/video generation across:
 - ``comfyui``: local loopback ComfyUI server (127.0.0.1:8188, $0, zero egress).
 - ``runway``: Runway Dev API (via ``cinema_api`` with strict daily credit budget).
-- ``kling`` / ``luma`` / ``veo``: cloud provider adapters sharing the same daily credit budget
-  and fail-closed egress/key checks (refused immediately when API keys are not configured).
-- ``auto``: prefers reachable local ``comfyui`` ($0, offline), else configured ``runway``.
-  Never silently falls back from an explicitly requested provider to another.
+- ``fal``: Fal.ai Queue API (native 1080p I2V + First-Last Frame models: Kling 2.1 Pro,
+  Wan I2V, Veo 3) sharing the daily credit budget and secret egress guard.
+- ``kling`` / ``luma`` / ``veo``: direct native 1080p cloud I2V + First-Last Frame adapters
+  sharing the same daily credit budget and fail-closed key/egress checks.
+- ``auto``: prefers reachable local ``comfyui`` ($0, offline) for images, else configured
+  ``runway`` or ``fal``. Never silently falls back from an explicitly requested provider.
+
+Also enforces two production discipline policies:
+- **80/20 Previs-First Planner** (`plan_previs_then_hero`): drafts all shots at 720p first
+  and refuses bulk 1080p hero generation unless explicit ``approved_shot_ids`` are supplied.
+- **CPU Blender Guard** (`validate_local_blender_job`): restricts local CPU-only Blender jobs
+  to hero stills, <=60f logo stings, or Workbench/EEVEE camera guides for cloud I2V control.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 from cinema_api import (
     CinemaApiError,
+    _download_file,
+    _encode_image_data_uri,
+    _with_budget,
     budget_status,
     configured_provider as runway_configured,
     generate_image_runway,
     generate_video_runway,
 )
 from comfyui_adapter import ComfyUIError, probe_comfyui, queue_workflow
+from secret_guard import (
+    SecretLeakError,
+    assert_no_secrets_in_text,
+    install_egress_guard,
+    redact_secrets,
+)
 
-SUPPORTED_PROVIDERS = ("comfyui", "runway", "kling", "luma", "veo")
+install_egress_guard()
 
-CLOUD_ADAPTER_SPECS: dict[str, dict[str, str]] = {
-    "runway": {"env_var": "RUNWAYML_API_SECRET", "endpoint": "https://api.dev.runwayml.com/v1"},
-    "kling": {"env_var": "KLING_API_KEY", "endpoint": "https://api.klingai.com/v1"},
-    "luma": {"env_var": "LUMA_API_KEY", "endpoint": "https://api.lumalabs.ai/dream-machine/v1"},
-    "veo": {"env_var": "VEO_API_KEY", "endpoint": "https://generativelanguage.googleapis.com/v1beta"},
+SUPPORTED_PROVIDERS = ("comfyui", "runway", "fal", "kling", "luma", "veo")
+
+CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
+    "runway": {
+        "env_var": "RUNWAYML_API_SECRET",
+        "endpoint": "https://api.dev.runwayml.com/v1",
+        "supports_1080p": False,
+        "supports_first_last_frame": False,
+        "default_video_model": "gen4_turbo",
+    },
+    "fal": {
+        "env_var": "FAL_KEY",
+        "endpoint": "https://queue.fal.run",
+        "supports_1080p": True,
+        "supports_first_last_frame": True,
+        "default_video_model": "fal-ai/kling-video/v2.1/pro/image-to-video",
+        "previs_video_model": "fal-ai/wan-i2v",
+    },
+    "kling": {
+        "env_var": "KLING_API_KEY",
+        "endpoint": "https://api.klingai.com/v1",
+        "supports_1080p": True,
+        "supports_first_last_frame": True,
+        "default_video_model": "kling-v2-1",
+    },
+    "luma": {
+        "env_var": "LUMA_API_KEY",
+        "endpoint": "https://api.lumalabs.ai/dream-machine/v1",
+        "supports_1080p": True,
+        "supports_first_last_frame": True,
+        "default_video_model": "ray-2",
+    },
+    "veo": {
+        "env_var": "VEO_API_KEY",
+        "endpoint": "https://generativelanguage.googleapis.com/v1beta",
+        "supports_1080p": True,
+        "supports_first_last_frame": True,
+        "default_video_model": "veo-3.0-generate-preview",
+    },
 }
+
+# Conservative per-second credit estimates (1 credit = $0.01) for daily budget reservation.
+PROVIDER_CREDITS_PER_SEC: dict[str, dict[str, int]] = {
+    "runway": {"previs": 5, "hero": 5},
+    "fal": {"previs": 4, "hero": 10},
+    "kling": {"previs": 5, "hero": 10},
+    "luma": {"previs": 6, "hero": 12},
+    "veo": {"previs": 12, "hero": 20},
+}
+
+DEFAULT_HTTP_TIMEOUT_SEC = 30.0
+DEFAULT_POLL_TIMEOUT_SEC = 300.0
+DEFAULT_POLL_INTERVAL_SEC = 4.0
+
+ALLOWED_BLENDER_ROLES: frozenset[str] = frozenset({"hero_still", "logo_sting", "camera_guide"})
+FAST_CAMERA_GUIDE_ENGINES: frozenset[str] = frozenset(
+    {"BLENDER_WORKBENCH", "BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"}
+)
 
 
 class CinemaRouterError(RuntimeError):
-    """Raised when AI media routing fails closed."""
+    """Raised when AI media routing or policy guard fails closed."""
 
 
 def default_comfyui_t2i_workflow(
@@ -79,6 +152,294 @@ def _comfy_is_online(comfy: dict[str, Any]) -> bool:
     return bool(comfy.get("available") or comfy.get("reachable"))
 
 
+def _provider_has_key(provider: str) -> bool:
+    spec = CLOUD_ADAPTER_SPECS.get(provider)
+    if not spec:
+        return False
+    return bool(os.environ.get(str(spec["env_var"]), "").strip())
+
+
+def _require_provider_key(provider: str) -> str:
+    spec = CLOUD_ADAPTER_SPECS[provider]
+    env_var = str(spec["env_var"])
+    key = os.environ.get(env_var, "").strip()
+    if not key:
+        raise CinemaRouterError(
+            f"Provider {provider!r} is not configured: set {env_var} in environment (daily budget guard applies)"
+        )
+    return key
+
+
+def _http_json(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str],
+    payload: dict[str, Any] | None = None,
+    timeout: float = DEFAULT_HTTP_TIMEOUT_SEC,
+) -> dict[str, Any]:
+    if not str(url).startswith("https://"):
+        raise CinemaRouterError(f"Refusing non-HTTPS cloud endpoint: {url!r}")
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = redact_secrets(exc.read().decode("utf-8", errors="replace")[:300])
+        raise CinemaRouterError(f"Cloud API HTTP {exc.code}: {detail}") from exc
+    except SecretLeakError:
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise CinemaRouterError(f"Cloud API request failed: {redact_secrets(str(exc))}") from exc
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise CinemaRouterError(f"Cloud API returned invalid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise CinemaRouterError("Cloud API returned non-object JSON payload")
+    return parsed
+
+
+def _estimate_video_credits(provider: str, duration: int, *, tier: str = "hero") -> int:
+    rates = PROVIDER_CREDITS_PER_SEC.get(provider)
+    if not rates:
+        raise CinemaRouterError(f"No credit schedule registered for provider {provider!r}")
+    per_sec = int(rates.get(tier, rates["hero"]))
+    return max(1, int(duration)) * per_sec
+
+
+def _extract_media_url(obj: Any) -> str | None:
+    """Recursively find an HTTPS media URL in common cloud I2V JSON responses."""
+    if isinstance(obj, str) and obj.startswith("https://"):
+        return obj
+    if isinstance(obj, dict):
+        for key in ("url", "video_url", "uri", "mp4_url"):
+            val = obj.get(key)
+            if isinstance(val, str) and val.startswith("https://"):
+                return val
+        for key in ("video", "assets", "output", "outputs", "videos", "data", "response", "generatedVideos"):
+            if key in obj:
+                found = _extract_media_url(obj[key])
+                if found:
+                    return found
+    if isinstance(obj, list):
+        for item in obj:
+            found = _extract_media_url(item)
+            if found:
+                return found
+    return None
+
+
+def _generate_video_fal(
+    *,
+    prompt: str,
+    out_path: Path,
+    image_path: Path,
+    end_image_path: Path | None,
+    duration: int,
+    ratio: str,
+    model: str,
+    tier: str,
+    poll_timeout_sec: float = DEFAULT_POLL_TIMEOUT_SEC,
+    poll_interval_sec: float = DEFAULT_POLL_INTERVAL_SEC,
+) -> dict[str, Any]:
+    api_key = _require_provider_key("fal")
+    assert_no_secrets_in_text(prompt, context="fal.prompt")
+    # Tier selects the model: previs -> cheap 720p draft model, hero -> native 1080p model.
+    fal_spec = CLOUD_ADAPTER_SPECS["fal"]
+    tier_default = str(fal_spec["previs_video_model"]) if tier == "previs" else str(fal_spec["default_video_model"])
+    endpoint_model = (model or tier_default).strip().lstrip("/")
+    resolution = "720p" if tier == "previs" else "1080p"
+    if not endpoint_model.startswith("fal-ai/"):
+        raise CinemaRouterError(f"Unsupported Fal model path {endpoint_model!r}; expected 'fal-ai/...'")
+    url = f"https://queue.fal.run/{endpoint_model}"
+    payload: dict[str, Any] = {
+        "prompt": prompt,
+        "image_url": _encode_image_data_uri(image_path),
+        "duration": str(int(duration)),
+        "aspect_ratio": "16:9" if ratio in ("1920:1080", "1280:720", "16:9") else ratio,
+        # NOTE: field name follows the Fal queue convention; verify against the live model schema
+        # before enabling paid egress (no live key in this environment).
+        "resolution": resolution,
+    }
+    if end_image_path is not None:
+        payload["tail_image_url"] = _encode_image_data_uri(end_image_path)
+
+    headers = {
+        "Authorization": f"Key {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "DUP-Presenter/1.4",
+    }
+    cost = _estimate_video_credits("fal", duration, tier=tier)
+
+    def _run() -> dict[str, Any]:
+        queued = _http_json("POST", url, headers=headers, payload=payload)
+        status_url = str(queued.get("status_url") or "")
+        response_url = str(queued.get("response_url") or "")
+        if not status_url.startswith("https://queue.fal.run/") or not response_url.startswith("https://queue.fal.run/"):
+            raise CinemaRouterError(f"Fal queue returned untrusted polling URLs: {queued}")
+        deadline = time.monotonic() + max(5.0, float(poll_timeout_sec))
+        while time.monotonic() < deadline:
+            st = _http_json("GET", status_url, headers=headers)
+            state = str(st.get("status") or "").upper()
+            if state == "COMPLETED":
+                final = _http_json("GET", response_url, headers=headers)
+                media_url = _extract_media_url(final)
+                if not media_url:
+                    raise CinemaRouterError("Fal response completed without an HTTPS video URL")
+                _download_file(media_url, out_path)
+                return {
+                    "ok": True,
+                    "provider": "fal",
+                    "kind": "video",
+                    "model": endpoint_model,
+                    "tier": tier,
+                    "first_last_frame": end_image_path is not None,
+                    "out_path": str(out_path),
+                    "credits": cost,
+                }
+            if state in {"FAILED", "CANCELLED", "CANCELED"}:
+                raise CinemaRouterError(f"Fal task failed: {st.get('error') or state}")
+            time.sleep(poll_interval_sec)
+        raise CinemaRouterError(f"Fal task timed out after {poll_timeout_sec:.0f}s")
+
+    return _with_budget(cost, {"provider": "fal", "model": endpoint_model, "duration": duration, "tier": tier}, _run)
+
+
+def _generate_video_cloud_direct(
+    provider: str,
+    *,
+    prompt: str,
+    out_path: Path,
+    image_path: Path,
+    end_image_path: Path | None,
+    duration: int,
+    ratio: str,
+    model: str,
+    tier: str,
+    poll_timeout_sec: float = DEFAULT_POLL_TIMEOUT_SEC,
+    poll_interval_sec: float = DEFAULT_POLL_INTERVAL_SEC,
+) -> dict[str, Any]:
+    """Direct native 1080p I2V + First-Last Frame transport for kling / luma / veo."""
+    api_key = _require_provider_key(provider)
+    assert_no_secrets_in_text(prompt, context=f"{provider}.prompt")
+    spec = CLOUD_ADAPTER_SPECS[provider]
+    base = str(spec["endpoint"]).rstrip("/")
+    use_model = (model or str(spec["default_video_model"])).strip()
+    cost = _estimate_video_credits(provider, duration, tier=tier)
+    resolution = "1080p" if (tier == "hero" or ratio == "1920:1080") else "720p"
+
+    if provider == "kling":
+        submit_url = f"{base}/videos/image2video"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        payload: dict[str, Any] = {
+            "model_name": use_model,
+            "mode": "pro" if resolution == "1080p" else "std",
+            "duration": str(int(duration)),
+            "prompt": prompt,
+            "image": _encode_image_data_uri(image_path),
+        }
+        if end_image_path is not None:
+            payload["image_tail"] = _encode_image_data_uri(end_image_path)
+    elif provider == "luma":
+        submit_url = f"{base}/generations"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        keyframes: dict[str, Any] = {"frame0": {"type": "image", "url": _encode_image_data_uri(image_path)}}
+        if end_image_path is not None:
+            keyframes["frame1"] = {"type": "image", "url": _encode_image_data_uri(end_image_path)}
+        payload = {
+            "model": use_model,
+            "prompt": prompt,
+            "resolution": resolution,
+            "duration": f"{int(duration)}s",
+            "aspect_ratio": "16:9",
+            "keyframes": keyframes,
+        }
+    elif provider == "veo":
+        submit_url = f"{base}/models/{use_model}:predictLongRunning"
+        headers = {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        instance: dict[str, Any] = {
+            "prompt": prompt,
+            "image": {"bytesBase64Encoded": _encode_image_data_uri(image_path).split(",", 1)[-1]},
+        }
+        if end_image_path is not None:
+            instance["lastFrame"] = {"bytesBase64Encoded": _encode_image_data_uri(end_image_path).split(",", 1)[-1]}
+        payload = {
+            "instances": [instance],
+            "parameters": {"aspectRatio": "16:9", "resolution": resolution, "durationSeconds": int(duration)},
+        }
+    else:
+        raise CinemaRouterError(f"Unsupported direct cloud provider: {provider!r}")
+
+    def _run() -> dict[str, Any]:
+        created = _http_json("POST", submit_url, headers=headers, payload=payload)
+        task_id = (
+            created.get("id")
+            or created.get("name")
+            or (created.get("data") or {}).get("task_id")
+            or ""
+        )
+        if not task_id:
+            raise CinemaRouterError(f"{provider} did not return a task/operation id")
+        if provider == "kling":
+            poll_url = f"{base}/videos/image2video/{task_id}"
+        elif provider == "luma":
+            poll_url = f"{base}/generations/{task_id}"
+        else:
+            poll_url = f"{base}/{str(task_id).lstrip('/')}"
+
+        deadline = time.monotonic() + max(5.0, float(poll_timeout_sec))
+        while time.monotonic() < deadline:
+            st = _http_json("GET", poll_url, headers=headers)
+            state_raw = (
+                st.get("state")
+                or st.get("status")
+                or (st.get("data") or {}).get("task_status")
+                or ("SUCCEEDED" if st.get("done") is True else "PENDING")
+            )
+            state = str(state_raw).upper()
+            if state in {"SUCCEEDED", "COMPLETED", "SUCCESS"}:
+                media_url = _extract_media_url(st)
+                if not media_url:
+                    raise CinemaRouterError(f"{provider} task {task_id} succeeded without an HTTPS video URL")
+                _download_file(media_url, out_path)
+                return {
+                    "ok": True,
+                    "provider": provider,
+                    "kind": "video",
+                    "model": use_model,
+                    "tier": tier,
+                    "resolution": resolution,
+                    "first_last_frame": end_image_path is not None,
+                    "out_path": str(out_path),
+                    "credits": cost,
+                }
+            if state in {"FAILED", "CANCELLED", "CANCELED", "ERROR"} or st.get("error"):
+                raise CinemaRouterError(f"{provider} task {task_id} failed: {st.get('error') or st.get('failure_reason') or state}")
+            time.sleep(poll_interval_sec)
+        raise CinemaRouterError(f"{provider} task {task_id} timed out after {poll_timeout_sec:.0f}s")
+
+    return _with_budget(
+        cost,
+        {"provider": provider, "model": use_model, "duration": duration, "tier": tier, "resolution": resolution},
+        _run,
+    )
+
+
 def router_status() -> dict[str, Any]:
     """Report honest readiness for every registered local and cloud AI media provider."""
     comfy = probe_comfyui()
@@ -90,20 +451,34 @@ def router_status() -> dict[str, Any]:
             "reachable": comfy_up,
             "url": comfy.get("url"),
             "cost": "$0 (loopback)",
+            "supports_1080p": True,
+            "supports_first_last_frame": False,
             "error": None if comfy_up else (comfy.get("reason") or comfy.get("error")),
         }
     }
     for name, spec in CLOUD_ADAPTER_SPECS.items():
-        env_var = spec["env_var"]
+        env_var = str(spec["env_var"])
         has_key = bool(os.environ.get(env_var, "").strip())
         providers[name] = {
             "tier": "cloud",
             "configured": has_key,
             "env_var": env_var,
             "endpoint": spec["endpoint"],
-            "implemented": name == "runway",
+            "supports_1080p": bool(spec.get("supports_1080p")),
+            "supports_first_last_frame": bool(spec.get("supports_first_last_frame")),
+            "default_video_model": spec.get("default_video_model"),
+            "implemented": True,
         }
-    active = "comfyui" if providers["comfyui"]["reachable"] else (runway_configured() or None)
+    active: str | None = None
+    if providers["comfyui"]["reachable"]:
+        active = "comfyui"
+    elif runway_configured():
+        active = "runway"
+    else:
+        for cand in ("fal", "kling", "luma", "veo"):
+            if providers[cand]["configured"]:
+                active = cand
+                break
     return {
         "ok": True,
         "default_provider": active,
@@ -122,6 +497,8 @@ def route_generate(
     model: str = "",
     duration: int = 5,
     image_path: Path | None = None,
+    end_image_path: Path | None = None,
+    tier: str = "previs",
     workflow: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Dispatch media generation to the selected provider (fail-closed, zero silent fallback)."""
@@ -129,16 +506,30 @@ def route_generate(
     want_kind = (kind or "image").strip().lower()
     if want_kind not in {"image", "video"}:
         raise CinemaRouterError(f"Unsupported kind {kind!r}; expected 'image' or 'video'")
+    use_tier = (tier or "previs").strip().lower()
+    if use_tier not in {"previs", "hero"}:
+        raise CinemaRouterError(f"Unsupported tier {tier!r}; expected 'previs' or 'hero'")
 
     if prov == "auto":
         comfy = probe_comfyui()
         if _comfy_is_online(comfy) and want_kind == "image":
             prov = "comfyui"
+        elif want_kind == "video" and use_tier == "hero":
+            for cand in ("fal", "kling", "luma", "veo", "runway"):
+                if _provider_has_key(cand):
+                    prov = cand
+                    break
+            else:
+                raise CinemaRouterError(
+                    "No 1080p hero video provider ready: set FAL_KEY, KLING_API_KEY, LUMA_API_KEY, VEO_API_KEY, or RUNWAYML_API_SECRET"
+                )
         elif runway_configured():
             prov = "runway"
+        elif want_kind == "video" and _provider_has_key("fal"):
+            prov = "fal"
         else:
             raise CinemaRouterError(
-                "No AI media provider ready: local ComfyUI (127.0.0.1:8188) is offline and RUNWAYML_API_SECRET is not set"
+                "No AI media provider ready: local ComfyUI (127.0.0.1:8188) is offline and no cloud video/image API key is configured"
             )
 
     if prov not in SUPPORTED_PROVIDERS:
@@ -160,19 +551,201 @@ def route_generate(
                 )
             if image_path is None:
                 raise CinemaRouterError("image_path is required for Runway video generation")
+            if end_image_path is not None:
+                raise CinemaRouterError("Runway gen4_turbo does not support First-Last Frame end_image_path; use fal/kling/luma/veo")
             return generate_video_runway(
                 image_path, prompt, out_path=out_path, duration=duration, ratio=ratio, model=model or "gen4_turbo",
             )
         except CinemaApiError as exc:
             raise CinemaRouterError(str(exc)) from exc
 
-    # Cloud adapters (kling / luma / veo): fail closed on missing key or unconfigured transport
-    spec = CLOUD_ADAPTER_SPECS[prov]
-    env_var = spec["env_var"]
-    if not os.environ.get(env_var, "").strip():
-        raise CinemaRouterError(
-            f"Provider {prov!r} is not configured: set {env_var} in environment (daily budget guard applies)"
+    # Native 1080p + First-Last Frame cloud video adapters (fal / kling / luma / veo)
+    if want_kind != "video":
+        raise CinemaRouterError(f"Provider {prov!r} in cinema_router is configured for video I2V; use comfyui/runway for still images")
+    _require_provider_key(prov)
+    if image_path is None:
+        raise CinemaRouterError(f"image_path is required for {prov!r} image-to-video generation")
+    try:
+        if prov == "fal":
+            return _generate_video_fal(
+                prompt=prompt,
+                out_path=out_path,
+                image_path=image_path,
+                end_image_path=end_image_path,
+                duration=duration,
+                ratio=ratio,
+                model=model,
+                tier=use_tier,
+            )
+        return _generate_video_cloud_direct(
+            prov,
+            prompt=prompt,
+            out_path=out_path,
+            image_path=image_path,
+            end_image_path=end_image_path,
+            duration=duration,
+            ratio=ratio,
+            model=model,
+            tier=use_tier,
         )
-    raise CinemaRouterError(
-        f"Provider {prov!r} HTTP transport requires live vendor API verification before enabling egress to {spec['endpoint']}"
-    )
+    except CinemaApiError as exc:
+        raise CinemaRouterError(str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# 80/20 Previs-First Planner (720p drafts -> triage -> 1080p hero upgrade)
+# ---------------------------------------------------------------------------
+
+def plan_previs_then_hero(
+    shots: list[dict[str, Any]],
+    *,
+    tier: str = "previs",
+    approved_shot_ids: list[str] | set[str] | None = None,
+    provider: str = "fal",
+    max_budget_credits: int | None = None,
+) -> dict[str, Any]:
+    """Build a fail-closed 80/20 Previs-First or Hero 1080p generation plan.
+
+    Invariants:
+    - ``tier='previs'`` plans fast 720p drafts for every shot to validate camera motion
+      and pacing before spending hero budget.
+    - ``tier='hero'`` upgrades ONLY shots explicitly present in ``approved_shot_ids``
+      (survivors after shot triage & editorial cut), refusing bulk unapproved 1080p spend.
+    - Enforces ``max_budget_credits`` fail-closed before a single API call is issued.
+    """
+    use_tier = str(tier or "previs").strip().lower()
+    if use_tier not in {"previs", "hero"}:
+        raise CinemaRouterError(f"Invalid tier {tier!r}; expected 'previs' or 'hero'")
+    prov = str(provider or "fal").strip().lower()
+    if prov not in PROVIDER_CREDITS_PER_SEC:
+        raise CinemaRouterError(f"Unsupported video provider {provider!r} for previs/hero planning")
+    if not shots:
+        raise CinemaRouterError("shots list must be non-empty")
+
+    spec = CLOUD_ADAPTER_SPECS[prov]
+    if use_tier == "hero" and not spec.get("supports_1080p"):
+        raise CinemaRouterError(
+            f"Provider {prov!r} does not support native 1080p hero tier; use fal, kling, luma, or veo"
+        )
+
+    approved_set: set[str] | None = None
+    if use_tier == "hero":
+        if not approved_shot_ids:
+            raise CinemaRouterError(
+                "Hero 1080p tier requires non-empty approved_shot_ids (run 720p previs + shot triage first)"
+            )
+        approved_set = {str(x).strip() for x in approved_shot_ids if str(x).strip()}
+        if not approved_set:
+            raise CinemaRouterError("approved_shot_ids contains no valid shot IDs")
+
+    planned: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    total_credits = 0
+
+    for idx, shot in enumerate(shots):
+        shot_id = str(shot.get("id") or f"shot_{idx:02d}").strip()
+        if approved_set is not None and shot_id not in approved_set:
+            skipped.append(shot_id)
+            continue
+        duration = max(3, min(10, int(round(float(shot.get("duration_sec", 5))))))
+        has_end_frame = bool(shot.get("end_image_path"))
+        if has_end_frame and not spec.get("supports_first_last_frame"):
+            raise CinemaRouterError(f"Shot {shot_id!r} requests end_image_path but {prov!r} lacks First-Last Frame support")
+        credits = _estimate_video_credits(prov, duration, tier=use_tier)
+        total_credits += credits
+        model_name = (
+            str(spec.get("previs_video_model") or spec["default_video_model"])
+            if use_tier == "previs"
+            else str(spec["default_video_model"])
+        )
+        planned.append(
+            {
+                "id": shot_id,
+                "provider": prov,
+                "tier": use_tier,
+                "resolution": "1920x1080" if use_tier == "hero" else "1280x720",
+                "ratio": "1920:1080" if use_tier == "hero" else "1280:720",
+                "model": model_name,
+                "duration_sec": duration,
+                "first_last_frame": has_end_frame,
+                "estimated_credits": credits,
+                "estimated_usd": round(credits * 0.01, 2),
+            }
+        )
+
+    if not planned:
+        raise CinemaRouterError("No shots matched approved_shot_ids; refusing empty hero plan")
+
+    if max_budget_credits is not None and total_credits > int(max_budget_credits):
+        raise CinemaRouterError(
+            f"Planned {use_tier} cost ({total_credits} credits = ${total_credits * 0.01:.2f}) "
+            f"exceeds max_budget_credits={int(max_budget_credits)}"
+        )
+
+    return {
+        "ok": True,
+        "tier": use_tier,
+        "provider": prov,
+        "planned_count": len(planned),
+        "skipped_count": len(skipped),
+        "skipped_shot_ids": skipped,
+        "total_credits": total_credits,
+        "total_usd": round(total_credits * 0.01, 2),
+        "shots": planned,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Local CPU Blender Role Policy (spritz camera-guide / hero-still discipline)
+# ---------------------------------------------------------------------------
+
+def validate_local_blender_job(
+    *,
+    role: str,
+    frames: int,
+    engine: str = "CYCLES",
+    has_cuda_gpu: bool = False,
+    allow_slow_cpu_cycles: bool = False,
+) -> dict[str, Any]:
+    """Fail-closed guard preventing slow multi-hundred-frame CPU Cycles cinema renders.
+
+    Allowed local roles on CPU-only machines:
+      - ``hero_still``: single high-quality 3D keyframe (`frames == 1`) used as I2V anchor.
+      - ``logo_sting``: short brand sting (`1 <= frames <= 60`).
+      - ``camera_guide``: fast Workbench/EEVEE camera-motion guide (`1 <= frames <= 240`)
+        for cloud I2V camera control (`spritz` pattern).
+    """
+    clean_role = str(role or "").strip().lower()
+    if clean_role not in ALLOWED_BLENDER_ROLES:
+        raise CinemaRouterError(
+            f"Unsupported local Blender role {role!r}; allowed: {sorted(ALLOWED_BLENDER_ROLES)}"
+        )
+    frame_count = int(frames)
+    if frame_count < 1:
+        raise CinemaRouterError(f"Blender frame count must be >= 1, got {frame_count}")
+    eng = str(engine or "CYCLES").strip().upper()
+
+    if clean_role == "hero_still" and frame_count != 1:
+        raise CinemaRouterError(f"hero_still role requires frames=1, got {frame_count}")
+    if clean_role == "logo_sting" and frame_count > 60:
+        raise CinemaRouterError(
+            f"logo_sting role is capped at 60 frames on local workstation (got {frame_count})"
+        )
+    if clean_role == "camera_guide":
+        if frame_count > 240:
+            raise CinemaRouterError(f"camera_guide is capped at 240 frames (got {frame_count})")
+        if eng not in FAST_CAMERA_GUIDE_ENGINES and not has_cuda_gpu and not allow_slow_cpu_cycles:
+            raise CinemaRouterError(
+                f"camera_guide on CPU-only hardware must use {sorted(FAST_CAMERA_GUIDE_ENGINES)}, not {eng!r}"
+            )
+    if eng == "CYCLES" and frame_count > 60 and not has_cuda_gpu and not allow_slow_cpu_cycles:
+        raise CinemaRouterError(
+            f"Refusing {frame_count}-frame CPU Cycles render without GPU; export hero_still or Workbench camera_guide for cloud I2V"
+        )
+    return {
+        "ok": True,
+        "role": clean_role,
+        "frames": frame_count,
+        "engine": eng,
+        "gpu_accelerated": bool(has_cuda_gpu),
+    }

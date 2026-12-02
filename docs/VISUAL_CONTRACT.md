@@ -55,10 +55,70 @@ Every film follows a 3-act narrative arc instead of a flat bullet list:
    mannequins, flat code/Bento slides inside a cinema deck) are not reused.
 4. Standard stays the default. `--hq` is used for final masters of cinema decks.
 
+## Full Raytracing & Physical Optics Core (Photorealism Standard)
+
+Every 3D scene built in DUP Presenter (Blender 5.3+ Cycles/EEVEE and Three.js PBR) MUST obey the
+**Full Raytracing & Physical Optics Core** standard:
+
+1. **Master Render Engine (Blender 5.3+ Cycles):**
+   - `use_adaptive_sampling = True`, `adaptive_threshold = 0.015`.
+   - Full physical light transport: `max_bounces = 12`, `diffuse_bounces = 4`, `glossy_bounces = 4`,
+     `transmission_bounces = 8`, `volume_bounces = 2`, `sample_clamp_indirect = 10.0`,
+     `volume_step_rate = 1.5`.
+   - Neural denoising: `OPENIMAGEDENOISE` (`denoising_input_passes = "RGB_ALBEDO_NORMAL"`).
+   - Interactive preview engine: `BLENDER_EEVEE_NEXT` / `BLENDER_EEVEE` (5.x) with forced Raytracing
+     (`use_raytracing = True`, `use_fast_gi = True`, `use_shadows = True`).
+2. **Physical Sky, Atmosphere & Cinema Optics:**
+   - Physical sky (`ShaderNodeTexSky`, `NISHITA`) paired with Poly Haven CC0 HDRI + bounded
+     atmospheric `Principled Volume` (`Density = 0.012`, `Anisotropy = 0.65`) for real God Rays and
+     street-lamp light cones.
+   - Color management: **AgX** (`AgX - Medium High Contrast`) for filmic highlight roll-off.
+   - Optical camera: Depth of Field (`dof.use_dof = True`, `aperture_fstop = 2.8`, autofocused on
+     hero subject) + natural Motion Blur (`motion_blur_shutter = 0.5`).
+   - Compositor post-processing: `CompositorNodeGlare` (`Fog Glow`) + `CompositorNodeLensdist`
+     (`dispersion = 0.004`, `fit = True`).
+3. **Zero Flat Stickers (Real 3D Geometry & Physical PBR — Infinigen / ArchViz Practice):**
+   - **Forbidden:** building facades, windows, road markings, or interiors made from flat uniform
+     colored rectangles.
+   - Every window MUST have real 3D frame depth (recessed jambs/mullions/cornices) and physical glass
+     (`Principled BSDF`: `Transmission Weight = 0.95`, `Roughness = 0.03`, `IOR = 1.52`).
+   - Walls, asphalt, and wood MUST carry real Normal/Bump/Displacement + Roughness maps (Poly Haven
+     CC0) with surface imperfections (rain puddles, tire wear, bevelled edges, baseboards/plinths).
+   - 3D actor skin materials MUST use Subsurface Scattering (`Subsurface Weight = 0.35`).
+   - Real-time Three.js (`src/composition/`) MUST use `THREE.MeshPhysicalMaterial` (`clearcoat`,
+     `transmission`, `roughnessMap`, `normalMap`), `ACESFilmicToneMapping`, `PCFShadowMap`, and
+     `PMREMGenerator` HDRI reflections.
+4. **Multi-Angle Visual Self-Check (Mandatory Pre-Render Gate, `blender-mcp` Pattern):**
+   - Before launching any long master render, render and visually inspect stills from **multiple
+     angles** (`wide`, `eye_level`, `closeup` on materials) to confirm zero floating objects, zero
+     flat sticker textures, no clipped highlights, and physical lighting.
+
 ## Reference
 
 `out/dup-presenter-director-cut.mp4` (2 min 34.5 s, 19.1 Mbit/s `--hq` master / 12.4 Mbit/s standard baseline, QA PASS) is the reference for the
 cinema profile. Its footage is native 1080p; its look is the target for new cinema decks.
+
+## Art Director's Human-Vision Filter & Open Source Matrix (Fail-Closed)
+
+Every photo, video, 3D scan, or audio asset ingested into a production film MUST pass the
+**Human-Vision Director Filter**:
+- **Zero stock junk or 1:1 squares in 16:9**: Reject low-contrast thumbnails, 1:1 square images in
+  16:9 slots (`aspect` must be `1.50..2.45` for 16:9, `0.45..0.70` for 9:16 Shorts), white-background
+  clipart, watermarks, and `< 1920×1080` sources in cinema decks.
+- **Direct original files + HTTP 200 + MIME verification**: Always request `raw`/`full`/`original`
+  URLs (never `thumb`/`small`), verify `HTTP 200`, allowed MIME (`image/jpeg`, `image/png`,
+  `image/webp`, `video/mp4`, `model/gltf-binary`), and magic bytes before placement.
+- **Strict source separation**:
+  - **Production Cinema (allowed)**: NASA Image & Video Library, Wikimedia Commons, Openverse,
+    Unsplash API (free key, `w=2560`), Pexels/Pixabay APIs, Poly Haven (CC0 HDRI/PBR/3D), NASA 3D
+    Resources (Public Domain `.glb`), ambientCG v3 (CC0 PBR), Smithsonian 3D (CC0 `.glb`),
+    Freesound API (CC0 real foley/ambience), Avaturn/VRM + Mixamo actors.
+  - **Dev / Unit-Test Only (NEVER in production decks)**: Lorem Picsum, AI Horde.
+  - **CV / ML Training Only (NEVER as cinema backgrounds)**: Open Images V7, MS COCO, Hugging Face
+    Datasets, Roboflow Universe.
+- **Highest-realism Hero Workflow**: For flagship shots requiring cinema-grade GI, glass, and
+  volumetrics, render via **Blender 5.3 Cycles (`AgX - Medium High Contrast` + `OPENIMAGEDENOISE` +
+  `DOF f/2.2` + `CompositorNodeGlare`)** and assemble in Remotion as native 1080p/4K `cinema_clip`.
 
 ## Dynamic Media QA ceiling & upscaler status
 

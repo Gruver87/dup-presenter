@@ -41,6 +41,7 @@ from actor_catalog import (  # noqa: E402
     ensure_starter_assets,
 )
 from blender_master import BlenderMasterError, master_blender_clip  # noqa: E402
+from blender_universe_scene import BLENDER_UNIVERSE_3D_SCENE_TEMPLATE  # noqa: E402
 from spring_bones import SpringBoneError, attach_actor_spring_tracks  # noqa: E402
 from build_deck import DeckValidationError, PUBLIC_DIR, RESOLVED_JSON, prepare_deck  # noqa: E402
 
@@ -130,21 +131,80 @@ def _load_source_slide(
 
     stage_slides = [
         sl for sl in (chosen_deck.get("slides") or [])
-        if isinstance(sl, dict) and sl.get("type") == "cinema_stage"
+        if isinstance(sl, dict) and sl.get("type") in {"cinema_stage", "universe_inside_3d"}
     ]
     if not stage_slides:
-        raise BlenderExportError(f"Deck {deck_path.name!r} has no 'cinema_stage' slides")
+        raise BlenderExportError(f"Deck {deck_path.name!r} has no 'cinema_stage' or 'universe_inside_3d' slides")
 
     if slide_id:
         matches = [sl for sl in stage_slides if str(sl.get("id") or "") == slide_id]
         if not matches:
             avail = [str(sl.get("id")) for sl in stage_slides]
-            raise BlenderExportError(f"Slide {slide_id!r} not found among cinema_stage slides: {avail}")
+            raise BlenderExportError(f"Slide {slide_id!r} not found among exportable 3D slides: {avail}")
         slide = matches[0]
     else:
         slide = stage_slides[0]
 
     return chosen_deck, slide, timing_source
+
+
+def _build_universe_3d_manifest(
+    deck: dict[str, Any],
+    slide: dict[str, Any],
+    *,
+    timing_source: str,
+    engine: str,
+    device: str,
+    samples: int,
+    still_frame: int | None,
+    frame_range: tuple[int, int] | None,
+    out_media: Path,
+) -> dict[str, Any]:
+    """Assemble the synchronized Stage 2 Blender manifest for a `universe_inside_3d` slide."""
+    u3 = slide.get("universe3d") or {}
+    u_scene = str(u3.get("scene") or "").strip()
+    if not u_scene:
+        raise BlenderExportError(f"Slide {slide.get('id')!r}: missing universe3d.scene")
+    hdri_path = (PUBLIC_DIR / "cinema" / "universe3d_studio.hdr").resolve()
+    if not hdri_path.is_file():
+        raise BlenderExportError(f"Shared HDRI not found (fail-closed): {hdri_path}")
+
+    fps = int(deck.get("fps") or 30)
+    aspect = str(deck.get("aspect") or "16:9")
+    width, height = (1080, 1920) if aspect == "9:16" else (1080, 1080) if aspect == "1:1" else (1920, 1080)
+    dur_sec = float(slide.get("duration_sec") or 24.0)
+    duration_frames = max(2, int(round(dur_sec * fps)))
+
+    if still_frame is not None:
+        clamped = min(still_frame, duration_frames - 1)
+        f_range = [clamped, clamped]
+    elif frame_range is not None:
+        f_range = [max(0, min(frame_range[0], duration_frames - 1)), max(0, min(frame_range[1], duration_frames - 1))]
+    else:
+        f_range = [0, duration_frames - 1]
+
+    return {
+        "slide_type": "universe_inside_3d",
+        "slug": str(deck.get("slug") or "deck"),
+        "slide_id": str(slide.get("id") or "u0"),
+        "universe_scene": u_scene,
+        "timing_source": timing_source,
+        "engine": engine,
+        "device": device,
+        "samples": samples,
+        "fps": fps,
+        "width": width,
+        "height": height,
+        "duration_sec": dur_sec,
+        "duration_frames": duration_frames,
+        "frame_range": f_range,
+        "still_frame": still_frame,
+        "hdri_path": str(hdri_path),
+        "out_media": str(out_media.resolve()),
+        "actors": [],
+        "turns": [],
+        "viseme_frames": [],
+    }
 
 
 def _build_scene_manifest(
@@ -160,6 +220,18 @@ def _build_scene_manifest(
     out_media: Path,
 ) -> dict[str, Any]:
     """Assemble the complete, absolute-path scene manifest consumed by Blender `scene.py`."""
+    if slide.get("type") == "universe_inside_3d":
+        return _build_universe_3d_manifest(
+            deck,
+            slide,
+            timing_source=timing_source,
+            engine=engine,
+            device=device,
+            samples=samples,
+            still_frame=still_frame,
+            frame_range=frame_range,
+            out_media=out_media,
+        )
     ensure_starter_assets(overwrite_glbs=False)
     cs = slide.get("cinema_stage") or {}
     fps = int(deck.get("fps") or 30)
@@ -366,12 +438,94 @@ def _configure_cycles_device(scene, device_pref):
     print("[blender_stage] cycles_device=CPU (auto fallback: no GPU backend detected)")
 
 
+def _configure_optical_compositor(scene):
+    """Enable physical optical Fog Glow + subtle lens dispersion (0.004) on Blender 5.x and 4.x."""
+    try:
+        if hasattr(scene, "compositing_node_group"):
+            nt = bpy.data.node_groups.new("DupOpticalCompositor", "CompositorNodeTree")
+            nt.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+            rl = nt.nodes.new("CompositorNodeRLayers")
+            glare = nt.nodes.new("CompositorNodeGlare")
+            if "Type" in glare.inputs:
+                glare.inputs["Type"].default_value = "Fog Glow"
+            if "Quality" in glare.inputs:
+                glare.inputs["Quality"].default_value = "High"
+            if "Threshold" in glare.inputs:
+                glare.inputs["Threshold"].default_value = 1.25
+            if "Strength" in glare.inputs:
+                glare.inputs["Strength"].default_value = 0.24
+            lens = nt.nodes.new("CompositorNodeLensdist")
+            if "Dispersion" in lens.inputs:
+                lens.inputs["Dispersion"].default_value = 0.004
+            if "Fit" in lens.inputs:
+                lens.inputs["Fit"].default_value = True
+            out = nt.nodes.new("NodeGroupOutput")
+            nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
+            nt.links.new(glare.outputs["Image"], lens.inputs["Image"])
+            nt.links.new(lens.outputs["Image"], out.inputs["Image"])
+            if hasattr(scene, "use_nodes"):
+                scene.use_nodes = True
+            scene.compositing_node_group = nt
+        elif hasattr(scene, "use_nodes"):
+            scene.use_nodes = True
+            nt = scene.node_tree
+            if nt:
+                nt.nodes.clear()
+                rl = nt.nodes.new("CompositorNodeRLayers")
+                glare = nt.nodes.new("CompositorNodeGlare")
+                glare.glare_type = "FOG_GLOW"
+                glare.quality = "HIGH"
+                glare.threshold = 1.25
+                lens = nt.nodes.new("CompositorNodeLensdist")
+                lens.use_fit = True
+                if "Dispersion" in lens.inputs:
+                    lens.inputs["Dispersion"].default_value = 0.004
+                comp = nt.nodes.new("CompositorNodeComposite")
+                nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
+                nt.links.new(glare.outputs["Image"], lens.inputs["Image"])
+                nt.links.new(lens.outputs["Image"], comp.inputs["Image"])
+    except Exception as exc:
+        print(f"[blender_stage] compositor warning: {exc}")
+
+
+def _enhance_actor_skin_sss(objs):
+    """Apply physical Subsurface Scattering (Weight=0.35) to 3D actor skin/face Principled BSDF materials."""
+    for o in objs:
+        if o.type != "MESH" or not o.data:
+            continue
+        for mat in o.data.materials:
+            if not mat or not mat.use_nodes or not mat.node_tree:
+                continue
+            if not re.search(r"(skin|face|head|body|flesh|human)", mat.name, re.I):
+                continue
+            for node in mat.node_tree.nodes:
+                if node.type == "BSDF_PRINCIPLED":
+                    for sock_name in ("Subsurface Weight", "Subsurface"):
+                        if sock_name in node.inputs:
+                            node.inputs[sock_name].default_value = 0.35
+                            break
+
+
 def configure_render(scene, m):
     engine_pref = str(m.get("engine") or "eevee").lower()
     if engine_pref == "cycles":
         scene.render.engine = "CYCLES"
-        scene.cycles.samples = int(m.get("samples") or 32)
+        scene.cycles.samples = int(m.get("samples") or 64)
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.015
+        scene.cycles.max_bounces = 12
+        scene.cycles.diffuse_bounces = 4
+        scene.cycles.glossy_bounces = 4
+        scene.cycles.transmission_bounces = 8
+        scene.cycles.volume_bounces = 2
+        scene.cycles.sample_clamp_indirect = 10.0
+        if hasattr(scene.cycles, "volume_step_rate"):
+            scene.cycles.volume_step_rate = 1.5
         scene.cycles.use_denoising = True
+        if hasattr(scene.cycles, "denoiser"):
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        if hasattr(scene.cycles, "denoising_input_passes"):
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         _configure_cycles_device(scene, m.get("device") or "auto")
     else:
         # Blender 5.x uses BLENDER_EEVEE; Blender 4.2-4.5 uses BLENDER_EEVEE_NEXT
@@ -380,13 +534,22 @@ def configure_render(scene, m):
             scene.render.engine = "BLENDER_EEVEE_NEXT"
         else:
             scene.render.engine = "BLENDER_EEVEE"
-        if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = int(m.get("samples") or 32)
+        if hasattr(scene, "eevee"):
+            if hasattr(scene.eevee, "taa_render_samples"):
+                scene.eevee.taa_render_samples = int(m.get("samples") or 32)
+            if hasattr(scene.eevee, "use_raytracing"):
+                scene.eevee.use_raytracing = True
+            if hasattr(scene.eevee, "use_fast_gi"):
+                scene.eevee.use_fast_gi = True
+            if hasattr(scene.eevee, "use_shadows"):
+                scene.eevee.use_shadows = True
 
     scene.render.resolution_x = int(m.get("width") or 1920)
     scene.render.resolution_y = int(m.get("height") or 1080)
     scene.render.resolution_percentage = 100
     scene.render.fps = int(m.get("fps") or 30)
+    scene.render.use_motion_blur = True
+    scene.render.motion_blur_shutter = 0.5
     fr = m.get("frame_range")
     if isinstance(fr, list) and len(fr) == 2:
         scene.frame_start = int(fr[0]) + 1
@@ -395,9 +558,10 @@ def configure_render(scene, m):
         scene.frame_start = 1
         scene.frame_end = int(m.get("total_frames") or 90)
 
-    # Color management: AgX if available, else Filmic
+    # Color management: AgX Medium High Contrast (cinema highlight roll-off)
     try:
         scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         try:
             scene.view_settings.view_transform = "Filmic"
@@ -405,7 +569,7 @@ def configure_render(scene, m):
             pass
     scene.view_settings.exposure = 0.1
 
-    # Deep midnight broadcast world background (matches Three.js 0x050812)
+    # Physical sky (NISHITA) + HDRI world lighting
     world = bpy.data.worlds.new("DUPStudioWorld")
     scene.world = world
     if getattr(world, "node_tree", None) is None and hasattr(world, "use_nodes"):
@@ -416,17 +580,25 @@ def configure_render(scene, m):
     if getattr(world, "node_tree", None):
         nt = world.node_tree
         bg = nt.nodes.get("Background")
-        hdri_path = str(spec.get("hdri_path") or "").strip()
+        hdri_path = str(m.get("hdri_path") or "").strip()
         if bg and hdri_path and Path(hdri_path).is_file():
             env = nt.nodes.new("ShaderNodeTexEnvironment")
             env.image = bpy.data.images.load(hdri_path)
             nt.links.new(env.outputs["Color"], bg.inputs["Color"])
-            bg.inputs[1].default_value = float(spec.get("hdri_strength") or 0.75)
+            bg.inputs[1].default_value = float(m.get("hdri_strength") or 0.75)
+        elif bg and str(m.get("sky_mode") or "").lower() == "nishita":
+            sky = nt.nodes.new("ShaderNodeTexSky")
+            sky_enums = {it.identifier for it in sky.bl_rna.properties["sky_type"].enum_items}
+            sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else ("MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky_enums else "HOSEK_WILKIE")
+            nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+            bg.inputs[1].default_value = 0.35
         elif bg:
             bg.inputs[0].default_value = (0.012, 0.018, 0.042, 1.0)
             bg.inputs[1].default_value = 0.35
     else:
         world.color = (0.012, 0.018, 0.042)
+
+    _configure_optical_compositor(scene)
 
 
 def add_light(name, ltype, loc_three, target_three, energy, color, spot_deg=42.0):
@@ -735,6 +907,7 @@ def main():
     rigs = []
     for i, spec in enumerate(m.get("actors") or []):
         objs = import_glb(spec["glb_path"])
+        _enhance_actor_skin_sss(objs)
         bpy.context.view_layer.update()
         mins, maxs = world_bbox(objs)
         raw_h = max(maxs.z - mins.z, 0.01)
@@ -780,6 +953,8 @@ def main():
     cam_data = bpy.data.cameras.new("CinemaStageCam")
     cam_data.lens_unit = "MILLIMETERS"
     cam_data.sensor_fit = "HORIZONTAL"
+    cam_data.dof.use_dof = True
+    cam_data.dof.aperture_fstop = 2.2
     cam_data.sensor_width = 36.0
     cam_obj = bpy.data.objects.new("CinemaStageCam", cam_data)
     scene.collection.objects.link(cam_obj)
@@ -1120,7 +1295,12 @@ def export_blender_stage(
     tmp_m.replace(manifest_path)
 
     tmp_s = script_path.with_suffix(".py.tmp")
-    tmp_s.write_text(_BLENDER_SCRIPT_TEMPLATE, encoding="utf-8")
+    script_src = (
+        BLENDER_UNIVERSE_3D_SCENE_TEMPLATE
+        if manifest.get("slide_type") == "universe_inside_3d"
+        else _BLENDER_SCRIPT_TEMPLATE
+    )
+    tmp_s.write_text(script_src, encoding="utf-8")
     tmp_s.replace(script_path)
 
     if render:

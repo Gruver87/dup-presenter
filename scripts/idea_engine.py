@@ -32,6 +32,19 @@ from theme_catalog import THEME_IDS  # noqa: E402
 DECKS_DIR = ROOT / "decks"
 DEFAULT_OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
 DEFAULT_OLLAMA_MODEL = os.environ.get("DUP_IDEA_MODEL", "qwen2.5:14b")
+# LLM request budget. CPU 14B models need minutes; override with DUP_IDEA_TIMEOUT_SEC (fail-closed on bad values).
+def _resolve_llm_timeout_sec(raw: str | None) -> float:
+    """Parse DUP_IDEA_TIMEOUT_SEC; invalid or non-positive values raise instead of silently falling back."""
+    if raw is None or not str(raw).strip():
+        return 90.0
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise IdeaEngineError(f"DUP_IDEA_TIMEOUT_SEC must be a number of seconds, got {raw!r}") from exc
+    if not (1.0 <= val <= 3600.0):
+        raise IdeaEngineError(f"DUP_IDEA_TIMEOUT_SEC must be in [1, 3600], got {val}")
+    return val
+OLLAMA_TIMEOUT_SEC = _resolve_llm_timeout_sec(os.environ.get("DUP_IDEA_TIMEOUT_SEC"))
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 
 GENRE_CATALOG: list[dict[str, Any]] = [
@@ -800,7 +813,7 @@ def _call_llm_ideas(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             raise IdeaEngineError(f"Ollama request failed ({url}): {exc}") from exc
@@ -836,7 +849,7 @@ def _call_llm_ideas(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             raise IdeaEngineError(f"DeepSeek request failed: {exc}") from exc
@@ -877,7 +890,7 @@ def _call_llm_ideas(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
             raise IdeaEngineError(f"Cloud LLM request failed: {exc}") from exc
@@ -1587,3 +1600,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

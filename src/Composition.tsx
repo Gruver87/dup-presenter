@@ -16,6 +16,7 @@ import { QuantumWarpBackdrop } from "./CosmosBackdrop";
 import { LedgerLayersSlide, MeshNetworkSlide, ProtocolCosmosSlide, TxJourneySlide } from "./StorySlides";
 import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
+import { UniverseInside3DSlide } from "./UniverseInside3D";
 import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, VersusSplitSlide, computeSlideLocalDuck } from "./UniversalSlides";
 import { AnimatedChartSlide, BentoGridSlide, DeviceShowcaseSlide } from "./ShowcaseSlides";
 import { BeforeAfterSlide, LowerThirdOverlay } from "./BeforeAfterSlide";
@@ -34,6 +35,7 @@ import { CinemaStageSlide } from "./composition/cinemaStage";
 import { VoiceBars } from "./composition/voiceBars";
 import { ArchFlowSlide, CodeSplitSlide, Hero3DSlide, KpiSlide, Outro3DSlide, QuoteSlide, ScreenSplitSlide, TerminalSlide, TimelineSlide, UiRecordingSlide } from "./composition/slides3d";
 import { StockBackdrop } from "./composition/stockBackdrop";
+import { jlCaptionShiftSec, jlVoiceStartFrame, shiftCaptionCues } from "./composition/jlCut";
 
 export type DupPresenterProps = {
   deck?: ResolvedDeck;
@@ -290,6 +292,9 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "before_after") {
       return <BeforeAfterSlide slide={slide} dur={durationInFrames} />;
     }
+    if (slide.type === "universe_inside_3d") {
+      return <UniverseInside3DSlide slide={slide} dur={durationInFrames} />;
+    }
     return null;
   };
 
@@ -306,7 +311,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     const slideSfxCues = slide.sfx ?? [];
     return (
       <>
-        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" ? (
+        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" || slide.type === "universe_inside_3d" ? (
           renderSlideBody(slide, durationInFrames)
         ) : (
           <>
@@ -323,11 +328,25 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
           </>
         )}
         {slide.lower_third && <LowerThirdOverlay data={slide.lower_third} dur={durationInFrames} />}
-        {showCaptions && <CaptionOverlay captions={slide.captions} style={DECK.caption_style ?? "box"} />}
-        <Sequence from={voiceDelayFrames}>
-          <Audio src={staticFile(slide.voice_file)} startFrom={0} />
-          {slide.audio_viz === "bars" && <VoiceBars voiceFile={slide.voice_file} />}
-        </Sequence>
+        {showCaptions && (
+          <CaptionOverlay
+            captions={shiftCaptionCues(slide.captions, jlCaptionShiftSec(slide))}
+            style={DECK.caption_style ?? "box"}
+          />
+        )}
+        {jlVoiceStartFrame(slide, FPS) === null ? (
+          <Sequence from={voiceDelayFrames}>
+            <Audio src={staticFile(slide.voice_file)} startFrom={0} />
+            {slide.audio_viz === "bars" && <VoiceBars voiceFile={slide.voice_file} />}
+          </Sequence>
+        ) : (
+          // J/L-cut slide: voice is placed on the absolute timeline below (not clipped at the picture end).
+          slide.audio_viz === "bars" && (
+            <Sequence from={voiceDelayFrames}>
+              <VoiceBars voiceFile={slide.voice_file} />
+            </Sequence>
+          )
+        )}
         {wantsPop && DECK.sfx_pop_file && (
           <Sequence from={Math.min(8, Math.max(0, durationInFrames - 6))} durationInFrames={15}>
             <Audio src={staticFile(DECK.sfx_pop_file)} volume={sfxVolume * 0.7} />
@@ -415,6 +434,15 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             });
           })()
         )}
+        {DECK.slides.map((slide) => {
+          const voiceFrom = jlVoiceStartFrame(slide, FPS);
+          if (voiceFrom === null) return null;
+          return (
+            <Sequence key={`jl-voice-${slide.id}`} from={voiceFrom}>
+              <Audio src={staticFile(slide.voice_file)} startFrom={0} />
+            </Sequence>
+          );
+        })}
         {DECK.credits_lines && DECK.credits_lines.length > 0 && DURATION > 0 && (
           <Sequence
             from={Math.max(0, DURATION - Math.min(DURATION, Math.round(4 * FPS)))}

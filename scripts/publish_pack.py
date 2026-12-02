@@ -215,9 +215,14 @@ def build_publish_pack(
         full_url = url if url.startswith("http") else f"https://{url}"
         md_lines += [f"Repository: {full_url}", ""]
     credit_lines = visual_credit_lines(slug)
+    for extra in (resolved.get("credits_lines") or []):
+        s = str(extra).strip()
+        if s and s not in credit_lines:
+            credit_lines.append(s)
     if credit_lines:
         credits_hdr = "## Источники визуалов" if lang == "ru" else "## Visual credits"
-        md_lines += [credits_hdr, ""] + credit_lines + [""]
+        md_lines += [credits_hdr, ""] + [f"- {c}" if not c.startswith("- ") else c for c in credit_lines] + [""]
+        (dest / f"{slug}_visual_credits.txt").write_text("\n".join(credit_lines) + "\n", encoding="utf-8")
     music_credits = music_credit_lines(resolved)
     if music_credits:
         music_hdr = "## Источники музыки" if lang == "ru" else "## Music credits"
