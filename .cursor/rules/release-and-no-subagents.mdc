@@ -1,0 +1,25 @@
+---
+description: Presenter release ritual + no Task/subagents on critical path
+alwaysApply: true
+---
+
+# DUP Presenter — release & agent discipline
+
+## No Task / subagents on critical work
+
+Do **not** spawn Cursor Task/subagents for audits, releases, CI fixes, cinema/oneshot, or PyPI. Execute yourself in this workspace. Optional product flag `--multi-agent` stays opt-in in Idea Engine / real-media only — never imply it is the default build path.
+
+## “Залей всё” / ship means the full ritual
+
+1. Local quick gates (`ruff F`, affected unittest, `tsc` when TS touched).
+2. Push `main` → wait **GitHub CI** green (`ci.yml`).
+3. Version bump alignment (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `SERVER_INFO`, `CHANGELOG` `Target release: vX.Y.Z`).
+4. Push bump → CI green again.
+5. **`git tag vX.Y.Z` + `git push origin vX.Y.Z`** — this triggers PyPI OIDC (`.github/workflows/publish-pypi.yml`). `gh release create` alone is **not** enough.
+6. Verify `pip index versions dup-presenter` shows the new version; record run id in CHANGELOG.
+
+## Honesty
+
+- CI green ≠ soak. Do not invent PASS / 48h / mainnet language.
+- Do not invent slide type ids (`fpv_flythrough`) not in `ALLOWED_TYPES`.
+- Prefer FLF providers for destruction continuity; label Runway `chain_first_frame` honestly.

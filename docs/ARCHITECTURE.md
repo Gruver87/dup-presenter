@@ -31,7 +31,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
       - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
       - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1, GOP 60, maxrate 12M, +faststart)
       - TransitionSeries (fade / slide / wipe / none / whip-pan / light-leak / zoom-blur / flash-cut / glitch-cut), 16:9 (1920x1080) or 9:16 (1080x1920)
-      - 25 core/cinema/comparison slide templates + 2 specialized 3D radar templates (27 total) + 12 themes + broadcast `LowerThirdOverlay`
+      - 28 slide templates (core + radar + showcase + `cinema_stage` + `universe_inside_3d`) + 12 themes + broadcast `LowerThirdOverlay`
       - Caption presets: box | karaoke (word-by-word highlight) | bold | minimal | highlight
    │
    ▼  5. Broadcast Audio Mastering (FFmpeg)
@@ -56,7 +56,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |------|----------------|
 | `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
 | `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 27 slide types, `LowerThirdOverlay`, 5 caption styles, and word timings |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 28 slide types, `LowerThirdOverlay`, 5 caption styles, and word timings |
 | `src/BeforeAfterSlide.tsx` | Animated Before/After wipe comparison slide (`before_after`) supporting paired images or metric columns |
 | `src/ShowcaseSlides.tsx` | Wave 4C showcase slide templates: `bento_grid`, `device_showcase` (3D laptop/phone/browser), `animated_chart` (multi-series area & grouped bar) |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
