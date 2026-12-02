@@ -6,6 +6,8 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [0.1.32] - 2026-12-02
 
+Tagged at `b2f52dd`, published to PyPI (`dup-presenter==0.1.32`) via OIDC Trusted Publishing (run `46947468358`). A later re-push of the same tag started run `46948554298` and failed (package already on PyPI) — expected.
+
 Target release: v0.1.32
 
 ### Docs / Glama coherence (reconstruction)
