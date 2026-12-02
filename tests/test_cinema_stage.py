@@ -191,7 +191,8 @@ class TestStarterActorsAndCatalog(unittest.TestCase):
 class TestCinemaStageValidationAndSynthesis(unittest.TestCase):
     def test_allowed_types_and_demo_deck_validates(self) -> None:
         self.assertIn("cinema_stage", build_deck.ALLOWED_TYPES)
-        self.assertEqual(len(build_deck.ALLOWED_TYPES), 27)
+        self.assertIn("universe_inside_3d", build_deck.ALLOWED_TYPES)
+        self.assertEqual(len(build_deck.ALLOWED_TYPES), 28)
         demo_path = ROOT / "decks" / "cinema-stage-demo.json"
         self.assertTrue(demo_path.is_file())
         deck = json.loads(demo_path.read_text(encoding="utf-8"))
