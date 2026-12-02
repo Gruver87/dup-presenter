@@ -454,6 +454,11 @@ def _configure_optical_compositor(scene):
                 glare.inputs["Threshold"].default_value = 1.25
             if "Strength" in glare.inputs:
                 glare.inputs["Strength"].default_value = 0.24
+            # Cinema mix (negative = subtler Fog Glow; Infinigen / Blender 5.3 photoreal pass)
+            if "Mix" in glare.inputs:
+                glare.inputs["Mix"].default_value = -0.6
+            elif hasattr(glare, "mix"):
+                glare.mix = -0.6
             lens = nt.nodes.new("CompositorNodeLensdist")
             if "Dispersion" in lens.inputs:
                 lens.inputs["Dispersion"].default_value = 0.004
@@ -476,10 +481,13 @@ def _configure_optical_compositor(scene):
                 glare.glare_type = "FOG_GLOW"
                 glare.quality = "HIGH"
                 glare.threshold = 1.25
+                glare.mix = -0.6
                 lens = nt.nodes.new("CompositorNodeLensdist")
                 lens.use_fit = True
                 if "Dispersion" in lens.inputs:
                     lens.inputs["Dispersion"].default_value = 0.004
+                elif hasattr(lens, "dispersion"):
+                    lens.dispersion = 0.004
                 comp = nt.nodes.new("CompositorNodeComposite")
                 nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
                 nt.links.new(glare.outputs["Image"], lens.inputs["Image"])
@@ -569,7 +577,7 @@ def configure_render(scene, m):
             pass
     scene.view_settings.exposure = 0.1
 
-    # Physical sky (NISHITA) + HDRI world lighting
+    # Physical sky (NISHITA) as HDRI complement / fallback — shared policy with blender_fpv_scene.py
     world = bpy.data.worlds.new("DUPStudioWorld")
     scene.world = world
     if getattr(world, "node_tree", None) is None and hasattr(world, "use_nodes"):
@@ -581,15 +589,30 @@ def configure_render(scene, m):
         nt = world.node_tree
         bg = nt.nodes.get("Background")
         hdri_path = str(m.get("hdri_path") or "").strip()
-        if bg and hdri_path and Path(hdri_path).is_file():
+        sky_mode = str(m.get("sky_mode") or "").lower()
+        force_nishita = sky_mode == "nishita"
+        if bg and hdri_path and Path(hdri_path).is_file() and not force_nishita:
             env = nt.nodes.new("ShaderNodeTexEnvironment")
             env.image = bpy.data.images.load(hdri_path)
             nt.links.new(env.outputs["Color"], bg.inputs["Color"])
             bg.inputs[1].default_value = float(m.get("hdri_strength") or 0.75)
-        elif bg and str(m.get("sky_mode") or "").lower() == "nishita":
+            # Reserve Nishita node (street/interior complement; operator can mix later)
+            try:
+                sky = nt.nodes.new("ShaderNodeTexSky")
+                sky_enums = {it.identifier for it in sky.bl_rna.properties["sky_type"].enum_items}
+                sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else (
+                    "MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky_enums else "HOSEK_WILKIE"
+                )
+                sky.label = "NishitaReserve"
+                sky.location = (-600, -200)
+            except Exception:
+                pass
+        elif bg and (force_nishita or not (hdri_path and Path(hdri_path).is_file())):
             sky = nt.nodes.new("ShaderNodeTexSky")
             sky_enums = {it.identifier for it in sky.bl_rna.properties["sky_type"].enum_items}
-            sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else ("MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky_enums else "HOSEK_WILKIE")
+            sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else (
+                "MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky_enums else "HOSEK_WILKIE"
+            )
             nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
             bg.inputs[1].default_value = 0.35
         elif bg:
@@ -599,6 +622,13 @@ def configure_render(scene, m):
         world.color = (0.012, 0.018, 0.042)
 
     _configure_optical_compositor(scene)
+    # Prefer shared FPV photoreal pass when the helper is importable (headless export cwd).
+    try:
+        from blender_fpv_scene import apply_cycles_firefly_and_volume  # type: ignore
+
+        apply_cycles_firefly_and_volume(scene)
+    except Exception:
+        pass
 
 
 def add_light(name, ltype, loc_three, target_three, energy, color, spot_deg=42.0):

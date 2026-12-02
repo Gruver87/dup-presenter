@@ -46,8 +46,9 @@ Before authoring or directing any new video:
    - `critique_deck` / `auto_fix_deck` — quality review and safe deterministic fixes (dry-run unless `write: true`).
    - `deck_doctor` — fail-closed schema, asset, Cyrillic-leak, overwrite-risk, and duration check. Do not render while `ok` is `false`.
 
-4. **Visual & motion spot-check before full render (Multi-Angle Visual Self-Check — Mandatory)**
-   - **Multi-Angle Gate (`blender-mcp` pattern)**: Before launching any long master render (Remotion `--hq` or Blender Cycles animation), render and inspect verification stills from **multiple angles** (`wide` establishing shot, `eye_level` camera view, and `closeup` material inspection) and verify with your own eyes: zero floating/ungrounded objects, zero flat-sticker windows or road rectangles, real 3D bevels/recessed frames, physical glass/puddles/SSS, and balanced AgX exposure without clipped glare. Use `media_qa.validate_multi_angle_stills()` to enforce this fail-closed.
+4. **Visual & motion spot-check before full render (Multi-Angle Look — Mandatory)**
+   - **Multi-Angle Look (hard gate before long final MP4)**: For **any** 3D scene (`cinema_stage`, `universe_inside_3d`, Blender Cycles/EEVEE export, FPV-style flythrough), the agent **must** first render and **inspect with their own eyes** at least **2–3 key angles** via `--preview-stills` / MCP `preview_stills` or a Blender still frame (`wide` establishing, `eye_level` camera, `closeup` materials) **before** launching a long final MP4. Check geometry, lighting, and the absence of flat primitives / sticker windows. Skipping this gate is a process failure even if Media QA later passes.
+   - Use `media_qa.validate_multi_angle_stills()` when stills are on disk (fail-closed). Photoreal Cycles helpers: `scripts/blender_fpv_scene.py` (clamp/volume, Fog Glow mix=-0.6, lens dispersion, Nishita reserve).
    - `preview_stills` — render static PNG frames (`only_slide` for one slide; `include_images: true` returns downscaled PNGs inline).
    - `render_slide_clip` — render one slide into an animated `mp4` or two-pass palette `gif` (`draft: true` default) to verify 3D motion and karaoke timing in seconds.
 

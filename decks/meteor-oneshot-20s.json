@@ -1,0 +1,67 @@
+{
+  "slug": "meteor-oneshot-20s",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "cosmic_radar",
+  "aspect": "16:9",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": false,
+  "transition_style": "fade",
+  "transition_frames": 0,
+  "sfx_enabled": true,
+  "sfx_volume": 0.48,
+  "director_preset": "cinema_cosmos",
+  "render": {
+    "quality": "high"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.18,
+    "duck_db": -8.0,
+    "drop_sec": 8.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "fallback_speaker": "eugene",
+    "rate": "96%",
+    "ambient_volume": 0.03,
+    "mode": "single"
+  },
+  "credits_lines": [
+    "Photoreal oneshot v2 · Runway gen4_image + gen4_turbo (impact + destruction)",
+    "Voice · Silero aidar · Music · Atlas Audio"
+  ],
+  "slides": [
+    {
+      "id": "shot1",
+      "type": "cinema_clip",
+      "title": "Meteor Lake",
+      "voice_text": "Тихие горы. Озеро. Дом у берега. Метеорит врезается в воду — удар, волна, дом разносит в щепки.",
+      "min_duration_sec": 15,
+      "cinema": {
+        "letterbox": true,
+        "grade": "cinema_warm",
+        "zoom": 1.0,
+        "loop": false,
+        "src": "cinema/meteor-oneshot/meteor_oneshot_v2_1080.mp4",
+        "playback_rate": 1.0,
+        "audio_volume": 0.0
+      },
+      "sfx": [
+        { "name": "whoosh", "at_sec": 0.35, "volume": 0.25 },
+        { "name": "impact", "at_sec": 6.8, "volume": 0.62 },
+        { "name": "impact", "at_sec": 10.4, "volume": 0.7 },
+        { "name": "whoosh", "at_sec": 12.8, "volume": 0.4 }
+      ]
+    }
+  ]
+}

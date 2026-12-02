@@ -183,6 +183,23 @@ python scripts/director_script.py --script-file work/director_scripts/<slug>.jso
 - Outputs: `decks/<slug>.json` (validated with `validate_deck`) and `work/director_scripts/<slug>.json` (carries `fact_status: "unverified_llm_output"`; the facts and numbers are not verified).
 - Exit codes: 0 success, 1 fail-closed generation/validation/IO error, 2 bad arguments.
 
+## Cinema Oneshot (`scripts/cinema_oneshot.py`, product)
+
+Continuous mini-blockbuster pipeline (not slide-cut stock):
+
+```text
+python scripts/cinema_oneshot.py --topic "mountain lake cabin meteor..." --slug my-oneshot --duration 20 --tier previs --budget 200
+python scripts/cinema_oneshot.py --topic "..." --slug my-oneshot --tier hero --budget 500 --approve-all --render --hq
+```
+
+- Plans 2..4 beats (5/10 s), generates **start + end keyframes**, then I2V.
+- **`--budget` is mandatory** (CLI / console / MCP). If the limit is below the estimated generation cost → fail-closed (no quiet start). Missing Runway/FLF keys also fail closed — **no synthetic fallback**.
+- **FLF** (First-Last Frame) via `cinema_router` when `fal` / `kling` / `luma` / `veo` keys exist — recommended for destruction/continuity.
+- **Runway-only** uses `continuity_mode=chain_first_frame` (gen4_turbo has no last frame). Report stamps this honestly; do not claim FLF.
+- Writes `public/cinema/<slug>/oneshot_master.mp4`, one-slide `cinema_clip` deck (no badge, `burn_captions:false`), and `out/<slug>_oneshot_report.json`.
+- Console: Cinema panel → **Собрать Oneshot** (`POST /api/cinema/oneshot` with `budget`). MCP tool: `cinema_oneshot` (requires `budget`).
+- `--offline-only` refuses. Hero tier requires `--approve-all`.
+
 ## Smart Real-Media (`--real-media`, optional)
 
 Optional fail-closed prep step before TTS/render. Orchestrator: `scripts/real_media_sourcing.py` (reuses `stock_media` + `archive_sources` + cinema probes; does **not** invent parallel download logic).

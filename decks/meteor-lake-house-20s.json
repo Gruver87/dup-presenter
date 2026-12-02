@@ -1,0 +1,126 @@
+{
+  "slug": "meteor-lake-house-20s",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "cosmic_radar",
+  "aspect": "16:9",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 10,
+  "sfx_enabled": true,
+  "sfx_volume": 0.32,
+  "director_preset": "cinema_cosmos",
+  "render": {
+    "quality": "high"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.12,
+    "duck_db": -11.0,
+    "drop_sec": 10.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "fallback_speaker": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.04,
+    "mode": "single"
+  },
+  "credits_lines": [
+    "Motion · Runway gen4_turbo I2V (keyframe → 5s clip ×4)",
+    "Voice · Silero v5 RU aidar · Music · Atlas Audio"
+  ],
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "СПОКОЙСТВИЕ",
+      "type": "cinema_clip",
+      "title": "Горы. Озеро. Дом.",
+      "voice_text": "Тихие горы. Зеркало озера. Домик среди деревьев.",
+      "min_duration_sec": 5,
+      "background_query": "lake",
+      "cinema": {
+        "badge": "ACT 1 · ESTABLISH",
+        "letterbox": true,
+        "grade": "cinema_cold",
+        "zoom": 1.04,
+        "loop": true,
+        "src": "cinema/meteor-lake-house-20s/s1_runway_1080.mp4",
+        "playback_rate": 1.0,
+        "audio_volume": 0.0
+      },
+      "sfx": [{ "name": "whoosh", "at_sec": 0.25, "volume": 0.18 }]
+    },
+    {
+      "id": "s2",
+      "tag": "НЕБО",
+      "type": "cinema_clip",
+      "title": "Метеорит",
+      "voice_text": "С неба срывается огненный метеорит.",
+      "min_duration_sec": 5,
+      "background_query": "meteor",
+      "cinema": {
+        "badge": "ACT 2 · INCOMING",
+        "letterbox": true,
+        "grade": "vivid",
+        "zoom": 1.08,
+        "loop": true,
+        "src": "cinema/meteor-lake-house-20s/s2_runway_1080.mp4",
+        "playback_rate": 1.0,
+        "audio_volume": 0.0
+      },
+      "sfx": [{ "name": "impact", "at_sec": 1.1, "volume": 0.38 }]
+    },
+    {
+      "id": "s3",
+      "tag": "УДАР",
+      "type": "cinema_clip",
+      "title": "Удар в озеро",
+      "voice_text": "Он врезается в воду. Взрыв брызг.",
+      "min_duration_sec": 5,
+      "background_query": "splash",
+      "cinema": {
+        "badge": "CLIMAX · IMPACT",
+        "letterbox": true,
+        "grade": "cinema_warm",
+        "zoom": 1.1,
+        "loop": true,
+        "src": "cinema/meteor-lake-house-20s/s3_runway_1080.mp4",
+        "playback_rate": 1.0,
+        "audio_volume": 0.0
+      },
+      "sfx": [{ "name": "impact", "at_sec": 0.35, "volume": 0.5 }]
+    },
+    {
+      "id": "s4",
+      "tag": "ВОЛНА",
+      "type": "cinema_clip",
+      "title": "Волна накрывает дом",
+      "voice_text": "Гигантская волна накрывает дом целиком.",
+      "min_duration_sec": 5,
+      "background_query": "wave",
+      "cinema": {
+        "badge": "FINALE · FLOOD",
+        "letterbox": true,
+        "grade": "noir",
+        "zoom": 1.06,
+        "loop": true,
+        "src": "cinema/meteor-lake-house-20s/s4_runway_1080.mp4",
+        "playback_rate": 1.0,
+        "audio_volume": 0.0
+      },
+      "sfx": [{ "name": "whoosh", "at_sec": 0.2, "volume": 0.34 }]
+    }
+  ]
+}

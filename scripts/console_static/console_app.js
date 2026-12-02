@@ -1322,6 +1322,51 @@ async function poll() {
     };
   }
 
+  if ($("cinemaOneshotBtn") && !$("cinemaOneshotBtn").dataset.bound) {
+    $("cinemaOneshotBtn").dataset.bound = "1";
+    $("cinemaOneshotBtn").onclick = async () => {
+      const topic = ($("cinemaTopicInput").value || "").trim();
+      const slug = ($("cinemaOneshotSlug").value || "cinema-oneshot").trim();
+      const duration = Number(($("cinemaOneshotDuration").value || 20));
+      const tier = ($("cinemaOneshotTier").value || "previs");
+      const approve_all = !!($("cinemaOneshotApprove") && $("cinemaOneshotApprove").checked);
+      const hq = !!($("cinemaOneshotHq") && $("cinemaOneshotHq").checked);
+      const budget = Number(($("cinemaOneshotBudget") && $("cinemaOneshotBudget").value) || 0);
+      if (topic.length < 8) { $("cinemaOneshotMsg").textContent = "Тема слишком короткая (мин. 8 символов)."; return; }
+      if (!Number.isFinite(budget) || budget < 1) { $("cinemaOneshotMsg").textContent = "Укажите --budget (лимит кредитов ≥ 1)."; return; }
+      if (tier === "hero" && !approve_all) { $("cinemaOneshotMsg").textContent = "Для hero включите approve-all."; return; }
+      if (!confirm(`Запустить Cinema Oneshot ~${duration}s для «${topic}» (budget=${budget})? Это платный cloud-вызов.`)) return;
+      $("cinemaOneshotMsg").textContent = "Oneshot: keyframes → I2V → master… может занять несколько минут.";
+      const r = await fetch("/api/cinema/oneshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic,
+          slug,
+          duration,
+          tier,
+          approve_all,
+          provider: "auto",
+          render: hq,
+          hq,
+          budget,
+        }),
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        $("cinemaOneshotMsg").textContent = "Отказ: " + (d.error || r.status);
+        return;
+      }
+      $("cinemaOneshotMsg").textContent =
+        `OK · ${d.continuity_mode || "?"} · master=${d.master || "?"} · deck=${d.deck || "?"} · ${d.honesty || ""}`;
+      if (d.budget && $("cinemaBudget")) {
+        $("cinemaBudget").textContent = d.budget.unlimited
+          ? `Без локального лимита (сегодня: ${d.budget.spent_credits} кр.) · Защита секретов: ВКЛ`
+          : `Лимит: осталось ${d.budget.remaining_credits} из ${d.budget.cap_credits} кр. · Защита секретов: ВКЛ`;
+      }
+    };
+  }
+
   if ($("cinemaPromptsBtn") && !$("cinemaPromptsBtn").dataset.bound) {
     $("cinemaPromptsBtn").dataset.bound = "1";
     $("cinemaPromptsBtn").onclick = async () => {

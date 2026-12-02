@@ -88,10 +88,15 @@ Every 3D scene built in DUP Presenter (Blender 5.3+ Cycles/EEVEE and Three.js PB
    - Real-time Three.js (`src/composition/`) MUST use `THREE.MeshPhysicalMaterial` (`clearcoat`,
      `transmission`, `roughnessMap`, `normalMap`), `ACESFilmicToneMapping`, `PCFShadowMap`, and
      `PMREMGenerator` HDRI reflections.
-4. **Multi-Angle Visual Self-Check (Mandatory Pre-Render Gate, `blender-mcp` Pattern):**
-   - Before launching any long master render, render and visually inspect stills from **multiple
-     angles** (`wide`, `eye_level`, `closeup` on materials) to confirm zero floating objects, zero
-     flat sticker textures, no clipped highlights, and physical lighting.
+4. **Multi-Angle Look (Mandatory Pre-Render Gate):**
+   - Before launching any long final MP4 for 3D scenes (`cinema_stage`, `universe_inside_3d`,
+     Blender Cycles/EEVEE, FPV-style flythrough), the agent **must** first render and inspect with
+     their own eyes **at least 2–3 key angles** via `--preview-stills` / MCP `preview_stills` or a
+     Blender still frame (`wide`, `eye_level`, `closeup` on materials). Confirm geometry, light,
+     zero floating objects, zero flat primitives / sticker textures, and no clipped highlights.
+   - Photoreal Cycles pass (Infinigen / Blender 5.3): `sample_clamp_indirect=10`,
+     `volume_step_rate=1.5`, compositor Fog Glow (`mix=-0.6`) + lens dispersion `0.004`, Nishita
+     sky as HDRI complement — see `scripts/blender_fpv_scene.py` / `blender_stage_export.py`.
 
 ## Reference
 

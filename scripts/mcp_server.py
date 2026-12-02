@@ -368,6 +368,34 @@ TOOLS = [
         },
     },
     {
+        "name": "cinema_oneshot",
+        "description": "Build a continuous mini-blockbuster (Cinema Oneshot): topic → start/end keyframes → FLF or Runway-chain I2V → single cinema_clip deck + master MP4. Prefer fal/kling/luma/veo for First-Last Frame; Runway is chain_first_frame (honest label). Paid cloud; fails closed without keys/egress. Optional render+hq. Returns report with continuity_mode and paths.",
+        "annotations": {
+            "title": "Cinema Oneshot",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string", "description": "Story brief (e.g. mountain lake cabin meteor wave destroys house)"},
+                "slug": {"type": "string", "description": "Output slug for deck + public/cinema/<slug>/"},
+                "budget": {"type": "integer", "minimum": 1, "description": "Mandatory credit limit for this run; fail-closed when below estimate"},
+                "duration": {"type": "integer", "minimum": 10, "maximum": 40, "default": 20, "description": "Target length seconds (multiple of 5)"},
+                "provider": {"type": "string", "default": "auto", "description": "auto|runway|fal|kling|luma|veo"},
+                "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs"},
+                "approve_all": {"type": "boolean", "default": False, "description": "Required for hero tier"},
+                "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
+                "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render)"},
+                "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru"},
+            },
+            "required": ["topic", "slug", "budget"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "render_deck",
         "description": "Start a full MP4 render in the background. Run deck_doctor first: this tool refuses when deck_doctor reports errors, or when out/<slug>.mp4 exists and overwrite is false. Returns {started, pid, log, mp4, warnings, estimates}. Poll progress with render_status, then run run_media_qa.",
         "annotations": {
@@ -1277,6 +1305,23 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name in ("get_slide", "update_slide", "insert_slide", "remove_slide", "move_slide"):
         return _handle_slide_tool(name, arguments)
+
+    if name == "cinema_oneshot":
+        co = _lazy_import("cinema_oneshot", feature="cinema_oneshot")
+        if arguments.get("budget") is None:
+            raise ValueError("cinema_oneshot requires budget (credit limit)")
+        return co.run_oneshot(
+            str(arguments["topic"]),
+            slug=str(arguments["slug"]),
+            duration_sec=int(arguments.get("duration") or 20),
+            provider=str(arguments.get("provider") or "auto"),
+            tier=str(arguments.get("tier") or "previs"),
+            approve_all=bool(arguments.get("approve_all", False)),
+            render=bool(arguments.get("render", False)),
+            hq=bool(arguments.get("hq", False)),
+            lang=str(arguments.get("lang") or "ru"),
+            budget=int(arguments["budget"]),
+        )
 
     if name == "generate_ideas":
         ie = _lazy_import("idea_engine", feature="generate_ideas")

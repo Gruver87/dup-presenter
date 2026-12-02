@@ -4,7 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-Target release: v0.1.26 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
+### Added (Unreleased)
+
+- **Cinema Oneshot (product)**: `scripts/cinema_oneshot.py` — continuous mini-blockbuster (topic → start/end keyframes → FLF or Runway `chain_first_frame` → single `cinema_clip` master). Console `POST /api/cinema/oneshot` + UI card; MCP tool `cinema_oneshot`; tests `tests/test_cinema_oneshot.py`; gate `scripts/verify_cinema_oneshot.ps1`. Honest report labels FLF vs Runway-only chain (gen4_turbo has no last-frame). **Mandatory `--budget`** (CLI/API/MCP): under-estimate or missing provider keys fail closed — no synthetic fallback.
+- **Cycles photoreal polish**: shared helpers `scripts/blender_fpv_scene.py` (anti-firefly `sample_clamp_indirect=10`, `volume_step_rate=1.5`, Fog Glow `mix=-0.6`, lens dispersion `0.004`, Nishita sky reserve/fallback); wired into `blender_stage_export.py` / `blender_universe_scene.py`.
+- **Docs sync (134 commits / 28 templates)**: README + README.ru — 28 slide types with flagship `universe_inside_3d` (FPV-style 360°), Idea Engine `--multi-agent`, Quick start `--hq`, italic license footnote; Multi-Angle Look gate in `skills/dup-presenter/SKILL.md` + `docs/VISUAL_CONTRACT.md`.
+
+Target release: next patch after v0.1.26 (`package.json`, `pyproject.toml`, `dup_presenter.__version__`, `server.json`, `CITATION.cff`, MCP `serverInfo` and this file must agree; checked by `tests/test_version_alignment.py`).
 
 ## [0.1.26] - 2026-12-02
 

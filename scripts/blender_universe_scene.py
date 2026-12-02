@@ -628,8 +628,27 @@ def setup_world_hdri_and_volume(scene, hdri_path: str, nebula_a=(0.04, 0.12, 0.3
         env = nt.nodes.new("ShaderNodeTexEnvironment")
         env.image = bpy.data.images.load(hdri_path)
         nt.links.new(env.outputs["Color"], bg_hdri.inputs["Color"])
+        # Nishita physical sky as reserve/complement (street/interior HDRI swap path)
+        try:
+            sky = nt.nodes.new("ShaderNodeTexSky")
+            sky_enums = {it.identifier for it in sky.bl_rna.properties["sky_type"].enum_items}
+            sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else sky.sky_type
+            sky.label = "NishitaReserve"
+            sky.location = (-700, -240)
+        except Exception:
+            pass
     else:
-        bg_hdri.inputs["Color"].default_value = (0.01, 0.02, 0.05, 1.0)
+        # No HDRI: drive lighting from Nishita physical sky (Blender 5.3 / Infinigen-style)
+        try:
+            sky = nt.nodes.new("ShaderNodeTexSky")
+            sky_enums = {it.identifier for it in sky.bl_rna.properties["sky_type"].enum_items}
+            sky.sky_type = "NISHITA" if "NISHITA" in sky_enums else (
+                "MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky_enums else "HOSEK_WILKIE"
+            )
+            nt.links.new(sky.outputs["Color"], bg_hdri.inputs["Color"])
+            bg_hdri.inputs["Strength"].default_value = 0.45
+        except Exception:
+            bg_hdri.inputs["Color"].default_value = (0.01, 0.02, 0.05, 1.0)
 
     # Camera-ray branch: rich 360° procedural cosmic nebula + star clusters (zero empty void)
     tc = nt.nodes.new("ShaderNodeTexCoord")
@@ -676,7 +695,14 @@ def setup_world_hdri_and_volume(scene, hdri_path: str, nebula_a=(0.04, 0.12, 0.3
 
 
 def setup_compositor_fog_glow(scene):
-    """Enable physical Fog Glow glare on Blender 5.x (`compositing_node_group`) and 4.x (`scene.node_tree`)."""
+    """Cinema compositor: Fog Glow (mix=-0.6) + micro lens dispersion (Blender 5.x / 4.x)."""
+    try:
+        from blender_fpv_scene import configure_optical_compositor  # type: ignore
+
+        configure_optical_compositor(scene, mix=-0.6, dispersion=0.004)
+        return
+    except Exception:
+        pass
     if hasattr(scene, "compositing_node_group"):
         nt = bpy.data.node_groups.new("DupUniverse3DFogGlow", "CompositorNodeTree")
         nt.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
@@ -690,9 +716,19 @@ def setup_compositor_fog_glow(scene):
             glare.inputs["Threshold"].default_value = 0.90
         if "Strength" in glare.inputs:
             glare.inputs["Strength"].default_value = 0.30
+        if "Mix" in glare.inputs:
+            glare.inputs["Mix"].default_value = -0.6
+        elif hasattr(glare, "mix"):
+            glare.mix = -0.6
+        lens = nt.nodes.new("CompositorNodeLensdist")
+        if "Dispersion" in lens.inputs:
+            lens.inputs["Dispersion"].default_value = 0.004
         out = nt.nodes.new("NodeGroupOutput")
         nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
-        nt.links.new(glare.outputs["Image"], out.inputs["Image"])
+        nt.links.new(glare.outputs["Image"], lens.inputs["Image"])
+        nt.links.new(lens.outputs["Image"], out.inputs["Image"])
+        if hasattr(scene, "use_nodes"):
+            scene.use_nodes = True
         scene.compositing_node_group = nt
     elif hasattr(scene, "node_tree"):
         scene.use_nodes = True
@@ -707,9 +743,15 @@ def setup_compositor_fog_glow(scene):
         glare.threshold = 0.90
         glare.mix = -0.60
         glare.size = 7
+        lens = nt.nodes.new("CompositorNodeLensdist")
+        if "Dispersion" in lens.inputs:
+            lens.inputs["Dispersion"].default_value = 0.004
+        elif hasattr(lens, "dispersion"):
+            lens.dispersion = 0.004
         comp = nt.nodes.new("CompositorNodeComposite")
         nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
-        nt.links.new(glare.outputs["Image"], comp.inputs["Image"])
+        nt.links.new(glare.outputs["Image"], lens.inputs["Image"])
+        nt.links.new(lens.outputs["Image"], comp.inputs["Image"])
 
 
 def setup_studio_rim_lights():
@@ -996,6 +1038,10 @@ def configure_render_and_camera(scene, m: dict):
         scene.cycles.transmission_bounces = 8
         scene.cycles.glossy_bounces = 4
         scene.cycles.volume_bounces = 1
+        # Anti-firefly + volume step (Infinigen / Blender 5.3; shared with blender_fpv_scene)
+        scene.cycles.sample_clamp_indirect = 10.0
+        if hasattr(scene.cycles, "volume_step_rate"):
+            scene.cycles.volume_step_rate = 1.5
         scene.cycles.device = "CPU"
     else:
         for cand in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):

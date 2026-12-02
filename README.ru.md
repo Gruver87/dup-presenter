@@ -70,7 +70,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
    + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
    + процедурные SFX (transition whoosh + UI pop)
-3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 27 шаблонов слайдов, включая `before_after`, `cinema_stage` и 2 специализированных 3D-шаблона радара)
+3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 28 шаблонов слайдов, включая `before_after`, `cinema_stage`, `universe_inside_3d` и 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -91,11 +91,11 @@ DUP Presenter спроектирован так, чтобы вы не сжига
    - Когда структура и раскадровка полностью устраивают, вы не переделываете ролик с нуля, а накладываете улучшения поверх утверждённого каркаса: подключаете премиум-голоса (ElevenLabs, OpenAI), кастомные 3D-модели (Tripo3D / Fal.ai), фотореалистичный рендер 3D-сцен `cinema_stage` через headless Blender Cycles/EEVEE (`export_blender_stage`) или выгружаете таймлайн (`.otio`) в DaVinci Resolve / Premiere Pro.
    - Структура де́ка, геометрия, цвета темы и правила вёрстки сохраняются без потерь (при замене диктора длительности слайдов и пословные субтитры автоматически пересинхронизируются под новый голос без ручной правки).
 
-<sub>\*Бесплатно для физлиц и команд до 3 человек по условиям лицензии Remotion (см. раздел «Лицензии» ниже); Silero и Kokoro работают полностью офлайн, Edge TTS использует онлайн-сервис Microsoft.</sub>
+*Бесплатно для физлиц и команд до 3 человек по условиям лицензии Remotion (см. раздел «Лицензии» ниже); Silero и Kokoro работают полностью офлайн, Edge TTS использует онлайн-сервис Microsoft.*
 
 ---
 
-## 27 шаблонов слайдов (`type`)
+## 28 шаблонов слайдов (`type`)
 
 20 базовых шаблонов:
 
@@ -122,7 +122,7 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
 | `model_3d` | Полноэкранная карусель локальной модели `.glb` (`model3d.model`, в `public/`); вращение детерминировано по кадрам, ошибка загрузки роняет рендер |
 
-Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик) и 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) — всего 27 типов.
+Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик), 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) и флагманский полноэкранный 3D-пролёт `universe_inside_3d` (FPV-стиль / обзор 360°, синхронный Bullet Time для 3D и музыки, реальные CC0/NASA-текстуры, Tripo card-emblem GLB и трассировка Blender Cycles через `blender_universe_scene.py` + `blender_fpv_scene.py`) — всего 28 типов.
 
 Любой слайд также поддерживает плашку спикера `lower_third`, кинематографический переход `transition` (`whip-pan`, `light-leak`, `zoom-blur`, `flash-cut`, `glitch-cut` с авто-SFX), живую аудиодорожку `voice_audio` + `voice_words` (из `scripts/voice_to_deck.py` в обход TTS) и изохронный дубляж `target_duration_sec` (`0.92x–1.12x` в `scripts/translate_deck.py`).
 
@@ -137,6 +137,9 @@ python scripts/idea_engine.py --topic "Python vs Rust в 2026" --genre versus_ba
 # --mode deepseek (нужен DEEPSEEK_API_KEY; модель DEEPSEEK_MODEL, по умолчанию deepseek-chat).
 # Ключи только из переменных окружения; при ошибке провайдера шаблоны НЕ подставляются.
 python scripts/idea_engine.py --topic "Большой взрыв" --lang ru --mode deepseek --write-first
+# Опционально --multi-agent: мульти-агентный консилиум (Сценарист + Режиссёр-критик +
+# проверка консенсуса в Media QA / real-media). Нужен LLM-режим; с mode=template отказ.
+python scripts/idea_engine.py --topic "L1 tip-safety" --mode ollama --multi-agent --write-first
 
 # B) Генератор кликабельных обложек 1280x720 (Thumbnail Studio)
 python scripts/thumbnail_studio.py --deck decks/dup-protocol-cosmos.json --badge "0 FLOAT · 48H PASS" --out out/cover.png
@@ -215,10 +218,13 @@ pip install numpy scipy httpx playwright edge-tts kokoro-onnx faster-whisper
 # Полная сборка + рендер + -16 LUFS + Media QA + Publish Pack
 python scripts/build_deck.py decks/radar-pro.json --render
 
+# High Quality 1080p мастер (--hq: near-lossless PNG + deband + CAS + CRF 15)
+python scripts/build_deck.py decks/radar-pro.json --render --hq
+
 # Быстрый предпросмотр ОДНОГО слайда (секунды вместо минут)
 python scripts/build_deck.py decks/radar-pro.json --only-slide s5 --render
 
-# Снять по 1 PNG-кадру с каждого слайда без полного рендера MP4
+# Снять по 1 PNG-кадру с каждого слайда без полного MP4 (Multi-Angle Look перед долгим 3D)
 python scripts/build_deck.py decks/radar-pro.json --preview-stills
 
 # Строгий офлайн-режим (Privacy Lock: без сетевых TTS и стоков)

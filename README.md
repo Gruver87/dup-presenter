@@ -72,7 +72,7 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
    + STFT de-esser + speech detector for dynamic music ducking
    + word-level caption timings (Edge WordBoundary for RU / local faster-whisper ASR for EN)
    + procedural SFX (transition whoosh + UI pop)
-3. Render in Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 themes + 27 slide templates, including `before_after`, `cinema_stage`, and 2 specialized radar 3D templates)
+3. Render in Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 themes + 28 slide templates, including `before_after`, `cinema_stage`, `universe_inside_3d`, and 2 specialized radar 3D templates)
 4. Audio mastering to -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -93,11 +93,11 @@ DUP Presenter is built so you do not burn paid API tokens on trial-and-error dra
    - Once the cut is approved, layer upgrades directly onto the locked foundation in a single pass: swap in premium voices (ElevenLabs, OpenAI), add AI-generated 3D assets (Tripo3D / Fal.ai), render photorealistic `cinema_stage` scenes via headless Blender Cycles/EEVEE (`export_blender_stage`), or export the `.otio` timeline to DaVinci Resolve / Premiere Pro.
    - Deck structure, theme colors, and layout rules stay intact from the first frame to the last (when swapping narration voices, slide durations and word captions automatically re-sync to the new voice without manual re-editing).
 
-<sub>\*Free for individuals and teams of up to 3 under Remotion's license terms (see Licenses below); Silero/Kokoro run fully offline, Edge TTS uses Microsoft's online endpoint.</sub>
+*Free for individuals and teams of up to 3 under Remotion's license terms (see Licenses below); Silero/Kokoro run fully offline, Edge TTS uses Microsoft's online endpoint.*
 
 ---
 
-## 27 slide templates (`type`)
+## 28 slide templates (`type`)
 
 Core 20 templates:
 
@@ -124,7 +124,7 @@ Core 20 templates:
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), and 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`) are also supported in `ALLOWED_TYPES` (27 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`), and the flagship full-screen 3D flythrough template `universe_inside_3d` (FPV-style 360° orbit / spatial constellation with synced Bullet Time for 3D + music, real CC0/NASA textures, Tripo card-emblem GLBs, and Blender Cycles photoreal path via `blender_universe_scene.py` + `blender_fpv_scene.py`) are also supported in `ALLOWED_TYPES` (28 total).
 
 Any slide can also set `lower_third: { name, role?, badge?, accent?, start_sec?, duration_sec? }` for a broadcast speaker chyron, `transition` (`fade` / `slide` / `wipe` / `none` / `whip-pan` / `light-leak` / `zoom-blur` / `flash-cut` / `glitch-cut` with auto-paired SFX), `voice_audio` + `voice_words` (live recorded speech track from `scripts/voice_to_deck.py`, bypassing TTS), and `target_duration_sec` (isochronous auto-dubbing within `0.92x–1.12x` via `scripts/translate_deck.py`).
 
@@ -139,6 +139,9 @@ python scripts/idea_engine.py --topic "Python vs Rust in 2026" --genre versus_ba
 # --mode deepseek (needs DEEPSEEK_API_KEY; model DEEPSEEK_MODEL, default deepseek-chat).
 # Keys come only from environment variables; if the provider fails, templates are NOT substituted.
 python scripts/idea_engine.py --topic "The Big Bang" --lang en --mode deepseek --write-first
+# Optional --multi-agent: multi-agent council (Screenwriter proposals + Director-critic judge +
+# consensus check in Media QA / real-media ranking). Needs LLM mode; refused with mode=template.
+python scripts/idea_engine.py --topic "L1 tip-safety" --mode ollama --multi-agent --write-first
 
 # B) Clickable 1280x720 cover generator (Thumbnail Studio)
 python scripts/thumbnail_studio.py --deck decks/dup-protocol-cosmos.json --badge "0 FLOAT · 48H PASS" --out out/cover.png
@@ -217,10 +220,13 @@ pip install numpy scipy httpx playwright edge-tts kokoro-onnx faster-whisper
 # Full build + render + -16 LUFS + Media QA + Publish Pack
 python scripts/build_deck.py decks/radar-pro.json --render
 
+# High Quality 1080p master (--hq: near-lossless PNG intermediate + deband + CAS + CRF 15)
+python scripts/build_deck.py decks/radar-pro.json --render --hq
+
 # Quick preview of ONE slide (seconds instead of minutes)
 python scripts/build_deck.py decks/radar-pro.json --only-slide s5 --render
 
-# Save one PNG frame per slide without a full MP4 render
+# Save one PNG frame per slide without a full MP4 render (Multi-Angle Look before long 3D MP4)
 python scripts/build_deck.py decks/radar-pro.json --preview-stills
 
 # Strict offline mode (Privacy Lock: no network TTS and no stock sources)

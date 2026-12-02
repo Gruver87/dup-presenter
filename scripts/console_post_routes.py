@@ -766,6 +766,44 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200 if res.get("ok") else 502, res)
         return
 
+    if path == "/api/cinema/oneshot":
+        _load_user_env_into_os()
+        topic = str(body.get("topic") or "").strip()
+        if len(topic) < 8:
+            h._json(400, {"ok": False, "error": "topic must be at least 8 characters"})
+            return
+        try:
+            from cinema_oneshot import CinemaOneshotError, run_oneshot
+            from cinema_router import CinemaRouterError
+
+            slug = _valid_slug(str(body.get("slug") or "cinema-oneshot"))
+            duration = int(body.get("duration") or 20)
+            tier = str(body.get("tier") or "previs").strip().lower()
+            provider = str(body.get("provider") or "auto").strip().lower()
+            if body.get("budget") is None or str(body.get("budget")).strip() == "":
+                h._json(400, {"ok": False, "error": "budget is required (credit limit for this run)"})
+                return
+            budget = int(body.get("budget"))
+            res = run_oneshot(
+                topic,
+                slug=slug,
+                duration_sec=duration,
+                provider=provider,
+                tier=tier,
+                approve_all=bool(body.get("approve_all", False)),
+                offline_only=bool(body.get("offline_only", False)),
+                render=bool(body.get("render", False)),
+                hq=bool(body.get("hq", False)),
+                lang=str(body.get("lang") or "ru"),
+                voice_text=str(body.get("voice_text") or "").strip() or None,
+                budget=budget,
+            )
+        except (CinemaOneshotError, CinemaApiError, CinemaRouterError, SecretLeakError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
     if path == "/api/workspace/list":
         try:
             res = list_dir(str(body.get("path") or ""))
