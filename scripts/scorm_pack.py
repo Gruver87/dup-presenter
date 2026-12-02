@@ -53,10 +53,21 @@ def _html_player(title: str, mp4_name: str) -> str:
       return null;
     }}
     var api = findAPI(window);
+    var video = document.querySelector("video");
     if (api) {{
       try {{ api.LMSInitialize(""); api.LMSSetValue("cmi.core.lesson_status", "incomplete"); api.LMSCommit(""); }} catch (e) {{}}
+      // Complete only when the learner finishes the video — not on tab close after 1s.
+      if (video) {{
+        video.addEventListener("ended", function () {{
+          try {{
+            api.LMSSetValue("cmi.core.lesson_status", "completed");
+            api.LMSCommit("");
+            api.LMSFinish("");
+          }} catch (e) {{}}
+        }});
+      }}
       window.addEventListener("beforeunload", function () {{
-        try {{ api.LMSSetValue("cmi.core.lesson_status", "completed"); api.LMSFinish(""); }} catch (e) {{}}
+        try {{ api.LMSCommit(""); api.LMSFinish(""); }} catch (e) {{}}
       }});
     }}
   </script>
@@ -109,6 +120,15 @@ def build_scorm_pack(
         raise ScormPackError(f"master mp4 missing or too small: {src}")
     clean_title = " ".join(str(title or "").split()).strip() or src.stem
     dest = Path(out_dir) if out_dir else (ROOT / "out" / "scorm" / src.stem)
+    dest = dest.resolve()
+    # Refuse deleting arbitrary trees outside out/scorm (caller-supplied out_dir).
+    scorm_root = (ROOT / "out" / "scorm").resolve()
+    try:
+        dest.relative_to(scorm_root)
+    except ValueError as exc:
+        raise ScormPackError(
+            f"out_dir must be under {scorm_root}; refusing rmtree outside pack root: {dest}"
+        ) from exc
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
@@ -120,13 +140,15 @@ def build_scorm_pack(
         "schema": "dup-scorm-pack/1",
         "title": clean_title,
         "scorm": "1.2",
+        "honesty": "minimal SCORM 1.2 SCO; XSD schemas not packaged; completion on video ended",
         "dir": str(dest.relative_to(ROOT)).replace("\\", "/") if dest.is_relative_to(ROOT) else str(dest),
         "files": ["imsmanifest.xml", "index.html", "content.mp4"],
     }
     (dest / "pack_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     zip_path = None
     if zip_pack:
-        zip_path = dest.with_suffix(".zip")
+        # Stems with dots (foo.bar) must not become foo.zip — use explicit .zip suffix.
+        zip_path = dest.parent / f"{dest.name}.zip"
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for name in ("imsmanifest.xml", "index.html", "content.mp4", "pack_meta.json"):
                 zf.write(dest / name, arcname=name)

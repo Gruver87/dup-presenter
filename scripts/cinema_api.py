@@ -6,8 +6,9 @@ Supports:
   2. Official Runway Dev API (`RUNWAYML_API_SECRET`) for:
        - Text-to-Image (`POST /v1/text_to_image`)
        - Image-to-Video (`POST /v1/image_to_video`)
-  3. Daily credit budget (`DUP_CINEMA_DAILY_CREDITS`, default 150 credits = $1.50/day)
-     enforced BEFORE every paid call and refunded if the call fails.
+  3. Daily credit budget (`DUP_CINEMA_DAILY_CREDITS`; default unlimited / None when unset)
+     enforced BEFORE every paid call and released on exception (may over-refund poll timeouts —
+     receipts remain the spend audit trail; treat budget as soft reservation).
 
 Fail-closed policy:
   - Never hardcodes secrets; reads `RUNWAYML_API_SECRET` from Windows environment only.

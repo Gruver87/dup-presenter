@@ -4,6 +4,18 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+Target release: v0.1.29
+
+### Fixed (expert audit 2026-12-02)
+
+- **UHD H.264 High@5.1** end-to-end (`broadcast_encode`, Remotion stitcher, HQ final, `color_pipeline` grade, `media_upscale`); refuse 4.1 for frames >1920.
+- **ComfyUI router**: `dest_dir` kwarg + copy to `out_path`; refuse `kind=video` on T2I path.
+- **Oneshot**: Veo stitch chunks ≤ `max_take_sec`; EN Kokoro speaker + deck validate; destruction stem regex; `skip_generate` loads clips; template/C2PA honesty; `hq`⇒`render`.
+- **Clip edit**: refuse NaN/Inf; no duplicated VO / `(cont.)`; SFX window filter.
+- **SCORM**: complete on `video.ended`; pack only under `out/scorm`; dotted-stem zip.
+- **Media QA / console / MCP**: `quality=uhd`; avatar/upscale status routes; retime warnings.
+- Docs: `EXPERT_AUDIT_2026-12-02.md`, `PLATFORM_GAP_AUDIT.md` honesty sync.
+
 ## [0.1.29] - 2026-12-02
 
 Tagged at `bdb6ae9`, published to PyPI (`dup-presenter==0.1.29`) via OIDC Trusted Publishing (run `46932413835`).

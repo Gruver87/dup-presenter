@@ -92,13 +92,15 @@ def _upscale_video(src: Path, *, target_w: int, target_h: int, cache_dir: Path, 
         return cached, True, digest
     ffmpeg = _find_encoder_ffmpeg()
     vf = video_upscale_vf(target_w, target_h)
+    # High@4.1 is legal for <=1080p; native UHD targets need High@5.1 (macroblock budget).
+    h264_level = "5.1" if max(int(target_w), int(target_h)) > 1920 else "4.1"
     tmp = cached.with_name(cached.stem + "_tmp.mp4")
     cmd = [
         str(ffmpeg), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(src),
         "-vf", vf,
         "-c:v", "libx264", "-preset", preset,
-        "-profile:v", "high", "-level:v", "4.1",
+        "-profile:v", "high", "-level:v", h264_level,
         "-pix_fmt", "yuv420p",
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-g", "30", "-crf", str(crf),

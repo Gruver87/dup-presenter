@@ -74,6 +74,29 @@ class BroadcastEncodeTests(unittest.TestCase):
         ):
             self.assertIn(needle, joined)
 
+    def test_uhd_level_5_1_and_refuses_4_1_for_4k_frame(self) -> None:
+        args = be.broadcast_video_args(
+            crf=15,
+            maxrate="45M",
+            bufsize="90M",
+            preset="medium",
+            sharpen_cas=0.35,
+            target_width=3840,
+            target_height=2160,
+            h264_level=be.UHD_H264_LEVEL,
+        )
+        joined = " ".join(args)
+        self.assertIn("-level:v 5.1", joined)
+        with self.assertRaises(be.BroadcastEncodeError):
+            be.broadcast_video_args(
+                crf=15,
+                maxrate="45M",
+                bufsize="90M",
+                target_width=3840,
+                target_height=2160,
+                h264_level="4.1",
+            )
+
     def test_supersample_lanczos_downscale_with_cas(self) -> None:
         src = self._source("super")
         res = be.broadcast_encode(

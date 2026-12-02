@@ -47,6 +47,7 @@ from secret_guard import (
 
 install_egress_guard()
 
+ROOT = Path(__file__).resolve().parent.parent
 SUPPORTED_PROVIDERS = ("comfyui", "runway", "fal", "kling", "luma", "veo")
 
 CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
@@ -588,12 +589,42 @@ def route_generate(
         raise CinemaRouterError(f"Unknown AI provider {provider!r}; supported: {list(SUPPORTED_PROVIDERS)}")
 
     if prov == "comfyui":
+        if want_kind != "image":
+            raise CinemaRouterError(
+                "comfyui in cinema_router is text-to-image only; refuse kind='video' "
+                "(no silent still→video mislabel)"
+            )
         wf = workflow if isinstance(workflow, dict) and workflow else default_comfyui_t2i_workflow(prompt)
         try:
-            res = queue_workflow(wf, out_dir=out_path.parent)
+            res = queue_workflow(wf, dest_dir=out_path.parent)
         except ComfyUIError as exc:
             raise CinemaRouterError(f"ComfyUI generation failed: {exc}") from exc
-        return {"ok": True, "provider": "comfyui", "kind": want_kind, **res}
+        outputs = res.get("outputs") if isinstance(res, dict) else None
+        if not isinstance(outputs, list) or not outputs:
+            raise CinemaRouterError("ComfyUI finished without outputs")
+        first = outputs[0]
+        src_rel = str((first or {}).get("file") or "").strip()
+        if not src_rel:
+            raise CinemaRouterError("ComfyUI output missing file path")
+        src = Path(src_rel)
+        if not src.is_absolute():
+            src = ROOT / src_rel
+        if not src.is_file():
+            raise CinemaRouterError(f"ComfyUI output missing on disk: {src}")
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if src.resolve() != out_path.resolve():
+            import shutil
+
+            shutil.copy2(src, out_path)
+        return {
+            "ok": True,
+            "provider": "comfyui",
+            "kind": "image",
+            "path": str(out_path),
+            "prompt_id": res.get("prompt_id"),
+            "outputs": outputs,
+        }
 
     if prov == "runway":
         try:

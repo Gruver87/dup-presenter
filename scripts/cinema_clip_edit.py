@@ -10,6 +10,7 @@ Invariants:
 from __future__ import annotations
 
 import copy
+import math
 import re
 from typing import Any
 
@@ -20,6 +21,14 @@ _SID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 
 class CinemaClipEditError(SlideEditError):
     """Fail-closed cinema_clip timeline edit error."""
+
+
+def _finite(name: str, value: float) -> float:
+    """Refuse NaN/Inf so JSON round-trips stay valid and spans stay computable."""
+    num = float(value)
+    if not math.isfinite(num):
+        raise CinemaClipEditError(f"{name} must be a finite number, got {value!r}")
+    return num
 
 
 def _index_of(deck: dict[str, Any], slide_id: str) -> int:
@@ -43,11 +52,11 @@ def _cinema_single_src(slide: dict[str, Any]) -> dict[str, Any]:
 
 
 def _bounds(cinema: dict[str, Any]) -> tuple[float, float | None]:
-    start = float(cinema.get("start_sec") or 0.0)
+    start = _finite("start_sec", cinema.get("start_sec") or 0.0)
     if start < 0:
         raise CinemaClipEditError("start_sec must be >= 0")
     end_raw = cinema.get("end_sec")
-    end = float(end_raw) if end_raw is not None else None
+    end = _finite("end_sec", end_raw) if end_raw is not None else None
     if end is not None and end <= start:
         raise CinemaClipEditError(f"end_sec ({end}) must be > start_sec ({start})")
     return start, end
@@ -61,24 +70,26 @@ def trim_cinema_clip(
     end_sec: float | None = None,
 ) -> dict[str, Any]:
     """Set ``cinema.start_sec`` / ``cinema.end_sec`` on one cinema_clip slide."""
-    start = float(start_sec)
+    start = _finite("start_sec", start_sec)
     if start < 0:
         raise CinemaClipEditError("start_sec must be >= 0")
     out = copy.deepcopy(deck)
     idx = _index_of(out, slide_id)
     slide = out["slides"][idx]
     cinema = _cinema_single_src(slide)
+    rate = float(cinema.get("playback_rate") or 1.0)
+    if not math.isfinite(rate) or rate <= 0:
+        raise CinemaClipEditError(f"playback_rate must be a positive finite number, got {rate!r}")
     if end_sec is None:
         cinema["start_sec"] = round(start, 3)
         cinema.pop("end_sec", None)
     else:
-        end = float(end_sec)
+        end = _finite("end_sec", end_sec)
         if end <= start:
             raise CinemaClipEditError(f"end_sec ({end}) must be > start_sec ({start})")
         cinema["start_sec"] = round(start, 3)
         cinema["end_sec"] = round(end, 3)
-    if end_sec is not None:
-        span = float(end_sec) - start
+        span = (end - start) / rate
         if span > 0.2:
             slide["min_duration_sec"] = round(span, 3)
     return out
@@ -102,8 +113,10 @@ def split_cinema_clip(
     """Split one cinema_clip at ``at_sec`` into two slides sharing the same ``src``.
 
     Left keeps [start, at); right is [at, end). Absolute timeline seconds on the media.
+    Voice text stays on the left only (no duplicated narration / no TTS-read ``(cont.)``).
+    SFX cues are kept only when their ``at_sec`` still falls inside each half.
     """
-    cut = float(at_sec)
+    cut = _finite("at_sec", at_sec)
     if cut <= 0:
         raise CinemaClipEditError("at_sec must be > 0")
     out = copy.deepcopy(deck)
@@ -118,9 +131,14 @@ def split_cinema_clip(
 
     left = copy.deepcopy(slide)
     right = copy.deepcopy(slide)
-    new_id = _next_split_id(slide_ids(out), str(slide.get("id") or "clip"))
+    base_id = str(slide.get("id") or "clip")
+    # Strip prior _pN suffixes so repeated splits stay ``clip_p2``, ``clip_p3``, …
+    root_id = re.sub(r"_p\d+$", "", base_id) or "clip"
+    new_id = _next_split_id(slide_ids(out), root_id)
     right["id"] = new_id
-    right["title"] = f"{slide.get('title') or new_id} (part 2)"
+    base_title = str(slide.get("title") or root_id)
+    base_title = re.sub(r" \(part \d+\)$", "", base_title)
+    right["title"] = f"{base_title} (part 2)"
 
     left_cinema = left["cinema"]
     right_cinema = right["cinema"]
@@ -132,13 +150,39 @@ def split_cinema_clip(
     else:
         right_cinema.pop("end_sec", None)
 
-    left_span = cut - start
-    right_span = (end - cut) if end is not None else max(1.0, float(slide.get("min_duration_sec") or 5) / 2)
+    rate = float(cinema.get("playback_rate") or 1.0)
+    if not math.isfinite(rate) or rate <= 0:
+        raise CinemaClipEditError(f"playback_rate must be a positive finite number, got {rate!r}")
+    left_span = (cut - start) / rate
+    right_span = ((end - cut) / rate) if end is not None else max(1.0, float(slide.get("min_duration_sec") or 5) / 2)
     left["min_duration_sec"] = round(max(0.5, left_span), 3)
     right["min_duration_sec"] = round(max(0.5, right_span), 3)
 
-    if right.get("voice_text") and not str(right.get("voice_text")).endswith(" (cont.)"):
-        right["voice_text"] = f"{right['voice_text']} (cont.)"
+    # Keep VO on left only — duplicating full text would double-speak after TTS.
+    right.pop("voice_text", None)
+    right.pop("voice_ssml", None)
+    right.pop("captions", None)
+
+    def _filter_sfx(raw: Any, lo: float, hi: float | None) -> list[dict[str, Any]]:
+        keep: list[dict[str, Any]] = []
+        if not isinstance(raw, list):
+            return keep
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            try:
+                at = float(item.get("at_sec") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if at < lo:
+                continue
+            if hi is not None and at >= hi:
+                continue
+            keep.append(item)
+        return keep
+
+    left["sfx"] = _filter_sfx(left.get("sfx"), start, cut)
+    right["sfx"] = _filter_sfx(right.get("sfx"), cut, end)
 
     out["slides"][idx] = left
     out["slides"].insert(idx + 1, right)

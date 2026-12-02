@@ -234,6 +234,7 @@ def _validate_cinema_media_params(
                     f"Slide {sid}: {field_prefix}.audio_volume={av} requested, but clip has no audio stream: {clip_path}"
                 )
 from theme_catalog import THEME_IDS  # noqa: E402
+from broadcast_encode import UHD_H264_LEVEL  # noqa: E402
 from render_quality import (  # noqa: E402
     HQ_BUFSIZE,
     HQ_CAS_STRENGTH,
@@ -2448,6 +2449,7 @@ def _render_hq_master(
     use_uhd = str(quality) == "uhd"
     maxrate = UHD_MAXRATE if use_uhd else HQ_MAXRATE
     bufsize = UHD_BUFSIZE if use_uhd else HQ_BUFSIZE
+    h264_level = UHD_H264_LEVEL if use_uhd else "4.1"
     # Native 4K ≈ 4× pixels vs 1080p; inflate disk budget when quality=uhd even at scale=1.
     disk_scale = max(float(scale), 2.0) if use_uhd else float(scale)
 
@@ -2455,6 +2457,8 @@ def _render_hq_master(
     need = assert_hq_disk_budget(out_mp4.parent, float(resolved["total_seconds"]), scale=disk_scale)
     tag = "uhd" if use_uhd else "hq"
     print(f"[{tag}] disk ok: >= {need / 1024 ** 3:.1f} GiB free on {out_mp4.parent} for the near-lossless intermediate")
+    if use_uhd:
+        print(f"[uhd] H.264 High@{h264_level} (4.1 cannot legally carry 3840x2160@30)")
     intermediate = out_mp4.with_name(f"{out_stem}_{tag}_intermediate.mp4")
     intermediate.unlink(missing_ok=True)
     job = {
@@ -2463,6 +2467,7 @@ def _render_hq_master(
         "output": str(intermediate),
         **hq_intermediate_job_fields(scale=scale, hardware_acceleration=hwaccel),
         "thumb": {"frame": thumb_frame, "output": str(out_thumb)},
+        "h264Level": h264_level,
     }
     run_job(job)
     try:
@@ -2477,6 +2482,7 @@ def _render_hq_master(
             deband=HQ_DEBAND_FILTER,
             target_width=(resolved_w if scale > 1.0 else None),
             target_height=(resolved_h if scale > 1.0 else None),
+            h264_level=h264_level,
         )
     except Exception:
         print(f"[{tag}] final encode failed; near-lossless intermediate kept for inspection: {intermediate}", file=sys.stderr)

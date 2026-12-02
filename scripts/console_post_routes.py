@@ -825,6 +825,25 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200 if res.get("ok") else 502, res)
         return
 
+    if path == "/api/avatar/status":
+        _load_user_env_into_os()
+        try:
+            from avatar_adapter import avatar_status
+
+            h._json(200, avatar_status())
+        except Exception as exc:  # noqa: BLE001 — status must never 500 opaque
+            h._json(500, {"ok": False, "error": str(exc)})
+        return
+
+    if path == "/api/upscale/status":
+        try:
+            from cloud_upscale import upscale_status
+
+            h._json(200, upscale_status())
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": str(exc)})
+        return
+
     if path == "/api/avatar/generate":
         _load_user_env_into_os()
         try:
@@ -838,17 +857,27 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 h._json(400, {"ok": False, "error": "provider is required (opt-in; never default)"})
                 return
             out = ROOT / "public" / "cinema" / "avatars" / f"{slug}.mp4"
+            if out.is_file() and not body.get("overwrite"):
+                h._json(409, {"ok": False, "error": f"avatar already exists: {out.name}; pass overwrite=true"})
+                return
+            # Estimate duration from script when caller omitted duration_sec (~14 chars/sec EN/RU).
+            dur_raw = body.get("duration_sec")
+            if dur_raw is None or str(dur_raw).strip() == "":
+                duration_sec = max(5, min(120, max(10, len(script) // 14)))
+            else:
+                duration_sec = int(dur_raw)
             res = generate_avatar_clip(
                 provider=provider,
                 script=script,
                 avatar_id=avatar_id,
                 out_path=out,
-                duration_sec=int(body.get("duration_sec") or 10),
+                duration_sec=duration_sec,
                 voice_id=str(body.get("voice_id") or ""),
                 offline_only=bool(body.get("offline_only", False)),
             )
             res["public_rel"] = f"cinema/avatars/{slug}.mp4"
-        except (AvatarAdapterError, ValueError, TypeError) as exc:
+            res["ai_disclosure"] = "AI-generated talking avatar (HeyGen); C2PA not embedded"
+        except (AvatarAdapterError, SecretLeakError, OSError, ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         h._json(200, res)
@@ -874,6 +903,19 @@ def dispatch_post(h: Any, srv: Any) -> None:
             if idx < 0:
                 h._json(400, {"ok": False, "error": f"slide_id {slide_id!r} not found"})
                 return
+            warnings: list[str] = []
+            slide0 = slides[idx]
+            if slide0.get("voice_audio"):
+                warnings.append(
+                    "voice_audio present: retime updates voice_text/captions only; recorded audio is not retimed"
+                )
+            if slide0.get("voice_ssml"):
+                warnings.append("voice_ssml dropped by retime (plain voice_text wins)")
+            if slide0.get("dialogue"):
+                warnings.append("dialogue field present; retime does not rewrite dialogue turns")
+            warnings.append(
+                "build_deck TTS alignment may overwrite captions at render; retime is transcript/text-first v1"
+            )
             slides[idx] = apply_retime_to_slide(slides[idx], edited)
             validate_deck(deck, check_assets=False)
             tmp = deck_path.with_suffix(".json.tmp")
@@ -882,7 +924,16 @@ def dispatch_post(h: Any, srv: Any) -> None:
         except (TranscriptRetimeError, DeckValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
-        h._json(200, {"ok": True, "slug": slug, "slide_id": slide_id, "captions": slides[idx].get("captions")})
+        h._json(
+            200,
+            {
+                "ok": True,
+                "slug": slug,
+                "slide_id": slide_id,
+                "captions": slides[idx].get("captions"),
+                "warnings": warnings,
+            },
+        )
         return
 
     if path == "/api/scorm/pack":
@@ -1356,10 +1407,12 @@ def dispatch_post(h: Any, srv: Any) -> None:
             )
             return
         quality = str(body.get("quality") or "standard").strip().lower()
-        if quality not in ("standard", "high"):
-            h._json(400, {"ok": False, "error": "quality must be 'standard' or 'high'"})
+        if quality not in ("standard", "high", "uhd"):
+            h._json(400, {"ok": False, "error": "quality must be 'standard', 'high', or 'uhd'"})
             return
-        if quality == "high":
+        if quality == "uhd":
+            cmd.append("--uhd")
+        elif quality == "high":
             # build_deck refuses --hq with --no-sharpen/--legacy-reencode; the console sends neither.
             cmd.append("--hq")
         if body.get("crf") is not None:
@@ -1460,8 +1513,26 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         from media_qa import run_media_qa  # noqa: E402
 
+        qa_quality = str(body.get("quality") or "").strip().lower() or None
+        if qa_quality is not None and qa_quality not in ("standard", "high", "uhd"):
+            h._json(400, {"ok": False, "error": "quality must be 'standard', 'high', or 'uhd'"})
+            return
+        resolved_path = ROOT / "work" / "deck_resolved.json"
+        resolved = None
+        if resolved_path.is_file():
+            try:
+                resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
+                if str(resolved.get("slug") or "") != slug:
+                    resolved = None
+            except (OSError, json.JSONDecodeError):
+                resolved = None
         try:
-            rep = run_media_qa(mp4, expect_loudnorm=bool(body.get("expect_loudnorm", True)))
+            rep = run_media_qa(
+                mp4,
+                resolved=resolved,
+                expect_loudnorm=bool(body.get("expect_loudnorm", True)),
+                quality=qa_quality,
+            )
         except Exception as exc:
             h._json(500, {"ok": False, "error": str(exc)})
             return

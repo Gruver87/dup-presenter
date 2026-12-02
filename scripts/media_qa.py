@@ -261,14 +261,20 @@ def run_media_qa(
 
     ``target_lufs`` is the loudness profile target (default -16.0 = broadcast). The +/- 2.5 LU
     tolerance applies around that target when loudnorm was applied.
-    ``quality`` selects the dynamic video bitrate ceiling (``standard`` = 16 Mbps, ``high`` = 24 Mbps).
+    ``quality`` selects the dynamic video bitrate ceiling
+    (``standard`` = 16 Mbps, ``high`` = 24 Mbps, ``uhd`` = 50 Mbps).
     When omitted, falls back to ``resolved["render"]["quality"]`` if present, else ``"standard"``.
+    If the frame is larger than 1920 on either side and quality was omitted, quality is inferred as ``uhd``.
     """
+    quality_explicit = quality is not None or (
+        isinstance(resolved, dict)
+        and isinstance(resolved.get("render"), dict)
+        and resolved["render"].get("quality") is not None
+    )
     if quality is None:
         raw_render = (resolved or {}).get("render") if isinstance(resolved, dict) else None
         quality = (raw_render.get("quality") if isinstance(raw_render, dict) else None) or "standard"
     eff_quality = str(quality).strip().lower()
-    max_bitrate_bps = video_bitrate_ceiling_bps(eff_quality)
     if not mp4_path.is_file():
         raise MediaQAError(f"MP4 file not found: {mp4_path}")
     if expected_scale <= 0.0 or expected_scale > 2.0:
@@ -295,6 +301,10 @@ def run_media_qa(
     width = int(v_stream.get("width") or 0) if v_stream else 0
     height = int(v_stream.get("height") or 0) if v_stream else 0
     sample_rate = int(a_stream.get("sample_rate") or 0) if a_stream else 0
+    # Infer UHD ceiling when the operator did not pass quality but the frame is clearly 4K.
+    if (not quality_explicit) and max(width, height) > 1920:
+        eff_quality = "uhd"
+    max_bitrate_bps = video_bitrate_ceiling_bps(eff_quality)
 
     add("duration_positive", duration_sec >= 1.5, f"{duration_sec:.2f}s")
     add("audio_sample_rate", sample_rate >= 44100, f"{sample_rate} Hz")
@@ -307,6 +317,24 @@ def run_media_qa(
         if exp_dur > 0:
             diff = abs(duration_sec - exp_dur)
             add("duration_match", diff <= 1.2, f"got {duration_sec:.2f}s, expected {exp_dur:.2f}s (diff={diff:.2f}s)")
+    # Honesty: a 4K master must be claimed as quality=uhd (High@5.1 path), not silent 1080p profile.
+    if max(width, height) > 1920 and eff_quality != "uhd":
+        add(
+            "uhd_quality_claim",
+            False,
+            f"frame {width}x{height} requires quality=uhd (got {eff_quality!r})",
+        )
+    # Soft check: UHD should be tagged High@5.1 (ffprobe level may be missing on some builds).
+    if max(width, height) > 1920 and v_stream is not None:
+        level_raw = str(v_stream.get("level") or "")
+        # ffprobe reports H.264 level as int*10 (51) or string "5.1".
+        level_ok = level_raw in {"51", "5.1", "152"} or "5.1" in level_raw
+        add(
+            "uhd_h264_level",
+            level_ok or not level_raw,
+            f"level={level_raw or 'unknown'} (expect High@5.1 for UHD)",
+            severity="soft" if not level_raw else "hard",
+        )
 
     audio_qa = _measure_audio_qa(mp4_path, duration_sec) if a_stream else {}
     lufs = audio_qa.get("integrated_lufs")
@@ -526,7 +554,12 @@ def main() -> int:
     parser.add_argument("mp4", help="Path to rendered MP4 file")
     parser.add_argument("--resolved", default="", help="Optional path to deck_resolved.json for exact dimension/duration checks")
     parser.add_argument("--no-loudnorm-bounds", action="store_true", help="Relax LUFS bounds if loudnorm was skipped")
-    parser.add_argument("--quality", choices=("standard", "high"), default=None, help="Render quality profile for dynamic bitrate ceiling (standard=16 Mbps, high=24 Mbps)")
+    parser.add_argument(
+        "--quality",
+        choices=("standard", "high", "uhd"),
+        default=None,
+        help="Render quality profile for dynamic bitrate ceiling (standard=16 Mbps, high=24 Mbps, uhd=50 Mbps)",
+    )
     parser.add_argument("--out", default="", help="Optional path to write QA JSON report")
     args = parser.parse_args()
 

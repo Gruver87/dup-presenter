@@ -1,8 +1,8 @@
 # DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-02 · **Repo tip:** `c0a2fcc` · **Version on PyPI:** `dup-presenter==0.1.28` · **Commits:** 138  
+**Date:** 2026-12-02 · **Repo tip:** working tree (post expert audit) · **Version on PyPI:** `dup-presenter==0.1.29` · **Next ship:** pending «залей»  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
-**Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Comparisons use public vendor pages / industry writeups as of 2026-12-02, not side-by-side A/B lab packs on disk.
+**Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Full defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md).
 
 ## Snapshot (on disk)
 
@@ -36,9 +36,9 @@
 | Native audio in gen | Veo / Kling 4.0 (sound with picture) | Separate TTS + music bed + SFX | No “picture+native dialogue in one gen” path |
 | Character / product refs | Kling up to ~15 refs; Pika Scene Ingredients | Tripo emblems + still keyframes; no multi-ref identity lock API | Persistent character ID / reference pack for oneshot |
 | Edit existing footage | Kling / Luma Modify Video | Stock/archive ingest + Remotion cut | No “rework uploaded 30s clip by prompt” product tool |
-| Resolution | Veo/Kling 1080p–4K paths | Masters 1080p (`--hq`); no 4K Remotion product path | 4K encode + QA ceilings |
-| Upscale / finish | Runway 4K upscale | Local CAS/deband HQ chain | No cloud upscale adapter |
-| C2PA / Content Credentials | Veo | Not implemented | Provenance watermark/metadata for AI clips |
+| Resolution | Veo/Kling 1080p–4K paths | `--hq` 1080p + `--uhd` 3840×2160 High@5.1 (working tree; soak not claimed) | Live 4K soak pack still missing |
+| Upscale / finish | Runway 4K upscale | Local CAS/deband HQ; cloud adapter refuses (`productized=false`) | Verified cloud schema |
+| C2PA / Content Credentials | Veo | Receipt JSON only (`c2pa: not_embedded`) | Binary Content Credentials in MP4 |
 
 ### B. Motion / presentation studios (Remotion Studio, CapCut, Raylight, AE)
 
@@ -53,10 +53,10 @@
 
 | Capability | Leaders | Presenter today | Gap |
 |------------|---------|-----------------|-----|
-| Persistent talking avatar | Eleven / HeyGen / Synthesia | `cinema_stage` GLB/VRM + ARKit/VRM visemes; ElevenLabs as **voice** adapter only | No HeyGen/Synthesia/Eleven Avatar API productization |
-| Transcript-first edit | Descript | Word karaoke + voice_to_deck | No “edit transcript → retime video” loop |
+| Persistent talking avatar | Eleven / HeyGen / Synthesia | `cinema_stage` default + **opt-in** HeyGen (`avatar_adapter`, never `auto`) | Eleven Avatars API; live HeyGen evidence |
+| Transcript-first edit | Descript | `/api/transcript/retime` text/captions v1 (warnings: no audio warp) | Audio-aligned retime |
 | Enterprise dubbing 100+ langs | HeyGen / Synthesia | RU↔EN translate_deck + isochronous | Long-tail language matrix missing |
-| LMS / SCORM | Synthesia | Publish pack (chapters, metadata) | No SCORM/embed training package |
+| LMS / SCORM | Synthesia | Minimal SCORM 1.2 pack (`scorm_pack`; complete on `ended`) | Full LMS conformance suite |
 
 ## Internal technical debt / honesty holes (same repo)
 
@@ -83,19 +83,20 @@
 1. **Mid-keyframe / multi-ref** adapter for Kling/Luma (beyond start+end). — **DONE for Luma** (`supports_mid_keyframes`); Kling stays start+tail in this adapter (honest refuse mid).
 2. Optional **native-audio** ingest when provider returns soundtrack (Veo/Kling) + LUFS still fail-closed. — **DONE** (`--keep-native-audio` / assemble + `normalize_mp4_loudness`).
 3. Optional **single continuous take** mode (provider max duration) without forced 5/10 stitch when FLF long-take available. — **DONE** (`--mode long_take` + `max_take_sec` gate).
-4. C2PA / generation receipt in `oneshot_report.json` (model, seed/task id, continuity_mode). — **DONE (receipt fields)**; full C2PA binary embed still open (P2/P3).
+4. Generation receipt in `oneshot_report.json` (model/task_id/continuity + `c2pa: not_embedded`). — **DONE (receipt fields)**; binary C2PA still open.
+5. Expert audit P0 (ComfyUI kwarg, Veo stitch cap, EN speaker, UHD@5.1, destruction stems). — **DONE in working tree**; not on PyPI until next «залей».
 
 ### P2 — studio UX / avatar
 
-1. Deeper console timeline (trim/split cinema_clip) without leaving JSON. — **DONE** (`cinema_clip_edit` + `/api/cinema/clip_edit` + console Trim/Split).
-2. Optional **avatar adapter** (Eleven Avatars or HeyGen) behind egress + budget — fail-closed, never default. — **DONE (HeyGen opt-in)** (`avatar_adapter.py`, `HEYGEN_API_KEY`, never `auto`).
-3. Transcript-edit → retime slide audio (Descript-like) for live `voice_audio` decks. — **DONE v1** (`transcript_retime.py` + `/api/transcript/retime`; equal-weight word redistribute, no cloud align).
+1. Deeper console timeline (trim/split cinema_clip) without leaving JSON. — **DONE** (`cinema_clip_edit` + NaN/SFX/VO fixes).
+2. Optional **avatar adapter** (Eleven Avatars or HeyGen) behind egress + budget — fail-closed, never default. — **DONE (HeyGen opt-in)** + `/api/avatar/status`.
+3. Transcript-edit → retime — **PARTIAL** (`transcript_retime` updates text/captions; **does not** retime `voice_audio`; TTS may overwrite captions at render).
 
 ### P3 — finish / distribution
 
-1. Product **4K** Remotion path + Media QA ceilings. — **DONE** (`render.quality=uhd` / `--uhd`, 3840×2160, QA 50 Mbps). Soak not claimed.
-2. Cloud upscale adapter (optional). — **Honest refuse** (`cloud_upscale.py`, `productized=false` until verified schema).
-3. SCORM / embed pack if training vertical is in scope. — **DONE minimal SCORM 1.2** (`scorm_pack.py` + `/api/scorm/pack`).
+1. Product **4K** Remotion path + Media QA ceilings. — **DONE** (`--uhd`, High@5.1, QA 50 Mbps). Soak not claimed. PyPI 0.1.29 shipped UHD flag; **5.1 level fix is working-tree only** until next release.
+2. Cloud upscale adapter (optional). — **Honest refuse** (`cloud_upscale.py`, `productized=false`) + `/api/upscale/status`.
+3. SCORM / embed pack if training vertical is in scope. — **DONE minimal SCORM 1.2** (complete on video `ended`; pack root hardened).
 
 ## Explicit non-goals (do not fake)
 

@@ -58,12 +58,18 @@ DEFAULT_TOTAL_SEC = 20
 MIN_TOTAL_SEC = 10
 MAX_TOTAL_SEC = 40
 MAX_LONG_TAKE_SEC = 30
+# Stem match (inflections): destroyed/crushing/exploded/уничтожен must still trip hero guard.
 DESTRUCTION_RE = re.compile(
-    r"\b(destroy|destruction|crush|tsunami|meteor|explode|collapse|wave\s+hits?|"
-    r"снеس|разруш|уничтож|взрыв|цунами|метеор|обвал)\b",
+    r"(destroy\w*|destruction|crush\w*|tsunami|meteor\w*|explo\w*|collaps\w*|wave\s+hits?|"
+    r"снест\w*|разруш\w*|уничтож\w*|взрыв\w*|цунами|метеор\w*|обвал\w*)",
     re.I,
 )
-
+# Oneshot beat planner is a fixed alpine-cabin disaster template; topic is appended for continuity only.
+ONESHOT_STORY_TEMPLATE = "disaster_cabin_meteor_tsunami"
+ONESHOT_STORY_HONESTY = (
+    "story beats use fixed alpine-cabin/meteor/tsunami template; "
+    "topic is appended to prompts, not a free-form planner"
+)
 
 class CinemaOneshotError(RuntimeError):
     """Fail-closed oneshot orchestration error."""
@@ -178,6 +184,14 @@ def _disaster_loc(clean: str) -> str:
     )
 
 
+def _provider_max_take_sec(provider: str) -> int | None:
+    """Return provider single-clip max seconds when known; None for runway/auto/unknown."""
+    prov = str(provider or "").strip().lower()
+    if prov in CLOUD_ADAPTER_SPECS:
+        return int(CLOUD_ADAPTER_SPECS[prov].get("max_take_sec") or 10)
+    return None
+
+
 def plan_beats(
     topic: str,
     total_sec: int = DEFAULT_TOTAL_SEC,
@@ -185,7 +199,11 @@ def plan_beats(
     mode: str = "stitched",
     provider: str = "auto",
 ) -> list[OneshotBeat]:
-    """Deterministic beat plan. ``long_take`` = one continuous FLF clip; else 5/10s stitch."""
+    """Deterministic beat plan. ``long_take`` = one continuous FLF clip; else 5/10s stitch.
+
+    Story prompts are the fixed ``ONESHOT_STORY_TEMPLATE`` (cabin/meteor/tsunami); ``topic`` is
+    appended into location text only — not a free-form screenplay planner.
+    """
     clean = " ".join(str(topic or "").split()).strip()
     if len(clean) < 8:
         raise CinemaOneshotError("topic must be at least 8 characters")
@@ -201,17 +219,16 @@ def plan_beats(
         raise CinemaOneshotError(f"duration must be a multiple of 5 seconds, got {total}")
 
     loc = _disaster_loc(clean)
+    prov = str(provider or "auto").strip().lower()
+    max_take = _provider_max_take_sec(prov)
 
     if use_mode == "long_take":
         if total > MAX_LONG_TAKE_SEC:
             raise CinemaOneshotError(f"long_take max is {MAX_LONG_TAKE_SEC}s, got {total}")
-        prov = str(provider or "auto").strip().lower()
-        if prov in CLOUD_ADAPTER_SPECS:
-            max_take = int(CLOUD_ADAPTER_SPECS[prov].get("max_take_sec") or 10)
-            if total > max_take:
-                raise CinemaOneshotError(
-                    f"long_take {total}s exceeds provider {prov!r} max_take_sec={max_take}"
-                )
+        if max_take is not None and total > max_take:
+            raise CinemaOneshotError(
+                f"long_take {total}s exceeds provider {prov!r} max_take_sec={max_take}"
+            )
         return [
             OneshotBeat(
                 id="b1",
@@ -230,21 +247,51 @@ def plan_beats(
             )
         ]
 
-    # Prefer 10s chunks; remainder as 5s. Force at least 2 beats for continuity.
-    durations = [10] * (total // 10)
-    if total % 10 == 5:
-        durations.append(5)
+    # Chunk size must respect provider max_take (Veo=8 → only 5s stitches; never plan 10s then spend).
+    chunk_cap = 10 if max_take is None else min(10, int(max_take))
+    if chunk_cap < 5:
+        raise CinemaOneshotError(
+            f"provider {prov!r} max_take_sec={max_take} cannot stitch 5s beats"
+        )
+    allowed_chunks = [d for d in sorted(ALLOWED_DURATIONS) if d <= chunk_cap]
+    if not allowed_chunks:
+        raise CinemaOneshotError(
+            f"provider {prov!r} max_take_sec={max_take} has no legal stitch duration in {sorted(ALLOWED_DURATIONS)}"
+        )
+    # Prefer largest legal chunk; remainder as smaller. Force at least 2 beats for continuity.
+    big = max(allowed_chunks)
+    durations = [big] * (total // big)
+    rem = total % big
+    if rem:
+        if rem not in allowed_chunks:
+            raise CinemaOneshotError(
+                f"cannot partition {total}s into chunks {allowed_chunks} for provider {prov!r} "
+                f"(max_take_sec={max_take})"
+            )
+        durations.append(rem)
     if len(durations) == 1:
-        durations = [5, 5]
+        # Split a single legal chunk into two 5s when possible.
+        if big >= 10 and 5 in allowed_chunks:
+            durations = [5, 5]
+        else:
+            raise CinemaOneshotError(
+                f"need >=2 stitched beats for continuity; {total}s / max_chunk={big} yields one beat"
+            )
     while len(durations) > 4:
-        if durations[0] == 5 and durations[1] == 5:
+        if durations[0] == 5 and durations[1] == 5 and 10 in allowed_chunks:
             durations = [10, *durations[2:]]
         else:
-            raise CinemaOneshotError(f"cannot fit {total}s into 2..4 beats of 5/10s")
+            raise CinemaOneshotError(
+                f"cannot fit {total}s into 2..4 beats of {allowed_chunks} for provider {prov!r}"
+            )
     if not (2 <= len(durations) <= 4):
         raise CinemaOneshotError(f"need 2..4 beats, got {durations}")
     if sum(durations) != total:
         raise CinemaOneshotError(f"beat sum {sum(durations)} != total {total}")
+    if max_take is not None and any(d > max_take for d in durations):
+        raise CinemaOneshotError(
+            f"stitched beat duration exceeds provider {prov!r} max_take_sec={max_take}: {durations}"
+        )
 
     # (start, mid|None, end, motion)
     specs: list[tuple[str, str | None, str, str]] = [
@@ -418,20 +465,47 @@ def assemble_master(
     *,
     keep_native_audio: bool = False,
 ) -> Path:
-    """Concat clips and force 1920x1080 @ 30fps H.264 (optional native audio + LUFS)."""
+    """Concat clips and force 1920x1080 @ 30fps broadcast H.264 (optional native audio + LUFS)."""
     if not clips:
         raise CinemaOneshotError("assemble_master requires at least one clip")
     for c in clips:
         if not c.is_file():
             raise CinemaOneshotError(f"missing clip: {c}")
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    work = out_mp4.parent
-    lst = work / f"{out_mp4.stem}_concat.txt"
+    # Keep concat list under work/, not public/cinema (avoid littering publish tree).
+    work = WORK_DIR / "_assemble" / out_mp4.stem
+    work.mkdir(parents=True, exist_ok=True)
+    lst = work / "concat.txt"
     lst.write_text(
         "\n".join(f"file '{c.resolve().as_posix()}'" for c in clips) + "\n",
         encoding="utf-8",
     )
     want_audio = bool(keep_native_audio) and all(probe_has_audio(c) for c in clips)
+    from broadcast_encode import broadcast_video_args  # noqa: E402 — hot path only
+
+    v_args = broadcast_video_args(
+        crf=14,
+        maxrate="14M",
+        bufsize="28M",
+        preset="slow",
+        sharpen_cas=None,
+        target_width=1920,
+        target_height=1080,
+        h264_level="4.1",
+    )
+    # Replace scale-only vf from broadcast args with cover+setsar so aspect stays 1:1.
+    vf = "scale=1920:1080:flags=lanczos:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p"
+    patched: list[str] = []
+    i = 0
+    while i < len(v_args):
+        if v_args[i] == "-vf" and i + 1 < len(v_args):
+            patched.extend(["-vf", vf])
+            i += 2
+            continue
+        patched.append(v_args[i])
+        i += 1
+    if "-vf" not in patched:
+        patched.extend(["-vf", vf])
     cmd = [
         _ffmpeg(),
         "-y",
@@ -441,14 +515,9 @@ def assemble_master(
         "0",
         "-i",
         str(lst),
-        "-vf",
-        "scale=1920:1080:flags=lanczos,fps=30,format=yuv420p",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "slow",
-        "-crf",
-        "14",
+        *patched,
+        "-movflags",
+        "+faststart",
     ]
     if want_audio:
         cmd.extend(["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2"])
@@ -458,6 +527,7 @@ def assemble_master(
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not out_mp4.is_file() or out_mp4.stat().st_size < 10_000:
         raise CinemaOneshotError(f"assemble_master failed: {r.stderr[-500:]}")
+    lst.unlink(missing_ok=True)
     if want_audio:
         from audio_fx import normalize_mp4_loudness
 
@@ -521,16 +591,17 @@ def write_oneshot_deck(
         },
         "background": {"enabled": False, "provider": "pixabay"},
         "voice": {
-            "engine": "silero_v5_ru" if lang.startswith("ru") else "edge_tts",
+            "engine": "silero_v5_ru" if lang.startswith("ru") else "kokoro",
             "lang": "ru" if lang.startswith("ru") else "en",
-            "speaker": "aidar" if lang.startswith("ru") else "andrew",
-            "fallback_speaker": "eugene" if lang.startswith("ru") else "andrew",
+            "speaker": "aidar" if lang.startswith("ru") else "am_michael",
+            "fallback_speaker": "eugene" if lang.startswith("ru") else "af_bella",
             "rate": "96%",
             "ambient_volume": 0.03,
             "mode": "single",
         },
         "credits_lines": [
             "Cinema Oneshot · continuous mini-blockbuster (product pipeline)",
+            f"Story template: {ONESHOT_STORY_TEMPLATE}",
             f"Topic: {topic.strip()[:200]}",
         ],
         "slides": [
@@ -557,6 +628,12 @@ def write_oneshot_deck(
             }
         ],
     }
+    from build_deck import DeckValidationError, validate_deck  # noqa: E402 — local to avoid cycle at import
+
+    try:
+        validate_deck(deck, check_assets=False)
+    except DeckValidationError as exc:
+        raise CinemaOneshotError(f"oneshot deck failed validation: {exc}") from exc
     DECKS_DIR.mkdir(parents=True, exist_ok=True)
     path = DECKS_DIR / f"{clean}.json"
     path.write_text(json.dumps(deck, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -770,6 +847,9 @@ def run_oneshot(
         raise CinemaOneshotError(
             "--budget is required (credit limit for this run); refuse silent unlimited spend"
         )
+    # hq implies render (CLI already OR'd; REST/MCP must not diverge).
+    if hq:
+        render = True
     clean_slug = validate_slug(slug)
     use_tier = str(tier or "previs").strip().lower()
     if use_tier not in {"previs", "hero"}:
@@ -832,7 +912,16 @@ def run_oneshot(
     clips: list[Path] = []
     bridge: Path | None = None
 
-    if not skip_generate:
+    if skip_generate:
+        # Test/assemble path: reuse work/<beat>_clip.mp4 already on disk (never invent media).
+        for beat in beats:
+            clip_path = work / f"{beat.id}_clip.mp4"
+            if not clip_path.is_file() or clip_path.stat().st_size < 10_000:
+                raise CinemaOneshotError(
+                    f"skip_generate requires existing clip at {clip_path}; refuse empty assemble"
+                )
+            clips.append(clip_path)
+    else:
         for beat in beats:
             # Only emit mid still when the video provider can consume it (Luma today).
             emit_mid = bool(beat.mid_prompt) and supports_mid
@@ -905,11 +994,13 @@ def run_oneshot(
         keep_native_audio=native_audio_kept,
     )
 
-    honesty_bits = []
+    honesty_bits = [ONESHOT_STORY_HONESTY]
     if video_continuity == "long_take":
         honesty_bits.append("long_take single continuous FLF clip (no stitch)")
     elif continuity == "flf":
-        honesty_bits.append("FLF continuity (fal/kling/luma/veo)")
+        honesty_bits.append(
+            "FLF continuity (provider last-frame when supported; end keyframe is separate T2I, not pixel-conditioned)"
+        )
     else:
         honesty_bits.append(
             "chain_first_frame (Runway gen4_turbo has no last-frame; destruction fidelity lower than FLF)"
@@ -920,12 +1011,14 @@ def run_oneshot(
         honesty_bits.append(
             "native audio kept + LUFS" if native_audio_kept else "native audio requested but absent on clips"
         )
+    honesty_bits.append("c2pa: not_embedded (receipt JSON only; no Content Credentials binary)")
 
     report = {
         "ok": True,
         "schema": "dup-cinema-oneshot/1",
         "slug": clean_slug,
         "topic": topic,
+        "story_template": ONESHOT_STORY_TEMPLATE,
         "provider": prov,
         "image_provider": image_provider,
         "mode": use_mode,
@@ -937,11 +1030,13 @@ def run_oneshot(
         "tier": use_tier,
         "beats": [asdict(b) for b in beats],
         "estimated_credits": est,
+        "credits_are_estimates": True,
         "budget_limit": budget_limit,
         "budget": budget_snap,
         "master": master_rel,
         "master_bytes": master_path.stat().st_size,
         "master_duration_sec": round(master_dur, 3),
+        "c2pa": "not_embedded",
         "deck": str(deck_path.relative_to(ROOT)).replace("\\", "/"),
         "receipts": receipts,
         "updated_at": _utc_now(),

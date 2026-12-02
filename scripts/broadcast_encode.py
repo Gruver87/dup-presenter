@@ -31,6 +31,10 @@ ALLOWED_PRESETS = frozenset({
     "ultrafast", "superfast", "veryfast", "faster", "fast",
     "medium", "slow", "slower", "veryslow",
 })
+# H.264 High@4.1 is the 1080p30 broadcast pin. 4K@30 needs High@5.1 (macroblock budget).
+ALLOWED_H264_LEVELS = frozenset({"4.1", "5.1"})
+DEFAULT_H264_LEVEL = "4.1"
+UHD_H264_LEVEL = "5.1"
 
 
 class BroadcastEncodeError(RuntimeError):
@@ -47,19 +51,31 @@ def broadcast_video_args(
     target_width: int | None = None,
     target_height: int | None = None,
     deband: str | None = None,
+    h264_level: str = DEFAULT_H264_LEVEL,
 ) -> list[str]:
     """ffmpeg video arguments for the broadcast profile (single source of truth).
 
     Filter order is fixed: scale (Lanczos) -> deband -> cas. ``deband`` is a raw ffmpeg filter string
     (high quality uses ``deband=1thr=0.02:range=16``); it is applied only when given.
+    ``h264_level`` must be ``4.1`` (1080p) or ``5.1`` (4K / UHD).
     """
     if preset not in ALLOWED_PRESETS:
         raise BroadcastEncodeError(f"unsupported x264 preset {preset!r}; allowed: {sorted(ALLOWED_PRESETS)}")
+    level = str(h264_level or DEFAULT_H264_LEVEL).strip()
+    if level not in ALLOWED_H264_LEVELS:
+        raise BroadcastEncodeError(
+            f"unsupported h264_level {h264_level!r}; allowed: {sorted(ALLOWED_H264_LEVELS)}"
+        )
     vf_parts: list[str] = []
     if target_width is not None or target_height is not None:
         if not (isinstance(target_width, int) and isinstance(target_height, int) and target_width > 0 and target_height > 0):
             raise BroadcastEncodeError(f"target_width and target_height must both be positive ints, got {target_width}x{target_height}")
         vf_parts.append(f"scale={target_width}:{target_height}:flags=lanczos")
+        # Fail-closed: refuse claiming 4K frame size under level 4.1.
+        if max(target_width, target_height) > 1920 and level == "4.1":
+            raise BroadcastEncodeError(
+                f"h264_level 4.1 cannot carry {target_width}x{target_height}; use level 5.1 for UHD"
+            )
     if deband is not None:
         if not isinstance(deband, str) or not deband.startswith("deband="):
             raise BroadcastEncodeError(f"deband must be an ffmpeg 'deband=...' filter string, got {deband!r}")
@@ -71,7 +87,7 @@ def broadcast_video_args(
             vf_parts.append(f"cas={float(sharpen_cas):g}")
     args = [
         "-c:v", "libx264", "-preset", preset,
-        "-profile:v", "high", "-level:v", "4.1",
+        "-profile:v", "high", "-level:v", level,
         "-pix_fmt", "yuv420p",
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-crf", str(crf), "-maxrate", maxrate, "-bufsize", bufsize,
@@ -117,6 +133,7 @@ def broadcast_encode(
     target_height: int | None = None,
     deband: str | None = None,
     dst_path: Path | None = None,
+    h264_level: str = DEFAULT_H264_LEVEL,
 ) -> dict:
     """Re-encode the video stream of `mp4_path` to the broadcast profile. Audio is copied.
 
@@ -154,6 +171,7 @@ def broadcast_encode(
             target_width=target_width,
             target_height=target_height,
             deband=deband,
+            h264_level=h264_level,
         ),
         "-c:a", "copy", "-movflags", "+faststart", str(tmp),
     ]
@@ -171,6 +189,7 @@ def broadcast_encode(
         "maxrate": maxrate,
         "crf": crf,
         "preset": preset,
+        "h264_level": h264_level,
         "sharpen_cas": sharpen_cas,
         "deband": deband,
         "output": str(target),

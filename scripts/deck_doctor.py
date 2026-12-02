@@ -171,7 +171,7 @@ def diagnose_deck(
 ) -> dict:
     """Return {"ok", "errors", "warnings", "estimates"} for a deck dict.
 
-    `quality` is the already-resolved render quality (`standard` | `high`); when None it is taken from the deck.
+    `quality` is the already-resolved render quality (`standard` | `high` | `uhd`); when None it is taken from the deck.
     For `high` (not draft) the doctor also refuses when the output volume lacks space for the lossless intermediate.
 
     `ok` is False when there is any error. Callers must refuse to render in that case.
@@ -266,16 +266,19 @@ def diagnose_deck(
             quality = "standard"
     if draft:
         quality = "standard"
-    if quality == "high":
+    if quality in ("high", "uhd"):
+        label = "uhd (4K High@5.1)" if quality == "uhd" else "high"
         warnings.append(
-            "render quality high: near-lossless 4:4:4 intermediate + one final pass; render takes longer than standard "
-            "and render time is not calibrated for this mode"
+            f"render quality {label}: near-lossless 4:4:4 intermediate + one final pass; "
+            "render takes longer than standard and render time is not calibrated for this mode"
         )
         disk_dir = OUT_DIR
         while not disk_dir.exists() and disk_dir != disk_dir.parent:
             disk_dir = disk_dir.parent
+        # UHD ≈ 4× pixels vs 1080p → inflate disk gate even at scale=1.
+        disk_scale = max(float(render_scale), 2.0) if quality == "uhd" else float(render_scale)
         try:
-            assert_hq_disk_budget(disk_dir, total_sec, scale=render_scale)
+            assert_hq_disk_budget(disk_dir, total_sec, scale=disk_scale)
         except RenderQualityError as exc:
             errors.append(str(exc))
 

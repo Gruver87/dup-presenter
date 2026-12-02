@@ -27,6 +27,7 @@ from secret_guard import (
     ensure_egress_approval,
     install_egress_guard,
     redact_secrets,
+    signed_media_download_scope,
 )
 
 install_egress_guard()
@@ -117,8 +118,11 @@ def _download_https(url: str, out_path: Path) -> None:
         raise AvatarAdapterError("avatar download URL must be https")
     req = urllib.request.Request(url, headers={"User-Agent": "DUP-Presenter/1.4"}, method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=120.0) as resp:
-            data = resp.read()
+        # CDN hosts (CloudFront etc.) are outside the API allow-list; same scoped
+        # exemption as Runway/cinema_api media pulls (GET, no auth header, no body).
+        with signed_media_download_scope():
+            with urllib.request.urlopen(req, timeout=120.0) as resp:
+                data = resp.read()
     except EgressApprovalRequired:
         raise
     except OSError as exc:
@@ -165,7 +169,8 @@ def generate_avatar_clip(
         raise AvatarAdapterError(f"provider {prov!r} not implemented")
 
     api_key = _require_heygen_key()
-    ensure_egress_approval(HEYGEN_HOST)
+    # Advisory pre-check (urllib egress guard still enforces). Receipt records whether a grant existed.
+    approval = ensure_egress_approval(HEYGEN_HOST)
 
     headers = {
         "X-Api-Key": api_key,
@@ -220,6 +225,10 @@ def generate_avatar_clip(
             "video_id": video_id,
             "out_path": str(out_path),
             "credits": cost,
+            "credits_are_estimates": True,
+            "egress_approval_recorded": approval is not None,
+            "ai_disclosure": "AI-generated talking avatar; C2PA not embedded",
+            "c2pa": "not_embedded",
             "default": False,
         }
 

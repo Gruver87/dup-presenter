@@ -309,6 +309,30 @@ def build_color_filter_chain(
     return ",".join(parts)
 
 
+def _probe_video_wh(path: Path) -> tuple[int, int]:
+    """Best-effort width/height for level selection; (0, 0) if probe fails."""
+    try:
+        from audio_fx import find_ffprobe
+
+        ffprobe = find_ffprobe()
+        res = subprocess.run(
+            [
+                str(ffprobe), "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height", "-of", "json", str(path),
+            ],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        if res.returncode != 0:
+            return 0, 0
+        data = json.loads(res.stdout or "{}")
+        streams = data.get("streams") or []
+        if not streams:
+            return 0, 0
+        return int(streams[0].get("width") or 0), int(streams[0].get("height") or 0)
+    except Exception:  # noqa: BLE001 — probe is advisory for level pick
+        return 0, 0
+
+
 def grade_video_file(
     src_path: Path | str,
     dst_path: Path | str | None = None,
@@ -324,10 +348,12 @@ def grade_video_file(
     timeout_sec: float = 300.0,
     maxrate: str | None = None,
     bufsize: str | None = None,
+    h264_level: str | None = None,
 ) -> dict[str, Any]:
     """Run the 2-stage cinema color pipeline on ``src_path`` and write a BT.709 graded MP4.
 
     ``timeout_sec`` bounds the single FFmpeg encode; full-length masters need a larger budget on CPU.
+    ``h264_level`` defaults from source resolution (4.1 ≤1080p, 5.1 for UHD).
     """
     src = Path(src_path)
     if not src.is_file():
@@ -343,17 +369,22 @@ def grade_video_file(
         grain_strength=grain_strength,
     )
 
-    h = hashlib.sha256()
+    src_w, src_h = _probe_video_wh(src)
+    level = str(h264_level or ("5.1" if max(src_w, src_h) > 1920 else "4.1")).strip()
+    if level not in {"4.1", "5.1"}:
+        raise ColorPipelineError(f"unsupported h264_level {h264_level!r}; allowed: 4.1, 5.1")
+
+    hasher = hashlib.sha256()
     with src.open("rb") as fh:
         while True:
             chunk = fh.read(1024 * 1024)
             if not chunk:
                 break
-            h.update(chunk)
-    src_sha = h.hexdigest()
+            hasher.update(chunk)
+    src_sha = hasher.hexdigest()
     lut_sha = hashlib.sha256(lut_file.read_bytes()).hexdigest()[:12]
     cache_key = hashlib.sha256(
-        f"{SCHEMA_VERSION}|{src_sha}|{lut_sha}|{vf}|crf={crf}|{preset}".encode("utf-8")
+        f"{SCHEMA_VERSION}|{src_sha}|{lut_sha}|{vf}|crf={crf}|{preset}|L{level}".encode("utf-8")
     ).hexdigest()[:16]
 
     out = Path(dst_path) if dst_path is not None else (cache_dir / f"{src.stem}_{cache_key}.mp4")
@@ -369,7 +400,7 @@ def grade_video_file(
             "-i", str(src),
             "-vf", vf,
             "-c:v", "libx264", "-preset", str(preset), "-crf", str(int(crf)),
-            "-profile:v", "high", "-level:v", "4.1",
+            "-profile:v", "high", "-level:v", level,
             *(["-maxrate", str(maxrate)] if maxrate else []),
             *(["-bufsize", str(bufsize)] if bufsize else []),
             "-pix_fmt", "yuv420p",
@@ -403,6 +434,8 @@ def grade_video_file(
 
 GRADE_MASTER_MAXRATE = "14M"
 GRADE_MASTER_BUFSIZE = "28M"
+GRADE_MASTER_MAXRATE_UHD = "45M"
+GRADE_MASTER_BUFSIZE_UHD = "90M"
 
 
 def grade_master_in_place(
@@ -418,10 +451,16 @@ def grade_master_in_place(
     Used as the optional ``build_deck --cinema-grade`` post step (after the Remotion render and
     before loudness normalization). Audio is stream-copied; the video is re-encoded once at BT.709.
     Fail-closed: any FFmpeg failure raises and leaves the original master untouched.
+    UHD masters (>1920 on either side) use High@5.1 and the 45M/90M ceiling.
     """
     path = Path(mp4_path)
     if not path.is_file():
         raise ColorPipelineError(f"Master MP4 not found: {path}")
+    src_w, src_h = _probe_video_wh(path)
+    is_uhd = max(src_w, src_h) > 1920
+    maxrate = GRADE_MASTER_MAXRATE_UHD if is_uhd else GRADE_MASTER_MAXRATE
+    bufsize = GRADE_MASTER_BUFSIZE_UHD if is_uhd else GRADE_MASTER_BUFSIZE
+    level = "5.1" if is_uhd else "4.1"
     tmp_out = path.with_name(f".{path.stem}.cinema_grade.tmp.mp4")
     try:
         rep = grade_video_file(
@@ -433,10 +472,10 @@ def grade_master_in_place(
             crf=crf,
             use_cache=False,
             timeout_sec=timeout_sec,
-            # Same ceiling as the broadcast profile (14 Mbps maxrate) so the grade cannot break the
-            # standard video bitrate gate (16 Mbps) that Media QA enforces on the finished master.
-            maxrate=GRADE_MASTER_MAXRATE,
-            bufsize=GRADE_MASTER_BUFSIZE,
+            # Match broadcast ceilings so grade cannot break Media QA bitrate gates.
+            maxrate=maxrate,
+            bufsize=bufsize,
+            h264_level=level,
         )
         os.replace(tmp_out, path)
     finally:

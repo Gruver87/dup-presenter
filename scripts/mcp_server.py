@@ -302,6 +302,11 @@ TOOLS = [
             "properties": {
                 "mp4": {"type": "string", "description": "Path to the rendered MP4 file (e.g. out/dup-protocol-cosmos.mp4)"},
                 "expect_loudnorm": {"type": "boolean", "default": True, "description": "Enforce broadcast loudness (-16 LUFS +/- 2.5) and True Peak ceiling when true"},
+                "quality": {
+                    "type": "string",
+                    "enum": ["standard", "high", "uhd"],
+                    "description": "Bitrate ceiling profile (standard=16M, high=24M, uhd=50M). Omit to infer uhd from frame size >1920.",
+                },
             },
             "required": ["mp4"],
             "additionalProperties": False,
@@ -369,7 +374,7 @@ TOOLS = [
     },
     {
         "name": "cinema_oneshot",
-        "description": "Build a continuous mini-blockbuster (Cinema Oneshot): topic → start/mid/end keyframes → FLF (or long_take) / Runway-chain I2V → single cinema_clip deck + master MP4. Prefer fal/kling/luma/veo for First-Last Frame; Luma supports mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. Paid cloud; fails closed without keys/egress. Returns report with continuity_mode, receipts (model/task_id), honesty.",
+        "description": "Build Cinema Oneshot from a fixed alpine-cabin/meteor/tsunami beat template (topic is appended to prompts, not a free-form planner): keyframes → FLF/long_take or Runway-chain I2V → cinema_clip deck + master. Prefer fal/kling/luma/veo for FLF; Luma mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. C2PA not embedded (receipt JSON only). Paid cloud; fails closed without keys/egress/budget.",
         "annotations": {
             "title": "Cinema Oneshot",
             "readOnlyHint": False,
@@ -380,7 +385,7 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "topic": {"type": "string", "description": "Story brief (e.g. mountain lake cabin meteor wave destroys house)"},
+                "topic": {"type": "string", "description": "Story brief appended to the fixed disaster template prompts"},
                 "slug": {"type": "string", "description": "Output slug for deck + public/cinema/<slug>/"},
                 "budget": {"type": "integer", "minimum": 1, "description": "Mandatory credit limit for this run; fail-closed when below estimate"},
                 "duration": {"type": "integer", "minimum": 10, "maximum": 40, "default": 20, "description": "Target length seconds (multiple of 5)"},
@@ -389,8 +394,9 @@ TOOLS = [
                 "mode": {"type": "string", "enum": ["stitched", "long_take"], "default": "stitched", "description": "stitched 5/10s beats or one continuous long_take (FLF only)"},
                 "keep_native_audio": {"type": "boolean", "default": False, "description": "Keep provider native audio through assemble + LUFS"},
                 "approve_all": {"type": "boolean", "default": False, "description": "Required for hero tier"},
+                "offline_only": {"type": "boolean", "default": False, "description": "Privacy Lock: refuse all cloud oneshot generation"},
                 "render": {"type": "boolean", "default": False, "description": "Also run build_deck --render"},
-                "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render)"},
+                "hq": {"type": "boolean", "default": False, "description": "Pass --hq (implies render inside run_oneshot)"},
                 "lang": {"type": "string", "enum": ["ru", "en"], "default": "ru", "description": "Deck/VO language ru|en"},
             },
             "required": ["topic", "slug", "budget"],
@@ -1266,7 +1272,16 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
     if name == "run_media_qa":
         mp4 = _resolve_path(arguments["mp4"])
         mqa = _lazy_import("media_qa", feature="run_media_qa")
-        return mqa.run_media_qa(mp4, expect_loudnorm=bool(arguments.get("expect_loudnorm", True)))
+        qa_quality = arguments.get("quality")
+        if qa_quality is not None:
+            qa_quality = str(qa_quality).strip().lower()
+            if qa_quality not in ("standard", "high", "uhd"):
+                raise ValueError("quality must be standard|high|uhd")
+        return mqa.run_media_qa(
+            mp4,
+            expect_loudnorm=bool(arguments.get("expect_loudnorm", True)),
+            quality=qa_quality,
+        )
 
     if name == "pronunciation_dictionary":
         add_map = arguments.get("add")
@@ -1321,6 +1336,7 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             mode=str(arguments.get("mode") or "stitched"),
             keep_native_audio=bool(arguments.get("keep_native_audio", False)),
             approve_all=bool(arguments.get("approve_all", False)),
+            offline_only=bool(arguments.get("offline_only", False)),
             render=bool(arguments.get("render", False)),
             hq=bool(arguments.get("hq", False)),
             lang=str(arguments.get("lang") or "ru"),

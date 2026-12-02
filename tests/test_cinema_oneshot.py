@@ -32,6 +32,24 @@ class TestCinemaOneshot(unittest.TestCase):
         self.assertIn("destroy", beats[1].motion_prompt.lower())
         self.assertIsNotNone(beats[0].mid_prompt)
 
+    def test_plan_beats_veo_uses_5s_chunks(self) -> None:
+        """Veo max_take_sec=8 → never plan a 10s stitch that would fail after spend."""
+        beats = co.plan_beats(
+            "mountain lake cabin meteor destroys house",
+            20,
+            mode="stitched",
+            provider="veo",
+        )
+        self.assertEqual([b.duration_sec for b in beats], [5, 5, 5, 5])
+        self.assertTrue(all(b.duration_sec <= 8 for b in beats))
+
+    def test_destruction_re_matches_inflections(self) -> None:
+        self.assertTrue(co.topic_implies_destruction("a crushing wave"))
+        self.assertTrue(co.topic_implies_destruction("building exploded"))
+        self.assertTrue(co.topic_implies_destruction("Everything is destroyed"))
+        self.assertTrue(co.topic_implies_destruction("город уничтожен"))
+        self.assertFalse(co.topic_implies_destruction("calm mountain lake at dawn"))
+
     def test_plan_beats_15s(self) -> None:
         beats = co.plan_beats("alpine disaster lake cabin wave", 15)
         self.assertEqual(sum(b.duration_sec for b in beats), 15)
@@ -202,12 +220,23 @@ class TestCinemaOneshot(unittest.TestCase):
                     lang="ru",
                 )
                 data = json.loads(path.read_text(encoding="utf-8"))
+                path_en = co.write_oneshot_deck(
+                    "t-oneshot-en",
+                    "cinema/t-oneshot/oneshot_master.mp4",
+                    topic="mountain lake meteor cabin wave",
+                    duration_sec=20.0,
+                    lang="en",
+                )
+                data_en = json.loads(path_en.read_text(encoding="utf-8"))
             self.assertEqual(data["slug"], "t-oneshot")
             self.assertEqual(len(data["slides"]), 1)
             self.assertEqual(data["slides"][0]["type"], "cinema_clip")
             self.assertNotIn("badge", data["slides"][0].get("cinema", {}))
             self.assertFalse(data["burn_captions"])
             self.assertEqual(data["slides"][0]["cinema"]["src"], "cinema/t-oneshot/oneshot_master.mp4")
+            self.assertEqual(data_en["voice"]["speaker"], "am_michael")
+            self.assertEqual(data_en["lang"], "en")
+            self.assertIn(co.ONESHOT_STORY_TEMPLATE, " ".join(data_en["credits_lines"]))
 
     def test_offline_only_refused(self) -> None:
         with self.assertRaises(co.CinemaOneshotError) as ctx:

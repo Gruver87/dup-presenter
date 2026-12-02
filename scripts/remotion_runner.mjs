@@ -93,12 +93,13 @@ function removeBundleDir(serveUrl) {
   }
 }
 
-function makeBroadcastFfmpegOverride() {
+function makeBroadcastFfmpegOverride(h264Level = "4.1") {
+  const level = String(h264Level || "4.1");
   return ({ type, args }) => {
     if (type !== "stitcher") {
       return args;
     }
-    // Only inject H.264 High@4.1 flags when libx264 is actively encoding (not -c:v copy).
+    // Inject H.264 High@level when libx264 encodes (not -c:v copy). 4.1 = 1080p; 5.1 = UHD.
     const cvIdx = args.indexOf("-c:v");
     const encoder = cvIdx >= 0 && cvIdx + 1 < args.length ? args[cvIdx + 1] : "";
     if (encoder !== "libx264") {
@@ -109,8 +110,11 @@ function makeBroadcastFfmpegOverride() {
     if (!out.includes("-profile:v")) {
       out.push("-profile:v", "high");
     }
-    if (!out.includes("-level:v")) {
-      out.push("-level:v", "4.1");
+    const levelIdx = out.indexOf("-level:v");
+    if (levelIdx >= 0 && levelIdx + 1 < out.length) {
+      out[levelIdx + 1] = level;
+    } else {
+      out.push("-level:v", level);
     }
     if (!out.includes("-movflags")) {
       out.push("-movflags", "+faststart");
@@ -234,7 +238,8 @@ async function main() {
       renderOpts.gopSize = 60;
       renderOpts.encodingMaxRate = "14M";
       renderOpts.encodingBufferSize = "28M";
-      renderOpts.ffmpegOverride = makeBroadcastFfmpegOverride();
+      const h264Level = (typeof job.h264Level === "string" && job.h264Level) ? job.h264Level : "4.1";
+      renderOpts.ffmpegOverride = makeBroadcastFfmpegOverride(h264Level);
     } else {
       renderOpts.crf = crf;
       // Intermediate (high quality): near-lossless full-chroma stream for the single final encode.
