@@ -70,7 +70,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.32"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.33"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -100,7 +100,7 @@ JSONRPC_RESOURCE_NOT_FOUND = -32002
 TOOLS = [
     {
         "name": "list_decks",
-        "description": "Entry point for discovering deck files: lists decks/*.json with slug, file path, slide count, language and aspect ratio. Read-only and idempotent. Call it first to get the exact deck path that plan_video_pack, deck_doctor, critique_deck and render_deck expect. Returns {decks: [...]} where each item has file, slug, lang, aspect and slides (or error for an unreadable file).",
+        "description": "Discovery entry: list decks/*.json with file, slug, lang, aspect, slides. Empty folder → decks:[]. Unreadable JSON stays as a per-item error field (list still returns). Sorted by filename. Call first so plan_video_pack, deck_doctor, critique_deck, and render_deck get exact paths. No arguments.",
         "annotations": {
             "title": "List Decks",
             "readOnlyHint": True,
@@ -112,7 +112,7 @@ TOOLS = [
     },
     {
         "name": "generate_ideas",
-        "description": "Generate 1..7 structured video concepts for a topic (hook, genre, aspect ratio, theme, slide blueprint). Mode 'template' is offline and deterministic. Modes 'ollama', 'cloud' and 'deepseek' call an LLM and return an error if the backend or API key is missing (no silent fallback to templates). Read-only: writes nothing to disk. Returns {ok, source, topic, lang, ideas}. Use it for brainstorming from a topic; for an existing deck use critique_deck. Pass a returned idea object to idea_to_deck to create a deck.",
+        "description": "Brainstorm 1..7 video concepts (hook, genre, aspect, theme, slide blueprint) from a topic — writes nothing. mode=template is offline/deterministic; ollama|cloud|deepseek call an LLM and hard-refuse if backend/key missing (no silent template fallback). multi_agent=true fans out + judge consensus and needs ≥2 providers; refused in template mode. genre filters idea shape (all|versus_battle|deep_dive|product_launch|…). Use for new topics; for an existing deck use critique_deck. Next: pass one idea to idea_to_deck.",
         "annotations": {
             "title": "Generate Video Ideas",
             "readOnlyHint": True,
@@ -140,7 +140,7 @@ TOOLS = [
     },
     {
         "name": "idea_to_deck",
-        "description": "Save one idea object from generate_ideas as a validated deck JSON at decks/<slug>.json. Writes a file and refuses to overwrite an existing deck unless overwrite=true (IdeaDeckExistsError). Returns {ok, slug, path, slides}. Next steps: deck_doctor, then render_deck. Use this instead of hand-writing deck JSON.",
+        "description": "Materialize one generate_ideas idea as decks/<slug>.json (validated). Default overwrite=false → IdeaDeckExistsError if the file exists; overwrite=true replaces it. empty slug derives from idea title. Not for Markdown (use import_markdown). Next: deck_doctor → render_deck.",
         "annotations": {
             "title": "Convert Idea to Deck",
             "readOnlyHint": False,
@@ -161,7 +161,7 @@ TOOLS = [
     },
     {
         "name": "critique_deck",
-        "description": "Run the Director Advisor on a deck JSON and return a score (0..100) plus concrete add, remove and upgrade suggestions for slides. Read-only; never modifies the deck. Use it for creative and structural quality. For technical render readiness use deck_doctor; to apply safe automatic fixes use auto_fix_deck.",
+        "description": "Director Advisor: score 0..100 plus add/remove/upgrade suggestions for creative/structure. Does not write the deck. lang overrides feedback language (else deck lang). Not technical readiness (deck_doctor) and not fact-check (audit_deck_claims). To apply the three safe fixes use auto_fix_deck.",
         "annotations": {
             "title": "Critique Deck",
             "readOnlyHint": True,
@@ -181,7 +181,7 @@ TOOLS = [
     },
     {
         "name": "auto_fix_deck",
-        "description": "Apply safe, deterministic Director Advisor fixes (9:16 bold captions, director_preset, missing outro_3d) to a deck. Dry-run by default: returns {ok, changes, critique, written} and leaves the file untouched; write=true saves the fixed deck in place. Only the three fix types listed here are applied. Run critique_deck first to see the suggestions, and deck_doctor before rendering.",
+        "description": "Apply only three safe Director fixes: 9:16 bold captions, director_preset, missing outro_3d. write=false (default) previews {ok,changes,critique,written:false}; write=true saves in place. If nothing matches, changes=[] and the file stays untouched — not a substitute for deck_doctor errors. Run critique_deck first; deck_doctor before render_deck. Do not use for arbitrary schema repairs.",
         "annotations": {
             "title": "Auto-Fix Deck",
             "readOnlyHint": False,
@@ -201,7 +201,7 @@ TOOLS = [
     },
     {
         "name": "plan_video_pack",
-        "description": "Read-only multi-format BUILD PLAN only (no files written, no MP4). Returns the intended 16:9 main, optional 9:16 Short, optional translation, and 1280x720 thumbnail steps so an agent can preview cost/scope. Use BEFORE render_deck. Do NOT use for social/YouTube text files (that is build_publish_pack, after render). Do NOT use to materialize RU/EN+Short+.otio batch artifacts (that is run_batch_factory). For a single Short deck JSON use make_short_cutdown; for cover PNG only use render_thumbnail.",
+        "description": "Read-only multi-format BUILD PLAN (no disk writes, no MP4). include_short / include_thumbnail / translate_to / preset only change the returned plan object. Use BEFORE render_deck to preview scope. Not build_publish_pack (post-render out/ social text). Not run_batch_factory (writes work/batch/). Single Short JSON → make_short_cutdown; cover PNG only → render_thumbnail.",
         "annotations": {
             "title": "Plan Video Pack",
             "readOnlyHint": True,
@@ -224,7 +224,7 @@ TOOLS = [
     },
     {
         "name": "render_thumbnail",
-        "description": "Render a 1280x720 cover PNG with the Remotion DupThumbnail composition and write it to the out path. Returns {ok, out, bytes, props}; raises an error if Remotion fails or no file is produced. Title, subtitle, badge and theme come from the arguments; missing values default from deck when it is given. Requires the local Remotion/Node toolchain. Cover image only: use preview_stills for slide frames and render_deck for the video.",
+        "description": "Render one 1280×720 cover PNG via Remotion DupThumbnail to the required out path. Re-running with the same out overwrites that PNG (idempotent replace). Typical duration: seconds–low minutes (needs Node/Remotion). Missing title/subtitle/theme fall back from deck when provided. Cover only — not slide frames (preview_stills) and not MP4 (render_deck).",
         "annotations": {
             "title": "Render Thumbnail",
             "readOnlyHint": False,
@@ -248,7 +248,7 @@ TOOLS = [
     },
     {
         "name": "audit_deck_claims",
-        "description": "Verify factual claims in a deck against a source repository: numeric values, code symbols, file:line citations and safety invariants. Read-only. Returns {ok, hard_ok, verified_hits, evidence_errors, safety_warnings, unverified_symbols, unverified_numbers}; ok is false when any claim is unverified, except runtime approximations. Use it before publishing a factual deck; critique_deck and deck_doctor do not check facts.",
+        "description": "Fact-check deck claims against a real on-disk repo path (numbers, symbols, file:line, safety invariants). ok=false when claims are unverified (except runtime approximations). safety_warnings are advisory — they do not alone flip ok; treat them as diligence flags before publish. hard_ok reflects hard evidence failures. Not creative critique (critique_deck) and not schema readiness (deck_doctor). Call before publishing factual decks.",
         "annotations": {
             "title": "Audit Deck Claims",
             "readOnlyHint": True,
@@ -268,7 +268,7 @@ TOOLS = [
     },
     {
         "name": "make_short_cutdown",
-        "description": "Build a validated 9:16 vertical Short (about 60 s) from a 16:9 deck: keeps at most max_slides slides, shortens text and adds no new claims. Dry-run by default: returns the Short deck; write=true saves it to decks/<slug>-short.json. Use it for Shorts only; the full video comes from render_deck.",
+        "description": "Build a validated ~60s 9:16 Short deck from a 16:9 source (≤max_slides, shortened copy, no new claims). write=false previews; write=true saves decks/<slug>-short.json and overwrites that Short file if it already exists. 'Validated' means the Short JSON passes the same deck schema checks as a normal deck. For one Short only — full 16:9 MP4 is render_deck; multi-lang matrix is run_batch_factory.",
         "annotations": {
             "title": "Make Short Cutdown",
             "readOnlyHint": False,
@@ -289,7 +289,7 @@ TOOLS = [
     },
     {
         "name": "run_media_qa",
-        "description": "Run the fail-closed Media QA Gate on a rendered MP4: ffprobe format, video and audio checks, loudness (LUFS) and true peak, dead air, black and frozen frames. Read-only. Returns {ok, hard_fails, checks, sha256, width, height, duration_sec, audio, video}; ok is false when any hard check fails. A missing ffprobe or ffmpeg makes the call return an error (isError), not ok:false. Run it after render_deck finishes (poll render_status until finished).",
+        "description": "Fail-closed Media QA on an existing MP4: container/streams, LUFS/true-peak (when expect_loudnorm), dead-air, black/frozen frames. ok=false on hard check fails. Missing ffprobe/ffmpeg → isError (tool error), not ok:false. quality selects bitrate ceiling (standard/high/uhd) or omit to infer uhd from width>1920. When-not: do not call until render_status is finished and the MP4 exists. After PASS, optional build_publish_pack.",
         "annotations": {
             "title": "Run Media QA Gate",
             "readOnlyHint": True,
@@ -314,7 +314,7 @@ TOOLS = [
     },
     {
         "name": "pronunciation_dictionary",
-        "description": "Read or update the Russian TTS pronunciation dictionary (lowercase Latin token -> Cyrillic spelling, stored in config/pronunciation.json). Call with no arguments to read current overrides and total entries. Pass add to merge entries; existing tokens are replaced. Use it before render_deck to fix mispronounced terms.",
+        "description": "RU TTS pronunciation map in config/pronunciation.json (latin token → Cyrillic). No args = read. add= merges/upserts tokens (empty token/value dropped). When-not: EN-only decks, and not a substitute for regenerating TTS after script changes — call before render_deck when RU Edge/Silero misreads product names. Local file only; no cloud auth.",
         "annotations": {
             "title": "Pronunciation Dictionary",
             "readOnlyHint": False,
@@ -336,7 +336,7 @@ TOOLS = [
     },
     {
         "name": "build_publish_pack",
-        "description": "AFTER a successful render: write YouTube chapters, social/LinkedIn post copy, and metadata.json from deck_resolved.json into out/<slug>_*. Overwrites same-named pack files. Not a planner (use plan_video_pack before render) and not a multi-lang batch (use run_batch_factory). Does not render video — run render_deck first, then optionally run_media_qa, then this pack.",
+        "description": "AFTER render: write YouTube chapters, social/LinkedIn copy, metadata.json under out/<slug>_* from deck_resolved.json (resolved path defaults to src/generated/deck_resolved.json). Re-run overwrites those same pack filenames. Does not render. Not plan_video_pack (pre-render plan). Not run_batch_factory (work/batch matrix). Prefer after run_media_qa PASS.",
         "annotations": {
             "title": "Build Publish Pack",
             "readOnlyHint": False,
@@ -354,7 +354,7 @@ TOOLS = [
     },
     {
         "name": "deck_doctor",
-        "description": "Technical pre-render diagnostics (schema, missing assets, EN Cyrillic, overwrite risk, duration estimates). Read-only; renders nothing. Run before render_deck (render_deck refuses on errors). Not creative advice (use critique_deck) and not fact-check against a repo (use audit_deck_claims). Not storyboard approval state (use storyboard_status).",
+        "description": "Technical pre-render diagnostics: schema, missing assets, EN Cyrillic leak, duration estimates, overwrite risk. Renders nothing. overwrite=true tells the doctor that replacing out/<slug>.mp4 is intentional — clears the overwrite-risk error that would otherwise block render_deck when that MP4 already exists. Run before render_deck. Not critique_deck (creative), not audit_deck_claims (facts), not storyboard_status (publish gate).",
         "annotations": {
             "title": "Deck Doctor",
             "readOnlyHint": True,
@@ -366,7 +366,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "deck": {"type": "string", "description": "Deck path (e.g. decks/radar-cosmic-v4-en.json)"},
-                "overwrite": {"type": "boolean", "default": False, "description": "Treat an existing out/<slug>.mp4 as allowed instead of flagging an overwrite error"},
+                "overwrite": {"type": "boolean", "default": False, "description": "When true, do not flag overwrite-risk if out/<slug>.mp4 already exists (signals intentional replace to match render_deck overwrite=true). When false, existing MP4 is reported as an error blocking render."},
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -374,7 +374,7 @@ TOOLS = [
     },
     {
         "name": "cinema_oneshot",
-        "description": "Build Cinema Oneshot from a fixed alpine-cabin/meteor/tsunami beat template (topic is appended to prompts, not a free-form planner): keyframes → FLF/long_take or Runway-chain I2V → cinema_clip deck + master. Prefer fal/kling/luma/veo for FLF; Luma mid-keyframes; long_take = one continuous FLF clip. Optional keep_native_audio + LUFS. C2PA not embedded (receipt JSON only). Paid cloud; fails closed without keys/egress/budget. LONG-RUNNING: prefer MCP Tasks (params.task) so the client does not block for minutes; console uses JobRunner async POST /api/cinema/oneshot → 202.",
+        "description": "Paid cloud Cinema Oneshot: topic + budget build a mini-blockbuster cinema_clip deck (planner beats → keyframes → first-last-frame / long_take or chain image-to-video → optional master). Use when you want one continuous cloud clip path — not ordinary Remotion-only render_deck / piece-by-piece plan_video_pack. Prefer MCP Tasks or console JobRunner 202 so the client does not block for minutes. Re-run with the same slug reuses/overwrites public/cinema/<slug>/ artifacts for that slug. Fails closed without keys, egress APPROVE, or budget. C2PA is receipt JSON only (not embedded in the MP4). hq implies render. offline_only refuses all cloud generation.",
         "annotations": {
             "title": "Cinema Oneshot",
             "readOnlyHint": False,
@@ -387,7 +387,7 @@ TOOLS = [
             "properties": {
                 "topic": {"type": "string", "description": "Story brief appended to the fixed disaster template prompts"},
                 "slug": {"type": "string", "description": "Output slug for deck + public/cinema/<slug>/"},
-                "budget": {"type": "integer", "minimum": 1, "description": "Mandatory credit limit for this run; fail-closed when below estimate"},
+                "budget": {"type": "integer", "minimum": 1, "description": "Mandatory spend ceiling in cinema credits for this run; refuse start when estimate exceeds budget. Ambiguous post-submit may keep the reservation (no silent refund)."},
                 "duration": {"type": "integer", "minimum": 10, "maximum": 40, "default": 20, "description": "Target length seconds (multiple of 5)"},
                 "provider": {"type": "string", "default": "auto", "description": "auto|runway|fal|kling|luma|veo"},
                 "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs", "description": "previs (draft) or hero (1080p; needs approve_all)"},
@@ -408,7 +408,7 @@ TOOLS = [
     },
     {
         "name": "render_deck",
-        "description": "Start a full MP4 render in the background. Run deck_doctor first: this tool refuses when deck_doctor reports errors, or when out/<slug>.mp4 exists and overwrite is false. Returns {started, pid, log, mp4, warnings, estimates}. Poll progress with render_status, then run run_media_qa.",
+        "description": "Start a full Remotion MP4 render in the background (TTS+master unless skip_tts reuses WAVs). Refuses if deck_doctor would error, or if out/<slug>.mp4 exists and overwrite=false. Returns {started,pid,log,mp4,...}. Poll every ~2–5s with render_status until finished, then run_media_qa. Not for NLE handoff (export_otio), cover-only (render_thumbnail), or paid cloud oneshot (cinema_oneshot).",
         "annotations": {
             "title": "Render Deck",
             "readOnlyHint": False,
@@ -429,7 +429,7 @@ TOOLS = [
     },
     {
         "name": "render_status",
-        "description": "Poll a background render started by render_deck, identified by slug. Returns status (not_started, running or finished), exit_code (null while running), mp4_exists, mp4_bytes and tail (the last 12 non-empty log lines). Read-only; safe to call repeatedly. Call it between render_deck and run_media_qa. A slug with no started render returns not_started.",
+        "description": "Poll a render_deck job by slug. status=not_started|running|finished; exit_code null while running; includes mp4_exists/bytes and last ~12 log lines. Safe to poll every 2–5s (full decks often take many minutes). Unknown/never-started slug → not_started, not isError. Between render_deck and run_media_qa only — does not start renders.",
         "annotations": {
             "title": "Render Status",
             "readOnlyHint": True,
@@ -446,7 +446,7 @@ TOOLS = [
     },
     {
         "name": "preview_stills",
-        "description": "Render one PNG per slide into out/<slug>_stills/ to check layout before a full render. Synchronous: can take up to 15 minutes. Use only_slide (e.g. s5) to render a single slide. include_images=true also returns up to 8 PNGs inline as image content, downscaled to 1280 px wide or tall (originals stay on disk); anything not inlined is counted in images_omitted. Use render_deck for the video and render_thumbnail for the cover image only.",
+        "description": "Render still PNGs into out/<slug>_stills/ before a long MP4 (multi-angle look). Synchronous — full decks can take up to ~15 minutes; only_slide=sN is much faster. Re-run overwrites stills for that slug/slide. If Remotion fails mid-batch, expect isError / incomplete folder (no silent partial-success claim). include_images inlines ≤8 downscaled PNGs (rest images_omitted). Video → render_deck; cover → render_thumbnail.",
         "annotations": {
             "title": "Preview Stills",
             "readOnlyHint": False,
@@ -468,7 +468,7 @@ TOOLS = [
     },
     {
         "name": "get_slide",
-        "description": "Read one slide from a deck file by its id (e.g. s5) without changing anything. Fails with isError=true if the deck path is outside decks/, unreadable, or slide_id does not exist. Call it before update_slide to see the current fields.",
+        "description": "Read one slide by id (e.g. s5) from a decks/*.json path. isError if path outside decks/, unreadable, or unknown slide_id. When-not: not for PNG/MP4 extraction — use preview_stills / render_slide_clip / render_deck. Call before update_slide to inspect fields.",
         "annotations": {
             "title": "Get Slide",
             "readOnlyHint": True,
@@ -488,7 +488,7 @@ TOOLS = [
     },
     {
         "name": "update_slide",
-        "description": "Shallow-merge fields into one existing slide of a deck file (e.g. change title or voice_text). A null value removes that field; the slide id cannot be changed. Use insert_slide to add a slide, remove_slide to delete one, and move_slide to reorder. Dry-run by default: write=false returns the validated result without touching the file; write=true saves atomically. Refuses unknown slide_id or any edit whose resulting deck fails validate_deck, including missing assets.",
+        "description": "Shallow-merge patch into one existing slide. A null value removes that field (destructiveHint); id cannot change. write=false dry-run; write=true atomic save after validate_deck (missing assets → refuse, no write). Sisters: insert_slide add, remove_slide delete, move_slide reorder. Prefer get_slide first. Patch must be non-empty and must not include id.",
         "annotations": {
             "title": "Update Slide",
             "readOnlyHint": False,
@@ -510,7 +510,7 @@ TOOLS = [
     },
     {
         "name": "insert_slide",
-        "description": "Insert a new slide object into a deck file after the slide named by after_id (empty string inserts it first). The slide needs a unique id and the fields its type requires; the resulting deck must pass validate_deck. Dry-run by default: write=true saves atomically. Returns {ok, written, path, slide_id, slide_count, slide_ids}.",
+        "description": "Insert a complete slide object. after_id=\"\" inserts first; otherwise insert after that id. Slide needs unique id + type-required fields; validate_deck failure → no write. write=false dry-run; write=true atomic save. Not for edits (update_slide) or reorder (move_slide).",
         "annotations": {
             "title": "Insert Slide",
             "readOnlyHint": False,
@@ -532,7 +532,7 @@ TOOLS = [
     },
     {
         "name": "remove_slide",
-        "description": "Remove one slide from a deck file by id. Refuses to remove the last slide. Dry-run by default: write=true saves atomically. The preview includes the removed slide object so it can be restored with insert_slide. Returns {ok, written, path, removed_slide_id, removed_slide, slide_count, slide_ids}.",
+        "description": "Delete one slide by id; refuses removing the last slide. write=false dry-run returns removed_slide for restore via insert_slide; write=true atomic save. Prefer update_slide to edit fields or move_slide to reorder without deleting.",
         "annotations": {
             "title": "Remove Slide",
             "readOnlyHint": False,
@@ -553,7 +553,7 @@ TOOLS = [
     },
     {
         "name": "move_slide",
-        "description": "Move one slide to a new 0-based position (to_index is the final position) in a deck file. Only the order changes; slide content is untouched. Fails with isError=true if slide_id does not exist or to_index is out of range. Dry-run by default: write=true saves atomically.",
+        "description": "Reorder one slide: to_index is the final 0-based index (0..slide_count-1). Content unchanged. slide_id format matches deck ids (usually s1, s2, …). isError on unknown id or out-of-range index. write=false dry-run; write=true atomic. Alternative delete+insert loses neighbors' relative intent — prefer this tool for reorder only.",
         "annotations": {
             "title": "Move Slide",
             "readOnlyHint": False,
@@ -575,7 +575,7 @@ TOOLS = [
     },
     {
         "name": "list_assets",
-        "description": "List local media assets available under public/ (3D .glb models, screenshots/images, video clips, and audio tracks) as relative paths usable directly in slide fields like model3d.model, image, or clip. Skips generated TTS files under public/tts/. Call this before insert_slide or update_slide so asset paths pass validate_deck without guessing.",
+        "description": "Inventory public/ media as relative paths for slide fields (model3d.model, image, clip, audio). kind filters all|glb|image|video|audio; limit caps rows (truncated=true if more). Skips public/tts/. Empty kind match → empty list. When-not: not a stock/Coverr search (media catalog / broll APIs). Call before insert_slide/update_slide so paths validate.",
         "annotations": {
             "title": "List Local Assets",
             "readOnlyHint": True,
@@ -605,7 +605,7 @@ TOOLS = [
     },
     {
         "name": "import_markdown",
-        "description": "Convert a Markdown presentation (YAML front matter with slug/lang/theme/aspect/caption_style/burn_captions, followed by '## [hero_3d|outro_3d|kpi|timeline] Title' slide headings, voice:/tag:/subtitle:/url:/tagline: lines, and '- left :: right' bullets) into a validated DUP Presenter deck JSON. Dry-run by default: write=false parses and validates without writing to disk; write=true writes decks/<slug>.json. Refuses unsafe slugs, unknown keys/slide types with line numbers, oversized input (>300 KB), or overwriting an existing deck unless overwrite=true. Use idea_to_deck when starting from a JSON idea instead of Markdown.",
+        "description": "Convert Markdown (YAML front matter + ## [hero_3d|outro_3d|kpi|timeline] headings) into a validated deck JSON. write=false dry-run; write=true → decks/<slug>.json. Refuses unsafe slug, unknown keys/types (with line #), >300KB, or existing file unless overwrite=true. markdown param carries the full document — grammar is fail-closed at parse time. For JSON ideas use idea_to_deck instead.",
         "annotations": {
             "title": "Import Markdown Deck",
             "readOnlyHint": False,
@@ -626,7 +626,7 @@ TOOLS = [
     },
     {
         "name": "translate_deck",
-        "description": "Translate an existing deck between Russian and English while preserving slide IDs, metrics, numbers, and schema validity. Fails closed if an English translation still contains Cyrillic characters or if the LLM is unavailable. Dry-run by default: write=false returns the translated summary without writing; write=true saves decks/<base>-<target_lang>.json (refuses overwrite unless overwrite=true).",
+        "description": "Translate one deck RU↔EN (preserves slide ids, metrics, numbers, schema). EN output with leftover Cyrillic → fail-closed. offline_only=true forces local Ollama only (no cloud LLM). write=false dry-run; write=true → decks/<base>-<target_lang>.json (needs overwrite=true to replace). When-not: multi-lang Short+.otio matrix → run_batch_factory; planning without writes → plan_video_pack.",
         "annotations": {
             "title": "Translate Deck (RU <-> EN)",
             "readOnlyHint": False,
@@ -649,7 +649,7 @@ TOOLS = [
     },
     {
         "name": "storyboard_status",
-        "description": "Inspect the SHA-256 storyboard publish gate for a deck slug: whether a draft build exists, whether its storyboard matches the current deck file, and whether master rendering is approved. Read-only. Call before master renders when storyboard approval is enabled.",
+        "description": "Inspect SHA-256 storyboard publish gate for slug (= decks/<slug>.json stem). Reports whether a draft build exists, whether storyboard hash matches the current deck, and whether master render is approved. Missing gate artifacts → not-approved / absent fields (not a silent pass). Call before master renders when storyboard gating is enabled; not a substitute for deck_doctor.",
         "annotations": {
             "title": "Storyboard Gate Status",
             "readOnlyHint": True,
@@ -668,7 +668,7 @@ TOOLS = [
     },
     {
         "name": "merge_videos",
-        "description": "Concatenate two or more rendered videos from out/<slug>.mp4 (along with their shifted .srt and .vtt subtitles when present) into out/<out_slug>.mp4 via FFmpeg. Fails closed if any input MP4 is missing, slugs are invalid, FFmpeg is missing, or out/<out_slug>.mp4 exists and overwrite=false.",
+        "description": "FFmpeg-concat already-rendered out/<slug>.mp4 clips (ordered clip_slugs, ≥2) into out/<out_slug>.mp4; shifts sidecar .srt/.vtt when present. Use when stitching finished masters — not instead of render_deck, make_short_cutdown, or cinema_oneshot. Fails if any input MP4 missing, bad slug, no FFmpeg, or out exists and overwrite=false. Re-run with overwrite=true replaces the merged MP4.",
         "annotations": {
             "title": "Merge Rendered Videos",
             "readOnlyHint": False,
@@ -694,7 +694,7 @@ TOOLS = [
     },
     {
         "name": "render_slide_clip",
-        "description": "Render a single slide into a short animated video clip (MP4 or palette-optimized GIF) to inspect motion, 3D rotation, transitions, or karaoke timing without rendering the whole deck. Requires Node.js + Remotion (and FFmpeg for GIF). Use preview_stills for a faster static PNG check, or render_deck for the full video. Writes to out/<slug>_<slide_id>[_draft].mp4 (or .gif), overwriting any prior clip for that slide.",
+        "description": "Render one slide as animated MP4 or GIF to inspect motion/karaoke without a full deck render. format=gif uses gif_fps/gif_width (ignored for mp4); draft=true (default) faster lower-res; skip_tts reuses WAVs. Overwrites out/<slug>_<slide_id>[_draft].mp4|.gif. Needs Node/Remotion (+FFmpeg for GIF). Faster static check → preview_stills; full film → render_deck.",
         "annotations": {
             "title": "Render Single Slide Clip (MP4 / GIF)",
             "readOnlyHint": False,
@@ -719,7 +719,7 @@ TOOLS = [
     },
     {
         "name": "export_otio",
-        "description": "Export a DUP Presenter deck to a standard OpenTimelineIO (.otio) JSON timeline for DaVinci Resolve, Adobe Premiere Pro, Kdenlive, or Final Cut NLE workflows. Includes V1 slide clips (linked to out/<slug>.mp4 when rendered), SMPTE_Dissolve transitions, color-coded chapter markers, A1 narration WAV clips, and optional A2 music/ambient bed. Uses frame-exact timing from src/generated/deck_resolved.json ONLY when it matches this deck; otherwise reports timing_source='estimated' (or fails closed when require_resolved=true). Refuses to overwrite an existing .otio file unless overwrite=true.",
+        "description": "Export an OpenTimelineIO .otio timeline for Resolve/Premiere/Kdenlive/FCP (clips, dissolves, chapter markers, narration WAVs, optional music). Use for NLE handoff — not a substitute for render_deck master MP4. Frame-exact timing only if deck_resolved.json matches this deck; else timing_source=estimated, or refuse when require_resolved=true. overwrite=false refuses existing .otio.",
         "annotations": {
             "title": "Export OpenTimelineIO (.otio) Timeline",
             "readOnlyHint": False,
@@ -742,7 +742,7 @@ TOOLS = [
     },
     {
         "name": "list_brands",
-        "description": "List all reusable Brand Kits available in config/brands/*.json (ID, name, description, brand label, theme, aspect, caption_style). Use this read-only tool before apply_brand_kit or before setting brand_kit on a new deck.",
+        "description": "List Brand Kits from config/brands/*.json (id, name, theme, aspect, caption_style, …), sorted by id. Empty catalog → []. When-not: does not mutate decks — call apply_brand_kit to apply. Use before branding a new or existing deck.",
         "annotations": {
             "title": "List Brand Kits",
             "readOnlyHint": True,
@@ -754,7 +754,7 @@ TOOLS = [
     },
     {
         "name": "apply_brand_kit",
-        "description": "Apply a reusable Brand Kit from config/brands/<brand_kit>.json to an existing deck inside decks/. Dry-run by default (write=false): validates the updated deck and reports planned field changes without modifying the file. Explicit deck settings are preserved unless override_existing=true. Fails closed on unknown brand_kit IDs, invalid slugs, or schema violations. Call list_brands first to inspect available kits.",
+        "description": "Apply config/brands/<brand_kit>.json onto a decks/*.json file. write=false dry-run reports planned field diffs; write=true atomic save. override_existing=false only fills missing keys; true overwrites explicit deck fields with kit values. Unknown brand_kit / schema fail → no write. Call list_brands first. When-not: not for creative critique or render.",
         "annotations": {
             "title": "Apply Brand Kit to Deck",
             "readOnlyHint": False,
@@ -776,7 +776,7 @@ TOOLS = [
     },
     {
         "name": "list_actors",
-        "description": "List all registered 3D actors (public/actors/*.glb) and studio stages (public/stages/*.glb) from config/actor_catalog.json, including honest GLB capability tiers (full_rig_morph, rigged, morph_actor, static_actor), embedded animation clip names, morph targets, and default TTS voices. Read-only and idempotent. Call this before authoring a cinema_stage multi-voice 3D dialogue slide, or read the dup://catalog/actors resource.",
+        "description": "List registered 3D actors/stages from config/actor_catalog.json (GLB paths, capability tiers full_rig_morph|rigged|morph_actor|static_actor, clips, morphs, default voices). Empty catalog → empty lists. When-not: does not export/render — use before authoring cinema_stage dialogue, or read dup://catalog/actors. For Blender Cycles export use export_blender_stage.",
         "annotations": {
             "title": "List 3D Actors & Stages",
             "readOnlyHint": True,
@@ -788,7 +788,7 @@ TOOLS = [
     },
     {
         "name": "export_blender_stage",
-        "description": "Export a validated cinema_stage slide into a self-contained headless Blender Cycles/EEVEE script (scene.py + scene_manifest.json) with glTF actors, 3-point studio lighting, camera cuts, and ARKit/viseme Shape Key animation. Dry-run by default (write=false, render=false). Set write=true to write scene files into work/blender/, and optionally render=true to run local headless Blender (fails closed if Blender is not installed).",
+        "description": "Export one cinema_stage slide to a headless Blender EEVEE/Cycles package (scene.py + scene_manifest.json under work/blender/<slug>_<slide>/). Use for photoreal Cycles/EEVEE stills or Blender MP4 — not a Remotion render_deck substitute. Cross-params: render=true requires write=true; master=true requires render=true (broadcast H.264+LUFS+QA). write=true overwrites scene files in that work/blender folder. still_frame and frame_range are mutually exclusive. Fails closed if Blender missing when render=true. Prefer list_actors first.",
         "annotations": {
             "title": "Export Cinema Stage to Blender",
             "readOnlyHint": False,
@@ -817,7 +817,7 @@ TOOLS = [
     },
     {
         "name": "run_batch_factory",
-        "description": "Multi-Lang Batch Factory for ONE source deck → many artifacts under work/batch/<slug>/: RU/EN deck variants, 9:16 Shorts, .otio NLE timelines, offline cover PNGs, SHA-256 batch_manifest.json. Dry-run default (dry_run=true). Not plan_video_pack (that only returns a plan JSON with no writes). Not build_publish_pack (that writes YouTube/social text after a single render into out/). Use when you need a language/format matrix; use translate_deck for a single RU↔EN deck file; use render_deck for one MP4.",
+        "description": "Multi-lang/format matrix for ONE source deck → work/batch/<slug>/ (RU/EN variants, Shorts, .otio, cover PNGs, SHA-256 batch_manifest.json). dry_run=true (default) plans only. dry_run=false writes/reuses that batch folder (re-run refreshes artifacts in place; destructiveHint because it rewrites batch outputs, idempotent for the same inputs). render=true requires dry_run=false. Not plan_video_pack (no writes). Not build_publish_pack (out/ social after one render). Single RU↔EN file → translate_deck; one MP4 → render_deck.",
         "annotations": {
             "title": "Run Multi-Lang Batch Factory",
             "readOnlyHint": False,
@@ -844,7 +844,7 @@ TOOLS = [
     },
     {
         "name": "list_music_catalog",
-        "description": "Read-only inspection of local music tracks in assets/music/ with DSP passports (duration_sec, bpm_est, energy, drop_sec, mood, license) plus available procedural slide.sfx library names and valid music_cue actions. Call before directing per-slide music_cue (mute / boost / switch / continue) or slide.sfx accents.",
+        "description": "List local assets/music tracks with DSP passports (duration_sec, bpm_est, energy, drop_sec, mood, license) plus procedural slide.sfx names and valid music_cue actions (continue|mute|boost|switch). Optional mood filters server-side to matching passport mood (epic|calm|cyber|comedy|tension|corporate|cinematic); omit mood to return the full catalog. Empty match → empty tracks list. Call before setting per-slide music_cue / sfx.",
         "annotations": {
             "title": "List Music Catalog & SFX Library",
             "readOnlyHint": True,
@@ -857,7 +857,7 @@ TOOLS = [
             "properties": {
                 "mood": {
                     "type": "string",
-                    "description": "Optional mood filter (epic, calm, cyber, comedy, tension, corporate, cinematic)",
+                    "description": "Optional server-side mood filter against each track's passport.mood (epic|calm|cyber|comedy|tension|corporate|cinematic). Omit to return all tracks; unknown mood → empty tracks list.",
                 },
             },
             "additionalProperties": False,

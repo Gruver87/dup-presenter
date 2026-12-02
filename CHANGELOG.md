@@ -4,6 +4,14 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-02
+
+Target release: v0.1.33
+
+### MCP / Glama TDQS
+
+- Strengthen all 35 tool descriptions for Glama TDQS axes: behavior edges (overwrite/re-run/empty/fail), when/when-not sibling routing, non-echo parameter semantics (esp. `cinema_oneshot`, `export_blender_stage`, `translate_deck`, `merge_videos`, batch re-run, doctor overwrite flag). Hygiene sibling map expanded. Honesty: do not claim a new Glama overall score until a fresh public scan.
+
 ## [0.1.32] - 2026-12-02
 
 Tagged at `b2f52dd`, published to PyPI (`dup-presenter==0.1.32`) via OIDC Trusted Publishing (run `46947468358`). A later re-push of the same tag started run `46948554298` and failed (package already on PyPI) — expected.

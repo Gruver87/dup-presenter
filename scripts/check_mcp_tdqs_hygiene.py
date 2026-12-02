@@ -26,7 +26,13 @@ SIBLING_ROUTING: dict[str, tuple[str, ...]] = {
     "build_publish_pack": ("plan_video_pack", "run_batch_factory"),
     "run_batch_factory": ("plan_video_pack", "build_publish_pack"),
     "deck_doctor": ("critique_deck", "audit_deck_claims"),
-    "critique_deck": ("deck_doctor",),
+    "critique_deck": ("deck_doctor", "audit_deck_claims"),
+    "cinema_oneshot": ("render_deck",),
+    "merge_videos": ("render_deck",),
+    "translate_deck": ("run_batch_factory",),
+    "export_blender_stage": ("render_deck",),
+    "export_otio": ("render_deck",),
+    "get_slide": ("preview_stills",),
 }
 
 
