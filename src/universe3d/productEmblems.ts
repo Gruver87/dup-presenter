@@ -207,7 +207,6 @@ function createEnergyWisp(
   turns: number,
   tube: number,
   color: number,
-  name: string,
 ): THREE.Mesh {
   const pts: THREE.Vector3[] = [];
   const segs = 120;
@@ -307,8 +306,8 @@ export function buildPresenterEmblem(): ProductEmblem {
     gears.push(g);
   }
 
-  const wispA = createEnergyWisp(1.45, 2.2, 0.045, 0xfb7185, "presenter_wisp_a");
-  const wispB = createEnergyWisp(1.65, 1.8, 0.035, 0xf59e0b, "presenter_wisp_b");
+  const wispA = createEnergyWisp(1.45, 2.2, 0.045, 0xfb7185);
+  const wispB = createEnergyWisp(1.65, 1.8, 0.035, 0xf59e0b);
   wispB.rotation.y = Math.PI / 3;
   group.add(wispA, wispB);
 
