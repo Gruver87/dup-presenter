@@ -280,6 +280,7 @@ class TestCinemaOneshot(unittest.TestCase):
                 slug="x-oneshot",
                 provider="runway",
                 budget=1,
+                plan_source="template",
                 route_fn=lambda *a, **k: {"ok": True},
             )
         msg = str(ctx.exception).lower()
