@@ -6,7 +6,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [0.1.30] - 2026-12-02
 
-Target release: v0.1.30 (PyPI publish run id filled after tag-push OIDC).
+Tagged at `c854e48`, published to PyPI (`dup-presenter==0.1.30`) via OIDC Trusted Publishing (run `46934185480`).
+
+Target release: v0.1.30
 
 ### Fixed in 0.1.30 (expert audit)
 
