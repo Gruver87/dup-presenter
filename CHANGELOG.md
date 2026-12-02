@@ -6,6 +6,8 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [0.1.33] - 2026-12-02
 
+Tagged at `2567de1`, published to PyPI (`dup-presenter==0.1.33`) via OIDC Trusted Publishing (run `46955189218`).
+
 Target release: v0.1.33
 
 ### MCP / Glama TDQS
