@@ -4,6 +4,18 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Console P0 (studio strip)
+
+- Edit → Studio tools: **Deck Doctor** (`POST /api/doctor`), **Claim Audit** (`POST /api/claim-audit`), **Translate** dry-run default (`POST /api/translate-deck`), **Brand kit** dry-run default (`GET /api/brands`, `POST /api/brands/apply`).
+- Media Hub B-roll: **Вставить в слайд** via `/api/media/insert-slide` (same path as Media Hub; slide select `brSlideSel`).
+- Cinema Oneshot UI/POST: `plan_source` (`template|script|llm`), `plan_script`, `offline_only` (Privacy Lock fail-closed).
+
+### Console DX
+
+- Console tab **06 · Help / Справка**: First 10 minutes, docs links, Privacy Lock notes, media catalog status, open demo deck.
+- Media Hub: B-roll / Coverr / local pack search + catalog status (`/api/media/catalog`, `/api/broll/search`).
+- Oneshot operator copy: async 202 / Live Log; default budget UI 150; GETTING_STARTED (+RU) and guides synced.
+
 ## [0.1.33] - 2026-12-02
 
 Tagged at `2567de1`, published to PyPI (`dup-presenter==0.1.33`) via OIDC Trusted Publishing (run `46955189218`).

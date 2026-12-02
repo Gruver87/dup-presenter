@@ -9,6 +9,8 @@ const I18N = {
     nav_merge: "03 · Склейка видео",
     nav_logs: "04 · Лог и версии",
     nav_3d: "05 · 3D Studio",
+    nav_help: "06 · Справка",
+    help_h2: "Справка оператора · First 10 minutes",
     opt_cap_box: "Субтитры: рамка",
     opt_cap_karaoke: "Караоке (подсветка слов)",
     opt_cap_bold: "Крупные (bold)",
@@ -78,6 +80,8 @@ const I18N = {
     nav_merge: "03 · Merge Videos",
     nav_logs: "04 · Logs & Versions",
     nav_3d: "05 · 3D Studio",
+    nav_help: "06 · Help",
+    help_h2: "Operator help · First 10 minutes",
     opt_cap_box: "Subtitles: box",
     opt_cap_karaoke: "Karaoke (word highlight)",
     opt_cap_bold: "Large (bold)",
@@ -588,6 +592,113 @@ $("applyPresetBtn").onclick = async () => {
   showStudioOut(d.ok ? `OK: пресет '${d.preset}' применён к ${d.slug}.json` : `Ошибка: ${d.error}`);
   if (d.ok) loadDeck(CURRENT_SLUG);
 };
+async function loadBrandKitsSelect() {
+  const sel = $("brandKitSelect");
+  if (!sel) return;
+  try {
+    const r = await fetch("/api/brands");
+    const d = await r.json();
+    if (!d.ok) return;
+    const prev = sel.value;
+    const kits = d.kits || [];
+    sel.innerHTML = kits.length
+      ? kits.map((k) => `<option value="${esc(k.id)}">${esc(k.name || k.id)} (${esc(k.theme || "")})</option>`).join("")
+      : `<option value="">нет kits</option>`;
+    if (prev && kits.some((k) => k.id === prev)) sel.value = prev;
+  } catch (_) { /* optional */ }
+}
+
+if ($("doctorDeckBtn")) $("doctorDeckBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  showStudioOut("Deck Doctor…");
+  const r = await fetch("/api/doctor", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG }),
+  });
+  const d = await r.json();
+  if (!d.ok && !d.errors) { showStudioOut(`Ошибка: ${d.error || r.status}`); return; }
+  const est = d.estimates || {};
+  const lines = [
+    `Deck Doctor: ${d.ok ? "OK" : "FAIL"} · ${CURRENT_SLUG}`,
+    est.slides != null ? `slides=${est.slides} · ~${est.estimated_length_sec}s · frames=${est.frames} · render~${est.estimated_render_sec}s (${est.render_quality || "?"})` : "",
+  ].filter(Boolean);
+  if ((d.errors || []).length) lines.push("\nERRORS:\n- " + d.errors.join("\n- "));
+  if ((d.warnings || []).length) lines.push("\nWARNINGS:\n- " + d.warnings.join("\n- "));
+  if (!(d.errors || []).length && !(d.warnings || []).length) lines.push("\nНет ошибок/предупреждений — можно в render.");
+  showStudioOut(lines.join("\n"));
+};
+
+if ($("claimAuditBtn")) $("claimAuditBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  const repo = ($("claimAuditRepo")?.value || "").trim();
+  if (!repo) { showStudioOut("Укажи путь к repo (pin/experimental) для Claim Audit."); return; }
+  showStudioOut("Claim Audit…");
+  const r = await fetch("/api/claim-audit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, repo }),
+  });
+  const d = await r.json();
+  if (d.error && d.ok === false && !d.evidence_errors) { showStudioOut(`Ошибка: ${d.error}`); return; }
+  const lines = [
+    `Claim Audit: ${d.ok ? "OK" : "FAIL"} · hard_ok=${d.hard_ok} · ${CURRENT_SLUG}`,
+    `repo: ${d.repo || repo}`,
+  ];
+  if ((d.evidence_errors || []).length) lines.push("\nEVIDENCE:\n- " + d.evidence_errors.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n- "));
+  if ((d.safety_warnings || []).length) lines.push("\nSAFETY:\n- " + d.safety_warnings.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n- "));
+  if ((d.unverified_symbols || []).length) lines.push("\nUNVERIFIED SYMBOLS:\n- " + d.unverified_symbols.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n- "));
+  if ((d.unverified_numbers || []).length) lines.push("\nUNVERIFIED NUMBERS:\n- " + d.unverified_numbers.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n- "));
+  if ((d.verified_hits || []).length) lines.push(`\nverified_hits: ${(d.verified_hits || []).length}`);
+  showStudioOut(lines.join("\n"));
+};
+
+if ($("translateDeckBtn")) $("translateDeckBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  const target_lang = ($("translateLangSelect")?.value || "en");
+  const write = !!($("translateWrite") && $("translateWrite").checked);
+  const overwrite = !!($("translateOverwrite") && $("translateOverwrite").checked);
+  const offline_only = !!($("translateOfflineOnly") && $("translateOfflineOnly").checked);
+  showStudioOut(`Translate → ${target_lang}${write ? " (write)" : " (dry-run)"}…`);
+  const r = await fetch("/api/translate-deck", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, target_lang, write, overwrite, offline_only }),
+  });
+  const d = await r.json();
+  if (!d.ok) { showStudioOut(`Ошибка: ${d.error || r.status}`); return; }
+  showStudioOut(
+    `Translate OK · ${d.source_slug} → ${d.slug} (${d.target_lang}) · slides=${d.slides}` +
+    (d.written ? `\nwritten: ${d.path}` : "\ndry-run (галочка write — чтобы сохранить)"),
+  );
+  if (d.written && d.slug) {
+    CURRENT_SLUG = d.slug;
+    loadDeck(CURRENT_SLUG);
+  }
+};
+
+if ($("applyBrandBtn")) $("applyBrandBtn").onclick = async () => {
+  if (!requireSlug()) return;
+  const brand_kit = ($("brandKitSelect")?.value || "").trim();
+  if (!brand_kit) { showStudioOut("Выбери brand kit."); return; }
+  const write = !!($("brandWrite") && $("brandWrite").checked);
+  const override_existing = !!($("brandOverride") && $("brandOverride").checked);
+  showStudioOut(`Brand kit '${brand_kit}'${write ? " (write)" : " (dry-run)"}…`);
+  const r = await fetch("/api/brands/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: CURRENT_SLUG, brand_kit, write, override_existing }),
+  });
+  const d = await r.json();
+  if (!d.ok) { showStudioOut(`Ошибка: ${d.error || r.status}`); return; }
+  const changes = d.changes || [];
+  showStudioOut(
+    `Brand ${d.written ? "applied" : "dry-run"} · ${d.slug} · kit=${d.brand_kit}\n` +
+    (changes.length ? "- " + changes.join("\n- ") : "(no field changes)"),
+  );
+  if (d.written) loadDeck(CURRENT_SLUG);
+};
+
 $("critiqueDeckBtn").onclick = async () => {
   if (!requireSlug()) return;
   showStudioOut("Анализирую дек...");
@@ -1398,11 +1509,18 @@ async function poll() {
       const approve_all = !!($("cinemaOneshotApprove") && $("cinemaOneshotApprove").checked);
       const keep_native_audio = !!($("cinemaOneshotNativeAudio") && $("cinemaOneshotNativeAudio").checked);
       const hq = !!($("cinemaOneshotHq") && $("cinemaOneshotHq").checked);
+      const offline_only = !!($("cinemaOneshotOffline") && $("cinemaOneshotOffline").checked);
+      const plan_source = ($("cinemaOneshotPlanSource") && $("cinemaOneshotPlanSource").value) || "template";
+      const plan_script = ($("cinemaOneshotPlanScript") && $("cinemaOneshotPlanScript").value || "").trim();
       const budget = Number(($("cinemaOneshotBudget") && $("cinemaOneshotBudget").value) || 0);
       if (topic.length < 8) { $("cinemaOneshotMsg").textContent = "Тема слишком короткая (мин. 8 символов)."; return; }
       if (!Number.isFinite(budget) || budget < 1) { $("cinemaOneshotMsg").textContent = "Укажите --budget (лимит кредитов ≥ 1)."; return; }
       if (tier === "hero" && !approve_all) { $("cinemaOneshotMsg").textContent = "Для hero включите approve-all."; return; }
-      if (!confirm(`Запустить Cinema Oneshot ~${duration}s (${mode}) для «${topic}» (budget=${budget})? Это платный cloud-вызов.`)) return;
+      if (plan_source === "script" && !plan_script) { $("cinemaOneshotMsg").textContent = "plan_source=script требует путь plan_script."; return; }
+      if (offline_only) {
+        $("cinemaOneshotMsg").textContent = "Privacy Lock: cloud Oneshot будет отклонён (offline_only).";
+      }
+      if (!confirm(`Запустить Cinema Oneshot ~${duration}s (${mode}, plan=${plan_source}) для «${topic}» (budget=${budget}${offline_only ? ", offline" : ""})?${offline_only ? "" : " Это платный cloud-вызов."}`)) return;
       $("cinemaOneshotMsg").textContent = "Oneshot (async): keyframes → I2V → master… смотри Live Log / job badge.";
       const r = await fetch("/api/cinema/oneshot", {
         method: "POST",
@@ -1419,6 +1537,9 @@ async function poll() {
           render: hq,
           hq,
           budget,
+          plan_source,
+          plan_script: plan_source === "script" ? plan_script : "",
+          offline_only,
         }),
       });
       const d = await r.json();
@@ -2458,7 +2579,7 @@ function syncSlideSelectors(deck) {
   const slides = (deck && Array.isArray(deck.slides)) ? deck.slides : [];
   const html = slides.map((s, idx) => `<option value="${esc(s.id)}">#${idx + 1} · ${esc(s.id)} (${esc(s.type)})</option>`).join("")
     || `<option value="">Нет слайдов</option>`;
-  ["mhSlideSel", "phSlideSel"].forEach((id) => {
+  ["mhSlideSel", "phSlideSel", "brSlideSel"].forEach((id) => {
     const el = $(id);
     if (!el) return;
     const prev = el.value;
@@ -2692,6 +2813,154 @@ async function searchMediaHub() {
   }
 }
 if ($("mhSearchBtn")) $("mhSearchBtn").onclick = () => searchMediaHub();
+
+async function refreshMediaCatalogStatus(targetId) {
+  const box = $(targetId || "mcStatus");
+  const offline = !!(INTERNET_STATE && (INTERNET_STATE.effective_mode || "").startsWith("offline"));
+  const brOff = !!($("brOfflineOnly") && $("brOfflineOnly").checked);
+  const useOffline = brOff || offline;
+  if (box) box.textContent = "Загружаю /api/media/catalog…";
+  try {
+    const r = await fetch(`/api/media/catalog?offline_only=${useOffline ? "1" : "0"}`);
+    const d = await r.json();
+    if (!d.ok) {
+      if (box) box.textContent = `Catalog error: ${d.error || r.status}`;
+      return;
+    }
+    const rows = (d.providers || []).map((p) => {
+      const avail = p.available ? "OK" : "off";
+      const keyed = p.keyed ? "key" : (p.offline ? "offline" : "no-key");
+      const extra = p.downloaded != null ? ` · pack ${p.downloaded}/${p.entries || 0}` : "";
+      return `${p.provider}: ${avail} (${keyed})${extra}`;
+    });
+    const text = `offline_only=${!!d.offline_only} · ${rows.join(" · ")} · ${d.honesty || ""}`;
+    if (box) box.textContent = text;
+    if ($("helpCatalogBox") && targetId !== "helpCatalogBox") {
+      $("helpCatalogBox").textContent = text;
+    }
+    if (targetId === "helpCatalogBox" && $("mcStatus")) $("mcStatus").textContent = text;
+  } catch (err) {
+    if (box) box.textContent = `Catalog network error: ${err.message || err}`;
+  }
+}
+
+async function searchBrollHub() {
+  const q = ($("brQuery")?.value || "").trim();
+  const provider = ($("brProvider")?.value || "pexels").trim();
+  const offline_only = !!($("brOfflineOnly") && $("brOfflineOnly").checked);
+  const status = $("mcStatus");
+  const grid = $("brResults");
+  if (q.length < 2) {
+    if (status) status.textContent = "B-roll: query ≥ 2 символов.";
+    return;
+  }
+  if (status) status.textContent = `B-roll search ${provider}…`;
+  try {
+    const r = await fetch("/api/broll/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q, provider, offline_only, limit: 6, aspect: "16:9" }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (status) status.textContent = `B-roll отказ: ${d.error || r.status}`;
+      if (grid) grid.innerHTML = "";
+      return;
+    }
+    const items = d.items || [];
+    if (status) status.textContent = `B-roll: ${items.length} · ${provider}${offline_only ? " · Privacy Lock" : ""}`;
+    if (grid) {
+      grid.innerHTML = items.map((it, idx) => {
+        const thumb = it.thumb_url || it.preview_url || it.url || "";
+        const title = (it.title || it.id || provider).toString().slice(0, 72);
+        const url = it.page_url || it.source_url || it.url || it.download_url || "";
+        const localPath = it.file || it.local_path || "";
+        const assetUrl = it.asset_url || it.download_url || it.url || "";
+        const canInsert = !!(localPath || assetUrl);
+        const link = url
+          ? `<a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Источник</a>`
+          : (localPath ? `<span class="pill ok">${esc(localPath)}</span>` : "<span class=\"pill\">n/a</span>");
+        return `<div class="media-card">${thumb ? `<img src="${esc(thumb)}" alt=""/>` : ""}<b>${esc(title)}</b><div class="row" style="gap:5px;"><span class="pill">${esc(it.provider || provider)}</span>${it.license ? `<span class="pill ok">${esc(it.license)}</span>` : ""}</div><div class="row" style="gap:5px;flex-wrap:wrap;">${canInsert ? `<button class="btn sm primary" data-br-idx="${idx}">Вставить в слайд</button>` : ""}${link}</div></div>`;
+      }).join("") || "<div style=\"font-size:0.76rem;color:var(--muted);\">Пусто</div>";
+      grid.querySelectorAll("button[data-br-idx]").forEach((btn) => {
+        btn.onclick = async () => {
+          const item = items[Number(btn.getAttribute("data-br-idx"))];
+          const slug = (CURRENT_SLUG || $("deckSelect")?.value || "").trim();
+          const slideId = ($("brSlideSel")?.value || $("mhSlideSel")?.value || "").trim();
+          if (!slug || !slideId) {
+            if (status) status.textContent = "Сначала выбери деку и целевой слайд (B-roll / Media Hub).";
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Вставляю...";
+          try {
+            const ir = await fetch("/api/media/insert-slide", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slug,
+                slide_id: slideId,
+                asset_url: item.asset_url || item.download_url || item.url || "",
+                local_path: item.file || item.local_path || "",
+                kind: item.kind || "video",
+                title: item.title || "",
+                creator: item.creator || item.author || "",
+                license: item.license || "",
+                source: item.provider || item.source || provider,
+                page_url: item.page_url || item.source_url || "",
+              }),
+            });
+            const idata = await ir.json();
+            btn.textContent = idata.ok ? "Вставлено" : "Ошибка";
+            if (status) {
+              status.textContent = idata.ok
+                ? `B-roll → слайд ${idata.slide_id} · ${idata.attached_field}=${idata.public_path}${idata.credit_line ? ` · ${idata.credit_line}` : ""}`
+                : `Ошибка вставки: ${idata.error || ir.status}`;
+            }
+            if (idata.ok) loadDeck(slug);
+          } catch (e) {
+            btn.textContent = "Ошибка";
+            if (status) status.textContent = `Ошибка сети: ${e.message || e}`;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+      });
+    }
+  } catch (err) {
+    if (status) status.textContent = `B-roll network: ${err.message || err}`;
+  }
+}
+
+if ($("mcRefreshBtn")) $("mcRefreshBtn").onclick = () => refreshMediaCatalogStatus("mcStatus");
+if ($("brSearchBtn")) $("brSearchBtn").onclick = () => searchBrollHub();
+if (typeof loadBrandKitsSelect === "function") loadBrandKitsSelect();
+if ($("helpRefreshCatalogBtn")) $("helpRefreshCatalogBtn").onclick = () => refreshMediaCatalogStatus("helpCatalogBox");
+if ($("helpOpenDemoBtn")) {
+  $("helpOpenDemoBtn").onclick = async () => {
+    const demo = "studio-universal-demo-v2";
+    try {
+      const sel = $("deckSelect");
+      if (sel) {
+        const has = Array.from(sel.options || []).some((o) => o.value === demo || (o.value || "").includes(demo));
+        if (has) {
+          sel.value = Array.from(sel.options).find((o) => o.value === demo || (o.value || "").includes(demo)).value;
+        } else {
+          // try exact stem as value used by console state
+          sel.value = demo;
+        }
+      }
+      CURRENT_SLUG = (sel && sel.value) || demo;
+      if (typeof loadDeck === "function") loadDeck(CURRENT_SLUG);
+      document.querySelector('[data-tab="edit"]').click();
+    } catch (err) {
+      if ($("helpCatalogBox")) $("helpCatalogBox").textContent = `Не удалось открыть demo: ${err.message || err}`;
+    }
+  };
+}
+document.querySelector('[data-tab="help"]')?.addEventListener("click", () => {
+  refreshMediaCatalogStatus("helpCatalogBox");
+});
 
 let LAST_REAL_MEDIA_SCENES = [];
 async function runRealMediaHub() {

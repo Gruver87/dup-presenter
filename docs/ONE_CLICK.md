@@ -18,7 +18,7 @@ Flags:
 
 Script path: [`scripts/first_run.ps1`](../scripts/first_run.ps1).
 
-After success, render:
+After success, open the console (`python scripts/console_server.py --open`) → tab **06 · Help** for the checklist, or render:
 
 ```powershell
 python scripts/build_deck.py decks/studio-universal-demo-v2.json --render

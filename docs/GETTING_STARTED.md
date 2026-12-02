@@ -40,7 +40,13 @@ Details / Docker: [ONE_CLICK.md](ONE_CLICK.md).
 python scripts/console_server.py --open
 ```
 
-Binds **127.0.0.1 only**. Pick the demo deck in the UI, or keep using the CLI below.
+Binds **127.0.0.1 only**. In the console:
+
+- Tab **06 · Help / Справка** — First 10 minutes checklist, docs links, media catalog status, Privacy Lock notes.
+- Tab **02 · Editor** → open `studio-universal-demo-v2` (or use **Открыть demo** on the Help tab).
+- Studio tools strip: **Deck Doctor** / **Claim Audit** before render; **Translate** / **Brand kit** default dry-run (check **write** to save).
+- Media Hub → **B-roll / Coverr / local pack** → search → **Вставить в слайд**; **Статус каталога** (`/api/media/catalog`).
+- Cinema Oneshot is async (HTTP 202 → Live Log); UI exposes `plan_source` / `plan_script` / Privacy Lock `offline_only` — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
 
 ### 3) Render the demo (~1 minute of video)
 

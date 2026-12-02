@@ -1048,6 +1048,41 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 cmd.append("--hq")
             if voice_text:
                 cmd += ["--voice-text", voice_text]
+            plan_source = str(body.get("plan_source") or "template").strip().lower()
+            if plan_source not in {"template", "script", "llm"}:
+                h._json(400, {"ok": False, "error": "plan_source must be template|script|llm"})
+                return
+            cmd += ["--plan-source", plan_source]
+            plan_script = str(body.get("plan_script") or "").strip()
+            if plan_source == "script":
+                if not plan_script:
+                    h._json(400, {"ok": False, "error": "plan_source=script requires plan_script path"})
+                    return
+                script_path = Path(plan_script)
+                if not script_path.is_absolute():
+                    script_path = (ROOT / script_path).resolve()
+                if not script_path.is_file():
+                    h._json(400, {"ok": False, "error": f"plan_script not found: {script_path}"})
+                    return
+                try:
+                    roots = list(allowed_roots())
+                except Exception:  # noqa: BLE001
+                    roots = [ROOT]
+                under_root = False
+                for root in roots:
+                    try:
+                        script_path.resolve().relative_to(Path(root).resolve())
+                        under_root = True
+                        break
+                    except ValueError:
+                        continue
+                if not under_root:
+                    h._json(400, {"ok": False, "error": "plan_script must be under allowed workspace roots"})
+                    return
+                cmd += ["--plan-script", str(script_path)]
+            elif plan_script:
+                h._json(400, {"ok": False, "error": "plan_script is only valid with plan_source=script"})
+                return
         except (ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
@@ -1171,6 +1206,138 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         h._json(200, {"ok": True, "slug": slug, "changes": changes, "critique": critique_deck(fixed)})
+        return
+
+    if path == "/api/doctor":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            from deck_doctor import load_and_diagnose
+
+            report = load_and_diagnose(deck_path, overwrite=bool(body.get("overwrite", False)))
+        except Exception as exc:  # noqa: BLE001 — surface doctor failures honestly
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, {"ok": bool(report.get("ok")), "slug": slug, **report})
+        return
+
+    if path == "/api/claim-audit":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        repo_raw = str(body.get("repo") or "").strip()
+        if not repo_raw:
+            h._json(400, {"ok": False, "error": "repo path is required"})
+            return
+        repo_path = Path(repo_raw)
+        if not repo_path.is_absolute():
+            repo_path = (ROOT / repo_path).resolve()
+        if not repo_path.is_dir():
+            h._json(400, {"ok": False, "error": f"repo is not a directory: {repo_path}"})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            from claim_audit import audit_deck
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            report = audit_deck(deck, repo_root=repo_path)
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, {"ok": bool(report.get("ok")), "slug": slug, "repo": str(repo_path), **report})
+        return
+
+    if path == "/api/translate-deck":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        target_lang = str(body.get("target_lang") or "").strip().lower()
+        if target_lang not in {"en", "ru"}:
+            h._json(400, {"ok": False, "error": "target_lang must be 'en' or 'ru'"})
+            return
+        write = bool(body.get("write", False))
+        overwrite = bool(body.get("overwrite", False))
+        offline_only = bool(body.get("offline_only", False))
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            from translate_deck import DeckTranslationError, translate_deck
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            translated = translate_deck(deck, target_lang=target_lang, offline_only=offline_only)
+            out_slug = str(translated.get("slug") or f"{slug}-{target_lang}")
+            out_path = DECKS_DIR / f"{out_slug}.json"
+            written = False
+            if write:
+                if out_path.is_file() and not overwrite:
+                    h._json(409, {"ok": False, "error": f"exists: {out_path.name}; pass overwrite=true"})
+                    return
+                validate_deck(translated)
+                out_path.write_text(json.dumps(translated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                written = True
+        except (DeckTranslationError, DeckValidationError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(
+            200,
+            {
+                "ok": True,
+                "written": written,
+                "source_slug": slug,
+                "slug": out_slug,
+                "target_lang": target_lang,
+                "slides": len(translated.get("slides") or []),
+                "path": str(out_path.relative_to(ROOT)).replace("\\", "/") if written else "",
+            },
+        )
+        return
+
+    if path == "/api/brands/apply":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        kit_id = str(body.get("brand_kit") or body.get("kit_id") or "").strip()
+        if not kit_id:
+            h._json(400, {"ok": False, "error": "brand_kit is required"})
+            return
+        write = bool(body.get("write", False))
+        override_existing = bool(body.get("override_existing", False))
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            from brand_kits import BrandKitError, apply_brand_kit
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            updated, changes = apply_brand_kit(deck, kit_id, override_existing=override_existing)
+            validate_deck(updated)
+            written = False
+            if write:
+                deck_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                written = True
+        except (BrandKitError, DeckValidationError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "written": written, "slug": slug, "brand_kit": kit_id, "changes": changes})
         return
 
     if path == "/api/apply-preset":

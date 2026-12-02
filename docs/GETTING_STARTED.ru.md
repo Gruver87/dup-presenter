@@ -37,6 +37,12 @@ python scripts/console_server.py --open
 
 Только **127.0.0.1**.
 
+- Вкладка **06 · Справка** — чеклист 10 минут, ссылки на docs, статус media catalog, Privacy Lock.
+- **02 · Редактор** → `studio-universal-demo-v2` (или кнопка «Открыть demo» в Справке).
+- Студийные инструменты: **Deck Doctor** / **Claim Audit** до рендера; **Translate** / **Brand kit** по умолчанию dry-run (галочка **write** — запись на диск).
+- Media Hub → B-roll / Coverr / local pack → поиск → **Вставить в слайд**; «Статус каталога».
+- Cinema Oneshot — async 202 → Live Log; в UI: `plan_source` / `plan_script` / Privacy Lock `offline_only` — гайд [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
+
 ### 3) Рендер демо (~1 минута видео)
 
 ```powershell

@@ -6,10 +6,12 @@ Local-first catalog plus optional stock adapters. Keys stay in env / secret stor
 
 | Piece | Role |
 |-------|------|
-| `media_catalog` + `GET /api/media/catalog` | Inventory of local / curated media |
+| `media_catalog` + `GET /api/media/catalog` | Inventory of local / curated media (key presence only — not live API health) |
 | Coverr adapter | `coverr_adapter.py` — video + music; deck `background.provider=coverr`; `COVERR_API_KEY` |
 | B-roll | `broll_media.py` (Pexels Videos first-class), curated `assets/broll_pack/`, `fetch_broll_pack.py` |
-| Console | `POST /api/broll/search` |
+| Console Media Hub | Editor tab: archive search + **B-roll / Coverr / local pack** + **Статус каталога**; B-roll **Вставить в слайд** → `POST /api/media/insert-slide` |
+| Console Help tab | Same catalog status + operator docs links |
+| API | `POST /api/broll/search` (`provider=pexels|coverr|local`, `offline_only`); insert via `/api/media/insert-slide` |
 
 ## Operator rules
 

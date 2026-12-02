@@ -208,6 +208,34 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h.wfile.write(data)
         return
 
+    if path == "/api/brands":
+        try:
+            from brand_kits import BrandKitError, list_brand_kits
+
+            kits = list_brand_kits()
+        except BrandKitError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(
+            200,
+            {
+                "ok": True,
+                "kits": [
+                    {
+                        "id": k.get("id"),
+                        "name": k.get("name"),
+                        "theme": k.get("theme"),
+                        "aspect": k.get("aspect"),
+                    }
+                    for k in kits
+                ],
+            },
+        )
+        return
+
     if path == "/api/media/hub":
         query = (qs.get("q") or [""])[0].strip()
         source = (qs.get("source") or ["wikimedia"])[0].strip().lower()

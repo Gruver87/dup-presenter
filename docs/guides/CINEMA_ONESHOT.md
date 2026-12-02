@@ -6,17 +6,18 @@ Paid **cloud** mini-blockbuster path: topic → plan → keyframes / FLF chain �
 
 | Surface | How |
 |---------|-----|
-| Web console | Cinema panel → **Собрать Oneshot** → `POST /api/cinema/oneshot` (JobRunner **202**, soft UI polls Live Log) |
+| Web console | Tab **01 · New** → Cinema panel → **Собрать Oneshot** → `POST /api/cinema/oneshot` (JobRunner **202**, switches to Live Log). Default budget field **150** (daily ledger). Operator docs: console tab **06 · Help**. |
 | MCP | Tool `cinema_oneshot` — prefer **MCP Tasks** / progress notifications for long jobs |
 | Budget | Mandatory `budget` credits; daily ledger `DUP_CINEMA_DAILY_CREDITS` (default **150**) |
 
 ## Planner
 
-`oneshot_planner.py` modes: `template` | `script` | `llm`. Report includes `plan_label`. Identity still packs (`oneshot_refs`) are **not** a multi-ref lock claim.
+`oneshot_planner.py` modes: `template` | `script` | `llm`. Console UI / POST fields: `plan_source`, `plan_script` (required when `plan_source=script`, path under workspace roots), optional `offline_only`. Report includes `plan_label`. Identity still packs (`oneshot_refs`) are **not** a multi-ref lock claim.
 
 ## Fail-closed / honesty
 
 - Missing API keys → refuse (no synthetic clip).  
+- `offline_only` / Privacy Lock → **refuse** cloud Oneshot (no silent local fake).  
 - Egress may require operator **APPROVE**.  
 - Vendor schema stubs may be `verified_live=false` until live labs — soft-omit unverified FLF/mid where policy says so.  
 - Ambiguous post-submit: **BudgetKeepReservation** keeps spend (no silent refund).  
