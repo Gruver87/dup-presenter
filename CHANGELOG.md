@@ -8,6 +8,8 @@ Target release: v0.1.28
 
 ## [0.1.28] - 2026-12-02
 
+Tagged at `063ae1f`, published to PyPI (`dup-presenter==0.1.28`) via OIDC Trusted Publishing (run `46928059044`).
+
 ### Added in 0.1.28
 
 - **Cinema Oneshot (product)**: `scripts/cinema_oneshot.py` — continuous mini-blockbuster (topic → start/end keyframes → FLF or Runway `chain_first_frame` → single `cinema_clip` master). Console `POST /api/cinema/oneshot` + UI card; MCP tool `cinema_oneshot`; tests `tests/test_cinema_oneshot.py`; gate `scripts/verify_cinema_oneshot.ps1`. Honest report labels FLF vs Runway-only chain (gen4_turbo has no last-frame). **Mandatory `--budget`** (CLI/API/MCP): under-estimate or missing provider keys fail closed — no synthetic fallback.
@@ -19,7 +21,7 @@ Target release: v0.1.28
 
 ## [0.1.27] - 2026-12-02
 
-GitHub tag/release only (`e51dba4`). Same product changes as 0.1.28; **not published to PyPI** because the OIDC publish workflow did not start on `release:published`. Use `dup-presenter==0.1.28`.
+Tagged at `e51dba4`, published to PyPI (`dup-presenter==0.1.27`) via OIDC (run `46928031300`, delayed `release:published`). Prefer **`dup-presenter==0.1.28`** (tag-push publish path + workflow hardening).
 
 ## [0.1.26] - 2026-12-02
 
