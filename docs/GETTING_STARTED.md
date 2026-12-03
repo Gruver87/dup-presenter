@@ -21,9 +21,10 @@ Optional: Edge / Kokoro / Silero TTS pins via `requirements-tts.txt` (pass `-Wit
 |------|---------|--------|
 | **A · Host install** | `.\scripts\first_run.ps1` | deps + `deck_doctor` smoke |
 | **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | demo MP4, **no cloud keys** |
-| **B · Docker console** | `.\scripts\docker_console.ps1` | UI at **http://127.0.0.1:8787** |
+| **B · Docker console** | `.\scripts\docker_console.ps1` (pulls `ghcr.io/gruver87/dup-presenter:full`) | UI at **http://127.0.0.1:8787** |
+| **B2 · MCP only** | `docker run -i --rm ghcr.io/gruver87/dup-presenter:lite` | MCP stdio, no clone |
 
-Details: [ONE_CLICK.md](ONE_CLICK.md). No `.exe`; Docker still needs Docker Desktop.
+Details: [ONE_CLICK.md](ONE_CLICK.md). No `.exe`; needs Docker Desktop. GHCR package must be public for anonymous pull.
 
 ### 1) One-click install + smoke (path A)
 

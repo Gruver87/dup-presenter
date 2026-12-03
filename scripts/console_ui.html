@@ -1221,7 +1221,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <h2 style="margin-top:0;" data-i18n="help_h2">Справка оператора · First 10 minutes</h2>
         <ol style="margin:0 0 12px 1.2rem;font-size:0.9rem;line-height:1.55;color:var(--ink);">
           <li><b>Happy path A:</b> <code>.\scripts\first_run.ps1</code> → затем <code>-SkipNpm -OfflineDemo</code> (MP4 без cloud-ключей).</li>
-          <li><b>Happy path B:</b> <code>.\scripts\docker_console.ps1</code> → <code>http://127.0.0.1:8787</code> (Docker Desktop; без локального Python/Node для UI).</li>
+          <li><b>Happy path B:</b> <code>.\scripts\docker_console.ps1</code> / <code>ghcr.io/gruver87/dup-presenter:full</code> → <code>http://127.0.0.1:8787</code> (Docker; без локального Python/Node для UI).</li>
           <li>Здесь: <b>Открыть demo</b> → Deck Doctor → сборка. Host-консоль по умолчанию <code>127.0.0.1:8790</code>.</li>
         </ol>
         <p style="font-size:0.82rem;color:var(--muted);margin:0 0 10px;">Дальше по желанию: B-roll / Translate / Brand (dry-run) · Cinema Oneshot только с ключами + egress. Нет .exe и нет silent cloud.</p>

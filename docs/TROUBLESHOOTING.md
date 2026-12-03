@@ -6,7 +6,8 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
-| Want UI without local Node/Python | Host toolchain wall | `.\scripts\docker_console.ps1` → http://127.0.0.1:8787 ([ONE_CLICK.md](ONE_CLICK.md)) |
+| Want UI without local Node/Python | Host toolchain wall | `.\scripts\docker_console.ps1` or `docker pull ghcr.io/gruver87/dup-presenter:full` → http://127.0.0.1:8787 ([ONE_CLICK.md](ONE_CLICK.md)) |
+| `docker pull` denied / not found | GHCR package private or not published yet | Make `ghcr.io/gruver87/dup-presenter` public; wait for `docker-publish` on the version tag; or `-Build` |
 | `--bind 0.0.0.0` refused | Missing `--allow-lan` | Default is loopback; LAN bind only for Docker publish |
 | Want MP4 without API keys | Cloud TTS/stock path | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` (Privacy Lock) |
 | `Node.js not found` | Node not on PATH | Install Node **22** LTS; reopen shell — or use Docker console |

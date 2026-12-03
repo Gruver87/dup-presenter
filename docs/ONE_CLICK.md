@@ -30,55 +30,77 @@ Offline demo only (after a successful first_run):
 
 Output: `out/studio-universal-demo-v2.mp4` (+ QA / captions).
 
-## B) Docker console (no local Python/Node for the UI)
+## B) Prebuilt Docker images (GHCR) — no local Node/Python
 
-Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/). Builds the existing `full` image and publishes the console on **loopback only**.
+Images: **`ghcr.io/gruver87/dup-presenter`**
 
-```powershell
-.\scripts\docker_console.ps1
-```
+| Tag | Meaning |
+|-----|---------|
+| `lite` / `lite-<version>` | MCP + doctor / QA tools (no Remotion) |
+| `full` / `full-<version>` / `latest` | MCP + Remotion + Chromium (also used for console) |
 
-Or:
+Published by [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) on `v*.*.*` tags (and manual `workflow_dispatch`). First publish after a release may lag until the workflow finishes; package visibility must be **public** for anonymous `docker pull`.
+
+### Console UI (one-liner)
 
 ```bash
-docker compose --profile console up --build
+docker run --rm \
+  -p 127.0.0.1:8787:8787 \
+  -e DUP_CONSOLE_ALLOW_LAN=1 \
+  -v "%CD%/decks:/app/decks" \
+  -v "%CD%/out:/app/out" \
+  -v "%CD%/work:/app/work" \
+  -v "%CD%/public:/app/public" \
+  --entrypoint python \
+  ghcr.io/gruver87/dup-presenter:full \
+  /app/scripts/console_server.py --port 8787 --bind 0.0.0.0 --allow-lan --no-auto-ollama
 ```
 
 Then open **http://127.0.0.1:8787**.
 
-Honesty:
+Windows helper (pull + compose):
 
-- Port map is `127.0.0.1:8787` (not `0.0.0.0` on the host).
-- Inside the container the process binds `0.0.0.0` only with explicit `--allow-lan` / `DUP_CONSOLE_ALLOW_LAN=1`.
-- Host/Origin guard still refuses foreign browser sites.
-- Cloud cinema / stock still need keys + egress APPROVE — not invented by Compose.
-- First build of `full` is large (Node + Remotion + Chromium).
+```powershell
+.\scripts\docker_console.ps1
+# force local rebuild: .\scripts\docker_console.ps1 -Build
+```
 
-Script: [`scripts/docker_console.ps1`](../scripts/docker_console.ps1) · Compose: [`docker-compose.yml`](../docker-compose.yml).
-
-## C) MCP / images without the web UI
+### MCP stdio (one-liner)
 
 ```bash
-docker compose --profile lite up --build   # MCP tools, no Remotion
-docker compose --profile full up --build   # MCP + render toolchain
+docker run -i --rm ghcr.io/gruver87/dup-presenter:lite
+docker run -i --rm ghcr.io/gruver87/dup-presenter:full
 ```
+
+Honesty:
+
+- Host publish is **`127.0.0.1:8787`** (loopback). In-container bind `0.0.0.0` only with `--allow-lan`.
+- Default image ENTRYPOINT is MCP stdio — console needs `--entrypoint` / compose override.
+- Cloud cinema / stock still need keys + egress APPROVE.
+- `full` image is large (Node + Remotion + Chromium).
+
+## C) Build from Dockerfile (contributors)
+
+```bash
+docker build --target lite -t dup-presenter:lite .
+docker build --target full -t dup-presenter:full .
+docker compose --profile console up --build
+```
+
+## D) PyPI / uvx (MCP without checkout)
 
 ```bash
 uvx dup-presenter
 ```
 
-`uvx` / wheel: MCP without checkout; **render tools** still need a git checkout + Remotion or the `full` / `console` image.
+Render tools still need a git checkout + Remotion or the `full` / console image.
 
 ## Local console (non-Docker)
-
-Default bind remains loopback:
 
 ```powershell
 python scripts/console_server.py --open
 # http://127.0.0.1:8790
 ```
-
-Do **not** pass `--bind 0.0.0.0` on a laptop without understanding `--allow-lan` (Docker publish path only).
 
 ## Related
 

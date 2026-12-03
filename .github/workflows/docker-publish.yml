@@ -1,0 +1,136 @@
+# Publish prebuilt Docker images to GHCR (ghcr.io/gruver87/dup-presenter).
+# Lowers onboarding: pull lite/full instead of cloning + long local build.
+#
+# Triggers: version tag vX.Y.Z (same family as PyPI) or manual workflow_dispatch.
+# Does not invent verified_live / soak. Images stay fail-closed (no secrets baked in).
+
+name: Publish Docker images (GHCR)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Which Dockerfile targets to build and push"
+        type: choice
+        options:
+          - both
+          - lite
+          - full
+        default: both
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: gruver87/dup-presenter
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: lite
+            push_latest_alias: false
+          - target: full
+            push_latest_alias: true
+    steps:
+      - name: Skip matrix arm when workflow_dispatch selects one target
+        id: gate
+        run: |
+          want="${{ github.event_name == 'workflow_dispatch' && inputs.targets || 'both' }}"
+          target="${{ matrix.target }}"
+          if [ "$want" = "both" ] || [ "$want" = "$target" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve version label
+        if: steps.gate.outputs.run == 'true'
+        id: ver
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" && "${{ github.ref_name }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "is_release=true" >> "$GITHUB_OUTPUT"
+          else
+            # Manual dispatch: label with short SHA (not a release tag).
+            echo "version=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "is_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Docker metadata
+        if: steps.gate.outputs.run == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ matrix.target }}
+            type=raw,value=${{ matrix.target }}-${{ steps.ver.outputs.version }}
+            type=raw,value=latest,enable=${{ matrix.push_latest_alias && steps.ver.outputs.is_release == 'true' }}
+
+      - name: Build image (load for smoke)
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ${{ matrix.target }}
+          load: true
+          push: false
+          tags: dup-presenter:${{ matrix.target }}-smoke
+          cache-from: type=gha,scope=dup-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=dup-${{ matrix.target }}
+
+      - name: Smoke test (fail-closed before publish)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          IMG="dup-presenter:${{ matrix.target }}-smoke"
+          # ENTRYPOINT is MCP stdio — override for checks.
+          docker run --rm --entrypoint python "$IMG" -c "import sys; sys.path.insert(0,'/app/scripts'); import mcp_server; assert len(mcp_server.TOOLS)==40, len(mcp_server.TOOLS); print('mcp_tools', len(mcp_server.TOOLS))"
+          docker run --rm --entrypoint python "$IMG" -c "import json,sys; sys.path.insert(0,'/app/scripts'); from deck_doctor import load_and_diagnose; r=load_and_diagnose('/app/decks/studio-universal-demo-v2.json'); print(json.dumps({'ok':r.get('ok'),'errors':r.get('errors',[])[:3]},ensure_ascii=False)); raise SystemExit(0 if r.get('ok') else 1)"
+          if [ "${{ matrix.target }}" = "full" ]; then
+            docker run --rm --entrypoint node "$IMG" -v
+            docker run --rm --entrypoint sh "$IMG" -c 'test -d /app/node_modules && test -f /app/package.json && echo remotion_tree_ok'
+          fi
+
+      - name: Build and push to GHCR
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=dup-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=dup-${{ matrix.target }}

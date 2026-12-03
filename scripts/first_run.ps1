@@ -127,7 +127,7 @@ Write-Host ""
 Write-Host "Happy path (pick one):" -ForegroundColor Cyan
 Write-Host "  1) Console:       python scripts/console_server.py --open"
 Write-Host "  2) Offline MP4:   .\scripts\first_run.ps1 -SkipNpm -OfflineDemo"
-Write-Host "  3) Docker UI:     .\scripts\docker_console.ps1   → http://127.0.0.1:8787"
+Write-Host "  3) Docker UI:     .\scripts\docker_console.ps1   → pull ghcr …:full → http://127.0.0.1:8787"
 Write-Host "  4) Docs:          docs/GETTING_STARTED.md  |  docs/ONE_CLICK.md"
 if (-not $OfflineDemo) {
     Write-Host ""

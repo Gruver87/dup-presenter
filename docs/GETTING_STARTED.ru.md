@@ -21,9 +21,10 @@
 |------|---------|-----------|
 | **A · Host** | `.\scripts\first_run.ps1` | deps + smoke `deck_doctor` |
 | **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | демо MP4 **без cloud-ключей** |
-| **B · Docker UI** | `.\scripts\docker_console.ps1` | консоль **http://127.0.0.1:8787** |
+| **B · Docker UI** | `.\scripts\docker_console.ps1` (pull `ghcr.io/gruver87/dup-presenter:full`) | консоль **http://127.0.0.1:8787** |
+| **B2 · только MCP** | `docker run -i --rm ghcr.io/gruver87/dup-presenter:lite` | MCP stdio без клона |
 
-Подробнее: [ONE_CLICK.md](ONE_CLICK.md). Без `.exe`; для Docker нужен Docker Desktop.
+Подробнее: [ONE_CLICK.md](ONE_CLICK.md). Без `.exe`; нужен Docker Desktop. Пакет GHCR должен быть public для анонимного pull.
 
 ### 1) One-click установка + smoke (путь A)
 

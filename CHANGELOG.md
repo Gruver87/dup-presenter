@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### GHCR prebuilt images
+
+- Workflow [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml): push `lite` / `full` (+ version tags, `latest`=`full`) to `ghcr.io/gruver87/dup-presenter` on `v*.*.*` or `workflow_dispatch`.
+- Smoke before push: MCP tool count 40 + `deck_doctor` on bundled demo; `full` also checks Node tree.
+- Compose / `docker_console.ps1` prefer GHCR pull; local `--build` / `-Build` remains for contributors.
+- Docs: ONE_CLICK + README(+RU) one-liners without clone. Images not published until the workflow runs on a release tag — soak not claimed.
+
 ## [0.1.39] - 2026-12-03
 
 Tagged at `d212bd0`, published to PyPI (`dup-presenter==0.1.39`) via OIDC Trusted Publishing (run `46984868163`).

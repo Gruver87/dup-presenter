@@ -28,7 +28,7 @@ It builds reproducible product 3D presentations (16:9 and 9:16) with live code, 
 
 ### First 10 minutes
 
-New here? → **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker UI: [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
+New here? → **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker: `ghcr.io/gruver87/dup-presenter` / [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
 
 ```powershell
 .\scripts\first_run.ps1
@@ -275,18 +275,37 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 
 `uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 40 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
-Or use one of the two container profiles in the `Dockerfile`:
+### Docker (prebuilt GHCR — preferred)
+
+Images: **`ghcr.io/gruver87/dup-presenter`** (`lite`, `full`, `latest`=`full`). Published on version tags via GitHub Actions. Package must be **public** for anonymous pull. Details: [docs/ONE_CLICK.md](docs/ONE_CLICK.md).
+
+```bash
+# MCP (stdio) — no git clone required
+docker run -i --rm ghcr.io/gruver87/dup-presenter:lite
+docker run -i --rm ghcr.io/gruver87/dup-presenter:full
+
+# Web console on loopback (ENTRYPOINT override; mounts optional but useful)
+docker run --rm -p 127.0.0.1:8787:8787 \
+  -e DUP_CONSOLE_ALLOW_LAN=1 \
+  --entrypoint python \
+  ghcr.io/gruver87/dup-presenter:full \
+  /app/scripts/console_server.py --port 8787 --bind 0.0.0.0 --allow-lan --no-auto-ollama
+# → http://127.0.0.1:8787
+```
+
+Windows: `.\scripts\docker_console.ps1` (pulls `:full`, compose profile `console`).
 
 | Target | Contents | Use for |
 |---|---|---|
 | `lite` | Python, ffmpeg, pinned `requirements.txt` | validation, audit, slide edits, Media QA, publish pack. Render tools return a clear error. |
-| `full` | `lite` + Node 22, Remotion, headless Chromium, pinned narration engines (`requirements-tts.txt`) | everything, including narration, stills and renders |
+| `full` | `lite` + Node 22, Remotion, headless Chromium, pinned narration engines (`requirements-tts.txt`) | everything, including narration, stills, renders, and console UI |
+
+### Docker (build from Dockerfile — contributors)
 
 ```bash
 docker build --target lite -t dup-presenter:lite .
-docker run -i --rm dup-presenter:lite
-
 docker build --target full -t dup-presenter:full .
+docker run -i --rm dup-presenter:lite
 docker run -i --rm \
   -v "$PWD/assets:/app/assets:ro" \
   -v "$PWD/public:/app/public" \

@@ -1,22 +1,27 @@
-# Optional Compose profiles over existing Dockerfile targets (lite / full / console).
-# Not a new engine — see docs/ONE_CLICK.md.
+# Optional Compose profiles over Dockerfile targets + GHCR pulls.
+# Prefer prebuilt images from ghcr.io/gruver87/dup-presenter (see docs/ONE_CLICK.md).
+# Local `--build` still works for contributors.
 #
-# Happy path (console in browser, no local Python/Node install):
-#   docker compose --profile console up --build
+# Happy path (console UI, pull if present):
+#   docker compose --profile console pull
+#   docker compose --profile console up
 #   → http://127.0.0.1:8787
 #
-# MCP stdio images (unchanged):
-#   docker compose --profile lite up --build
-#   docker compose --profile full up --build
+# MCP:
+#   docker compose --profile lite up
+#   docker compose --profile full up
+
+x-image-lite: &image_lite ghcr.io/gruver87/dup-presenter:lite
+x-image-full: &image_full ghcr.io/gruver87/dup-presenter:full
 
 services:
   presenter-lite:
     profiles: ["lite"]
+    image: *image_lite
     build:
       context: .
       dockerfile: Dockerfile
       target: lite
-    image: dup-presenter:lite
     stdin_open: true
     tty: true
     volumes:
@@ -26,11 +31,11 @@ services:
 
   presenter-full:
     profiles: ["full"]
+    image: *image_full
     build:
       context: .
       dockerfile: Dockerfile
       target: full
-    image: dup-presenter:full
     stdin_open: true
     tty: true
     volumes:
@@ -39,15 +44,14 @@ services:
       - ./work:/app/work
       - ./public:/app/public
 
-  # Local web console published to host loopback. Uses full image so Remotion render
-  # from the UI can work; still fail-closed without keys / egress APPROVE for cloud.
+  # Web console on host loopback. Same full image; entrypoint override → console_server.
   presenter-console:
     profiles: ["console"]
+    image: *image_full
     build:
       context: .
       dockerfile: Dockerfile
       target: full
-    image: dup-presenter:console
     ports:
       - "127.0.0.1:8787:8787"
     environment:

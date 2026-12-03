@@ -26,7 +26,7 @@
 
 ### Первые 10 минут
 
-Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker UI: [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
+Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker: `ghcr.io/gruver87/dup-presenter` / [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
 
 ```powershell
 .\scripts\first_run.ps1
@@ -272,18 +272,37 @@ python scripts/mcp_server.py
 
 `uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 40 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
 
-Или один из двух профилей контейнера из `Dockerfile`:
+### Docker (готовые образы GHCR — предпочтительно)
+
+Образы: **`ghcr.io/gruver87/dup-presenter`** (`lite`, `full`, `latest`=`full`). Публикуются на тегах версии через GitHub Actions. Для анонимного `docker pull` пакет должен быть **public**. Подробности: [docs/ONE_CLICK.md](docs/ONE_CLICK.md).
+
+```bash
+# MCP (stdio) — без git clone
+docker run -i --rm ghcr.io/gruver87/dup-presenter:lite
+docker run -i --rm ghcr.io/gruver87/dup-presenter:full
+
+# Веб-консоль на loopback (нужен --entrypoint; тома опциональны)
+docker run --rm -p 127.0.0.1:8787:8787 \
+  -e DUP_CONSOLE_ALLOW_LAN=1 \
+  --entrypoint python \
+  ghcr.io/gruver87/dup-presenter:full \
+  /app/scripts/console_server.py --port 8787 --bind 0.0.0.0 --allow-lan --no-auto-ollama
+# → http://127.0.0.1:8787
+```
+
+Windows: `.\scripts\docker_console.ps1` (pull `:full`, compose profile `console`).
 
 | Target | Состав | Для чего |
 |---|---|---|
-| `lite` | Python, ffmpeg, закреплённый `requirements.txt` | валидация, аудит, правки слайдов, Media QA, publish pack. Инструменты рендера возвращают понятную ошибку. |
-| `full` | `lite` + Node 22, Remotion, headless Chromium, закреплённые движки озвучки (`requirements-tts.txt`) | всё, включая озвучку, стиллы и рендеры |
+| `lite` | Python, ffmpeg, закреплённый `requirements.txt` | валидация, аудит, правки слайдов, Media QA, publish pack. Рендер отказывает честно. |
+| `full` | `lite` + Node 22, Remotion, headless Chromium, TTS-пины | всё, включая озвучку, стиллы, рендер и console UI |
+
+### Docker (сборка из Dockerfile — для контрибьюторов)
 
 ```bash
 docker build --target lite -t dup-presenter:lite .
-docker run -i --rm dup-presenter:lite
-
 docker build --target full -t dup-presenter:full .
+docker run -i --rm dup-presenter:lite
 docker run -i --rm \
   -v "$PWD/assets:/app/assets:ro" \
   -v "$PWD/public:/app/public" \
@@ -292,7 +311,7 @@ docker run -i --rm \
   dup-presenter:full
 ```
 
-Монтирования для `full`: `public/` должен быть доступен на запись, потому что WAV-озвучка пишется в `public/voice/`. `models/kokoro` содержит веса Kokoro-82M для английской озвучки; их нет ни в git, ни в образе. Edge TTS (русский голос по умолчанию) требует исходящего HTTPS. Silero (torch) в образ не входит, поэтому оффлайн-озвучка на русском внутри контейнера недоступна.
+Монтирования для `full`: `public/` на запись (WAV в `public/voice/`). Веса Kokoro не в образе. Edge TTS требует HTTPS. Silero в образ не входит.
 
 ## Словарь произношения
 
