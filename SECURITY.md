@@ -17,7 +17,7 @@ Key security boundaries enforced by the repository:
 
 ## Supported Versions
 
-Only the latest commit on `main` and the latest tagged release (`v0.1.39`) receive fixes.
+Only the latest commit on `main` and the latest tagged release (`v0.1.40`) receive fixes.
 
 ## Reporting a Vulnerability
 

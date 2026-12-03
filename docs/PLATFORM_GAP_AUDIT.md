@@ -1,6 +1,6 @@
 ﻿# DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.39` / `dup-presenter==0.1.39`  
+**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.40` / `dup-presenter==0.1.40`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
 
@@ -66,7 +66,7 @@
 | 0.1.35 | Light SaaS corridor (presets/kit/demo) | **DONE** |
 | 0.1.37 | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE** |
 | 0.1.38 | Audit backlog: budget UX, llm oneshot default, ASR realign, identity-lock claim gate, console competitive strip | **DONE** |
-| 0.1.39 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
+| 0.1.40 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
 
 ## Still open (ordered backlog)
 
