@@ -7,6 +7,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 ## [0.1.40] - 2026-12-03
 
 Tagged at `18409c0`, published to PyPI (`dup-presenter==0.1.40`) via OIDC Trusted Publishing (run `47149279533`).
+GHCR images published (public package): run `47150798872` → `ghcr.io/gruver87/dup-presenter:lite` / `:full` (after smoke fix for missing baked `assets/`).
 
 Target release: v0.1.40
 
