@@ -66,7 +66,8 @@
 | 0.1.35 | Light SaaS corridor (presets/kit/demo) | **DONE** |
 | 0.1.37 | Competitive P1–P3 studio surface (office/transcript/screen/scrub/enforce/langs/semantic/C2PA sidecar/avatar_lab; MCP 40) | **DONE** |
 | 0.1.38 | Audit backlog: budget UX, llm oneshot default, ASR realign, identity-lock claim gate, console competitive strip | **DONE** |
-| 0.1.40 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
+| 0.1.39 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
+| 0.1.40 | GHCR prebuilt `lite`/`full` images + compose/docs prefer pull | **DONE** |
 
 ## Still open (ordered backlog)
 
