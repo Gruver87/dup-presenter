@@ -162,6 +162,11 @@ python scripts/idea_engine.py --topic "Большой взрыв" --lang ru --mo
 # проверка консенсуса в Media QA / real-media). Нужен LLM-режим; с mode=template отказ.
 python scripts/idea_engine.py --topic "L1 tip-safety" --mode ollama --multi-agent --write-first
 
+# A2) Skeleton → Cinema FREE (Blender control + Ollama + Remotion; Comfy/Wan VACE optional)
+# Карта: docs/SKELETON_CINEMA_STACK.md
+python scripts/free_skeleton_cinema.py --skip-blender --llm ollama
+python scripts/skeleton_cinema_director.py --from-plan --gen fal --tier previs  # optional paid
+
 # B) Генератор кликабельных обложек 1280x720 (Thumbnail Studio)
 python scripts/thumbnail_studio.py --deck decks/dup-protocol-cosmos.json --badge "0 FLOAT · 48H PASS" --out out/cover.png
 
@@ -248,11 +253,11 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP-сервер (40 инструментов — stdio и `--http` Streamable HTTP, 4 ресурса каталога + по одному на каждую деку, 3 промпта)
+## MCP-сервер (41 инструментов — stdio и `--http` Streamable HTTP, 4 ресурса каталога + по одному на каждую деку, 3 промпта)
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (и Streamable HTTP 2025-11-25 через `--http --port 8795`). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. Старт сервера использует только стандартную библиотеку Python (тяжёлые зависимости `numpy`/`scipy`/`pillow`/`httpx` подгружаются лениво с fail-closed подсказкой). В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
-- Инструменты (**40**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (только план; не publish pack / не batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (после рендера → текст в `out/`), `cinema_oneshot` (платный cloud mini-blockbuster; предпочтительно MCP Tasks), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (матрица языков под `work/batch/`), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Матрица when/when-not: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+- Инструменты (**41**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (только план; не publish pack / не batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (после рендера → текст в `out/`), `cinema_oneshot` (платный cloud mini-blockbuster; предпочтительно MCP Tasks), `skeleton_cinema_direct` (директор скелет→кино / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (матрица языков под `work/batch/`), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Матрица when/when-not: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Ресурсы: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<файл>`.
 - Промпты: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` описывает пайплайн и правила для агентов.
@@ -270,7 +275,7 @@ python scripts/mcp_server.py
 }
 ```
 
-`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 40 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
+`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 41 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
 
 ### Docker (готовые образы GHCR — предпочтительно)
 

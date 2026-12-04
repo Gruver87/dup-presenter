@@ -49,6 +49,8 @@ MARKER_COLORS: dict[str, str] = {
     "animated_chart": "GREEN",
     "cinema_stage": "MAGENTA",
     "before_after": "ORANGE",
+    "brain_graph_3d": "YELLOW",
+    "silicon_inside_3d": "GREEN",
 }
 
 

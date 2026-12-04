@@ -31,7 +31,7 @@
 | Поверхность | Что держать вровень |
 |-------------|---------------------|
 | `len(TOOLS)` в `scripts/mcp_server.py` | Истина |
-| README.md / README.ru.md | «40 tools» / список + ссылка на tool map |
+| README.md / README.ru.md | «41 tools» / список + ссылка на tool map |
 | `skills/dup-presenter/SKILL.md` frontmatter + workflow | Тот же count; маршрутизация siblings |
 | `docs/MCP_TOOL_MAP.md` | when / when-not |
 | `docs/README.md`, `llms.txt`, `.github/REPO_PROFILE.md` | count + tag |

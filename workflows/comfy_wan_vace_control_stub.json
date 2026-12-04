@@ -1,0 +1,124 @@
+{
+  "_meta": {
+    "schema": "dup-comfy-wan-vace-stub/1",
+    "title": "Wan 2.1 VACE Control Video — Presenter stub (operator fills model paths)",
+    "honest": "Not a silent-green queue. Load in ComfyUI, set ckpt/VAE/T5 paths from Comfy-Org/Wan-2.1, wire media paths from handoff.",
+    "handoff": "work/comfy_vace_handoff.json",
+    "refs": [
+      "https://docs.comfy.org/tutorials/video/wan/vace",
+      "https://huggingface.co/Comfy-Org/Wan-2.1"
+    ],
+    "presenter_inputs": {
+      "start_image": "public/cinema/silicon_inside/layers/L4_beauty.png",
+      "control_video": "public/cinema/generated/skeleton_wrap/control_depth_16fps.mp4",
+      "positive_from": "work/comfy_vace_handoff.json → inputs.positive_prompt_en",
+      "size_1_3b": "832x480",
+      "size_14b": "1280x720"
+    }
+  },
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "L4_beauty.png",
+      "_note": "Copy layers/L4_beauty.png into ComfyUI/input/ or use absolute Load via custom path"
+    }
+  },
+  "2": {
+    "class_type": "VHS_LoadVideo",
+    "inputs": {
+      "video": "control_depth_16fps.mp4",
+      "force_rate": 16,
+      "custom_width": 832,
+      "custom_height": 480,
+      "frame_load_cap": 80,
+      "skip_first_frames": 0,
+      "select_every_nth": 1,
+      "_note": "Video Helper Suite; alt: LoadVideo if template uses native node"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "REPLACE_FROM_HANDOFF_positive_prompt_en",
+      "clip": ["10", 0]
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "morphing, warp, text overlay, logo, low quality, blur",
+      "clip": ["10", 0]
+    }
+  },
+  "10": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "_note": "Download from Comfy-Org/Wan-2.1 into models/text_encoders/"
+    }
+  },
+  "11": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors",
+      "_note": "models/vae/"
+    }
+  },
+  "12": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.1_vace_1.3B_preview_fp16.safetensors",
+      "weight_dtype": "default",
+      "_note": "Prefer 1.3B for 8–12GB VRAM; 14B only if GPU allows"
+    }
+  },
+  "20": {
+    "class_type": "WanVaceToVideo",
+    "inputs": {
+      "positive": ["3", 0],
+      "negative": ["4", 0],
+      "vae": ["11", 0],
+      "control_video": ["2", 0],
+      "reference_image": ["1", 0],
+      "width": 832,
+      "height": 480,
+      "length": 81,
+      "strength": 0.85,
+      "_note": "Exact class_type may match Comfy template Wan2.1 VACE Control Video — prefer Load Template then paste paths"
+    }
+  },
+  "30": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["12", 0],
+      "positive": ["20", 0],
+      "negative": ["20", 1],
+      "latent_image": ["20", 2],
+      "seed": 778888,
+      "steps": 20,
+      "cfg": 6.0,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "40": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["30", 0],
+      "vae": ["11", 0]
+    }
+  },
+  "50": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": ["40", 0],
+      "frame_rate": 16,
+      "filename_prefix": "dup_vace_silicon",
+      "format": "video/h264-mp4",
+      "pingpong": false,
+      "save_output": true
+    }
+  }
+}

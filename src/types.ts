@@ -148,6 +148,88 @@ export interface StatBurstData {
   chips?: { label: string; color?: string }[];
 }
 
+/** Macroscopic motherboard FPV: idea-electron travels Presenter pipeline chips (Blender GLB + Three.js). */
+export interface SiliconLayerPlate {
+  /** public/-relative PNG from Blender layer passes. */
+  file: string;
+  /** When this layer starts wrapping onto the skeleton (0..1 of slide). */
+  at?: number;
+  label?: string;
+}
+
+export interface SiliconInsideData {
+  stage_label: string;
+  chip_focus: string;
+  hud_title?: string;
+  /** public/-relative GLB from Blender pack (default cinema/silicon_inside/motherboard.glb). */
+  model?: string;
+  /** Optional Blender EEVEE still under public/ as soft plate. */
+  plate?: string;
+  camera_mode?: "fly" | "macro" | "top" | "orbit";
+  ticker_lines?: string[];
+  /**
+   * Runway-style progressive beauty wrap (free offline):
+   * skeleton GLB stays under; PNG layers paint on point-by-point.
+   */
+  wrap_layers?: SiliconLayerPlate[];
+  /** public/-relative point mask for laser strike reveal (default laser_burn_mask.jpg). */
+  wrap_mask?: string;
+  /** LLM/director cinema grade (from skeleton_cinema_director). */
+  cinema_grade?: "teal_orange" | "neutral" | "warm_fab" | "neon_cyan" | "neon_purple";
+  /** Dolly strength 0..1 (director remotion_directives). */
+  dolly_strength?: number;
+  /** Mask softness 0..1 for lithography reveal. */
+  mask_softness?: number;
+  /**
+   * Stock neon look (iStock/Magnific style) via free baked overlays —
+   * emissive traces + glass stack + data nodes. No Wan/fal required.
+   */
+  neon_mode?: "off" | "cyan" | "magenta" | "dual";
+  /** Neon/glow overlay strength 0..1 (default 0.75 when neon_mode != off). */
+  glow_strength?: number;
+  /** Show translucent glass-pane stack overlay (Magnific layered glass). */
+  glass_stack?: boolean;
+}
+
+/** Force-graph desk slide (Brain 3D aesthetic): hub + glowing beams + cluster labels + ticker. */
+export interface BrainGraphNode {
+  id: string;
+  label: string;
+  short?: string;
+  color: string;
+  /** Normalized 0..1 stage coords. */
+  x: number;
+  y: number;
+  /** Parallax depth 0..1. */
+  z?: number;
+  role?: "hub" | "cluster" | "leaf";
+}
+
+export interface BrainGraphEdge {
+  from: string;
+  to: string;
+  color?: string;
+}
+
+export interface BrainGraphData {
+  hub_label: string;
+  hub_sub?: string;
+  desk_title?: string;
+  company_count_label?: string;
+  focus_id?: string;
+  nodes: BrainGraphNode[];
+  edges: BrainGraphEdge[];
+  ticker_lines: string[];
+  /** Optional VFX art-direction (e.g. DeepSeek). */
+  particle_count?: number;
+  hub_color?: string;
+  beam_palette?: string[];
+  camera_orbit_deg_per_sec?: number;
+  camera_radius?: number;
+  aurora_intensity?: number;
+  bloom_hint?: number;
+}
+
 export interface BRollCinematicData {
   image?: string;
   badge?: string;
@@ -468,7 +550,9 @@ export interface ResolvedSlide {
     | "animated_chart"
     | "cinema_stage"
     | "before_after"
-    | "universe_inside_3d";
+    | "universe_inside_3d"
+    | "brain_graph_3d"
+    | "silicon_inside_3d";
   // quote: title = the quote text (<= 220 chars), subtitle = attribution (optional)
   // ui_recording: MP4 from scripts/record_ui.py under public/ui_recordings/ (played muted inside the 3D frame)
   recording?: { src: string; caption?: string; focus?: ScreenFocus; duration_sec?: number };
@@ -515,6 +599,8 @@ export interface ResolvedSlide {
   cinema_stage?: CinemaStageData;
   before_after?: BeforeAfterData;
   universe3d?: UniverseInside3DData;
+  brain?: BrainGraphData;
+  silicon?: SiliconInsideData;
   /** Optional J-cut lead / L-cut lag audio overlap in seconds (0..1.5). */
   audio_lead_sec?: number;
   audio_lag_sec?: number;

@@ -1,0 +1,825 @@
+{
+  "slug": "dup-presenter-brain-pipeline",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "tech_pitch",
+  "theme": "neural_desk",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 10,
+  "sfx_enabled": true,
+  "sfx_volume": 0.12,
+  "music": {
+    "enabled": true,
+    "file": "sub_clair-dark-background-639175.mp3",
+    "volume": 0.08,
+    "duck_db": -10.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.08,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP Presenter — Neural Desk / Brain pipeline (offline)",
+    "Новый слайд brain_graph_3d + тема neural_desk",
+    "Без quantum_ledger / cinema_cosmos кубов",
+    "Render: python scripts/build_deck.py decks/dup-presenter-brain-pipeline.json --offline-only --render",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "DESK",
+      "type": "brain_graph_3d",
+      "title": "Нейронный граф",
+      "subtitle": "DeepSeek art-direct · WebGL neural desk",
+      "voice_text": "Это не слайдшоу. Это живой граф эфира: JSON входит, готовое видео выходит.",
+      "brain": {
+        "hub_label": "PIPELINE",
+        "hub_sub": "DUP Presenter",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "8 PIPELINE NODES",
+        "focus_id": "hub",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "PIPELINE",
+            "short": "CORE",
+            "color": "#fbbf24",
+            "x": 0.4,
+            "y": 0.5,
+            "z": 0.55,
+            "role": "hub"
+          },
+          {
+            "id": "json",
+            "label": "JSON DECK",
+            "short": "DECK",
+            "color": "#22d3ee",
+            "x": 0.12,
+            "y": 0.26,
+            "z": 0.18,
+            "role": "cluster"
+          },
+          {
+            "id": "md",
+            "label": "BRIEF / MD",
+            "short": "IN",
+            "color": "#38bdf8",
+            "x": 0.16,
+            "y": 0.48,
+            "z": 0.12,
+            "role": "cluster"
+          },
+          {
+            "id": "doctor",
+            "label": "DECK DOCTOR",
+            "short": "DOC",
+            "color": "#fb923c",
+            "x": 0.18,
+            "y": 0.72,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "tts",
+            "label": "SILERO TTS",
+            "short": "VO",
+            "color": "#a3e635",
+            "x": 0.7,
+            "y": 0.22,
+            "z": 0.28,
+            "role": "cluster"
+          },
+          {
+            "id": "render",
+            "label": "REMOTION 3D",
+            "short": "3D",
+            "color": "#e879f9",
+            "x": 0.82,
+            "y": 0.46,
+            "z": 0.34,
+            "role": "cluster"
+          },
+          {
+            "id": "qa",
+            "label": "−16 LUFS QA",
+            "short": "QA",
+            "color": "#34d399",
+            "x": 0.74,
+            "y": 0.72,
+            "z": 0.26,
+            "role": "cluster"
+          },
+          {
+            "id": "mp4",
+            "label": "MASTER MP4",
+            "short": "OUT",
+            "color": "#f472b6",
+            "x": 0.58,
+            "y": 0.78,
+            "z": 0.2,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "json",
+            "to": "hub",
+            "color": "#22d3ee"
+          },
+          {
+            "from": "md",
+            "to": "hub",
+            "color": "#38bdf8"
+          },
+          {
+            "from": "doctor",
+            "to": "hub",
+            "color": "#fb923c"
+          },
+          {
+            "from": "hub",
+            "to": "tts",
+            "color": "#a3e635"
+          },
+          {
+            "from": "hub",
+            "to": "render",
+            "color": "#e879f9"
+          },
+          {
+            "from": "hub",
+            "to": "qa",
+            "color": "#34d399"
+          },
+          {
+            "from": "qa",
+            "to": "mp4",
+            "color": "#f472b6"
+          },
+          {
+            "from": "render",
+            "to": "qa",
+            "color": "#c084fc"
+          }
+        ],
+        "ticker_lines": [
+          "JSON в MP4 — магия рендера",
+          "Оффлайн-пайплайн: от кода к кадру",
+          "BRIEF → JSON DECK → DOCTOR",
+          "SILERO · karaoke words",
+          "REMOTION 1920×1080",
+          "MEDIA QA · hard_fails=0"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    },
+    {
+      "id": "s2",
+      "tag": "PAIN",
+      "type": "brain_graph_3d",
+      "title": "Сырьё без эфира",
+      "subtitle": "разрозненные входы · нет конвейера",
+      "voice_text": "Текст есть. Ролика нет. Идея умирает в черновиках, пока нет живого конвейера.",
+      "brain": {
+        "hub_label": "CHAOS",
+        "hub_sub": "no broadcast",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "INPUTS ONLY",
+        "focus_id": "md",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "CHAOS",
+            "short": "VOID",
+            "color": "#64748b",
+            "x": 0.46,
+            "y": 0.48,
+            "z": 0.4,
+            "role": "hub"
+          },
+          {
+            "id": "md",
+            "label": "MARKDOWN",
+            "short": "MD",
+            "color": "#94a3b8",
+            "x": 0.18,
+            "y": 0.28,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "bullets",
+            "label": "BULLETS",
+            "short": "TXT",
+            "color": "#fbbf24",
+            "x": 0.22,
+            "y": 0.62,
+            "z": 0.18,
+            "role": "cluster"
+          },
+          {
+            "id": "screen",
+            "label": "SCREENSHOT",
+            "short": "PNG",
+            "color": "#22d3ee",
+            "x": 0.72,
+            "y": 0.3,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "wish",
+            "label": "«Сделай красиво»",
+            "short": "WISH",
+            "color": "#fb7185",
+            "x": 0.76,
+            "y": 0.66,
+            "z": 0.24,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "md",
+            "to": "hub"
+          },
+          {
+            "from": "bullets",
+            "to": "hub"
+          },
+          {
+            "from": "screen",
+            "to": "hub"
+          },
+          {
+            "from": "wish",
+            "to": "hub"
+          }
+        ],
+        "ticker_lines": [
+          "Данные танцуют в такт нейросети",
+          "Без сети, но с искрой вдохновения",
+          "no doctor · no TTS · no Remotion",
+          "сырьё ≠ эфир",
+          "CapCut / чат не конвейер"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "DECK",
+      "type": "brain_graph_3d",
+      "title": "Колода как код",
+      "subtitle": "один JSON — весь эфир",
+      "voice_text": "Описываешь колоду как код: слайды, голос, тема. Один файл — весь эфир.",
+      "brain": {
+        "hub_label": "JSON",
+        "hub_sub": "decks/*.json",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "SCHEMA LOCKED",
+        "focus_id": "json",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "DECK",
+            "short": "CORE",
+            "color": "#fbbf24",
+            "x": 0.4,
+            "y": 0.5,
+            "z": 0.5,
+            "role": "hub"
+          },
+          {
+            "id": "json",
+            "label": "SLIDES[]",
+            "short": "JSON",
+            "color": "#22d3ee",
+            "x": 0.14,
+            "y": 0.3,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "voice",
+            "label": "VOICE_TEXT",
+            "short": "VO",
+            "color": "#a3e635",
+            "x": 0.16,
+            "y": 0.68,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "theme",
+            "label": "NEURAL_DESK",
+            "short": "THEME",
+            "color": "#e879f9",
+            "x": 0.74,
+            "y": 0.28,
+            "z": 0.28,
+            "role": "cluster"
+          },
+          {
+            "id": "types",
+            "label": "29 SLIDE TYPES",
+            "short": "TPL",
+            "color": "#fb923c",
+            "x": 0.8,
+            "y": 0.58,
+            "z": 0.26,
+            "role": "cluster"
+          },
+          {
+            "id": "doctor",
+            "label": "FAIL-CLOSED",
+            "short": "DOC",
+            "color": "#34d399",
+            "x": 0.62,
+            "y": 0.78,
+            "z": 0.18,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "json",
+            "to": "hub"
+          },
+          {
+            "from": "voice",
+            "to": "hub"
+          },
+          {
+            "from": "hub",
+            "to": "theme"
+          },
+          {
+            "from": "hub",
+            "to": "types"
+          },
+          {
+            "from": "hub",
+            "to": "doctor"
+          }
+        ],
+        "ticker_lines": [
+          "Каждый узел — история",
+          "Рендер без границ: чистый JSON",
+          "decks/dup-presenter-brain-pipeline.json",
+          "theme=neural_desk · type=brain_graph_3d",
+          "schema → doctor → render"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "DOCTOR",
+      "type": "terminal",
+      "title": "Сначала врач",
+      "voice_text": "Deck Doctor ловит ошибки до камеры. Сломанную колоду движок не рисует.",
+      "code": {
+        "filename": "deck_doctor.log",
+        "lines": [
+          {
+            "text": "$ python scripts/deck_doctor.py decks/dup-presenter-brain-pipeline.json",
+            "color": "#94a3b8"
+          },
+          {
+            "text": "OK  theme=neural_desk",
+            "color": "#a3e635"
+          },
+          {
+            "text": "OK  brain_graph_3d · hubs linked",
+            "color": "#22d3ee"
+          },
+          {
+            "text": "OK  assets on disk · refuse if missing",
+            "color": "#a3e635"
+          },
+          {
+            "text": "RESULT: PASS · fail-closed gate",
+            "color": "#fbbf24"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "tag": "VOICE",
+      "type": "brain_graph_3d",
+      "title": "Голос локально",
+      "subtitle": "Silero · karaoke · Privacy Lock",
+      "voice_text": "Локальный голос и караоке по словам. Privacy Lock — без облачной озвучки.",
+      "brain": {
+        "hub_label": "TTS",
+        "hub_sub": "silero eugene",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "OFFLINE VOICE",
+        "focus_id": "tts",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "VOICE",
+            "short": "CORE",
+            "color": "#fbbf24",
+            "x": 0.38,
+            "y": 0.48,
+            "z": 0.5,
+            "role": "hub"
+          },
+          {
+            "id": "tts",
+            "label": "SILERO V5",
+            "short": "RU",
+            "color": "#a3e635",
+            "x": 0.14,
+            "y": 0.32,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "words",
+            "label": "WORD TIMINGS",
+            "short": "ASR",
+            "color": "#22d3ee",
+            "x": 0.18,
+            "y": 0.68,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "karaoke",
+            "label": "KARAOKE",
+            "short": "CAP",
+            "color": "#e879f9",
+            "x": 0.76,
+            "y": 0.3,
+            "z": 0.28,
+            "role": "cluster"
+          },
+          {
+            "id": "lock",
+            "label": "PRIVACY LOCK",
+            "short": "OFF",
+            "color": "#fb923c",
+            "x": 0.78,
+            "y": 0.66,
+            "z": 0.24,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tts",
+            "to": "hub"
+          },
+          {
+            "from": "words",
+            "to": "hub"
+          },
+          {
+            "from": "hub",
+            "to": "karaoke"
+          },
+          {
+            "from": "hub",
+            "to": "lock"
+          }
+        ],
+        "ticker_lines": [
+          "silero_v5_ru · eugene",
+          "word-level captions",
+          "no cloud TTS egress"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    },
+    {
+      "id": "s6",
+      "tag": "RENDER",
+      "type": "brain_graph_3d",
+      "title": "Remotion · живой деск",
+      "subtitle": "студия на диске · не PowerPoint",
+      "voice_text": "Remotion собирает эфирный трёхмерный ролик. Это студия на диске, не экспорт из презентации.",
+      "brain": {
+        "hub_label": "3D",
+        "hub_sub": "Remotion 4",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "1080p · 30 FPS",
+        "focus_id": "render",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "RENDER",
+            "short": "CORE",
+            "color": "#fbbf24",
+            "x": 0.4,
+            "y": 0.5,
+            "z": 0.55,
+            "role": "hub"
+          },
+          {
+            "id": "scene",
+            "label": "SCENE GRAPH",
+            "short": "SCN",
+            "color": "#22d3ee",
+            "x": 0.14,
+            "y": 0.28,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "cam",
+            "label": "CAMERA / DEPTH",
+            "short": "CAM",
+            "color": "#fb923c",
+            "x": 0.16,
+            "y": 0.7,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "render",
+            "label": "REMOTION 4",
+            "short": "R4",
+            "color": "#e879f9",
+            "x": 0.78,
+            "y": 0.32,
+            "z": 0.32,
+            "role": "cluster"
+          },
+          {
+            "id": "sfx",
+            "label": "SFX · DUCK",
+            "short": "AUD",
+            "color": "#a3e635",
+            "x": 0.74,
+            "y": 0.62,
+            "z": 0.24,
+            "role": "cluster"
+          },
+          {
+            "id": "out",
+            "label": "FRAMES → MP4",
+            "short": "OUT",
+            "color": "#f472b6",
+            "x": 0.58,
+            "y": 0.8,
+            "z": 0.18,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "scene",
+            "to": "hub"
+          },
+          {
+            "from": "cam",
+            "to": "hub"
+          },
+          {
+            "from": "hub",
+            "to": "render"
+          },
+          {
+            "from": "hub",
+            "to": "sfx"
+          },
+          {
+            "from": "render",
+            "to": "out"
+          }
+        ],
+        "ticker_lines": [
+          "npx remotion render · 1920×1080",
+          "brain_graph_3d · neural_desk",
+          "broadcast path · not slideshow"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    },
+    {
+      "id": "s7",
+      "tag": "QA",
+      "type": "stat_burst",
+      "title": "Гейт качества",
+      "voice_text": "Media QA: минус шестнадцать LUFS. hard fails ноль — файл честно готов.",
+      "stat_burst": {
+        "kicker": "MEDIA QA GATE",
+        "headline": "−16 LUFS",
+        "caption": "Broadcast · fail-closed · hard_fails=0",
+        "chips": [
+          {
+            "label": "loudnorm",
+            "color": "#a3e635"
+          },
+          {
+            "label": "hard_fails=0",
+            "color": "#22d3ee"
+          },
+          {
+            "label": "no fake PASS",
+            "color": "#fb7185"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s8",
+      "tag": "OUT",
+      "type": "brain_graph_3d",
+      "title": "Clone → эфир",
+      "subtitle": "first_run · offline · без платного gen",
+      "voice_text": "Клон, first run, offline render. Платный cinema — отдельно. Один JSON — целый эфир.",
+      "brain": {
+        "hub_label": "MP4",
+        "hub_sub": "out/*.mp4",
+        "desk_title": "BRAIN 3D",
+        "company_count_label": "FREE PATH",
+        "focus_id": "mp4",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "SHIP",
+            "short": "CORE",
+            "color": "#fbbf24",
+            "x": 0.4,
+            "y": 0.48,
+            "z": 0.52,
+            "role": "hub"
+          },
+          {
+            "id": "clone",
+            "label": "GIT CLONE",
+            "short": "GIT",
+            "color": "#22d3ee",
+            "x": 0.14,
+            "y": 0.3,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "run",
+            "label": "FIRST_RUN",
+            "short": "RUN",
+            "color": "#a3e635",
+            "x": 0.16,
+            "y": 0.68,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "off",
+            "label": "OFFLINE-ONLY",
+            "short": "LOC",
+            "color": "#fb923c",
+            "x": 0.72,
+            "y": 0.28,
+            "z": 0.28,
+            "role": "cluster"
+          },
+          {
+            "id": "mp4",
+            "label": "MASTER MP4",
+            "short": "OUT",
+            "color": "#f472b6",
+            "x": 0.8,
+            "y": 0.58,
+            "z": 0.3,
+            "role": "cluster"
+          },
+          {
+            "id": "gh",
+            "label": "github.com/Gruver87/dup-presenter",
+            "short": "GH",
+            "color": "#e879f9",
+            "x": 0.6,
+            "y": 0.78,
+            "z": 0.18,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "clone",
+            "to": "hub"
+          },
+          {
+            "from": "run",
+            "to": "hub"
+          },
+          {
+            "from": "hub",
+            "to": "off"
+          },
+          {
+            "from": "hub",
+            "to": "mp4"
+          },
+          {
+            "from": "mp4",
+            "to": "gh"
+          }
+        ],
+        "ticker_lines": [
+          "python scripts/build_deck.py … --offline-only --render",
+          "GHCR · first_run · no paid cinema",
+          "github.com/Gruver87/dup-presenter"
+        ],
+        "particle_count": 2400,
+        "hub_color": "#FFA500",
+        "beam_palette": [
+          "#00FFFF",
+          "#FF00FF",
+          "#FFA500",
+          "#FFD700",
+          "#FF4500"
+        ],
+        "camera_orbit_deg_per_sec": 12.5,
+        "camera_radius": 10.5,
+        "aurora_intensity": 0.8,
+        "bloom_hint": 1.1
+      }
+    }
+  ]
+}

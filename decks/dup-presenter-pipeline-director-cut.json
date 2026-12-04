@@ -1,0 +1,257 @@
+{
+  "slug": "dup-presenter-pipeline-director-cut",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.12,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "88%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Presenter — как работает конвейер (cinema director-cut)",
+    "Путь: JSON → Doctor → Silero eugene → Remotion → loudnorm → Media QA",
+    "Render: python scripts/build_deck.py decks/dup-presenter-pipeline-director-cut.json --offline-only --render --overwrite",
+    "Без fal / Runway в этой сборке; плейты уже на диске в public/cinema/",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "p0",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · КАК РАБОТАЕТ DUP PRESENTER",
+      "title": "Один JSON — готовый эфир",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 1.0 }
+      ],
+      "cinema": {
+        "badge": "ПРОЛОГ · PIPELINE DIRECTOR'S CUT · OFFLINE FACTORY",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_02_presenter_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/u_02_presenter_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Это не чат и не Капкат. ДАП Презентер — локальная кинофабрика: один файл сценария на диске превращается в полноценный эфирный ролик с голосом, музыкой, субтитрами и контролем качества. Сейчас разберём конвейер шаг за шагом."
+    },
+    {
+      "id": "p1",
+      "type": "cinema_clip",
+      "tag": "ШАГ 01 · КОЛОДА КАК КОД",
+      "title": "Сценарий — это JSON",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 9.0 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 01 · decks/*.json · SLIDES · VOICE · MUSIC · CINEMA SHOTS",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_00_genesis_pulse.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_00_solar_intro_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Всё начинается с колоды. В Джейсоне вы задаёте главы, текст озвучки, музыку, звуковые акценты и какие кинокадры из папки синема крутить на экране. Один и тот же файл всегда даёт воспроизводимый фильм — без ручного монтажа в таймлайне."
+    },
+    {
+      "id": "p2",
+      "type": "cinema_clip",
+      "tag": "ШАГ 02 · DECK DOCTOR",
+      "title": "Сначала врач, потом камера",
+      "sfx": [
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 1.0 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 02 · deck_doctor · SCHEMA · ASSETS ON DISK · FAIL-CLOSED",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_metrics.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/dup_07_experimental_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "До рендера включается Дек Доктор. Он проверяет схему слайдов, наличие медиа на диске и опасные настройки. Если чего-то нет — сборка останавливается. Сломанную колоду камера даже не открывает."
+    },
+    {
+      "id": "p3",
+      "type": "cinema_clip",
+      "tag": "ШАГ 03 · ГОЛОС ЛОКАЛЬНО",
+      "title": "Silero eugene и караоке",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.15 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 03 · Silero v5 RU · eugene · WORD KARAOKE · Privacy Lock",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_05_dup_lab_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/u_05_lab_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Озвучка идёт локально. Для русского эфира — Силеро, голос юджин. Текст режется на слова, пишутся вавы и караоке-субтитры. Флаг оффлайн онли запрещает облачные голоса: текст не уезжает наружу без вашего явного разрешения."
+    },
+    {
+      "id": "p4",
+      "type": "cinema_clip",
+      "tag": "ШАГ 04 · REMOTION КИНО",
+      "title": "Кадры собирает Remotion",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/pop_bubble.mp3", "at_sec": 9.5 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 04 · Remotion 4 · CinemaClipSlide · 1920×1080 · 30 fps",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_console_portal.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/obsidian_six_station.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Дальше Remotion рисует таймлайн. Каждый слайд типа синема клип берёт уже лежащие на диске ролики из паблик синема, кроссфейдит шоты, жжёт бейджи и субтитры. Это студийный рендер на вашей машине, а не экспорт из слайдшоу."
+    },
+    {
+      "id": "p5",
+      "type": "cinema_clip",
+      "tag": "ШАГ 05 · МУЗЫКА И SFX",
+      "title": "Режиссёр звука на диске",
+      "sfx": [
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 8.5 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 05 · music_director · duck −10.5 dB · local SFX library",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_03_market_radar_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/u_03_radar_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Музыкальный режиссёр подмешивает локальный трек, приглушает его под речь и ставит звуковые акценты из библиотеки эффектов. Папка элэвн в эс-эф-икс — это локальные файлы на диске, а не живой вызов облака Илэвен Лабс."
+    },
+    {
+      "id": "p6",
+      "type": "cinema_clip",
+      "tag": "ШАГ 06 · MEDIA QA GATE",
+      "title": "Минус шестнадцать LUFS — или стоп",
+      "sfx": [
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 1.2 }
+      ],
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 0.4,
+        "gain_db": 1.5
+      },
+      "cinema": {
+        "badge": "ШАГ 06 · loudnorm · Media QA · hard_fails=0 · broadcast H.264",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_08_evidence_graph_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/u_08_evidence_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "После Remotion идёт эфирный проход: кодирование, нормализация громкости до минус шестнадцати люфс и жёсткий Медиа Кью Эй. Чёрные дыры, клиппинг, долгая тишина — хард фейл. Файл без нуля жёстких ошибок в эфир не выпускаем."
+    },
+    {
+      "id": "p7",
+      "type": "cinema_clip",
+      "tag": "ШАГ 07 · PRIVACY LOCK",
+      "title": "Ключи не уходят без APPROVE",
+      "sfx": [
+        { "src": "sfx/eleven/error_alarm.mp3", "at_sec": 0.15 }
+      ],
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.4
+      },
+      "cinema": {
+        "badge": "ШАГ 07 · --offline-only · secret_guard · egress APPROVE",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_06_policy_gate_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/u_06_policy_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Тишина здесь не случайна. Флаг оффлайн онли и egress-шлюз режут облако по умолчанию. Фал, Ранвей или облачный голос включаются только отдельно и только после ручного APPROVE в терминале. Тихих подмен и зелёных галочек без реальной работы нет."
+    },
+    {
+      "id": "p8",
+      "type": "cinema_clip",
+      "tag": "ШАГ 08 · ЗАПУСК",
+      "title": "Одна команда — весь эфир",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 1.0 }
+      ],
+      "cinema": {
+        "badge": "ШАГ 08 · build_deck.py --offline-only --render · MCP · Studio Console",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_09_convergence_supernova.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_09_finale_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "На практике это одна команда билд дек: оффлайн онли, рендер, перезапись. Тот же конвейер доступен из студийной консоли и через Эм Си Пи для агентов. Платный синема оншот — другой путь. Этот фильм собран бесплатным локальным заводом."
+    },
+    {
+      "id": "p9",
+      "type": "cinema_clip",
+      "tag": "СОЗДАНО НА ДВИЖКЕ DUP-PRESENTER",
+      "title": "github.com/Gruver87/dup-presenter",
+      "sfx": [
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 0.25 }
+      ],
+      "cinema": {
+        "badge": "",
+        "grade": "none",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u11_created_with_presenter.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Итог: колода, доктор, локальный голос, Remotion, музыка, вещательный гейт. Весь этот ролик про то, как работает ДАП Презентер, собран им же. Репозиторий — на Гитхабе у Грувер восемьдесят семь, дуп презентер."
+    }
+  ]
+}

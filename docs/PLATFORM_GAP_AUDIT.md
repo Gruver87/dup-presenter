@@ -23,7 +23,7 @@
 1. **Deterministic product video as code** — Remotion 4 deck → broadcast H.264 + LUFS + Media QA fail-closed.
 2. **Industrial gates** — schema, storyboard SHA bind, claim audit, egress APPROVE, offline Privacy Lock, no silent synthetic cinema.
 3. **Hybrid 3D** — Three.js + optional Blender Cycles + OTIO handoff.
-4. **Agent surface** — MCP 40 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
+4. **Agent surface** — MCP 41 tools + Agent Skill; Idea Engine / real-media / multi-agent **optional**.
 5. **Cloud cinema router** — FLF gated on verified schema; honest `chain_first_frame` for Runway gen4_turbo.
 6. **Local console** — doctor / claim-audit / translate / brand / B-roll insert / oneshot plan_source+offline_only (**0.1.34**) + competitive strip (transcript/screen/semantic/provenance/avatar/vendor) + budget audit/release (**0.1.38**).
 7. **Light / SaaS corridor** — presets `saas_product` / `creator_clean`, kit `saas-clean`, demo `saas-product-demo` (**0.1.35**).

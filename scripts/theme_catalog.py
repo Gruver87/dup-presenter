@@ -24,6 +24,7 @@ THEME_CATALOG: list[dict[str, str]] = [
     {"id": "paper_warm", "label": "Paper Warm (бумага, светлая)", "mode": "light"},
     {"id": "corporate_blue", "label": "Corporate Blue (деловая, светлая)", "mode": "light"},
     {"id": "quantum_ledger", "label": "Quantum Ledger (космическая 3D-воронка + свет транзакций)", "mode": "dark"},
+    {"id": "neural_desk", "label": "Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер)", "mode": "dark"},
 ]
 
 THEME_IDS: tuple[str, ...] = tuple(t["id"] for t in THEME_CATALOG)

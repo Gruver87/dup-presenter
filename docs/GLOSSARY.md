@@ -24,7 +24,7 @@
 | **Coverr / media_catalog** | Stock/video catalog adapters + curated B-roll; keys stay out of git. |
 | **warp_audio** | Transcript-aligned audio retime via ffmpeg `atempo` (not a silent pitch claim). |
 | **SCORM** | Minimal LMS zip under `out/scorm` — honesty: complete-on-ended, not a full LMS suite. |
-| **MCP** | Model Context Protocol — stdio / Streamable HTTP tool surface (**40** tools). |
+| **MCP** | Model Context Protocol — stdio / Streamable HTTP tool surface (**41** tools). |
 | **Fail-closed** | Refuse / error instead of silent success when invariants break. |
 | **DUP Labs** | Org behind DUP Presenter / Protocol / Market Radar — separate products; do not mix evidence packs. |
 

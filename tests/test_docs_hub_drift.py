@@ -42,7 +42,7 @@ class TestDocsHubDrift(unittest.TestCase):
 
     def test_tool_count_matches_mcp(self) -> None:
         n = len(m.TOOLS)
-        self.assertEqual(n, 40)
+        self.assertEqual(n, 41)
         for rel in (
             "README.md",
             "README.ru.md",

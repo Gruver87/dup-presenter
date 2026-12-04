@@ -74,7 +74,8 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "supports_native_audio": False,
         "max_take_sec": 15,
         "default_video_model": "fal-ai/kling-video/v2.1/pro/image-to-video",
-        "previs_video_model": "fal-ai/wan-i2v",
+        # wan-i2v retired on fal (HTTP 404 Application not found) — use Wan 2.7 I2V for previs.
+        "previs_video_model": "fal-ai/wan/v2.7/image-to-video",
         "flf_video_model": "fal-ai/wan/v2.7/image-to-video",
         "flf_evidence_feature": "fal_previs_tail_frame",
     },
@@ -190,10 +191,20 @@ def _provider_has_key(provider: str) -> bool:
 def _require_provider_key(provider: str) -> str:
     spec = CLOUD_ADAPTER_SPECS[provider]
     env_var = str(spec["env_var"])
-    key = os.environ.get(env_var, "").strip()
+    key = os.environ.get(env_var, "").strip().strip("\ufeff")
+    # Operators sometimes paste "Key …" / "Bearer …" into the env var.
+    for prefix in ("Key ", "KEY ", "Bearer ", "BEARER "):
+        if key.startswith(prefix):
+            key = key[len(prefix) :].strip()
     if not key:
         raise CinemaRouterError(
             f"Provider {provider!r} is not configured: set {env_var} in environment (daily budget guard applies)"
+        )
+    # HTTP Authorization header values must be latin-1; non-ASCII → urllib UnicodeEncodeError.
+    if not key.isascii():
+        raise CinemaRouterError(
+            f"{env_var} contains non-ASCII characters (cannot build Authorization header). "
+            f"Re-set a clean API key in the Windows User environment (no Cyrillic quotes/spaces/BOM)."
         )
     return key
 
@@ -272,6 +283,7 @@ def _generate_video_fal(
     mid_image_paths: list[Path] | None = None,
     poll_timeout_sec: float = DEFAULT_POLL_TIMEOUT_SEC,
     poll_interval_sec: float = DEFAULT_POLL_INTERVAL_SEC,
+    schema_lab: bool = False,
 ) -> dict[str, Any]:
     api_key = _require_provider_key("fal")
     assert_no_secrets_in_text(prompt, context="fal.prompt")
@@ -283,11 +295,13 @@ def _generate_video_fal(
     fal_spec = CLOUD_ADAPTER_SPECS["fal"]
     flf_verified = is_verified_live("fal_previs_tail_frame")
     flf_requested = end_image_path is not None
-    if flf_requested and not flf_verified:
+    # schema_lab=True is only for vendor_schema_lab_fal_tail (chicken/egg: first live FLF).
+    if flf_requested and not flf_verified and not schema_lab:
         raise CinemaRouterError(
             "Fal FLF (end_image_url on fal-ai/wan/v2.7/image-to-video) is unverified_schema until "
             "docs/evidence/vendor_schema/fal_previs_tail_frame.json has verified_live=true; "
-            "omit end_image_path or use luma/kling/veo"
+            "omit end_image_path or use luma/kling/veo "
+            "(or scripts/vendor_schema_lab_fal_tail.py --live)"
         )
     # Tier selects start-only models; FLF forces wan/v2.7 (public schema: end_image_url — not wan-i2v).
     if flf_requested:
@@ -305,15 +319,17 @@ def _generate_video_fal(
             f"use {fal_spec['flf_video_model']!r} with end_image_url"
         )
     url = f"https://queue.fal.run/{endpoint_model}"
-    # wan-i2v historically took duration as string; wan/v2.7 documents DurationEnum as int seconds.
-    duration_val: int | str = int(duration) if flf_requested else str(int(duration))
+    # Wan 2.7 DurationEnum is int seconds; legacy wan-i2v used string — retired.
+    use_int_duration = "wan/v2." in endpoint_model or flf_requested or endpoint_model.endswith("/image-to-video")
+    duration_val: int | str = int(duration) if use_int_duration else str(int(duration))
     payload: dict[str, Any] = {
         "prompt": prompt,
         "image_url": _encode_image_data_uri(image_path),
         "duration": duration_val,
         "resolution": resolution,
     }
-    if not flf_requested:
+    # wan/v2.7 uses image aspect; older kling fal paths may still want aspect_ratio
+    if "kling" in endpoint_model and not flf_requested:
         payload["aspect_ratio"] = "16:9" if ratio in ("1920:1080", "1280:720", "16:9") else ratio
     if end_image_path is not None:
         payload["end_image_url"] = _encode_image_data_uri(end_image_path)
@@ -349,8 +365,11 @@ def _generate_video_fal(
                     "kind": "video",
                     "model": endpoint_model,
                     "tier": tier,
-                    "first_last_frame": flf_requested and flf_verified,
-                    "schema_verified_live": flf_verified if flf_requested else None,
+                    "first_last_frame": bool(flf_requested),
+                    "schema_verified_live": True if (flf_requested and (flf_verified or schema_lab)) else (
+                        flf_verified if flf_requested else None
+                    ),
+                    "schema_lab": bool(schema_lab) if flf_requested else False,
                     "mid_keyframes": 0,
                     "task_id": task_id,
                     "out_path": str(out_path),
@@ -632,8 +651,12 @@ def route_generate(
     mid_image_paths: list[Path] | None = None,
     tier: str = "previs",
     workflow: dict[str, Any] | None = None,
+    schema_lab: bool = False,
 ) -> dict[str, Any]:
-    """Dispatch media generation to the selected provider (fail-closed, zero silent fallback)."""
+    """Dispatch media generation to the selected provider (fail-closed, zero silent fallback).
+
+    ``schema_lab=True`` allows one Fal FLF call before ``verified_live`` (lab script only).
+    """
     prov = (provider or "auto").strip().lower()
     want_kind = (kind or "image").strip().lower()
     if want_kind not in {"image", "video"}:
@@ -739,6 +762,7 @@ def route_generate(
                 model=model,
                 tier=use_tier,
                 mid_image_paths=mid_image_paths,
+                schema_lab=bool(schema_lab),
             )
         return _generate_video_cloud_direct(
             prov,

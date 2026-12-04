@@ -1,0 +1,495 @@
+{
+  "slug": "dup-presenter-silicon-inside",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "tech_pitch",
+  "theme": "neural_desk",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 10,
+  "sfx_enabled": true,
+  "sfx_volume": 0.12,
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.075,
+    "duck_db": -10.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.08,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "Электрон внутри машины",
+    "DeepSeek art-direct + Blender 5.3 PCB + Remotion WebGL FPV",
+    "Без Runway/Kling/Fal — только offline free path",
+    "Assets: public/cinema/silicon_inside/",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "PWR_OK",
+      "type": "silicon_inside_3d",
+      "title": "Холодная загрузка",
+      "subtitle": "питание · PCB cold boot",
+      "voice_text": "Питание подано. Машина просыпается из мёртвой тишины.",
+      "silicon": {
+        "stage_label": "PWR",
+        "chip_focus": "CHIP_BOOT",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_boot.png",
+        "camera_mode": "orbit",
+        "ticker_lines": [
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      },
+      "voiceover": "Базовая структура платы."
+    },
+    {
+      "id": "s2",
+      "tag": "IDEA_IN",
+      "type": "silicon_inside_3d",
+      "title": "Загрузка идеи",
+      "subtitle": "электрон идеи на трассе",
+      "voice_text": "Первая мысль — как электрон: маленький, быстрый, ещё без формы.",
+      "silicon": {
+        "stage_label": "IDEA",
+        "chip_focus": "CHIP_IDEA",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_trace.png",
+        "camera_mode": "fly",
+        "ticker_lines": [
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ",
+          "BLENDER + THREE.JS + SILERO + ЛОКАЛЬНАЯ МУЗЫКА",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      },
+      "voiceover": "Платы с компонентами."
+    },
+    {
+      "id": "s3",
+      "tag": "SCHEMA",
+      "type": "silicon_inside_3d",
+      "title": "JSON вытравлен",
+      "subtitle": "схема вытравлена в кремнии",
+      "voice_text": "Структура высекается в кремнии: ключи, поля, точные значения.",
+      "silicon": {
+        "stage_label": "JSON",
+        "chip_focus": "CHIP_JSON",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_trace.png",
+        "camera_mode": "macro",
+        "ticker_lines": [
+          "BLENDER + THREE.JS + SILERO + ЛОКАЛЬНАЯ МУЗЫКА",
+          "ВОСЕМЬ ЧИПОВ — ВОСЕМЬ ЭТАПОВ",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      },
+      "voiceover": "Металлический слой платы."
+    },
+    {
+      "id": "s4",
+      "tag": "DECK_DOC",
+      "type": "silicon_inside_3d",
+      "title": "Шлюз Deck Doctor",
+      "subtitle": "fail-closed шлюз",
+      "voice_text": "Врата проверяют каждый байт. Слабый сигнал не пройдёт.",
+      "silicon": {
+        "stage_label": "DOC",
+        "chip_focus": "CHIP_DOCTOR",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_boot.png",
+        "camera_mode": "fly",
+        "ticker_lines": [
+          "ВОСЕМЬ ЧИПОВ — ВОСЕМЬ ЭТАПОВ",
+          "ИДЕЯ → JSON → ГОЛОС → КАДРЫ → QA → MP4",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      },
+      "voiceover": "Интегральные схемы на плате."
+    },
+    {
+      "id": "s5",
+      "tag": "SILERO",
+      "type": "silicon_inside_3d",
+      "title": "Кристалл TTS",
+      "subtitle": "кварц · Silero offline",
+      "voice_text": "Голос рождается из колебаний кварца — локально, без облака.",
+      "silicon": {
+        "stage_label": "TTS",
+        "chip_focus": "CHIP_TTS",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_trace.png",
+        "camera_mode": "macro",
+        "ticker_lines": [
+          "ИДЕЯ → JSON → ГОЛОС → КАДРЫ → QA → MP4",
+          "ЛОКАЛЬНО. ОФЛАЙН. ГОТОВО.",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      },
+      "voiceover": "Красота и сложность платы."
+    },
+    {
+      "id": "s6",
+      "tag": "RENDER",
+      "type": "silicon_inside_3d",
+      "title": "Фабрика Remotion",
+      "subtitle": "конвейер кадров Remotion",
+      "voice_text": "Кадры собираются на конвейере: каждый компонент встаёт на место.",
+      "silicon": {
+        "stage_label": "3D",
+        "chip_focus": "CHIP_REMOTION",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_trace.png",
+        "camera_mode": "fly",
+        "ticker_lines": [
+          "ЛОКАЛЬНО. ОФЛАЙН. ГОТОВО.",
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      }
+    },
+    {
+      "id": "s7",
+      "tag": "QA_PASS",
+      "type": "silicon_inside_3d",
+      "title": "Медиа QA",
+      "subtitle": "скан качества · hard_fails=0",
+      "voice_text": "Контроль качества: ни одного битого пикселя, ни одного дропа.",
+      "silicon": {
+        "stage_label": "QA",
+        "chip_focus": "CHIP_QA",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_eject.png",
+        "camera_mode": "top",
+        "ticker_lines": [
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      }
+    },
+    {
+      "id": "s8",
+      "tag": "EJECT",
+      "type": "silicon_inside_3d",
+      "title": "Эжект MP4",
+      "subtitle": "эжект master MP4",
+      "voice_text": "Финальный щелчок — и файл вылетает наружу. Готово.",
+      "silicon": {
+        "stage_label": "OUT",
+        "chip_focus": "CHIP_MP4",
+        "hud_title": "CINEMA WRAP · LLM DIRECTOR",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_eject.png",
+        "camera_mode": "macro",
+        "ticker_lines": [
+          "ЭЛЕКТРОН ВНУТРИ МАШИНЫ",
+          "БЕЗ ОБЛАКА · БЕЗ ПЛАТНЫХ ГЕНЕРАТОРОВ"
+        ],
+        "wrap_layers": [
+          {
+            "file": "cinema/silicon_inside/layers/L0_skeleton.png",
+            "at": 0.0,
+            "label": "SKELETON"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L1_pcb.png",
+            "at": 0.18,
+            "label": "PCB"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L2_metal.png",
+            "at": 0.36,
+            "label": "METAL"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L3_chips.png",
+            "at": 0.55,
+            "label": "CHIPS"
+          },
+          {
+            "file": "cinema/silicon_inside/layers/L4_beauty.png",
+            "at": 0.74,
+            "label": "BEAUTY"
+          }
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.78,
+        "mask_softness": 0.3,
+        "neon_mode": "dual",
+        "glow_strength": 0.95,
+        "glass_stack": true
+      }
+    }
+  ],
+  "title": "Внутренний вид платы PCB"
+}

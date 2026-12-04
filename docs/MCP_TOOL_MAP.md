@@ -1,6 +1,6 @@
-# MCP tool map (40 tools) — when / when-not
+# MCP tool map (41 tools) — when / when-not
 
-Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **40**. Glama TDQS rewards explicit routing among siblings.
+Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **41**. Glama TDQS rewards explicit routing among siblings.
 
 ## Agent order (happy path)
 
@@ -11,7 +11,8 @@ Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_se
 5. `render_deck` → poll `render_status` → `run_media_qa` → `build_publish_pack` / optional `write_provenance_sidecar`  
 6. Optional: `make_short_cutdown`, `find_semantic_shorts`, `plan_video_pack` (preview only), `run_batch_factory` (matrix)
 
-Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).
+Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).  
+Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — not a Remotion `render_deck`, not full `cinema_oneshot`.
 
 ## Groups
 
@@ -30,6 +31,7 @@ Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).
 | Slides CRUD | `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide` | Edit one deck | — |
 | Locale | `translate_deck`, `pronunciation_dictionary` | One deck / TTS dict (en/ru + de/es/fr/pt/zh) | batch factory |
 | Cinema paid | `cinema_oneshot` | Cloud FLF/chain mini-blockbuster + budget | Remotion `render_deck` alone |
+| Skeleton cinema | `skeleton_cinema_direct` | Ollama/DeepSeek art-direct from Blender L0–L4 (+ optional fal/runway gen) | `cinema_oneshot`, `render_deck` |
 | Export | `export_otio`, `export_blender_stage`, `merge_videos` | NLE / Blender / concat | — |
 | Brand | `apply_brand_kit` | Apply `config/brands` (enforce lock when kit.enforce) | — |
 | Short | `make_short_cutdown`, `find_semantic_shorts` | Short deck JSON / hybrid windows | energy-only reframe_viral |

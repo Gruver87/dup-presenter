@@ -18,7 +18,7 @@ Or follow the current Remotion docs for “Agent Skills” / Studio plugins for 
 | Surface | Owner |
 |---------|--------|
 | Deck schema, Media QA, cinema router, Privacy Lock | DUP Presenter |
-| MCP 40 tools + `skills/dup-presenter/` | DUP Presenter |
+| MCP 41 tools + `skills/dup-presenter/` | DUP Presenter |
 | Remotion compositions / stitcher | Presenter `src/` |
 | Remotion Agent Skills / Studio WebMCP | Optional Remotion-side DX |
 

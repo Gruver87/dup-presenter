@@ -10,7 +10,7 @@
 | Orchestration / CLI / MCP | Python 3.12+ |
 | Motion / 3D slides | TypeScript, Remotion 4, Three.js |
 | Audio | FFmpeg loudnorm, Edge/Kokoro/Silero TTS, karaoke captions |
-| Agent surface | MCP **40** tools (stdio + Streamable HTTP), Agent Skill |
+| Agent surface | MCP **41** tools (stdio + Streamable HTTP), Agent Skill |
 | Quality | Media QA Gate, claim audit vs real repos, CI on GitHub Actions |
 | Packaging | PyPI `dup-presenter`, Docker `lite`/`full` |
 

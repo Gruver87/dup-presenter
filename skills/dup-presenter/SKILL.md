@@ -1,11 +1,11 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 40-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 41-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **40 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **41 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
 

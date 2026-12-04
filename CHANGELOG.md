@@ -4,6 +4,40 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Cinema factory honesty + new offline decks (2026-12-04)
+
+- Docs: [`docs/CINEMA_AZ_PIPELINE.md`](docs/CINEMA_AZ_PIPELINE.md) — A→Z plate provenance (Grok Imagine for Nov‑27/`nine_lenses`/`silicon_skeleton` batches; assembly always local).
+- Catalog honesty: `scripts/hero_capture_catalog.py` no longer labels on-disk `dup_*_hd` as “paid Runway HD” provenance.
+- Agent rule: `.cursor/rules/no-grok-imagine-unless-asked.mdc` — **no** `GenerateVideo` unless operator explicitly asks.
+- MCP **41** tools: `skeleton_cinema_direct` (+ TDQS/docs/docker smoke count sync). Not a PyPI tag bump in this commit.
+- Decks (rebuild `$0` if plates already under `public/cinema/`):
+  - [`decks/dup-labs-nine-lenses.json`](decks/dup-labs-nine-lenses.json) — outer orbit 07–15 cinema_clip.
+  - [`decks/dup-silicon-skeleton-cinema.json`](decks/dup-silicon-skeleton-cinema.json) — L0→L4 skeleton + chips cinema_clip.
+- Plates themselves stay gitignored (`public/cinema/`, `out/`). Soak / mainnet not claimed.
+
+### Silicon Inside — Presenter изнутри машины
+
+- Blender 5.3 pack [`scripts/blender_silicon_motherboard.py`](scripts/blender_silicon_motherboard.py) → `public/cinema/silicon_inside/` (textured motherboard.glb + EEVEE stills).
+- Surface upgrade: ambientCG CC0 plastic/metal + procedural IC marking / silicon die / green PCB traces (`scripts/fetch_silicon_textures.py`) UV-mapped onto chips.
+- Photoreal fab pass: laser die layers (`bake_laser_fab_layers.py`), Metal064 + Poly Haven metal plate, BGA balls + bond wires + laser gantry in Blender; Remotion HTML HUD reticle + point-strike laser + die/IC inset plates.
+- New slide `silicon_inside_3d` (`src/SiliconInside3D.tsx`): FPV electron on PCB traces, chip focus pulse, Blender plate + Three.js.
+- DeepSeek co-direct storyboard → [`decks/dup-presenter-silicon-inside.json`](decks/dup-presenter-silicon-inside.json) («Электрон внутри машины»).
+- Render: `python scripts/build_deck.py decks/dup-presenter-silicon-inside.json --offline-only --render`
+- No Runway/Kling/Fal.
+
+### Neural Desk / Brain pipeline (new visual)
+
+- New theme `neural_desk` (`src/themes.ts` ↔ `scripts/theme_catalog.py`) — black desk + amber hub + multi-hue clusters (not `quantum_ledger`).
+- Slide `brain_graph_3d` (`src/BrainGraph3D.tsx`): **WebGL** force-graph (Three.js) — 2.4k particles, tube beams, corona hub, aurora ribbons, orbit camera, PBR textures from `cinema/world3026`; optional DeepSeek art-direction fields (`particle_count`, `beam_palette`, …).
+- Offline promo deck [`decks/dup-presenter-brain-pipeline.json`](decks/dup-presenter-brain-pipeline.json): tech_pitch + Silero RU, graph-first (no hero cubes).
+- Render: `python scripts/build_deck.py decks/dup-presenter-brain-pipeline.json --offline-only --render`
+
+### Promo deck — Эфир из JSON
+
+- Offline explain deck [`decks/dup-presenter-how-it-works.json`](decks/dup-presenter-how-it-works.json): cinema_cosmos + Silero RU, ~50s / 8 beats. No paid cinema/cloud gen.
+- Render: `python scripts/build_deck.py decks/dup-presenter-how-it-works.json --offline-only --render`
+- Short: `python scripts/make_cutdown.py decks/dup-presenter-how-it-works.json` then offline-render `*-short.json`.
+
 ## [0.1.40] - 2026-12-03
 
 Tagged at `18409c0`, published to PyPI (`dup-presenter==0.1.40`) via OIDC Trusted Publishing (run `47149279533`).

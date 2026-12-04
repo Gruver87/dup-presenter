@@ -71,6 +71,7 @@ def cmd_live() -> int:
             duration=5,
             tier="previs",
             model=FLF_MODEL,
+            schema_lab=True,
         )
     except CinemaRouterError as exc:
         print(f"[FAIL] live FLF lab refused/failed: {exc}", file=sys.stderr)

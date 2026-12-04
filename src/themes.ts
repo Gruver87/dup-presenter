@@ -10,7 +10,8 @@ export type ThemeId =
   | "mono_graphite"
   | "paper_warm"
   | "corporate_blue"
-  | "quantum_ledger";
+  | "quantum_ledger"
+  | "neural_desk";
 
 export interface ThemePalette {
   id: ThemeId;
@@ -298,6 +299,28 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     glow2: "rgba(255,46,99,0.22)",
     glow3: "rgba(16,255,136,0.20)",
     captionBg: "rgba(2,6,20,0.90)",
+    captionText: "#f8fafc",
+  },
+  neural_desk: {
+    id: "neural_desk",
+    name: "Neural Desk",
+    bg: "#010105",
+    text: "#f8fafc",
+    muted: "#94a3b8",
+    accent1: "#22d3ee",
+    accent2: "#fb923c",
+    accent3: "#a3e635",
+    accent4: "#e879f9",
+    cardBg: "rgba(6,8,14,0.88)",
+    cardBorder: "rgba(251,191,36,0.35)",
+    codeBg: "#05070d",
+    codeHeaderBg: "rgba(20,16,8,0.92)",
+    grid1: "rgba(34,211,238,0.22)",
+    grid2: "rgba(251,146,60,0.18)",
+    glow1: "rgba(251,191,36,0.20)",
+    glow2: "rgba(34,211,238,0.18)",
+    glow3: "rgba(232,121,249,0.16)",
+    captionBg: "rgba(0,0,0,0.86)",
     captionText: "#f8fafc",
   },
 };

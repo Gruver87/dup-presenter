@@ -28,6 +28,7 @@ SIBLING_ROUTING: dict[str, tuple[str, ...]] = {
     "deck_doctor": ("critique_deck", "audit_deck_claims"),
     "critique_deck": ("deck_doctor", "audit_deck_claims"),
     "cinema_oneshot": ("render_deck",),
+    "skeleton_cinema_direct": ("render_deck", "cinema_oneshot"),
     "merge_videos": ("render_deck",),
     "translate_deck": ("run_batch_factory",),
     "export_blender_stage": ("render_deck",),
@@ -48,8 +49,8 @@ class TdqsHygieneError(RuntimeError):
 def check_tools(tools: list[dict]) -> list[str]:
     errors: list[str] = []
     names = {str(t.get("name") or "") for t in tools}
-    if len(tools) != 40:
-        errors.append(f"expected 40 tools, got {len(tools)}")
+    if len(tools) != 41:
+        errors.append(f"expected 41 tools, got {len(tools)}")
     for t in tools:
         name = str(t.get("name") or "")
         desc = str(t.get("description") or "").strip()

@@ -68,6 +68,8 @@ ALLOWED_TYPES = {
     "cinema_stage",
     "before_after",
     "universe_inside_3d",
+    "brain_graph_3d",
+    "silicon_inside_3d",
 }
 ALLOWED_UNIVERSE_3D_SCENES = frozenset({
     "u0_genesis_universe",
@@ -1336,6 +1338,150 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 raise DeckValidationError(
                     f"Slide {sid}: universe_inside_3d requires public/cinema/universe3d_skybox_360.jpg"
                 )
+
+        if stype == "brain_graph_3d":
+            brain = slide.get("brain")
+            if not isinstance(brain, dict):
+                raise DeckValidationError(f"Slide {sid}: brain_graph_3d requires a brain object")
+            hub_label = brain.get("hub_label")
+            if not isinstance(hub_label, str) or not hub_label.strip():
+                raise DeckValidationError(f"Slide {sid}: brain.hub_label must be a non-empty string")
+            nodes = brain.get("nodes")
+            if not isinstance(nodes, list) or not (4 <= len(nodes) <= 14):
+                raise DeckValidationError(f"Slide {sid}: brain.nodes must have 4..14 items")
+            n_ids: set[str] = set()
+            hub_count = 0
+            for n_idx, node in enumerate(nodes):
+                if not isinstance(node, dict):
+                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] must be an object")
+                nid = node.get("id")
+                if not isinstance(nid, str) or not nid.strip() or nid in n_ids:
+                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing or duplicate id")
+                n_ids.add(nid)
+                for req in ("label", "color"):
+                    if not isinstance(node.get(req), str) or not str(node.get(req)).strip():
+                        raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing {req!r}")
+                for axis in ("x", "y"):
+                    if not _is_number(node.get(axis)) or not (0.0 <= float(node[axis]) <= 1.0):
+                        raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].{axis} must be in [0,1]")
+                if node.get("z") is not None and (
+                    not _is_number(node["z"]) or not (0.0 <= float(node["z"]) <= 1.0)
+                ):
+                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].z must be in [0,1]")
+                role = node.get("role")
+                if role is not None and role not in ("hub", "cluster", "leaf"):
+                    raise DeckValidationError(
+                        f"Slide {sid}: brain.nodes[{n_idx}].role must be hub|cluster|leaf"
+                    )
+                if role == "hub" or nid == "hub":
+                    hub_count += 1
+            if hub_count < 1:
+                raise DeckValidationError(f"Slide {sid}: brain.nodes needs exactly one hub (role=hub or id=hub)")
+            edges = brain.get("edges")
+            if not isinstance(edges, list) or not (3 <= len(edges) <= 24):
+                raise DeckValidationError(f"Slide {sid}: brain.edges must have 3..24 items")
+            for e_idx, edge in enumerate(edges):
+                if not isinstance(edge, dict):
+                    raise DeckValidationError(f"Slide {sid}: brain.edges[{e_idx}] must be an object")
+                fr, to = edge.get("from"), edge.get("to")
+                if fr not in n_ids or to not in n_ids:
+                    raise DeckValidationError(
+                        f"Slide {sid}: brain.edges[{e_idx}] endpoints must reference node ids"
+                    )
+            ticker = brain.get("ticker_lines")
+            if not isinstance(ticker, list) or not (1 <= len(ticker) <= 8) or not all(
+                isinstance(x, str) and x.strip() for x in ticker
+            ):
+                raise DeckValidationError(f"Slide {sid}: brain.ticker_lines must be 1..8 non-empty strings")
+            if brain.get("focus_id") is not None and brain["focus_id"] not in n_ids:
+                raise DeckValidationError(f"Slide {sid}: brain.focus_id must match a node id")
+            if brain.get("particle_count") is not None:
+                pc = brain["particle_count"]
+                if isinstance(pc, bool) or not isinstance(pc, int) or not (200 <= pc <= 8000):
+                    raise DeckValidationError(f"Slide {sid}: brain.particle_count must be int in 200..8000")
+            if brain.get("beam_palette") is not None:
+                bp = brain["beam_palette"]
+                if not isinstance(bp, list) or not (1 <= len(bp) <= 8) or not all(
+                    isinstance(x, str) and x.strip() for x in bp
+                ):
+                    raise DeckValidationError(f"Slide {sid}: brain.beam_palette must be 1..8 hex strings")
+            for opt_f, lo, hi in (
+                ("camera_orbit_deg_per_sec", 0.5, 40.0),
+                ("camera_radius", 4.0, 24.0),
+                ("aurora_intensity", 0.0, 2.0),
+                ("bloom_hint", 0.0, 3.0),
+            ):
+                if brain.get(opt_f) is not None:
+                    fv = brain[opt_f]
+                    if not _is_number(fv) or not (lo <= float(fv) <= hi):
+                        raise DeckValidationError(f"Slide {sid}: brain.{opt_f} must be in [{lo}, {hi}]")
+            if brain.get("hub_color") is not None and (
+                not isinstance(brain["hub_color"], str) or not str(brain["hub_color"]).strip()
+            ):
+                raise DeckValidationError(f"Slide {sid}: brain.hub_color must be a non-empty string")
+
+        if stype == "silicon_inside_3d":
+            silicon = slide.get("silicon")
+            if not isinstance(silicon, dict):
+                raise DeckValidationError(f"Slide {sid}: silicon_inside_3d requires a silicon object")
+            for req in ("stage_label", "chip_focus"):
+                if not isinstance(silicon.get(req), str) or not str(silicon.get(req)).strip():
+                    raise DeckValidationError(f"Slide {sid}: silicon.{req} must be a non-empty string")
+            model = silicon.get("model") or "cinema/silicon_inside/motherboard.glb"
+            model_rel = _validate_safe_public_rel(model, "silicon.model", sid)
+            if Path(model_rel).suffix.lower() not in {".glb", ".gltf"}:
+                raise DeckValidationError(f"Slide {sid}: silicon.model must be .glb/.gltf")
+            if check_assets and not (PUBLIC_DIR / model_rel).is_file():
+                raise DeckValidationError(f"Slide {sid}: silicon.model not found: {PUBLIC_DIR / model_rel}")
+            silicon["model"] = model_rel
+            if silicon.get("plate") is not None:
+                plate_rel = _validate_safe_public_rel(silicon.get("plate"), "silicon.plate", sid)
+                if Path(plate_rel).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                    raise DeckValidationError(f"Slide {sid}: silicon.plate must be an image")
+                if check_assets and not (PUBLIC_DIR / plate_rel).is_file():
+                    raise DeckValidationError(f"Slide {sid}: silicon.plate not found: {PUBLIC_DIR / plate_rel}")
+                silicon["plate"] = plate_rel
+            cam = silicon.get("camera_mode")
+            if cam is not None and cam not in ("fly", "macro", "top", "orbit"):
+                raise DeckValidationError(
+                    f"Slide {sid}: silicon.camera_mode must be fly|macro|top|orbit"
+                )
+            ticks = silicon.get("ticker_lines")
+            if ticks is not None:
+                if not isinstance(ticks, list) or not (1 <= len(ticks) <= 8) or not all(
+                    isinstance(x, str) and x.strip() for x in ticks
+                ):
+                    raise DeckValidationError(f"Slide {sid}: silicon.ticker_lines must be 1..8 non-empty strings")
+            wrap_layers = silicon.get("wrap_layers")
+            if wrap_layers is not None:
+                if not isinstance(wrap_layers, list) or not (2 <= len(wrap_layers) <= 8):
+                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers must be 2..8 layer objects")
+                for w_idx, layer in enumerate(wrap_layers):
+                    if not isinstance(layer, dict):
+                        raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers[{w_idx}] must be an object")
+                    w_file = _validate_safe_public_rel(layer.get("file"), f"silicon.wrap_layers[{w_idx}].file", sid)
+                    if Path(w_file).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                        raise DeckValidationError(
+                            f"Slide {sid}: silicon.wrap_layers[{w_idx}].file must be an image"
+                        )
+                    if check_assets and not (PUBLIC_DIR / w_file).is_file():
+                        raise DeckValidationError(
+                            f"Slide {sid}: silicon.wrap_layers[{w_idx}].file not found: {PUBLIC_DIR / w_file}"
+                        )
+                    layer["file"] = w_file
+                    if layer.get("at") is not None:
+                        atv = layer["at"]
+                        if not _is_number(atv) or not (0.0 <= float(atv) <= 1.0):
+                            raise DeckValidationError(
+                                f"Slide {sid}: silicon.wrap_layers[{w_idx}].at must be in [0,1]"
+                            )
+            if silicon.get("wrap_mask") is not None:
+                wm = _validate_safe_public_rel(silicon.get("wrap_mask"), "silicon.wrap_mask", sid)
+                if Path(wm).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask must be an image")
+                if check_assets and not (PUBLIC_DIR / wm).is_file():
+                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask not found: {PUBLIC_DIR / wm}")
+                silicon["wrap_mask"] = wm
 
         for jl_key in ("audio_lead_sec", "audio_lag_sec"):
             if slide.get(jl_key) is not None:

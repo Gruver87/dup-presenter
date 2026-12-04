@@ -1,0 +1,153 @@
+{
+  "slug": "dup-presenter-how-it-works",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.09,
+    "duck_db": -10.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.1,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP Presenter — Эфир из JSON (offline path)",
+    "Конвейер: brief → doctor → TTS → Remotion 3D → −16 LUFS QA → MP4",
+    "Без платного cinema oneshot / cloud gen",
+    "Render: python scripts/build_deck.py decks/dup-presenter-how-it-works.json --offline-only --render",
+    "Short: python scripts/make_cutdown.py decks/dup-presenter-how-it-works.json",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "hero_3d",
+      "title": "Один JSON — целый эфир",
+      "subtitle": "DUP Presenter · локальный бесплатный путь",
+      "voice_text": "Один JSON — целый эфир. Не чат и не CapCut: конвейер эфирного видео из колоды.",
+      "pills": [
+        { "name": "JSON deck", "color": "#00f0ff" },
+        { "name": "offline", "color": "#10ff88" },
+        { "name": "−16 LUFS", "color": "#ffb800" }
+      ],
+      "cube_faces": ["JSON", "TTS", "3D", "QA", "MP4", "MCP"]
+    },
+    {
+      "id": "s2",
+      "tag": "PAIN",
+      "type": "quote",
+      "title": "Идея есть. Эфира нет.",
+      "subtitle": "Черновик ещё не ролик",
+      "voice_text": "Текст есть. Показать инвестору нечего. Идея умирает в черновиках."
+    },
+    {
+      "id": "s3",
+      "tag": "DECK",
+      "type": "kpi",
+      "title": "Колода как код",
+      "voice_text": "Колода как код: слайды, голос, тема. Один файл — весь эфир.",
+      "kpis": [
+        { "value": "JSON deck", "label": "Источник правды" },
+        { "value": "28 types", "label": "Типов слайдов" },
+        { "value": "cosmos", "label": "Пресет" },
+        { "value": "fail-closed", "label": "Схема" }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "DOCTOR",
+      "type": "timeline",
+      "title": "Сначала врач",
+      "voice_text": "Deck Doctor ловит ошибки до камеры. Сломанную колоду не рисуем.",
+      "bullets": [
+        { "title": "Schema", "desc": "Типы и поля" },
+        { "title": "Assets", "desc": "Медиа на диске" },
+        { "title": "Refuse", "desc": "Ошибка → стоп" }
+      ]
+    },
+    {
+      "id": "s5",
+      "tag": "VOICE",
+      "type": "kpi",
+      "title": "Голос локально",
+      "voice_text": "Оффлайн голос и караоке по словам. Privacy Lock — без облачной озвучки.",
+      "kpis": [
+        { "value": "Silero", "label": "RU offline" },
+        { "value": "karaoke", "label": "По словам" },
+        { "value": "offline", "label": "Без egress" }
+      ]
+    },
+    {
+      "id": "s6",
+      "tag": "RENDER",
+      "type": "hero_3d",
+      "title": "Remotion · эфирный 3D",
+      "subtitle": "Студия на диске, не слайдшоу",
+      "voice_text": "Remotion собирает эфирный трёхмерный ролик. Это студия, а не экспорт из презентации.",
+      "pills": [
+        { "name": "Remotion 4", "color": "#a855f7" },
+        { "name": "1080p", "color": "#00f0ff" },
+        { "name": "30 fps", "color": "#10ff88" }
+      ],
+      "cube_faces": ["SCENE", "LIGHT", "CAM", "SFX", "CAP", "OUT"]
+    },
+    {
+      "id": "s7",
+      "tag": "QA",
+      "type": "stat_burst",
+      "title": "Гейт качества",
+      "voice_text": "Media QA: минус шестнадцать LUFS. hard fails ноль — файл честно готов.",
+      "stat_burst": {
+        "kicker": "MEDIA QA GATE",
+        "headline": "−16 LUFS",
+        "caption": "Broadcast · fail-closed · hard_fails=0",
+        "chips": [
+          { "label": "loudnorm", "color": "#10ff88" },
+          { "label": "hard_fails=0", "color": "#00f0ff" },
+          { "label": "no fake PASS", "color": "#ff2e63" }
+        ]
+      }
+    },
+    {
+      "id": "s8",
+      "tag": "OUT",
+      "type": "outro_3d",
+      "title": "Эфир из JSON",
+      "subtitle": "first_run · offline · без платного gen",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/dup-presenter-how-it-works.json",
+      "badges": [
+        { "name": "offline-only", "color": "#10ff88" },
+        { "name": "GHCR", "color": "#00f0ff" },
+        { "name": "MCP 40", "color": "#ffb800" }
+      ],
+      "cube_faces": ["CLONE", "RUN", "QA", "MP4", "SHORT", "FREE"],
+      "voice_text": "Клон, first run, offline render. Платный cinema — отдельно. Один JSON — целый эфир."
+    }
+  ]
+}

@@ -373,6 +373,28 @@ TOOLS = [
         },
     },
     {
+        "name": "skeleton_cinema_direct",
+        "description": "Skeleton→Cinema director: Ollama/DeepSeek art-direct from Blender L0–L4 plates (+ optional depth/normal/edge control pack for Wan VACE). Writes work/skeleton_cinema_plan.json; optional apply_deck patches silicon deck VO/grade; optional gen via cinema_router (fal/runway/…) needs egress APPROVE. Not a Remotion render (use render_deck) and not full oneshot (use cinema_oneshot).",
+        "annotations": {
+            "title": "Skeleton Cinema Director",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "llm": {"type": "string", "enum": ["auto", "ollama", "deepseek", "cloud"], "default": "auto"},
+                "gen": {"type": "string", "default": "", "description": "Optional I2V provider fal|runway|kling|luma|veo|comfyui|auto; empty=plan only"},
+                "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs"},
+                "apply_deck": {"type": "boolean", "default": False, "description": "Patch decks/dup-presenter-silicon-inside.json from plan"},
+                "handoff_comfy": {"type": "boolean", "default": True, "description": "Write work/comfy_vace_handoff.json"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "cinema_oneshot",
         "description": "Paid cloud Cinema Oneshot: topic + budget build a mini-blockbuster cinema_clip deck (planner beats → keyframes → first-last-frame / long_take or chain image-to-video → optional master). Use when you want one continuous cloud clip path — not ordinary Remotion-only render_deck / piece-by-piece plan_video_pack. Prefer MCP Tasks or console JobRunner 202 so the client does not block for minutes. Re-run with the same slug reuses/overwrites public/cinema/<slug>/ artifacts for that slug. Fails closed without keys, egress APPROVE, or budget. C2PA is receipt JSON only (not embedded in the MP4). hq implies render. offline_only refuses all cloud generation.",
         "annotations": {
@@ -1474,6 +1496,35 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name in ("get_slide", "update_slide", "insert_slide", "remove_slide", "move_slide"):
         return _handle_slide_tool(name, arguments)
+
+    if name == "skeleton_cinema_direct":
+        scd = _lazy_import("skeleton_cinema_director", feature="skeleton_cinema_direct")
+        llm = str(arguments.get("llm") or "auto")
+        plan = scd.art_direct(llm)
+        gen = str(arguments.get("gen") or "").strip()
+        plan["generation"] = None
+        if gen:
+            plan["generation"] = scd.maybe_generate(plan, gen.lower(), str(arguments.get("tier") or "previs"))
+        if arguments.get("apply_deck"):
+            plan["deck_patched_slides"] = scd.apply_plan_to_deck(plan)
+        if arguments.get("handoff_comfy", True) or scd._control_pack().get("ready"):
+            hp = scd.write_comfy_handoff(plan)
+            plan["comfy_handoff"] = str(hp)
+        scd.OUT_PLAN.parent.mkdir(parents=True, exist_ok=True)
+        scd.OUT_PLAN.write_text(
+            __import__("json").dumps(plan, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        return {
+            "ok": True,
+            "title_ru": plan.get("title_ru"),
+            "shots": len(plan.get("shots") or []),
+            "llm_backend": plan.get("llm_backend"),
+            "plan": str(scd.OUT_PLAN),
+            "generation": plan.get("generation"),
+            "comfy_handoff": plan.get("comfy_handoff"),
+            "control_ready": (plan.get("control") or {}).get("ready"),
+        }
 
     if name == "cinema_oneshot":
         co = _lazy_import("cinema_oneshot", feature="cinema_oneshot")

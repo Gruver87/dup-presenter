@@ -1,6 +1,6 @@
 ﻿# DUP Presenter — documentation hub
 
-Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.40** · MCP **40** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
+Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.40** · MCP **41** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
 
 ## Pick your corridor
 
@@ -27,6 +27,8 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Hybrid Python + Remotion layout |
 | [DECK_SCHEMA.md](DECK_SCHEMA.md) | Deck JSON contract |
 | [VISUAL_CONTRACT.md](VISUAL_CONTRACT.md) | Cinema asset rules |
+| [CINEMA_AZ_PIPELINE.md](CINEMA_AZ_PIPELINE.md) | A→Z plate provenance + offline rebuild (Imagine opt-in) |
+| [SKELETON_CINEMA_STACK.md](SKELETON_CINEMA_STACK.md) | Blender L0–L4 → Remotion / optional Comfy·fal |
 | [REMOTION_AGENT_SKILLS.md](REMOTION_AGENT_SKILLS.md) | Remotion Agent Skills ops |
 | [PLATFORM_GAP_AUDIT.md](PLATFORM_GAP_AUDIT.md) | Honest gaps vs SaaS editors |
 | [UPSCALE.md](UPSCALE.md) | RealESRGAN ops |

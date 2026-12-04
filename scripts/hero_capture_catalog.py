@@ -1,4 +1,9 @@
-"""Shared catalog: chapter heroes with Runway HD films on disk → capture bake targets."""
+"""Shared catalog: chapter heroes with on-disk HD films → Tripo/capture bake targets.
+
+Honesty: the Nov‑27 `dup_*_hd.mp4` library was born as Cursor GenerateVideo / Grok Imagine
+(plus ffmpeg HD polish), not Runway. Optional later Runway I2V refine lives in
+`hero_capture_runway.py` — do not relabel the original plate provenance as Runway.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CINEMA = ROOT / "public" / "cinema"
 FRAMES = CINEMA / "universe3d_frames"
 
-# Chapter center heroes that have paid Runway HD mp4 on disk.
+# Chapter center heroes that already have HD mp4 on disk (Grok Imagine lineage).
 CHAPTER_HEROES: dict[str, dict[str, str | float]] = {
     "dup-protocol": {
         "hd": "dup_01_protocol_hd.mp4",

@@ -1,0 +1,427 @@
+{
+  "slug": "dup-labs-nine-lenses",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 18,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.12,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "86%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Labs — Девять Линз (Nine Lenses)",
+    "Новый сюжет внешней орбиты 07–15 · пластины: Grok Imagine GenerateVideo 1080p I2V",
+    "Сборка: build_deck --offline-only --render --hq (Silero eugene)",
+    "Не Shadow Ring / не Ken Burns на карточках",
+    "fact_status=narrative cinema · no soak/mainnet claims",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "nl0",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · СВЕТ ИЗ ЯДРА",
+      "title": "Сырой луч",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 2.2 }
+      ],
+      "cinema": {
+        "badge": "ПРОЛОГ · ДЕВЯТЬ ЛИНЗ · DUP LABS",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_00_prologue_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_00_genesis_pulse.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Ядро DUP Labs не кричит. Оно светит. Сырой луч вырывается из суверенной кузницы — плотный, холодный, без обещаний. На внешней орбите ждут не зеркала, а линзы. Девять оптических станций. Они не копируют ядро и не притворяются им. Они преломляют. Если свет искажён — линза покажет трещину. Если свет чист — спектр ляжет ровно. Это закон: правда сначала проходит через оптику, а потом через слова."
+    },
+    {
+      "id": "nl1",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 01 · ПЕСОЧНИЦА",
+      "title": "Лабораторное стекло",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 3.5 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 01 · DUP-PROTOCOL-EXPERIMENTAL · LAB ONLY",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_01_experimental_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_07_experimental_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Первая линза — песочница. Здесь экспериментальный протокол крутит EVM и дальние горизонты только за стеклом. Никаких мостов в прод. Никаких клятв совместимости. Линза спрашивает одно: выдержит ли конструкция собственный вес? Ошибка остаётся внутри камеры. Эксперимент честно зовётся экспериментом. Луч проходит — и спектр не врёт."
+    },
+    {
+      "id": "nl2",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 02 · ВЕСЫ",
+      "title": "Испытание навыков",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.4 },
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 4.0 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 02 · DUP-SKILLS-EVAL · ЧЕСТНЫЕ ВЕСЫ",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_02_skills_eval_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_04_trust_plane_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Вторая линза — весы. Навыки агентов проходят холодный свет: где сила, где пустота за красивыми словами. Стрелка дрожит честно. Здесь нельзя ответить эффектно — только точно. Оценка — ремесло, скучное и необходимое, как проверка кабеля перед бурей."
+    },
+    {
+      "id": "nl3",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 03 · ГРАФ",
+      "title": "Кристалл улик",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 5.0 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 03 · DUP-EVIDENCE-GRAPH · СВЯЗИ, НЕ СЛОВА",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_03_evidence_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_08_evidence_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Третья линза растит кристалл улик. Утверждение — узел. Ссылка — ребро. Если сигнал где-то порвался, разрыв виден. Линза не верит пересказу — она верит связям. Спектр выходит маршрутом: откуда, чем подтверждено, где кончается знание."
+    },
+    {
+      "id": "nl4",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 04 · ДОЗОР",
+      "title": "Луч сканера",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/error_alarm.mp3", "at_sec": 6.0, "volume": 0.35 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 04 · DUP-SKILL-SECURITY-SCAN · ДОЗОР НЕ СПИТ",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_04_security_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_06_policy_gate_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Четвёртая линза — дозор. Тонкий луч проходит по навыкам, как стражник по стене: трещины, щели, двери без замков. Сканер не празднует. Он показывает раны раньше, чем ими воспользуются. Безопасность — не спектакль. Это привычка не спать."
+    },
+    {
+      "id": "nl5",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 05 · ЦЕХ",
+      "title": "Руки агентов",
+      "sfx": [
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 0.3 },
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 4.5 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 05 · DUP-AGENT-SKILLS · ВЕРСТАК, НЕ КАТАЛОГ",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_05_agent_skills_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_05_dup_lab_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Пятая линза — цех. Здесь навыки не описывают, а вытачивают. Инструмент за инструментом. Линза смотрит на руки: держат ли задачу, не роняя её? Возвращают ли результат, который можно принять? Это не каталог возможностей. Это верстак."
+    },
+    {
+      "id": "nl6",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 06 · РАДАР",
+      "title": "Волны слухов",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 3.0 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 06 · DUP-RADAR-NEWS-MCP · СЫРЬЁ, НЕ ПРИГОВОР",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_06_radar_news_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_03_radar_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Шестая линза смотрит наружу. Радар ловит не истину — волны: слухи, обрывки, чужие сигналы. Он маркирует сырьё как сырьё. Когда ловить нечего — радар молчит. И молчание тоже часть спектра."
+    },
+    {
+      "id": "nl7",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 07 · СТАНОК",
+      "title": "Печать слова",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.25 },
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 2.8 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 07 · DUP-CONTENT-ENGINE · БЕЗ ЧУДЕС",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_07_content_engine_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_02_presenter_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Седьмая линза — печатный станок. Контент-движок печатает только то, что дали. Без чудес. Без выдуманных побед. Слово, сказанное один раз, живёт дольше спутника. Спектр выходит сдержанной листовкой, а не манифестом."
+    },
+    {
+      "id": "nl8",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 08 · ПУЛЬС",
+      "title": "Давление рынка",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.3 },
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 5.0 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 08 · DUP-MARKET-PING · ИЗМЕРЕНИЕ, НЕ СОВЕТ",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_08_market_ping_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_03_market_radar_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Восьмая линза слушает пульс. Рынок для неё — погода: давление, порывы, краткие просветы. Пинг уходит. Ответ может быть ложью. Линза не советует покупать. Она говорит, что слышно. Дисциплина измерения — не обещание прибыли."
+    },
+    {
+      "id": "nl9",
+      "type": "cinema_clip",
+      "tag": "ЛИНЗА 09 · АРХИВ",
+      "title": "Запечатанный лёд",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 4.0 }
+      ],
+      "cinema": {
+        "badge": "ЛИНЗА 09 · TRADING-BOT ARCHIVE · ПРОШЛОЕ, НЕ АЛЬФА",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_09_archive_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/nine_lenses/nl_09_archive_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 0.92,
+            "zoom": 1.06,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Девятая линза — архив. Торговый бот заморожен в стекле: запись измерений, не живой альфа-сигнал. Линза не запускает его и не обещает доход. Это прошлое. Не совет. Не стратегия. Дозор не торгует. Дозор помнит."
+    },
+    {
+      "id": "nl10",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ · СПЕКТР",
+      "title": "Девять цветов правды",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 2.0 },
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 8.0 }
+      ],
+      "cinema": {
+        "badge": "ФИНАЛ · ДЕВЯТЬ ЛИНЗ · ЯСНОСТЬ, НЕ ПОБЕДА",
+        "grade": "vivid",
+        "crossfade_frames": 20,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_10_finale_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_09_convergence_supernova.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Девять линз смыкаются. Сырой луч ядра становится спектром: песочница осталась песочницей, веса честны, граф связан, дозор не спит, цех выточен, радар слушает, слово сдержано, пульс измерен, архив заморожен. Ни одна линза не назвала эксперимент продуктом. Ни одна не пообещала прибыли. Оптика внешней орбиты готова. И это не победа — это ясность."
+    }
+  ]
+}

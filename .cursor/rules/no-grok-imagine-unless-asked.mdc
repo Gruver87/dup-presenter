@@ -1,0 +1,22 @@
+---
+description: Never call Grok Imagine / GenerateVideo unless the user explicitly asks
+alwaysApply: true
+---
+
+# Grok Imagine — opt-in only
+
+Do **not** call Cursor `GenerateVideo` / Grok Imagine (or any equivalent paid video/image gen that burns subscription usage) unless the user **explicitly** asks in this turn — e.g. «сделай через Grok Imagine», «GenerateVideo», «жги Imagine».
+
+## Default
+
+- Prefer plates already on disk (`public/cinema/**`) + `build_deck --offline-only`.
+- Prefer free local paths (Remotion, Blender, ffmpeg, Silero).
+- If cinema beauty needs new I2V: **ask first** and name that it burns weekly usage / may top-up. Do not start generation while waiting.
+
+## Not enough to auto-enable
+
+«красивое кино», «как Universe DC», «спецэффекты», «пересобери с нуля» — **не** разрешение на Imagine. Only an explicit Imagine/GenerateVideo request is.
+
+## After an ask
+
+Use the minimum number of clips. Stop when the asked set is done. Do not “one more batch for polish” without another explicit ask.

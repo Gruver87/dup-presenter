@@ -17,6 +17,8 @@ import { LedgerLayersSlide, MeshNetworkSlide, ProtocolCosmosSlide, TxJourneySlid
 import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
 import { UniverseInside3DSlide } from "./UniverseInside3D";
+import { BrainGraph3DSlide } from "./BrainGraph3D";
+import { SiliconInside3DSlide } from "./SiliconInside3D";
 import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, VersusSplitSlide, computeSlideLocalDuck } from "./UniversalSlides";
 import { AnimatedChartSlide, BentoGridSlide, DeviceShowcaseSlide } from "./ShowcaseSlides";
 import { BeforeAfterSlide, LowerThirdOverlay } from "./BeforeAfterSlide";
@@ -295,6 +297,12 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "universe_inside_3d") {
       return <UniverseInside3DSlide slide={slide} dur={durationInFrames} />;
     }
+    if (slide.type === "brain_graph_3d") {
+      return <BrainGraph3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+    }
+    if (slide.type === "silicon_inside_3d") {
+      return <SiliconInside3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+    }
     return null;
   };
 
@@ -311,7 +319,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     const slideSfxCues = slide.sfx ?? [];
     return (
       <>
-        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" || slide.type === "universe_inside_3d" ? (
+        {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" || slide.type === "universe_inside_3d" || slide.type === "brain_graph_3d" || slide.type === "silicon_inside_3d" ? (
           renderSlideBody(slide, durationInFrames)
         ) : (
           <>
