@@ -1,0 +1,476 @@
+{
+  "slug": "dup-labs-shadow-ring-eleven-en",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.15,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.11,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "en",
+    "speaker": "elevenlabs:onwK4e9ZLuTAKqWW03F9",
+    "rate": "95%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Labs — Теневое кольцо (Shadow Ring)",
+    "Сюжет: DeepSeek · пластины: новые Ken Burns с card/emblem (не старые Runway HD)",
+    "Style: мифически-индустриальный, сдержанный, настороженный; благоговение перед сигналом, а не реклама продукта",
+    "fact_status=unverified_llm_output for narrative (no soak/mainnet claims)",
+    "github.com/Gruver87/dup-presenter",
+    "DUP Labs — Shadow Ring (English)",
+    "Voice: ElevenLabs multilingual (EN)",
+    "Cinematic EN translation; visual plates remain prior Ken Burns tier",
+    "No Grok Imagine in this re-voice pass"
+  ],
+  "slides": [
+    {
+      "id": "sr0",
+      "type": "cinema_clip",
+      "tag": "PROLOGUE",
+      "title": "Silence of the outer orbit",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        },
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 1.0
+        }
+      ],
+      "cinema": {
+        "badge": "PROLOGUE · OUTER ORBIT",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr0_prologue_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr0_prologue_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Above the DUP Labs core hangs a silence heavy as cooled metal. The outer orbit is a belt of satellites that never touch the ground and never argue with it. They listen. Long, patient, like sentries at sealed gates. And one evening, when the indicators were ready to go dark, a signal cuts through the noise. Not a command, not an order — a breath. The core speaks to itself, and the echo reaches the rim of the ring. No one knows what it means. But the shadows on the orbit turn the same way, and the circuit begins. Eleven steps, eleven shadows, and none may call the signal an order until it has heard it whole."
+    },
+    {
+      "id": "sr1",
+      "type": "cinema_clip",
+      "tag": "LAB",
+      "title": "Seventh satellite: protocol in a sandbox",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.15
+        },
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 9.0
+        }
+      ],
+      "cinema": {
+        "badge": "LAB · DUP-PROTOCOL-EXPERIMENTAL",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr1_experimental_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr1_experimental_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The seventh shadow is a laboratory satellite. Inside it — a sandbox: EVM and Long-Range, built not for the world but for the test. No one here promises bridges or swears compatibility. There is only the question: will the structure hold its own weight? The satellite turns diagrams like a monk turns beads, and every error stays inside the glass. This is not a product. This is the engineers' confessional, where an experiment honestly names itself an experiment. The core signal passes through the sandbox unchanged — so it is heard truly. The shadow records: laboratory, only laboratory. And passes it on without polish."
+    },
+    {
+      "id": "sr2",
+      "type": "cinema_clip",
+      "tag": "TRIAL",
+      "title": "Eighth satellite: scales of skill",
+      "sfx": [
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 0.2
+        }
+      ],
+      "cinema": {
+        "badge": "TRIAL · DUP-SKILLS-EVAL",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr2_skills_eval_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr2_skills_eval_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The eighth shadow carries scales. Not for punishment — for measure. Agent skills pass through cold light: what they can, what they cannot, where they answer with confidence, and where they hide emptiness behind words. The satellite does not judge; it weighs, and the needle trembles honestly. The core signal sounds in this chamber as a question that cannot be answered beautifully — only precisely. The shadow records results and does not round them in its favor. This is the craft of evaluation: slow, dull, necessary, like checking a cable before a storm. The ring waits for numbers and receives truth."
+    },
+    {
+      "id": "sr3",
+      "type": "cinema_clip",
+      "tag": "EVIDENCE",
+      "title": "Ninth satellite: evidence graph",
+      "sfx": [
+        {
+          "src": "sfx/eleven/ui_click_hi.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 8.0
+        }
+      ],
+      "cinema": {
+        "badge": "EVIDENCE · DUP-EVIDENCE-GRAPH",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr3_evidence_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr3_evidence_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The ninth shadow is a cartographer. It does not believe words; it believes links. Every claim becomes a node, every reference an edge, and the evidence graph grows like a crystal in the dark. If the core signal warped somewhere, it shows here: a break in the chain, a hanging node, an edge without support. The satellite lights its graph and does not trust itself — so it checks twice. This is not a showcase of proof; it is the skeleton of proof. The shadow passes on not conclusions but a route: where it came from, what confirms it, where knowledge ends. The ring remembers the shape of the signal, not its retelling."
+    },
+    {
+      "id": "sr4",
+      "type": "cinema_clip",
+      "tag": "WATCH",
+      "title": "Tenth satellite: the watch beam",
+      "sfx": [
+        {
+          "src": "sfx/eleven/error_alarm.mp3",
+          "at_sec": 0.15
+        }
+      ],
+      "cinema": {
+        "badge": "WATCH · DUP-SKILL-SECURITY-SCAN",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr4_security_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr4_security_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The tenth shadow is a sentinel. It sweeps a beam across every skill like a guard along a wall: cracks, gaps, doors without locks. The scanner does not shout victory — it shows wounds before they are used. The core signal passes through the beam and leaves a shadow of suspicion: if something is hidden, it is hidden on purpose. The satellite logs findings coldly and without drama, because security is not a spectacle — it is a habit. It does not promise the wall is impregnable. It promises the watch does not sleep. The ring takes the report and moves on, leaving a narrow strip of light behind."
+    },
+    {
+      "id": "sr5",
+      "type": "cinema_clip",
+      "tag": "CRAFT",
+      "title": "Eleventh satellite: agent hands",
+      "sfx": [
+        {
+          "src": "sfx/eleven/pop_bubble.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 9.0
+        }
+      ],
+      "cinema": {
+        "badge": "CRAFT · DUP-AGENT-SKILLS",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr5_agent_skills_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr5_agent_skills_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The eleventh shadow is a workshop. Here agent skills are not described — they are cut and tempered: tool after tool, motion after motion. The satellite does not philosophize about mind — it watches the hands. Can they hold a task without dropping it? Do they return a result in a form that can be accepted? The core signal sounds here as the rhythm of work, and the workshop answers with impact. This is not a catalog of capabilities; it is a shop floor. The shadow passes on not a list but a workbench: what can be used and how to verify it. The ring grows denser, as if the shadows had stepped shoulder to shoulder."
+    },
+    {
+      "id": "sr6",
+      "type": "cinema_clip",
+      "tag": "RADAR",
+      "title": "Twelfth satellite: rumor radar",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.15
+        }
+      ],
+      "cinema": {
+        "badge": "RADAR · DUP-RADAR-NEWS-MCP",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr6_radar_news_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr6_radar_news_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The twelfth shadow looks outward. The news radar catches not truth but waves: rumors, fragments, foreign signals bent by distance. The satellite knows their price and therefore marks them honestly — raw material, not a verdict. The core signal passes through the noise and for a moment runs cleaner: so the radar is tuned right. The shadow does not retell the world as fact; it shows where the wind blows. The ring receives not headlines but direction. And in that direction some waves are only echo, and some are warning. The radar stays quiet when there is nothing to catch — and that, too, is its work."
+    },
+    {
+      "id": "sr7",
+      "type": "cinema_clip",
+      "tag": "VOICE",
+      "title": "Thirteenth satellite: the press",
+      "sfx": [
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 0.15
+        },
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 1.0
+        }
+      ],
+      "cinema": {
+        "badge": "VOICE · DUP-CONTENT-ENGINE",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr7_content_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr7_content_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The thirteenth shadow turns signal into words. The content engine is a press, not an oracle: it prints what it was given and has no right to add miracles. Here the core echo first takes form, but form is not yet truth. The satellite watches the paper's tension: where text tears, where a promise outweighs proof. It prints slowly, because a word spoken once outlives the satellite. The signal passes through the press and exits restrained — without ad flares, without invented wins. The shadow passes on not a manifesto but an honest leaflet. The ring reads and nods: this is allowed."
+    },
+    {
+      "id": "sr8",
+      "type": "cinema_clip",
+      "tag": "PULSE",
+      "title": "Fourteenth satellite: market pulse",
+      "sfx": [
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 0.2
+        }
+      ],
+      "cinema": {
+        "badge": "PULSE · DUP-MARKET-PING",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr8_market_ping_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr8_market_ping_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The fourteenth shadow listens to a pulse. It does not prophesy — it measures. For it the market is not a casino but weather: pressure, gusts, brief clearings. The satellite sends a ping and waits, knowing the answer may be a lie. The core signal passes through market noise and does not become advice — only observation. The shadow records: motion here, stillness there, too loud here to trust. It does not say what to do. It says what can be heard. The ring takes the pulse as one more voice in the choir, and no voice may command. This is the discipline of measurement, not a promise of profit."
+    },
+    {
+      "id": "sr9",
+      "type": "cinema_clip",
+      "tag": "ARCHIVE",
+      "title": "Fifteenth satellite: frozen archive",
+      "sfx": [
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 0.2
+        }
+      ],
+      "cinema": {
+        "badge": "ARCHIVE · TRADING-BOT FINAL",
+        "grade": "none",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr9_trading_archive_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr9_trading_archive_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The fifteenth shadow is not a fighter but a keeper. The trading bot here is frozen: an archive of measurements sealed in glass, not a living alpha signal. The satellite does not launch it and does not promise income — it shows what was measured and how it ended. The core signal passes through the glass muffled, as through ice. The shadow says plainly: this is the past, not advice; this is a record, not a strategy. The ring respects the archive precisely because it does not pretend to be alive. Here temptation ends and honesty begins. The watch does not trade. The watch remembers.",
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.45
+      }
+    },
+    {
+      "id": "sr10",
+      "type": "cinema_clip",
+      "tag": "FINALE",
+      "title": "The ring closes",
+      "sfx": [
+        {
+          "src": "sfx/eleven/success_chord.mp3",
+          "at_sec": 0.25
+        },
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        }
+      ],
+      "cinema": {
+        "badge": "FINALE · SHADOW RING",
+        "grade": "none",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/shadow_ring/sr10_finale_a.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/shadow_ring/sr10_finale_b.mp4",
+            "duration_sec": 11.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Eleven shadows close into a ring. The signal from the core is no longer a riddle — it is a route: the lab stayed a lab, trials were weighed, evidence linked, the watch passed, craft was cut, the radar listens, the word was printed with restraint, the pulse was measured, the archive was frozen. No shadow named an experiment a product. No shadow promised profit. The ring does not enter the core — it stays on orbit, because its work is to listen and to witness. The signal fades, and in the silence you hear the satellites breathe in unison. The shadow ring has closed. And this is not victory — this is readiness.",
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 0.4,
+        "gain_db": 1.5
+      }
+    }
+  ],
+  "shadow_ring_meta": {
+    "title_ru": "Теневое кольцо",
+    "logline_ru": "На внешней орбите DUP Labs спутники перехватывают сигнал из ядра — и одиннадцать теней выстраиваются в кольцо, чтобы услышать, что говорит сердце, не прикасаясь к нему.",
+    "style_bible": {
+      "palette": "графит, пепельный синий, ржавая медь, холодный белый акцент; редкие янтарные всполохи сигнала",
+      "lens": "анаморфные широкоугольные объективы 24–40 мм на орбите, макро 85 мм на схемах; медленные наезды и панорамы",
+      "lighting": "низкий контровой свет, прожекторы сквозь пыль, мерцание индикаторов как далёкие звёзды; тени длинные и честные",
+      "mood": "мифически-индустриальный, сдержанный, настороженный; благоговение перед сигналом, а не реклама продукта"
+    },
+    "script": "work/director_scripts/dup-labs-shadow-ring.json",
+    "plates": "public/cinema/shadow_ring/"
+  }
+}

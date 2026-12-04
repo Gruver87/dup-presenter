@@ -276,6 +276,43 @@ class CinemaClipValidationTests(unittest.TestCase):
             rc = build_deck.main()
         self.assertEqual(rc, 2)
 
+    def test_cinema_cosmos_refuses_still_only_hero(self) -> None:
+        slide = _cinema_slide()
+        slide["cinema"] = {"shots": [{"src": "cinema/still.png", "duration_sec": 4.0, "zoom": 1.1}]}
+        deck = _deck(slide)
+        deck["director_preset"] = "cinema_cosmos"
+        with self.assertRaisesRegex(DeckValidationError, "refuses still-only"):
+            validate_deck(deck)
+
+    def test_cinema_cosmos_allow_still_hero_escape(self) -> None:
+        slide = _cinema_slide()
+        slide["cinema"] = {
+            "allow_still_hero": True,
+            "shots": [{"src": "cinema/still.png", "duration_sec": 4.0, "zoom": 1.1}],
+        }
+        deck = _deck(slide)
+        deck["director_preset"] = "cinema_cosmos"
+        validate_deck(deck)  # explicit still chapter OK
+
+    def test_cinema_cosmos_mixed_shots_ok(self) -> None:
+        slide = _cinema_slide()
+        slide["cinema"] = {
+            "shots": [
+                {"src": "cinema/test_clip.mp4"},
+                {"src": "cinema/still.png", "duration_sec": 3.0},
+            ]
+        }
+        deck = _deck(slide)
+        deck["director_preset"] = "cinema_cosmos"
+        validate_deck(deck)
+
+    def test_non_cosmos_still_only_still_allowed(self) -> None:
+        slide = _cinema_slide()
+        slide["cinema"] = {"shots": [{"src": "cinema/still.png", "duration_sec": 4.0}]}
+        deck = _deck(slide)
+        deck["director_preset"] = "tech_pitch"
+        validate_deck(deck)
+
 
 if __name__ == "__main__":
     unittest.main()

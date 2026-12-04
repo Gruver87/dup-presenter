@@ -35,25 +35,38 @@ def main() -> int:
         "handoff_json": HANDOFF.is_file(),
         "workflow_stub": STUB.is_file(),
     }
+    # Honest: workflow stub + assets ≠ verified live Wan run (needs CUDA Comfy + real queue).
+    verified_live = False
     report = {
         "schema": "dup-comfy-vace-probe/1",
+        "verified_live": verified_live,
         "comfy": st,
         "assets": assets,
-        "next": (
-            "Start ComfyUI :8188 → Load Template Wan2.1 VACE Control Video "
-            "→ wire L4 + control_depth_16fps.mp4 → paste positive from handoff"
-            if not st.get("available")
-            else "Comfy up — load workflows/comfy_wan_vace_control_stub.json or official VACE template"
+        "workflow_stub": str(STUB.relative_to(ROOT)).replace("\\", "/") if STUB.is_file() else None,
+        "honesty": (
+            "Handoff/stub/assets can be ready while verified_live=false. "
+            "Do not claim Wan VACE PASS until a real MP4 is queued on CUDA ComfyUI."
         ),
-        "cost": "$0 local GPU after one-time Wan-2.1 weight download",
+        "next": (
+            "Start ComfyUI :8188 on NVIDIA → Load Template Wan2.1 VACE Control Video "
+            "→ wire L4 + control_depth_16fps.mp4 → paste positive from handoff → save MP4 to public/cinema/generated/"
+            if not st.get("available")
+            else "Comfy up — load workflows/comfy_wan_vace_control_stub.json or official VACE template; verified_live stays false until operator confirms output MP4"
+        ),
+        "cost": "$0 local GPU after one-time Wan-2.1 weight download; Intel-only is not a VACE SLA",
     }
+    status_path = ROOT / "work" / "comfy_vace_status.json"
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    status_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    print("status →", status_path)
     if args.handoff and HANDOFF.is_file():
         print("--- handoff ---")
         print(HANDOFF.read_text(encoding="utf-8"))
     ready_assets = all(assets.values())
-    if not st.get("available"):
-        return 1 if not ready_assets else 0
+    # Exit 0 when assets+stub exist (operator can work offline); 1 only if assets incomplete AND Comfy down.
+    if not st.get("available") and not ready_assets:
+        return 1
     return 0
 
 

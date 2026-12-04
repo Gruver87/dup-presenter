@@ -28,6 +28,7 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | [DECK_SCHEMA.md](DECK_SCHEMA.md) | Deck JSON contract |
 | [VISUAL_CONTRACT.md](VISUAL_CONTRACT.md) | Cinema asset rules |
 | [CINEMA_AZ_PIPELINE.md](CINEMA_AZ_PIPELINE.md) | A→Z plate provenance + offline rebuild (Imagine opt-in) |
+| [PLATE_CONTRACT.md](PLATE_CONTRACT.md) | cinema_cosmos living-MP4 rule + Comfy VACE honesty |
 | [SKELETON_CINEMA_STACK.md](SKELETON_CINEMA_STACK.md) | Blender L0–L4 → Remotion / optional Comfy·fal |
 | [REMOTION_AGENT_SKILLS.md](REMOTION_AGENT_SKILLS.md) | Remotion Agent Skills ops |
 | [PLATFORM_GAP_AUDIT.md](PLATFORM_GAP_AUDIT.md) | Honest gaps vs SaaS editors |

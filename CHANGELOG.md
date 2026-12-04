@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Plate contract + Comfy VACE honesty (2026-12-04)
+
+- Fail-closed: under `director_preset: cinema_cosmos`, `cinema_clip` must include ≥1 living video plate; still-only / Ken Burns-only heroes refuse unless `cinema.allow_still_hero=true` ([`docs/PLATE_CONTRACT.md`](docs/PLATE_CONTRACT.md)).
+- `scripts/comfy_vace_probe.py` writes `work/comfy_vace_status.json` with `verified_live=false` until a real CUDA Wan queue produces MP4 (Intel/stub ≠ SLA).
+- Tests: `tests/test_cinema_clip.py` — cosmos still-only refuse / escape / mixed OK.
+
 ### Cinema factory honesty + new offline decks (2026-12-04)
 
 - Docs: [`docs/CINEMA_AZ_PIPELINE.md`](docs/CINEMA_AZ_PIPELINE.md) — A→Z plate provenance (Grok Imagine for Nov‑27/`nine_lenses`/`silicon_skeleton` batches; assembly always local).

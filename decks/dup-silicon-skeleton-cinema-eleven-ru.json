@@ -1,0 +1,227 @@
+{
+  "slug": "dup-silicon-skeleton-cinema-eleven-ru",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "neural_desk",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.15,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "elevenlabs:onwK4e9ZLuTAKqWW03F9",
+    "rate": "95%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Presenter — Скелет с микросхемами",
+    "Blender L0–L4 silicon_inside → GenerateVideo cinema plates",
+    "Сборка: build_deck --offline-only --render --hq",
+    "Не fal-previs / не Ken Burns — живой I2V поверх Blender-структуры",
+    "github.com/Gruver87/dup-presenter",
+    "Voice: ElevenLabs multilingual (RU)",
+    "No Grok Imagine in this re-voice pass"
+  ],
+  "slides": [
+    {
+      "id": "sk0",
+      "type": "cinema_clip",
+      "tag": "L0 · SKELETON",
+      "title": "Холодный скелет",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        },
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 2.0
+        }
+      ],
+      "cinema": {
+        "badge": "L0 · SKELETON · BLENDER STRUCTURE LOCK",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/silicon_skeleton/sk_L0_skeleton_cine_16x9.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 10.04
+          }
+        ]
+      },
+      "voice_text": "Сначала — скелет. Чистая геометрия платы: корпуса чипов, конденсаторы, дорожки без кожи. Здесь ещё нет цвета — только форма. Структура, которую нельзя подделать текстом."
+    },
+    {
+      "id": "sk1",
+      "type": "cinema_clip",
+      "tag": "L1 · PCB",
+      "title": "Зелёная плата",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 3.0
+        }
+      ],
+      "cinema": {
+        "badge": "L1 · PCB · COPPER TRACES",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/silicon_skeleton/sk_L1_pcb_cine_16x9.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 10.04
+          }
+        ]
+      },
+      "voice_text": "Поверх скелета ложится зелёная плата. Медные трассы оживают мелкими импульсами. Это кожа машины — печатная схема, по которой пойдёт ток."
+    },
+    {
+      "id": "sk2",
+      "type": "cinema_clip",
+      "tag": "L2 · METAL",
+      "title": "Металл и радиаторы",
+      "sfx": [
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 0.3
+        },
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 4.0
+        }
+      ],
+      "cinema": {
+        "badge": "L2 · METAL · HEATSINKS",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/silicon_skeleton/sk_L2_metal_cine_16x9.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 10.04
+          }
+        ]
+      },
+      "voice_text": "Металл. Крышки, радиаторы, рёбра охлаждения. Скелет набирает массу. Здесь тепло — враг, и железо стоит на страже."
+    },
+    {
+      "id": "sk3",
+      "type": "cinema_clip",
+      "tag": "L3 · CHIPS",
+      "title": "Микросхемы",
+      "sfx": [
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 0.4
+        },
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 3.5
+        }
+      ],
+      "cinema": {
+        "badge": "L3 · CHIPS · DIES & BOND WIRES",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/silicon_skeleton/sk_L3_chips_cine_16x9.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.04,
+            "kind": "video",
+            "clip_duration_sec": 10.04
+          },
+          {
+            "src": "cinema/silicon_skeleton/sk_L4_beauty_cine_16x9.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Микросхемы. Открытые корпуса, фиолетовые кристаллы кремния, золотые проволоки-мосты. Здесь рождается логика. Каждый чип — узел, каждый провод — клятва связи."
+    },
+    {
+      "id": "sk4",
+      "type": "cinema_clip",
+      "tag": "L4 · BEAUTY",
+      "title": "Живая плата",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        },
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 2.5
+        },
+        {
+          "src": "sfx/eleven/success_chord.mp3",
+          "at_sec": 7.0
+        }
+      ],
+      "cinema": {
+        "badge": "L4 · BEAUTY · BOOT COMPLETE",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/silicon_skeleton/sk_L4_beauty_cine_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/silicon_skeleton/sk_L4_neon_finale_cine_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Красота. Плата жива: неоновые трассы бегут по меди, конденсаторы светятся, машина загружена. Скелет с микросхемами — не схема на слайде. Это кино внутри железа. DUP Presenter собрал это из Blender-структуры и живого движения — без подделок зелёным статусом."
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "slug": "dup-presenter-ops-walk",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.15,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.11,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "88%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Presenter — обход операций (как фабрика варит эфир)",
+    "Пластины с диска: a3_* / dp_* / obsidian / presenter HD — без Grok Imagine",
+    "Сборка: build_deck --offline-only --render",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "op0",
+      "type": "cinema_clip",
+      "tag": "ВХОД · СХЕМА ЗАВОДА",
+      "title": "Шесть станций эфира",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 1.5 }
+      ],
+      "cinema": {
+        "badge": "OPS WALK · DUP PRESENTER · СХЕМА КОНВЕЙЕРА",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_08_six_station_pipeline.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/obsidian_six_station.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Смотрите не на карту продукта — смотрите на схему завода. ДАП Презентер гоняет эфир по станциям: колода, врач, голос, Remotion, звук, гейт качества. Сейчас пройдём операции по порядку — как живой конвейер, а не как абстрактный слайд."
+    },
+    {
+      "id": "op1",
+      "type": "cinema_clip",
+      "tag": "ОП 01 · КОЛОДА",
+      "title": "JSON входит в реактор",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/ui_click_hi.mp3", "at_sec": 2.0 }
+      ],
+      "cinema": {
+        "badge": "ОП 01 · decks/*.json → CINEMA SHOTS",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_03_json_to_cinema.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dp_03_pipeline_reactor.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция один: колода. В JSON лежат главы, текст диктора, музыка, эс-эф-икс и пути к клипам. Файл — это чертёж. Пока чертёж нечитаем, завод не стартует."
+    },
+    {
+      "id": "op2",
+      "type": "cinema_clip",
+      "tag": "ОП 02 · DOCTOR",
+      "title": "Врач на входе",
+      "sfx": [
+        { "src": "sfx/eleven/tick_clock.mp3", "at_sec": 0.3 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 3.0 }
+      ],
+      "cinema": {
+        "badge": "ОП 02 · deck_doctor · FAIL-CLOSED",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_metrics.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/a3_06_media_qa_prism.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция два: Дек Доктор. Схема слайдов, медиа на диске, опасные флаги. Ошибка — стоп. Камера не открывается, пока врач не дал добро. Это fail-closed, не «ну как-нибудь соберём»."
+    },
+    {
+      "id": "op3",
+      "type": "cinema_clip",
+      "tag": "ОП 03 · ГОЛОС",
+      "title": "Диктор на линии",
+      "sfx": [
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 0.2 }
+      ],
+      "cinema": {
+        "badge": "ОП 03 · Silero eugene · KARAOKE",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_02_living_director.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_02_presenter_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция три: голос. Локальный юджин читает текст, режет слова, пишет вавы и караоке. Оффлайн онли держит речь на машине. Облако — только если вы сами открыли шлюз."
+    },
+    {
+      "id": "op4",
+      "type": "cinema_clip",
+      "tag": "ОП 04 · REMOTION",
+      "title": "Таймлайн зажигается",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.15 },
+        { "src": "sfx/eleven/drop_hit.mp3", "at_sec": 4.0 }
+      ],
+      "cinema": {
+        "badge": "ОП 04 · Remotion · CinemaClip · CROSSFADE",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/obsidian_console_portal.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" },
+          { "src": "cinema/u_02_presenter_action.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция четыре: Remotion. Он не рисует фильм «из головы» — он ставит уже лежащие клипы на таймлайн, кроссфейдит шоты, жжёт бейджи и титры. Студия на вашей машине."
+    },
+    {
+      "id": "op5",
+      "type": "cinema_clip",
+      "tag": "ОП 05 · ЗВУК",
+      "title": "Музыка садится под речь",
+      "sfx": [
+        { "src": "sfx/eleven/impact_cinematic.mp3", "at_sec": 0.2 },
+        { "src": "sfx/eleven/whoosh_glass.mp3", "at_sec": 5.0 }
+      ],
+      "cinema": {
+        "badge": "ОП 05 · music_director · SFX · DUCK",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_05_music_drop_hall.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dp_01_inside_camera_world.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция пять: звук. Локальный трек приседает под диктора, акценты из библиотеки эс-эф-икс бьют в моменты глав. Папка элэвн — файлы на диске, не живой облачный вызов."
+    },
+    {
+      "id": "op6",
+      "type": "cinema_clip",
+      "tag": "ОП 06 · QA GATE",
+      "title": "Минус шестнадцать или стоп",
+      "sfx": [
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 0.3 },
+        { "src": "sfx/eleven/chime_crystal.mp3", "at_sec": 4.0 }
+      ],
+      "cinema": {
+        "badge": "ОП 06 · loudnorm −16 LUFS · Media QA",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_06_media_qa_prism.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_08_evidence_graph_hd.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" }
+        ]
+      },
+      "voice_text": "Операция шесть: гейт. Нормализация до минус шестнадцати люфс, проверка тишины и клиппинга. Хард фейл — и файла нет. Зелёная галочка только после нуля жёстких ошибок."
+    },
+    {
+      "id": "op7",
+      "type": "cinema_clip",
+      "tag": "ВЫХОД · ЭФИР",
+      "title": "Одна команда — весь завод",
+      "sfx": [
+        { "src": "sfx/eleven/riser_neon.mp3", "at_sec": 0.1 },
+        { "src": "sfx/eleven/success_chord.mp3", "at_sec": 6.0 }
+      ],
+      "cinema": {
+        "badge": "ВЫХОД · build_deck --offline-only --render",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_08_six_station_pipeline.mp4", "duration_sec": 10.0, "playback_rate": 1.0, "zoom": 1.03, "kind": "video" },
+          { "src": "cinema/u11_created_with_presenter.mp4", "duration_sec": 11.0, "playback_rate": 1.0, "zoom": 1.0, "kind": "video" }
+        ]
+      },
+      "voice_text": "Выход: одна команда билд дек — и завод проходит все станции. Этот ролик снова собран самим ДАП Презентером, без Грок Имаджин. Схема операций — вот она. Репозиторий на Гитхабе: Грувер восемьдесят семь, дуп презентер."
+    }
+  ]
+}

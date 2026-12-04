@@ -941,6 +941,23 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
             elif not slide.get("background_query"):
                 raise DeckValidationError(f"Slide {sid}: cinema_clip requires cinema.src or background_query (or cinema.shots)")
 
+            # Plate contract (cinema_cosmos): hero must include at least one living video plate.
+            # Pure image / Ken Burns-only chapters are refused unless cinema.allow_still_hero=true.
+            preset = str(deck.get("director_preset") or "").strip()
+            if preset == "cinema_cosmos" and not bool(cc.get("allow_still_hero")):
+                kinds: list[str] = []
+                if isinstance(cc.get("shots"), list) and cc["shots"]:
+                    kinds = [str(sh.get("kind") or "") for sh in cc["shots"] if isinstance(sh, dict)]
+                elif cc.get("src"):
+                    ext = Path(str(cc["src"])).suffix.lower()
+                    kinds = ["image" if ext in ALLOWED_CINEMA_IMAGE_EXTS else "video"]
+                if kinds and all(k == "image" for k in kinds):
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_cosmos refuses still-only / Ken Burns hero "
+                        f"(all cinema shots are images). Use living .mp4 plates, or set "
+                        f"cinema.allow_still_hero=true for an explicit still chapter."
+                    )
+
         if stype == "radar_arena":
             ar = slide.get("arena")
             if not isinstance(ar, dict):

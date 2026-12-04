@@ -25,6 +25,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -229,10 +230,25 @@ def synth_elevenlabs(voice_id: str, text: str, sr: int, rate: str) -> np.ndarray
     body = {
         "text": _check_text(text),
         "model_id": model,
-        "voice_settings": {"speed": speed},
+        "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "speed": speed},
     }
     url = ELEVEN_URL_TEMPLATE.format(voice_id=voice_id)
-    data = _post_json(url, ELEVEN_HOST, {"xi-api-key": api_key, "Accept": "audio/pcm"}, body)
+    headers = {"xi-api-key": api_key, "Accept": "audio/pcm"}
+    # Restricted keys / burst traffic often return HTTP 403; retry with backoff (fail-closed after N).
+    last_err: Exception | None = None
+    data = b""
+    for attempt in range(1, 6):
+        try:
+            data = _post_json(url, ELEVEN_HOST, headers, body)
+            break
+        except TTSAdapterError as exc:
+            last_err = exc
+            msg = str(exc)
+            if "HTTP 403" not in msg and "HTTP 429" not in msg:
+                raise
+            time.sleep(min(2.0 * attempt, 12.0))
+    else:
+        raise TTSAdapterError(f"ElevenLabs failed after retries: {last_err}") from last_err
     if len(data) == 0 or len(data) % 2:
         raise TTSAdapterError("ElevenLabs returned an invalid PCM payload")
     samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0

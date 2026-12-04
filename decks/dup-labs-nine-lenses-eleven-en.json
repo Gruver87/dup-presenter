@@ -1,0 +1,500 @@
+{
+  "slug": "dup-labs-nine-lenses-eleven-en",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 18,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "background": {
+    "enabled": false
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.12,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "lang": "en",
+    "speaker": "elevenlabs:onwK4e9ZLuTAKqWW03F9",
+    "rate": "95%",
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP Labs — Девять Линз (Nine Lenses)",
+    "Новый сюжет внешней орбиты 07–15 · пластины: Grok Imagine GenerateVideo 1080p I2V",
+    "Не Shadow Ring / не Ken Burns на карточках",
+    "fact_status=narrative cinema · no soak/mainnet claims",
+    "github.com/Gruver87/dup-presenter",
+    "DUP Labs — Nine Lenses (English)",
+    "Voice: ElevenLabs multilingual (EN)",
+    "Translation: cinematic EN; no soak/mainnet claims",
+    "No Grok Imagine in this re-voice pass"
+  ],
+  "slides": [
+    {
+      "id": "nl0",
+      "type": "cinema_clip",
+      "tag": "PROLOGUE · LIGHT FROM THE CORE",
+      "title": "The raw beam",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        },
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 2.2
+        }
+      ],
+      "cinema": {
+        "badge": "PROLOGUE · NINE LENSES · DUP LABS",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_00_prologue_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_00_genesis_pulse.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The DUP Labs core does not shout. It shines. A raw beam breaks from the sovereign forge — dense, cold, without promises. On the outer orbit, mirrors are not waiting. Lenses are. Nine optical stations. They do not copy the core and do not pretend to be it. They refract. If the light is warped, a lens shows the crack. If the light is clean, the spectrum falls true. That is the law: truth passes through optics first, and through words only after."
+    },
+    {
+      "id": "nl1",
+      "type": "cinema_clip",
+      "tag": "LENS 01 · SANDBOX",
+      "title": "Laboratory glass",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 3.5
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 01 · DUP-PROTOCOL-EXPERIMENTAL · LAB ONLY",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_01_experimental_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_07_experimental_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The first lens is a sandbox. Here the experimental protocol spins EVM and long-range horizons only behind glass. No bridges into production. No vows of compatibility. The lens asks one question: can the structure carry its own weight? Error stays inside the chamber. An experiment is honestly called an experiment. The beam passes — and the spectrum does not lie."
+    },
+    {
+      "id": "nl2",
+      "type": "cinema_clip",
+      "tag": "LENS 02 · SCALES",
+      "title": "Skill trial",
+      "sfx": [
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 0.4
+        },
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 4.0
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 02 · DUP-SKILLS-EVAL · HONEST SCALES",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_02_skills_eval_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_04_trust_plane_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The second lens is a set of scales. Agent skills pass through cold light: where there is strength, and where emptiness hides behind pretty words. The needle trembles honestly. Here you cannot answer with style — only with precision. Evaluation is a craft: slow, necessary, like checking a cable before a storm."
+    },
+    {
+      "id": "nl3",
+      "type": "cinema_clip",
+      "tag": "LENS 03 · GRAPH",
+      "title": "Crystal of evidence",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 5.0
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 03 · DUP-EVIDENCE-GRAPH · LINKS, NOT WORDS",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_03_evidence_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_08_evidence_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The third lens grows a crystal of evidence. A claim becomes a node. A reference becomes an edge. If the signal tears somewhere, the break is visible. The lens does not trust retellings — it trusts links. The spectrum emerges as a route: where it came from, what backs it, and where knowledge ends."
+    },
+    {
+      "id": "nl4",
+      "type": "cinema_clip",
+      "tag": "LENS 04 · WATCH",
+      "title": "Scanner beam",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.15
+        },
+        {
+          "src": "sfx/eleven/error_alarm.mp3",
+          "at_sec": 6.0,
+          "volume": 0.35
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 04 · DUP-SKILL-SECURITY-SCAN · THE WATCH DOES NOT SLEEP",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_04_security_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_06_policy_gate_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The fourth lens is the watch. A thin beam runs across skills like a guard along a wall: cracks, gaps, doors without locks. The scanner does not celebrate. It shows wounds before someone uses them. Security is not a performance. It is the habit of staying awake."
+    },
+    {
+      "id": "nl5",
+      "type": "cinema_clip",
+      "tag": "LENS 05 · WORKSHOP",
+      "title": "Agent hands",
+      "sfx": [
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 0.3
+        },
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 4.5
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 05 · DUP-AGENT-SKILLS · A BENCH, NOT A CATALOG",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_05_agent_skills_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_05_dup_lab_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The fifth lens is a workshop. Here skills are not described — they are machined. Tool after tool. The lens watches the hands: do they hold a task without dropping it? Do they return a result that can be accepted? This is not a catalog of capabilities. This is a workbench."
+    },
+    {
+      "id": "nl6",
+      "type": "cinema_clip",
+      "tag": "LENS 06 · RADAR",
+      "title": "Waves of rumor",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 3.0
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 06 · DUP-RADAR-NEWS-MCP · RAW SIGNAL, NOT A VERDICT",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_06_radar_news_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_03_radar_action.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The sixth lens looks outward. The radar does not catch truth — it catches waves: rumors, fragments, foreign signals. It labels raw material as raw material. When there is nothing to catch, the radar stays silent. And silence is part of the spectrum too."
+    },
+    {
+      "id": "nl7",
+      "type": "cinema_clip",
+      "tag": "LENS 07 · PRESS",
+      "title": "Printing the word",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.25
+        },
+        {
+          "src": "sfx/eleven/ui_click_hi.mp3",
+          "at_sec": 2.8
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 07 · DUP-CONTENT-ENGINE · NO MIRACLES",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_07_content_engine_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_02_presenter_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The seventh lens is a printing press. The content engine prints only what it was given. No miracles. No invented victories. A word spoken once outlives the satellite. The spectrum leaves as a restrained leaflet — not a manifesto."
+    },
+    {
+      "id": "nl8",
+      "type": "cinema_clip",
+      "tag": "LENS 08 · PULSE",
+      "title": "Market pressure",
+      "sfx": [
+        {
+          "src": "sfx/eleven/tick_clock.mp3",
+          "at_sec": 0.3
+        },
+        {
+          "src": "sfx/eleven/drop_hit.mp3",
+          "at_sec": 5.0
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 08 · DUP-MARKET-PING · MEASUREMENT, NOT ADVICE",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_08_market_ping_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_03_market_radar_hd.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The eighth lens listens to the pulse. For it, the market is weather: pressure, gusts, brief clearings. A ping goes out. The reply may be a lie. The lens does not advise buying. It says what can be heard. The discipline of measurement is not a promise of profit."
+    },
+    {
+      "id": "nl9",
+      "type": "cinema_clip",
+      "tag": "LENS 09 · ARCHIVE",
+      "title": "Sealed ice",
+      "sfx": [
+        {
+          "src": "sfx/eleven/whoosh_glass.mp3",
+          "at_sec": 0.2
+        },
+        {
+          "src": "sfx/eleven/chime_crystal.mp3",
+          "at_sec": 4.0
+        }
+      ],
+      "cinema": {
+        "badge": "LENS 09 · TRADING-BOT ARCHIVE · PAST, NOT ALPHA",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_09_archive_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/nine_lenses/nl_09_archive_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 0.92,
+            "zoom": 1.06,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "The ninth lens is an archive. The trading bot is frozen in glass: a record of measurements, not a living alpha signal. The lens does not start it and does not promise yield. This is the past. Not advice. Not a strategy. The watch does not trade. The watch remembers."
+    },
+    {
+      "id": "nl10",
+      "type": "cinema_clip",
+      "tag": "FINALE · SPECTRUM",
+      "title": "Nine colors of truth",
+      "sfx": [
+        {
+          "src": "sfx/eleven/riser_neon.mp3",
+          "at_sec": 0.1
+        },
+        {
+          "src": "sfx/eleven/impact_cinematic.mp3",
+          "at_sec": 2.0
+        },
+        {
+          "src": "sfx/eleven/success_chord.mp3",
+          "at_sec": 8.0
+        }
+      ],
+      "cinema": {
+        "badge": "FINALE · NINE LENSES · CLARITY, NOT VICTORY",
+        "grade": "vivid",
+        "crossfade_frames": 20,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/nine_lenses/nl_10_finale_hd_16x9.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/u_09_convergence_supernova.mp4",
+            "duration_sec": 12.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Nine lenses close. The raw beam of the core becomes a spectrum: the sandbox stayed a sandbox, the scales are honest, the graph is linked, the watch does not sleep, the workshop is machined, the radar listens, the word is restrained, the pulse is measured, the archive is frozen. No lens called an experiment a product. No lens promised profit. The optics of the outer orbit are ready. And this is not victory — this is clarity."
+    }
+  ]
+}

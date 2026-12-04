@@ -7,6 +7,7 @@ film was the main reason earlier drafts were rejected.
 
 **Cinema profile** (`cinema_clip` slides, 1080p footage and dark obsidian 3D):
 - Source footage: native 1920×1080 at roughly 20–34 Mbit/s. Not 720p AI output mixed into 1080p.
+- Living plates under `cinema_cosmos`: ≥1 video shot per hero (`PLATE_CONTRACT.md`). Still-only Ken Burns is not Universe-class.
 - 3D inside the engine: black gloss, rounded bevels (`RoundedBoxGeometry`), narrow neon, mirror floor,
   no fog that washes out the black. Lighting is a hard studio rim light.
 - Grade `vivid`, dark background, one visual world per deck.

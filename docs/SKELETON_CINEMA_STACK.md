@@ -71,6 +71,7 @@ Top AI renderers (Mickmumpitz AI Renderer 2.0, blender-wan-6gb, Comfy Wan VACE) 
 python scripts/free_skeleton_cinema.py --skip-blender --llm ollama
 
 # Later: local ComfyUI + Wan VACE 1.3B ($0 GPU) using work/comfy_vace_handoff.json
+# Probe honesty: python scripts/comfy_vace_probe.py → work/comfy_vace_status.json (verified_live=false until real CUDA MP4)
 # Weights: https://huggingface.co/Comfy-Org/Wan-2.1
 # Template: Wan2.1 VACE Control Video
 # Stub API graph: workflows/comfy_wan_vace_control_stub.json

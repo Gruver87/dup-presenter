@@ -36,7 +36,7 @@ python scripts/build_deck.py decks/<slug>.json --offline-only --render --overwri
 | `decks/dup-silicon-skeleton-cinema.json` | L0→L4 skeleton + microchips cinema | `public/cinema/silicon_skeleton/*_16x9.mp4` |
 | `decks/dup-presenter-silicon-inside.json` | Free Remotion wrap (`silicon_inside_3d`) | `public/cinema/silicon_inside/` Blender layers |
 
-`dup-labs-shadow-ring` Ken Burns on product cards = **rejected** beauty tier (do not treat as Universe-class).
+`dup-labs-shadow-ring` Ken Burns on product cards = **rejected** beauty tier (do not treat as Universe-class). Enforced for new work: [`PLATE_CONTRACT.md`](PLATE_CONTRACT.md) — `cinema_cosmos` requires ≥1 living video plate per `cinema_clip` (or explicit `allow_still_hero`).
 
 ## Grok Imagine policy
 
