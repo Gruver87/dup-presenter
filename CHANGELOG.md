@@ -14,6 +14,7 @@ Target release: v0.1.41
 - ESLint CI fix: unused `dur` in `BrainGraph3D.tsx`; Remotion-deterministic `random()` dust in `SiliconInside3D.tsx` (was red on main).
 - Drift sync: `SERVER_INFO` / docs / tests → **44** tools and **30** `ALLOWED_TYPES`; `big-bang-cinema-real` still chapter uses explicit `allow_still_hero`; fal previs test tracks Wan 2.7 (retired `wan-i2v`); ruff F401/F841 on silicon bake helpers.
 - Fail-closed: `studio_3d.generate_glb` maps egress/network exceptions to `Studio3DError` (no console thread crash); schema-only `deck_doctor` treats HQ disk budget as warning.
+- GHCR smoke: assert MCP tool count **44** (was stale 41; blocked `lite`/`full` image publish).
 - Agent rule: `.cursor/rules/green-ci-before-push.mdc` — no push/tag/PyPI until CI green.
 
 ### Plate contract + Comfy VACE honesty (2026-12-04)
