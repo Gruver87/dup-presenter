@@ -26,7 +26,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_deck import ALLOWED_CAPTION_STYLES as CAPTION_STYLES, ASPECT_DIMS, validate_deck  # noqa: E402
+from build_deck import (  # noqa: E402
+    ALLOWED_CAPTION_STYLES as CAPTION_STYLES,
+    ASPECT_DIMS,
+    DeckValidationError,
+    validate_deck,
+)
 from theme_catalog import THEME_IDS  # noqa: E402
 
 DECKS_DIR = ROOT / "decks"
@@ -138,6 +143,33 @@ class IdeaDeckExistsError(FileExistsError):
     """Raised when attempting to overwrite an existing deck without overwrite=True."""
 
 
+def _display_topic(topic: str, max_chars: int = 72) -> str:
+    """Short label for template titles when ``topic`` is a full markdown brief.
+
+    Prefers the first markdown heading, else the first non-empty line. Caps length so
+    interpolated quote/hero titles stay inside ``QUOTE_MAX_CHARS`` / layout budgets.
+    """
+    raw = str(topic or "").replace("\r\n", "\n").strip()
+    if not raw:
+        return "Topic"
+    label = ""
+    for ln in raw.split("\n"):
+        s = ln.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            s = s.lstrip("#").strip()
+        if s:
+            label = s
+            break
+    if not label:
+        label = raw.split("\n", 1)[0].strip()
+    label = re.sub(r"\s+", " ", label).strip(" \"'")
+    if len(label) > max_chars:
+        label = label[: max_chars - 1].rstrip() + "…"
+    return label or "Topic"
+
+
 def slugify_topic(text: str, fallback: str = "new-video") -> str:
     """Create a safe lowercase ASCII slug from an arbitrary topic string."""
     translit = {
@@ -163,7 +195,8 @@ def slugify_topic(text: str, fallback: str = "new-video") -> str:
 
 def _angle_blueprints(topic: str, lang: str, genre_filter: str) -> list[dict[str, Any]]:
     """Deterministic multi-angle blueprints used by offline template mode."""
-    t = topic.strip()
+    # Full brief may be multi-paragraph markdown; titles must use a short label.
+    t = _display_topic(topic)
     is_en = lang == "en"
 
     all_angles: list[dict[str, Any]] = [
@@ -1596,7 +1629,10 @@ def idea_to_deck(
         "slides": slides,
     }
     # Fail-closed verification against build_deck schema!
-    validate_deck(deck)
+    try:
+        validate_deck(deck)
+    except DeckValidationError as exc:
+        raise IdeaEngineError(f"generated deck failed validation: {exc}") from exc
     return deck
 
 

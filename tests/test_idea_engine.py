@@ -48,6 +48,16 @@ class IdeaEngineTests(unittest.TestCase):
         res = generate_ideas("Python vs Rust", lang="en", genre="versus_battle", count=3, mode="template")
         self.assertEqual(res["ideas"][0]["genre"], "versus_battle")
 
+    def test_display_topic_from_markdown_brief(self) -> None:
+        from idea_engine import _display_topic, idea_to_deck
+
+        brief = "# Agent Video Factory short\n\n" + ("long body sentence. " * 40)
+        self.assertEqual(_display_topic(brief), "Agent Video Factory short")
+        res = generate_ideas(brief, lang="en", genre="short_60s", count=1, mode="template")
+        deck = idea_to_deck(res["ideas"][0], brand="DUP LABS")
+        quote = next(s for s in deck["slides"] if s.get("type") == "quote")
+        self.assertLessEqual(len(str(quote.get("title") or "")), 220)
+
     def test_write_idea_deck_refuses_overwrite_by_default(self) -> None:
         res = generate_ideas("L1 Storage", lang="ru", genre="short_60s", count=1, mode="template")
         idea = res["ideas"][0]

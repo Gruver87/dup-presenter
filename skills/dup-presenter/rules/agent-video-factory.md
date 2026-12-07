@@ -16,18 +16,24 @@ User asks for a product demo, pitch, changelog, short, or lesson video from a br
 | `short` | `short_60s` | ~60s vertical-style |
 | `lesson` | `tutorial` | Teaching / how-to |
 
-CLI: `python scripts/agent_video_factory.py "<brief>" --profile product`  
+CLI:
+- `python scripts/agent_video_factory.py "<brief>" --profile product`
+- `python scripts/agent_video_factory.py --use-sample-brief --profile pitch`
+- `python scripts/agent_video_factory.py --list-briefs`  
 (dry-run by default; `--write` only after review)
+
+Sample briefs live in `docs/guides/factory_briefs/`.
 
 ## Ordered steps (stop on first failure)
 
 1. `list_decks` — avoid clobbering an existing slug.
 2. `draft_from_prompt` (or factory CLI) — `write: false` first; then `write: true`.
-3. `deck_doctor` — **do not render** while `ok` is false.
-4. `preview_stills` — spot-check (mandatory before long 3D masters).
-5. `render_deck` with `draft: true` → `render_status` → then master `draft: false`.
-6. `run_media_qa` — publish **only** if `ok: true` and `hard_fails == 0`.
-7. Optional: `build_publish_pack`, `export_pptx`, `make_short_cutdown`.
+3. `apply_brand_kit` — dry-run first (`write: false`); then optional write.
+4. `deck_doctor` — **do not render** while `ok` is false.
+5. `preview_stills` — spot-check (mandatory before long 3D masters).
+6. `render_deck` with `draft: true` → `render_status` → then master `draft: false`.
+7. `run_media_qa` — publish **only** if `ok: true` and `hard_fails == 0`.
+8. Optional: `build_publish_pack`, `export_pptx`, `make_short_cutdown`.
 
 ## Forbidden
 

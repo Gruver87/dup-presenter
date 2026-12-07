@@ -2,15 +2,16 @@
 
 Does **not** replace Remotion/Cred Manager/MCP tools. It plans the golden path:
 
-  brief → draft_from_prompt → deck_doctor → (optional write) → next MCP steps
-  … → render_deck → render_status → run_media_qa (never claim ready without PASS)
+  brief → draft_from_prompt → (optional apply_brand_kit) → deck_doctor → …
+  → render_deck → render_status → run_media_qa (never claim ready without PASS)
 
 Default is dry-run (no deck write, no render). Use --write only after reviewing the plan.
 
 Usage:
   python scripts/agent_video_factory.py "SaaS launch in 90 seconds"
-  python scripts/agent_video_factory.py --file brief.md --profile pitch --lang en
-  python scripts/agent_video_factory.py "Radar paper mode" --profile short --write
+  python scripts/agent_video_factory.py --use-sample-brief --profile pitch
+  python scripts/agent_video_factory.py --file docs/guides/factory_briefs/product.md --write
+  python scripts/agent_video_factory.py --list-briefs
 """
 
 from __future__ import annotations
@@ -24,38 +25,99 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 DECKS_DIR = ROOT / "decks"
+BRIEFS_DIR = ROOT / "docs" / "guides" / "factory_briefs"
+BRANDS_DIR = ROOT / "config" / "brands"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from draft_from_prompt import DraftFromPromptError, draft_from_prompt  # noqa: E402
 
-# Friendly factory profiles → idea_engine genres (existing; no new slide types).
+# Friendly factory profiles → idea_engine genres + default Brand Kit + sample brief.
 PROFILES: dict[str, dict[str, str]] = {
     "pitch": {
         "genre": "investor_pitch",
         "label": "Investor / product pitch (16:9)",
+        "default_brand_kit": "investor-clean",
+        "sample_brief": "pitch.md",
     },
     "product": {
         "genre": "tech_explainer",
         "label": "Product / tech explainer (16:9)",
+        "default_brand_kit": "dup-labs",
+        "sample_brief": "product.md",
     },
     "changelog": {
         "genre": "news_digest",
         "label": "Changelog / release digest (16:9)",
+        "default_brand_kit": "dev-launch",
+        "sample_brief": "changelog.md",
     },
     "short": {
         "genre": "short_60s",
         "label": "Vertical Short-style (~60s)",
+        "default_brand_kit": "saas-clean",
+        "sample_brief": "short.md",
     },
     "lesson": {
         "genre": "tutorial",
         "label": "Lesson / tutorial (16:9)",
+        "default_brand_kit": "dup-labs",
+        "sample_brief": "lesson.md",
     },
 }
 
 
 class AgentVideoFactoryError(ValueError):
     """Fail-closed factory planner error."""
+
+
+def list_factory_briefs() -> list[dict[str, str]]:
+    """Return profile → sample brief paths that exist on disk."""
+    rows: list[dict[str, str]] = []
+    for name, meta in sorted(PROFILES.items()):
+        rel = f"docs/guides/factory_briefs/{meta['sample_brief']}"
+        path = ROOT / rel
+        rows.append(
+            {
+                "profile": name,
+                "genre": meta["genre"],
+                "brand_kit": meta["default_brand_kit"],
+                "brief": rel if path.is_file() else "",
+                "label": meta["label"],
+            }
+        )
+    return rows
+
+
+def _resolve_brand_kit(profile_key: str, brand_kit: str | None) -> str:
+    meta = PROFILES[profile_key]
+    kit = (brand_kit or meta["default_brand_kit"] or "").strip()
+    if not kit:
+        raise AgentVideoFactoryError("brand_kit is empty")
+    kit_path = BRANDS_DIR / f"{kit}.json"
+    if not kit_path.is_file():
+        available = sorted(p.stem for p in BRANDS_DIR.glob("*.json"))
+        raise AgentVideoFactoryError(
+            f"unknown brand_kit {kit!r}; available: {', '.join(available)}"
+        )
+    return kit
+
+
+def _resolve_file_path(
+    *,
+    file_path: str | None,
+    use_sample_brief: bool,
+    profile_key: str,
+) -> str | None:
+    if file_path:
+        return file_path
+    if not use_sample_brief:
+        return None
+    sample = PROFILES[profile_key]["sample_brief"]
+    rel = BRIEFS_DIR / sample
+    if not rel.is_file():
+        raise AgentVideoFactoryError(f"sample brief missing: docs/guides/factory_briefs/{sample}")
+    return str(rel.relative_to(ROOT)).replace("\\", "/")
 
 
 def plan_agent_video(
@@ -68,6 +130,8 @@ def plan_agent_video(
     model: str = "",
     slug: str = "",
     brand: str = "DUP LABS",
+    brand_kit: str | None = None,
+    use_sample_brief: bool = False,
     write: bool = False,
     overwrite: bool = False,
 ) -> dict[str, Any]:
@@ -78,10 +142,21 @@ def plan_agent_video(
             f"unknown profile {profile!r}; allowed: {', '.join(sorted(PROFILES))}"
         )
     meta = PROFILES[key]
+    resolved_file = _resolve_file_path(
+        file_path=file_path,
+        use_sample_brief=use_sample_brief,
+        profile_key=key,
+    )
+    if not (prompt or "").strip() and not resolved_file:
+        raise AgentVideoFactoryError(
+            "prompt, --file, or --use-sample-brief is required"
+        )
+    kit_id = _resolve_brand_kit(key, brand_kit)
+
     try:
         draft = draft_from_prompt(
             prompt,
-            file_path=file_path,
+            file_path=resolved_file,
             lang=lang,
             genre=meta["genre"],
             mode=mode,
@@ -101,6 +176,7 @@ def plan_agent_video(
     )
     doctor_ok = len(errors) == 0
     written = bool(draft.get("written"))
+    brand_status = "ready" if doctor_ok and written else "pending_write"
 
     mcp_steps: list[dict[str, Any]] = [
         {
@@ -111,41 +187,53 @@ def plan_agent_video(
         },
         {
             "step": 2,
-            "tool": "deck_doctor",
-            "status": "pass" if doctor_ok else "blocked",
-            "args": {"deck": deck_path} if deck_path else {},
-            "note": "Refuse render while ok=false",
+            "tool": "apply_brand_kit",
+            "status": brand_status,
+            "args": {
+                "deck": deck_path,
+                "brand_kit": kit_id,
+                "write": False,
+                "override_existing": False,
+            },
+            "note": "Dry-run brand first; write:true only after reviewing changes",
         },
         {
             "step": 3,
+            "tool": "deck_doctor",
+            "status": "pass" if doctor_ok else "blocked",
+            "args": {"deck": deck_path} if deck_path else {},
+            "note": "Refuse render while ok=false (re-run after brand write)",
+        },
+        {
+            "step": 4,
             "tool": "preview_stills",
             "status": "ready" if doctor_ok and written else "pending_write",
             "args": {"deck": deck_path, "only_slide": True} if deck_path else {},
             "note": "Spot-check before long MP4",
         },
         {
-            "step": 4,
+            "step": 5,
             "tool": "render_deck",
             "status": "ready" if doctor_ok and written else "pending_write",
             "args": {"deck": deck_path, "draft": True} if deck_path else {},
             "note": "draft=true first; then draft=false for master",
         },
         {
-            "step": 5,
+            "step": 6,
             "tool": "render_status",
             "status": "after_render",
             "args": {"slug": draft.get("slug") or ""},
             "note": "Poll until status=finished and exit_code=0",
         },
         {
-            "step": 6,
+            "step": 7,
             "tool": "run_media_qa",
             "status": "after_render",
             "args": {"slug": draft.get("slug") or ""},
             "note": "Publish ONLY when ok=true and hard_fails=0",
         },
         {
-            "step": 7,
+            "step": 8,
             "tool": "build_publish_pack",
             "status": "after_qa_pass",
             "args": {"deck": deck_path} if deck_path else {},
@@ -157,7 +245,10 @@ def plan_agent_video(
     if not doctor_ok:
         stop_reason = "deck_doctor errors present — fix before render"
     elif not written:
-        stop_reason = "dry-run only — re-run with write=true after review (or MCP draft_from_prompt write:true)"
+        stop_reason = (
+            "dry-run only — re-run with write=true after review "
+            "(or MCP draft_from_prompt write:true)"
+        )
 
     return {
         "ok": True,
@@ -165,6 +256,13 @@ def plan_agent_video(
         "profile": key,
         "profile_label": meta["label"],
         "genre": meta["genre"],
+        "brand_kit": kit_id,
+        "sample_brief": (
+            f"docs/guides/factory_briefs/{meta['sample_brief']}"
+            if use_sample_brief or resolved_file
+            else ""
+        ),
+        "brief_path": resolved_file or "",
         "topic": draft.get("topic"),
         "slug": draft.get("slug"),
         "path": deck_path,
@@ -172,6 +270,8 @@ def plan_agent_video(
         "doctor_ok": doctor_ok,
         "doctor": doctor,
         "idea": draft.get("idea"),
+        # Dry-run only: full deck for inspection (omitted after write to keep JSON small).
+        "deck": draft.get("deck") if not written else None,
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
         "stop_reason": stop_reason,
@@ -181,6 +281,7 @@ def plan_agent_video(
             "Render needs git checkout + Remotion or Docker full image."
         ),
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
+        "briefs_dir": "docs/guides/factory_briefs/",
     }
 
 
@@ -191,10 +292,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("prompt", nargs="?", default="", help="One-line brief / topic")
     ap.add_argument("--file", default="", help="Optional .md/.txt brief")
     ap.add_argument(
+        "--use-sample-brief",
+        action="store_true",
+        help="Use docs/guides/factory_briefs/<profile>.md for this profile",
+    )
+    ap.add_argument(
+        "--list-briefs",
+        action="store_true",
+        help="Print profile → sample brief table as JSON and exit",
+    )
+    ap.add_argument(
         "--profile",
         choices=sorted(PROFILES.keys()),
         default="product",
-        help="Factory profile (maps to idea genre)",
+        help="Factory profile (maps to idea genre + default brand kit)",
+    )
+    ap.add_argument(
+        "--brand-kit",
+        default="",
+        help="Brand kit id from config/brands (default: profile default)",
     )
     ap.add_argument("--lang", choices=["en", "ru"], default="en")
     ap.add_argument("--mode", choices=["template", "ollama", "cloud", "deepseek"], default="template")
@@ -204,6 +320,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--write", action="store_true", help="Write decks/<slug>.json")
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.list_briefs:
+        print(json.dumps({"ok": True, "briefs": list_factory_briefs()}, ensure_ascii=False, indent=2))
+        return 0
+
     try:
         res = plan_agent_video(
             args.prompt,
@@ -214,6 +335,8 @@ def main(argv: list[str] | None = None) -> int:
             model=args.model,
             slug=args.slug,
             brand=args.brand,
+            brand_kit=args.brand_kit or None,
+            use_sample_brief=bool(args.use_sample_brief),
             write=args.write,
             overwrite=args.overwrite,
         )

@@ -15,20 +15,24 @@ CLI entry:
 
 ```powershell
 python scripts/agent_video_factory.py "SaaS launch in 90 seconds" --profile product
-python scripts/agent_video_factory.py "Investor story" --profile pitch --write
+python scripts/agent_video_factory.py --use-sample-brief --profile pitch
+python scripts/agent_video_factory.py --list-briefs
+python scripts/agent_video_factory.py "Investor story" --profile pitch --brand-kit investor-clean --write
 ```
 
 Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json` only after you accept the plan.
 
 ## Profiles
 
-| `--profile` | Maps to genre | Use for |
-|-------------|---------------|---------|
-| `product` | `tech_explainer` | Product / feature explainer |
-| `pitch` | `investor_pitch` | Pitch deck video |
-| `changelog` | `news_digest` | Release notes / digest |
-| `short` | `short_60s` | Short-form ~60s |
-| `lesson` | `tutorial` | Teaching / how-to |
+| `--profile` | Genre | Default brand kit | Sample brief |
+|-------------|-------|-------------------|--------------|
+| `product` | `tech_explainer` | `dup-labs` | [`factory_briefs/product.md`](factory_briefs/product.md) |
+| `pitch` | `investor_pitch` | `investor-clean` | [`factory_briefs/pitch.md`](factory_briefs/pitch.md) |
+| `changelog` | `news_digest` | `dev-launch` | [`factory_briefs/changelog.md`](factory_briefs/changelog.md) |
+| `short` | `short_60s` | `saas-clean` | [`factory_briefs/short.md`](factory_briefs/short.md) |
+| `lesson` | `tutorial` | `dup-labs` | [`factory_briefs/lesson.md`](factory_briefs/lesson.md) |
+
+Plan steps now include `apply_brand_kit` (dry-run first) after draft and before doctor/render.
 
 ## Honesty
 

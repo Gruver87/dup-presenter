@@ -11,11 +11,11 @@ DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos v
 
 One ordered path — do **not** invent a parallel workflow:
 
-1. Plan: `python scripts/agent_video_factory.py "<brief>" --profile product|pitch|changelog|short|lesson` (dry-run) **or** MCP `draft_from_prompt` with `write: false`.
+1. Plan: `python scripts/agent_video_factory.py "<brief>" --profile product|pitch|changelog|short|lesson` (dry-run) **or** `--use-sample-brief` **or** MCP `draft_from_prompt` with `write: false`.
 2. Review doctor errors; then write (`--write` / `write: true`).
-3. `deck_doctor` → `preview_stills` → `render_deck` (`draft: true` first) → `render_status` → `run_media_qa`.
+3. `apply_brand_kit` (dry-run) → `deck_doctor` → `preview_stills` → `render_deck` (`draft: true` first) → `render_status` → `run_media_qa`.
 4. Claim “ready” **only** after Media QA `ok: true` (`hard_fails: 0`) on that MP4.
-5. Optional: `build_publish_pack`, `export_pptx`, Shorts tools.
+5. Optional: `build_publish_pack`, `export_pptx`, Shorts tools. Sample briefs: `docs/guides/factory_briefs/`.
 
 Full contract: `rules/agent-video-factory.md` and `docs/guides/AGENT_VIDEO_FACTORY.md`. This overlay does not touch Windows Credential Manager or replace existing tools.
 

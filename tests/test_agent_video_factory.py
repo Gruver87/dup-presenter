@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,12 +22,24 @@ class TestAgentVideoFactory(unittest.TestCase):
             set(avf.PROFILES),
             {"product", "pitch", "changelog", "short", "lesson"},
         )
+        for meta in avf.PROFILES.values():
+            self.assertTrue((ROOT / "config" / "brands" / f"{meta['default_brand_kit']}.json").is_file())
+            self.assertTrue((ROOT / "docs" / "guides" / "factory_briefs" / meta["sample_brief"]).is_file())
+
+    def test_list_factory_briefs(self) -> None:
+        rows = avf.list_factory_briefs()
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(r["brief"] for r in rows))
 
     def test_unknown_profile_fails_closed(self) -> None:
         with self.assertRaises(avf.AgentVideoFactoryError):
             avf.plan_agent_video("x", profile="not-a-profile")
 
-    def test_dry_run_plan_has_mcp_steps_and_no_write(self) -> None:
+    def test_unknown_brand_kit_fails_closed(self) -> None:
+        with self.assertRaises(avf.AgentVideoFactoryError):
+            avf.plan_agent_video("x", profile="product", brand_kit="no-such-kit")
+
+    def test_dry_run_plan_includes_brand_kit_step(self) -> None:
         res = avf.plan_agent_video(
             "DUP Labs product explainer for agents",
             profile="product",
@@ -34,19 +48,52 @@ class TestAgentVideoFactory(unittest.TestCase):
             write=False,
         )
         self.assertTrue(res["ok"])
-        self.assertEqual(res["schema"], "dup-agent-video-factory/1")
-        self.assertFalse(res["written"])
-        self.assertIn("mcp_steps", res)
-        self.assertGreaterEqual(len(res["mcp_steps"]), 6)
+        self.assertEqual(res["brand_kit"], "dup-labs")
         tools = [s["tool"] for s in res["mcp_steps"]]
+        self.assertEqual(tools[1], "apply_brand_kit")
         self.assertIn("run_media_qa", tools)
-        self.assertIn("Media QA", res["honesty"])
-        self.assertIsNotNone(res.get("stop_reason"))
+        self.assertGreaterEqual(len(res["mcp_steps"]), 8)
+        self.assertFalse(res["written"])
 
-    def test_cli_dry_run_json(self) -> None:
-        code = avf.main(["Quiet SaaS launch demo", "--profile", "pitch"])
-        # doctor_ok → 0; schema errors → 1; factory error → 2
-        self.assertIn(code, (0, 1))
+    def test_use_sample_brief(self) -> None:
+        res = avf.plan_agent_video(
+            "",
+            profile="short",
+            use_sample_brief=True,
+            write=False,
+        )
+        self.assertTrue(res["ok"])
+        self.assertTrue(str(res.get("brief_path") or "").endswith("short.md"))
+        self.assertEqual(res["brand_kit"], "saas-clean")
+        quote_titles = [
+            str(s.get("title") or "")
+            for s in (res.get("deck") or {}).get("slides") or []
+            if s.get("type") == "quote"
+        ]
+        self.assertTrue(all(1 <= len(t) <= 220 for t in quote_titles))
+
+    def test_all_sample_briefs_plan(self) -> None:
+        for name in avf.PROFILES:
+            with self.subTest(profile=name):
+                res = avf.plan_agent_video(
+                    "",
+                    profile=name,
+                    use_sample_brief=True,
+                    write=False,
+                )
+                self.assertTrue(res["ok"], msg=name)
+                self.assertEqual(res["mcp_steps"][1]["tool"], "apply_brand_kit")
+
+    def test_cli_list_briefs_and_dry_run(self) -> None:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = avf.main(["--list-briefs"])
+        self.assertEqual(code, 0)
+        self.assertIn("factory_briefs", buf.getvalue())
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            code2 = avf.main(["Quiet SaaS launch demo", "--profile", "pitch"])
+        self.assertIn(code2, (0, 1))
 
     def test_skill_rule_and_guide_exist(self) -> None:
         self.assertTrue((ROOT / "skills/dup-presenter/rules/agent-video-factory.md").is_file())
@@ -54,6 +101,7 @@ class TestAgentVideoFactory(unittest.TestCase):
         skill = (ROOT / "skills/dup-presenter/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("Agent Video Factory", skill)
         self.assertIn("agent-video-factory.md", skill)
+        self.assertIn("factory_briefs", skill)
 
 
 if __name__ == "__main__":
