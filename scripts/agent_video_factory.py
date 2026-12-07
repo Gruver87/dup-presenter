@@ -2,10 +2,12 @@
 
 Does **not** replace Remotion/Cred Manager/MCP tools. It plans the golden path:
 
-  brief → draft_from_prompt → (optional apply_brand_kit) → deck_doctor → …
+  brief → draft_from_prompt → apply_brand_kit → deck_doctor → …
   → render_deck → render_status → run_media_qa (never claim ready without PASS)
 
-Default is dry-run (no deck write, no render). Use --write only after reviewing the plan.
+Default is dry-run (no deck write, no render). ``--write`` also applies the profile
+brand kit (``override_existing=False``) and re-runs deck_doctor. Use ``--skip-brand-kit``
+to write the draft only.
 
 Usage:
   python scripts/agent_video_factory.py "SaaS launch in 90 seconds"
@@ -30,7 +32,11 @@ BRANDS_DIR = ROOT / "config" / "brands"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from brand_kits import BrandKitError, apply_brand_kit  # noqa: E402
+from build_deck import DeckValidationError, validate_deck  # noqa: E402
+from deck_doctor import DeckDoctorError, diagnose_deck  # noqa: E402
 from draft_from_prompt import DraftFromPromptError, draft_from_prompt  # noqa: E402
+from slide_edit import load_deck_file, resolve_deck_file, write_deck_atomic  # noqa: E402
 
 # Friendly factory profiles → idea_engine genres + default Brand Kit + sample brief.
 PROFILES: dict[str, dict[str, str]] = {
@@ -120,6 +126,43 @@ def _resolve_file_path(
     return str(rel.relative_to(ROOT)).replace("\\", "/")
 
 
+def _apply_brand_after_write(
+    deck_rel: str,
+    kit_id: str,
+) -> dict[str, Any]:
+    """Apply Brand Kit to a written deck and re-diagnose. Fail-closed on schema/kit errors."""
+    try:
+        path = resolve_deck_file(DECKS_DIR, deck_rel)
+        deck = load_deck_file(path)
+        updated, changes = apply_brand_kit(
+            deck,
+            kit_id,
+            override_existing=False,
+            brands_dir=BRANDS_DIR,
+        )
+        validate_deck(updated, check_assets=False)
+        write_deck_atomic(path, updated)
+        doctor = diagnose_deck(
+            updated,
+            overwrite=True,
+            draft=True,
+            quality="standard",
+            check_assets=False,
+        )
+    except (BrandKitError, DeckValidationError, DeckDoctorError, OSError, ValueError) as exc:
+        raise AgentVideoFactoryError(f"apply_brand_kit failed: {exc}") from exc
+    return {
+        "path": f"decks/{path.name}",
+        "changes": changes,
+        "doctor": {
+            "errors": doctor.get("errors") or [],
+            "warnings": doctor.get("warnings") or [],
+            "estimates": doctor.get("estimates") or {},
+        },
+        "deck": updated,
+    }
+
+
 def plan_agent_video(
     prompt: str = "",
     *,
@@ -134,6 +177,7 @@ def plan_agent_video(
     use_sample_brief: bool = False,
     write: bool = False,
     overwrite: bool = False,
+    skip_brand_kit: bool = False,
 ) -> dict[str, Any]:
     """Build a fail-closed plan + draft estimate. Never claims Media QA PASS."""
     key = str(profile or "product").strip().lower()
@@ -176,7 +220,36 @@ def plan_agent_video(
     )
     doctor_ok = len(errors) == 0
     written = bool(draft.get("written"))
-    brand_status = "ready" if doctor_ok and written else "pending_write"
+    brand_changes: list[str] = []
+    brand_applied = False
+    deck_out = draft.get("deck") if not written else None
+
+    if written and deck_path and not skip_brand_kit:
+        branded = _apply_brand_after_write(deck_path, kit_id)
+        deck_path = branded["path"]
+        brand_changes = list(branded.get("changes") or [])
+        brand_applied = True
+        doctor = branded["doctor"]
+        errors = list(doctor.get("errors") or [])
+        doctor_ok = len(errors) == 0
+        deck_out = None  # keep write responses compact
+    elif written and skip_brand_kit:
+        brand_applied = False
+
+    if brand_applied:
+        brand_status = "done"
+        brand_note = (
+            f"Applied {kit_id} (override_existing=false); changes={len(brand_changes)}"
+        )
+    elif written and skip_brand_kit:
+        brand_status = "skipped"
+        brand_note = "Skipped via --skip-brand-kit; apply manually before render"
+    else:
+        brand_status = "pending_write"
+        brand_note = (
+            "On --write, factory applies this kit (override_existing=false) "
+            "then re-runs deck_doctor"
+        )
 
     mcp_steps: list[dict[str, Any]] = [
         {
@@ -192,10 +265,11 @@ def plan_agent_video(
             "args": {
                 "deck": deck_path,
                 "brand_kit": kit_id,
-                "write": False,
+                "write": brand_applied,
                 "override_existing": False,
             },
-            "note": "Dry-run brand first; write:true only after reviewing changes",
+            "note": brand_note,
+            "changes": brand_changes,
         },
         {
             "step": 3,
@@ -247,8 +321,10 @@ def plan_agent_video(
     elif not written:
         stop_reason = (
             "dry-run only — re-run with write=true after review "
-            "(or MCP draft_from_prompt write:true)"
+            "(applies brand kit unless --skip-brand-kit)"
         )
+    elif written and doctor_ok:
+        stop_reason = "deck written — next: preview_stills → draft render → Media QA"
 
     return {
         "ok": True,
@@ -257,6 +333,8 @@ def plan_agent_video(
         "profile_label": meta["label"],
         "genre": meta["genre"],
         "brand_kit": kit_id,
+        "brand_applied": brand_applied,
+        "brand_changes": brand_changes,
         "sample_brief": (
             f"docs/guides/factory_briefs/{meta['sample_brief']}"
             if use_sample_brief or resolved_file
@@ -271,7 +349,7 @@ def plan_agent_video(
         "doctor": doctor,
         "idea": draft.get("idea"),
         # Dry-run only: full deck for inspection (omitted after write to keep JSON small).
-        "deck": draft.get("deck") if not written else None,
+        "deck": deck_out,
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
         "stop_reason": stop_reason,
@@ -317,7 +395,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default="")
     ap.add_argument("--slug", default="")
     ap.add_argument("--brand", default="DUP LABS")
-    ap.add_argument("--write", action="store_true", help="Write decks/<slug>.json")
+    ap.add_argument(
+        "--write",
+        action="store_true",
+        help="Write decks/<slug>.json and apply profile brand kit (unless --skip-brand-kit)",
+    )
+    ap.add_argument(
+        "--skip-brand-kit",
+        action="store_true",
+        help="With --write: do not apply brand kit (draft file only)",
+    )
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
@@ -339,6 +426,7 @@ def main(argv: list[str] | None = None) -> int:
             use_sample_brief=bool(args.use_sample_brief),
             write=args.write,
             overwrite=args.overwrite,
+            skip_brand_kit=bool(args.skip_brand_kit),
         )
     except AgentVideoFactoryError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))

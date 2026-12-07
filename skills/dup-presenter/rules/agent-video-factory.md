@@ -19,7 +19,8 @@ User asks for a product demo, pitch, changelog, short, or lesson video from a br
 CLI:
 - `python scripts/agent_video_factory.py "<brief>" --profile product`
 - `python scripts/agent_video_factory.py --use-sample-brief --profile pitch`
-- `python scripts/agent_video_factory.py --list-briefs`  
+- `python scripts/agent_video_factory.py --list-briefs`
+- `--write` writes the deck **and** applies the profile Brand Kit (use `--skip-brand-kit` to opt out)  
 (dry-run by default; `--write` only after review)
 
 Sample briefs live in `docs/guides/factory_briefs/`.
@@ -28,7 +29,7 @@ Sample briefs live in `docs/guides/factory_briefs/`.
 
 1. `list_decks` — avoid clobbering an existing slug.
 2. `draft_from_prompt` (or factory CLI) — `write: false` first; then `write: true`.
-3. `apply_brand_kit` — dry-run first (`write: false`); then optional write.
+3. `apply_brand_kit` — factory `--write` applies it (`override_existing: false`); MCP path: dry-run first, then write.
 4. `deck_doctor` — **do not render** while `ok` is false.
 5. `preview_stills` — spot-check (mandatory before long 3D masters).
 6. `render_deck` with `draft: true` → `render_status` → then master `draft: false`.

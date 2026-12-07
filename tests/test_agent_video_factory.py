@@ -84,6 +84,55 @@ class TestAgentVideoFactory(unittest.TestCase):
                 self.assertTrue(res["ok"], msg=name)
                 self.assertEqual(res["mcp_steps"][1]["tool"], "apply_brand_kit")
 
+    def test_write_applies_brand_kit(self) -> None:
+        import json
+
+        slug = "zz-factory-brand-write-smoke"
+        deck_file = ROOT / "decks" / f"{slug}.json"
+        try:
+            res = avf.plan_agent_video(
+                "Factory brand write smoke",
+                profile="product",
+                lang="en",
+                mode="template",
+                slug=slug,
+                write=True,
+                overwrite=True,
+            )
+            self.assertTrue(res["written"])
+            self.assertTrue(res["brand_applied"])
+            self.assertEqual(res["mcp_steps"][1]["status"], "done")
+            self.assertTrue(res["doctor_ok"])
+            self.assertTrue(deck_file.is_file())
+            data = json.loads(deck_file.read_text(encoding="utf-8"))
+            self.assertEqual(data.get("brand_kit"), "dup-labs")
+        finally:
+            if deck_file.is_file():
+                deck_file.unlink()
+
+    def test_write_skip_brand_kit(self) -> None:
+        import json
+
+        slug = "zz-factory-skip-brand-smoke"
+        deck_file = ROOT / "decks" / f"{slug}.json"
+        try:
+            res = avf.plan_agent_video(
+                "Factory skip brand smoke",
+                profile="product",
+                slug=slug,
+                write=True,
+                overwrite=True,
+                skip_brand_kit=True,
+            )
+            self.assertTrue(res["written"])
+            self.assertFalse(res["brand_applied"])
+            self.assertEqual(res["mcp_steps"][1]["status"], "skipped")
+            data = json.loads(deck_file.read_text(encoding="utf-8"))
+            self.assertNotEqual(data.get("brand_kit"), "dup-labs")
+        finally:
+            if deck_file.is_file():
+                deck_file.unlink()
+
     def test_cli_list_briefs_and_dry_run(self) -> None:
         buf = io.StringIO()
         with redirect_stdout(buf):

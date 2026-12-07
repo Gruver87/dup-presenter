@@ -20,7 +20,7 @@ python scripts/agent_video_factory.py --list-briefs
 python scripts/agent_video_factory.py "Investor story" --profile pitch --brand-kit investor-clean --write
 ```
 
-Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json` only after you accept the plan.
+Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`, applies the profile Brand Kit (`override_existing=false`), and re-runs `deck_doctor`. Use `--skip-brand-kit` to write the draft only.
 
 ## Profiles
 
@@ -32,7 +32,7 @@ Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`
 | `short` | `short_60s` | `saas-clean` | [`factory_briefs/short.md`](factory_briefs/short.md) |
 | `lesson` | `tutorial` | `dup-labs` | [`factory_briefs/lesson.md`](factory_briefs/lesson.md) |
 
-Plan steps now include `apply_brand_kit` (dry-run first) after draft and before doctor/render.
+Plan steps include `apply_brand_kit` after draft and before doctor/render. On `--write` that step is executed (status `done`) unless `--skip-brand-kit`.
 
 ## Honesty
 
