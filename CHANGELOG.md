@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-07
+
+Target release: v0.1.42
+
 ### Agent Video Factory (overlay)
 
 - Planner CLI `scripts/agent_video_factory.py` — brief → `draft_from_prompt` + ordered MCP steps (dry-run default; no Media QA PASS claims).
@@ -21,7 +25,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [0.1.41] - 2026-12-07
 
-Target release: v0.1.41
+Target release: v0.1.41 (tag on disk; PyPI upload was blocked by upstream outage on 2026-12-07 — superseded by 0.1.42 for Factory ship)
 
 ### World parity + CI green
 
