@@ -21,7 +21,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import console_post_routes  # noqa: E402
 import console_server  # noqa: E402
+import console_system  # noqa: E402
 import studio_3d  # noqa: E402
 
 
@@ -159,8 +161,11 @@ class TimelineAnd3DTests(unittest.TestCase):
         self.assertEqual(raw_pub[:4], b"glTF")
 
         # 3) Generate 3D without TRIPO_API_KEY / FAL_KEY -> fail-closed 503
+        # Patch the symbol used by console_post_routes (not only console_server's import).
         env = {k: v for k, v in os.environ.items() if k not in {"TRIPO_API_KEY", "FAL_KEY"}}
         with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(console_system, "_load_user_env_into_os", lambda: None), \
+                mock.patch.object(console_post_routes, "_load_user_env_into_os", lambda: None), \
                 mock.patch.object(console_server, "_load_user_env_into_os", lambda: None):
             st_gen, d_gen, _ = self._req("POST", "/api/3d/generate?name=testcube", body=_make_png(), content_type="image/png")
         self.assertEqual(st_gen, 503, d_gen)

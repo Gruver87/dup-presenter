@@ -508,7 +508,7 @@ function projectAnchor(
   };
 }
 
-export const BrainGraph3DSlide: React.FC<Props> = ({ slide, dur, theme, isPortrait }) => {
+export const BrainGraph3DSlide: React.FC<Props> = ({ slide, theme, isPortrait }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const { IS_PORTRAIT } = useDeck();

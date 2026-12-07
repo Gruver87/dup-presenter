@@ -298,17 +298,23 @@ def generate_glb(image_bytes: bytes, *, name: str = "model", provider: str = "au
             "3D API не настроен: задай TRIPO_API_KEY (Tripo3D) или FAL_KEY (Fal.ai) в переменных окружения (fail-closed)."
         )
 
-    if chosen == "tripo3d":
-        key = os.environ.get("TRIPO_API_KEY", "").strip()
-        if not key:
-            raise Studio3DError("TRIPO_API_KEY не задан")
-        glb_bytes = _generate_via_tripo3d(image_bytes, ext, key)
-    elif chosen == "fal":
-        key = os.environ.get("FAL_KEY", "").strip()
-        if not key:
-            raise Studio3DError("FAL_KEY не задан")
-        glb_bytes = _generate_via_fal(image_bytes, ext, key)
-    else:
-        raise Studio3DError(f"Неизвестный 3D-провайдер: {provider!r}")
+    try:
+        if chosen == "tripo3d":
+            key = os.environ.get("TRIPO_API_KEY", "").strip()
+            if not key:
+                raise Studio3DError("TRIPO_API_KEY не задан")
+            glb_bytes = _generate_via_tripo3d(image_bytes, ext, key)
+        elif chosen == "fal":
+            key = os.environ.get("FAL_KEY", "").strip()
+            if not key:
+                raise Studio3DError("FAL_KEY не задан")
+            glb_bytes = _generate_via_fal(image_bytes, ext, key)
+        else:
+            raise Studio3DError(f"Неизвестный 3D-провайдер: {provider!r}")
+    except Studio3DError:
+        raise
+    except Exception as exc:
+        # secret_guard.EgressApprovalRequired and urllib errors must not crash the console thread.
+        raise Studio3DError(str(exc)) from exc
 
     return save_glb_bytes(glb_bytes, name=name, source=chosen)

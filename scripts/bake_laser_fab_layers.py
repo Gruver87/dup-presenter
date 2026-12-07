@@ -50,7 +50,6 @@ def bake_laser_die(path: Path, seed: int = 42) -> None:
 
     # Bond pads ring
     for i in range(64):
-        t = i / 64
         if i < 16:
             x, y = 40 + i * 120, 24
         elif i < 32:

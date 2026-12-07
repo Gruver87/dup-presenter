@@ -4,6 +4,18 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-07
+
+Target release: v0.1.41
+
+### World parity + CI green
+
+- PPTX twin export (`export_pptx`), `draft_from_prompt`, `course_pack`; MCP **44** tools (merged via PR #8).
+- ESLint CI fix: unused `dur` in `BrainGraph3D.tsx`; Remotion-deterministic `random()` dust in `SiliconInside3D.tsx` (was red on main).
+- Drift sync: `SERVER_INFO` / docs / tests → **44** tools and **30** `ALLOWED_TYPES`; `big-bang-cinema-real` still chapter uses explicit `allow_still_hero`; fal previs test tracks Wan 2.7 (retired `wan-i2v`); ruff F401/F841 on silicon bake helpers.
+- Fail-closed: `studio_3d.generate_glb` maps egress/network exceptions to `Studio3DError` (no console thread crash); schema-only `deck_doctor` treats HQ disk budget as warning.
+- Agent rule: `.cursor/rules/green-ci-before-push.mdc` — no push/tag/PyPI until CI green.
+
 ### Plate contract + Comfy VACE honesty (2026-12-04)
 
 - Fail-closed: under `director_preset: cinema_cosmos`, `cinema_clip` must include ≥1 living video plate; still-only / Ken Burns-only heroes refuse unless `cinema.allow_still_hero=true` ([`docs/PLATE_CONTRACT.md`](docs/PLATE_CONTRACT.md)).

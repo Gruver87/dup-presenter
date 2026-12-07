@@ -1,6 +1,6 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 41-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 44-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
@@ -58,6 +58,7 @@ Before authoring or directing any new video:
 
 5. **Full render, Media QA, and distribution / NLE handoff**
    - `cinema_oneshot` — paid cloud mini-blockbuster (topic → planner → keyframes → FLF/chain → one `cinema_clip`); mandatory `budget`; prefer MCP Tasks / console JobRunner 202; fail-closed without keys (no synthetic fallback). See `docs/guides/CINEMA_ONESHOT.md`.
+   - `skeleton_cinema_direct` — skeleton→cinema director / silicon plates (plan + optional paid I2V); not a Remotion `render_deck`, not full `cinema_oneshot`.
    - `render_deck` — starts a background render (`draft: true` first, then `draft: false` for release master).
    - `render_status` — poll by `slug` until `status` is `finished` and inspect `exit_code`.
    - `run_media_qa` — mandatory fail-closed gate on the rendered MP4. Publish only when `ok` is `true` and `hard_fails == 0`.
@@ -90,6 +91,6 @@ Before authoring or directing any new video:
 
 ## Detailed Reference Rules
 
-- `rules/deck-schema.md` — 28 slide types (including `cinema_stage`, `before_after`, `universe_inside_3d`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
+- `rules/deck-schema.md` — 30 slide types (including `cinema_stage`, `before_after`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
 - `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
 - `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.

@@ -91,7 +91,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
    + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
    + процедурные SFX (transition whoosh + UI pop)
-3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 28 шаблонов слайдов, включая `before_after`, `cinema_stage`, `universe_inside_3d` и 2 специализированных 3D-шаблона радара)
+3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 30 шаблонов слайдов, включая `before_after`, `cinema_stage`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d` и 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -116,9 +116,9 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 
 ---
 
-## 28 шаблонов слайдов (`type`)
+## 30 шаблонов слайдов (`type`)
 
-20 базовых шаблонов:
+Базовые шаблоны:
 
 | Шаблон | Описание |
 |--------|----------|
@@ -142,9 +142,10 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 | `quote` | Цитата в 3D-карточке (`title`, до 220 символов) с атрибуцией в `subtitle` |
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
 | `model_3d` | Полноэкранная карусель локальной модели `.glb` (`model3d.model`, в `public/`); вращение детерминировано по кадрам, ошибка загрузки роняет рендер |
-| `city_flythrough` | Кинематографический облёт макета города в Three.js (`city_flythrough.city_model` — опциональный `.glb`, иначе процедурный Midtown clay); камера по CatmullRom + `useCurrentFrame`, закатный свет и туман |
+| `brain_graph_3d` | Нейрограф / knowledge constellation (Three.js, детерминированная раскладка) |
+| `silicon_inside_3d` | Внутренности кремниевого кристалла / fab (Three.js + Remotion-детерминированная пыль) |
 
-Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик), 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) и флагманский полноэкранный 3D-пролёт `universe_inside_3d` (FPV-стиль / обзор 360°, синхронный Bullet Time для 3D и музыки, реальные CC0/NASA-текстуры, Tripo card-emblem GLB и трассировка Blender Cycles через `blender_universe_scene.py` + `blender_fpv_scene.py`) — всего 28 типов.
+Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик), 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) и флагманский полноэкранный 3D-пролёт `universe_inside_3d` (FPV-стиль / обзор 360°, синхронный Bullet Time для 3D и музыки, реальные CC0/NASA-текстуры, Tripo card-emblem GLB и трассировка Blender Cycles через `blender_universe_scene.py` + `blender_fpv_scene.py`) — всего **30** типов.
 
 Любой слайд также поддерживает плашку спикера `lower_third`, кинематографический переход `transition` (`whip-pan`, `light-leak`, `zoom-blur`, `flash-cut`, `glitch-cut` с авто-SFX), живую аудиодорожку `voice_audio` + `voice_words` (из `scripts/voice_to_deck.py` в обход TTS) и изохронный дубляж `target_duration_sec` (`0.92x–1.12x` в `scripts/translate_deck.py`).
 
@@ -258,7 +259,7 @@ python scripts/mcp_server.py
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (и Streamable HTTP 2025-11-25 через `--http --port 8795`). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. Старт сервера использует только стандартную библиотеку Python (тяжёлые зависимости `numpy`/`scipy`/`pillow`/`httpx` подгружаются лениво с fail-closed подсказкой). В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
-- Инструменты (**41**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (только план; не publish pack / не batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (после рендера → текст в `out/`), `cinema_oneshot` (платный cloud mini-blockbuster; предпочтительно MCP Tasks), `skeleton_cinema_direct` (директор скелет→кино / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (матрица языков под `work/batch/`), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Матрица when/when-not: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+- Инструменты (**44**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `export_pptx`, `draft_from_prompt`, `course_pack`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (только план; не publish pack / не batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (после рендера → текст в `out/`), `cinema_oneshot` (платный cloud mini-blockbuster; предпочтительно MCP Tasks), `skeleton_cinema_direct` (директор скелет→кино / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (матрица языков под `work/batch/`), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Матрица when/when-not: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Ресурсы: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<файл>`.
 - Промпты: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` описывает пайплайн и правила для агентов.

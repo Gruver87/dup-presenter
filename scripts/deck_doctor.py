@@ -280,7 +280,12 @@ def diagnose_deck(
         try:
             assert_hq_disk_budget(disk_dir, total_sec, scale=disk_scale)
         except RenderQualityError as exc:
-            errors.append(str(exc))
+            # Schema-only (check_assets=False) must not fail CI / doctor on host free space;
+            # the hard gate still fires at real render time via assert_hq_disk_budget.
+            if check_assets:
+                errors.append(str(exc))
+            else:
+                warnings.append(str(exc))
 
     slug = str(deck.get("slug") or "")
     out_name = f"{slug}_draft.mp4" if draft else f"{slug}.mp4"

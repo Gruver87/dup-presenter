@@ -1,0 +1,29 @@
+---
+description: Never commit/push/tag/PyPI until local gates and GitHub CI are green
+alwaysApply: true
+---
+
+# Green CI before any publish
+
+## Hard gate (no exceptions)
+
+Before **commit**, **push**, **merge**, **tag**, or **PyPI/GHCR publish**:
+
+1. Run the same checks CI runs locally (at minimum):
+   - `npx tsc --noEmit`
+   - `npx eslint src`
+   - `python -m ruff check scripts tests --select F`
+   - `python -m unittest discover -s tests -q` (or the relevant suite for the change)
+2. **Show the user the command output.** Do not claim green without it.
+3. After push: `gh run list` / `gh run watch` until the **CI** workflow on that commit is **success**.
+4. Only then: tag `vX.Y.Z`, PyPI OIDC publish, GHCR dispatch.
+
+## Forbidden
+
+- Merge/push with failing or unchecked CI “to fix later”.
+- Tag/PyPI while `verify` is red or still running.
+- Saying “CI OK” from memory or from unit tests alone when ESLint/tsc also run in CI.
+
+## If CI is red
+
+Stop shipping. Fix on a clean commit (no unrelated WIP), push, **re-watch CI to green**, then continue release.

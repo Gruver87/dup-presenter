@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +42,6 @@ def find_ffmpeg() -> Path:
             return p
     except Exception:
         pass
-    which = ROOT / ".."  # noqa: unused
     for cand in (
         Path(r"C:\Users\vovun\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe"),
         Path("ffmpeg"),

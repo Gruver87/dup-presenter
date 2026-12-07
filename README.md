@@ -93,7 +93,7 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
    + STFT de-esser + speech detector for dynamic music ducking
    + word-level caption timings (Edge WordBoundary for RU / local faster-whisper ASR for EN)
    + procedural SFX (transition whoosh + UI pop)
-3. Render in Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 themes + 28 slide templates, including `before_after`, `cinema_stage`, `universe_inside_3d`, and 2 specialized radar 3D templates)
+3. Render in Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 themes + 30 slide templates, including `before_after`, `cinema_stage`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d`, and 2 specialized radar 3D templates)
 4. Audio mastering to -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)
 5. Media QA Gate (ffprobe + LUFS + True Peak + dead-air check) -> out/<slug>_qa.json
 6. Publish Pack: out/<slug>.srt/.vtt, _chapters.txt, _post_copy.md, _metadata.json, _thumb.png
@@ -118,9 +118,9 @@ DUP Presenter is built so you do not burn paid API tokens on trial-and-error dra
 
 ---
 
-## 28 slide templates (`type`)
+## 30 slide templates (`type`)
 
-Core 20 templates:
+Core templates:
 
 | Template | Description |
 |----------|-------------|
@@ -144,9 +144,10 @@ Core 20 templates:
 | `quote` | Quote in a 3D card (`title`, up to 220 characters) with attribution in `subtitle` |
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
-| `city_flythrough` | Cinematic Three.js flythrough over a city maket (`city_flythrough.city_model` optional `.glb`, else procedural Midtown clay); CatmullRom camera synced to `useCurrentFrame`, sunset light + fog |
+| `brain_graph_3d` | Neural graph / knowledge constellation (Three.js, deterministic layout) |
+| `silicon_inside_3d` | Silicon die / fab interior flythrough (Three.js + Remotion-deterministic dust) |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`), the flagship full-screen 3D flythrough template `universe_inside_3d` (FPV-style 360° orbit / spatial constellation with synced Bullet Time for 3D + music, real CC0/NASA textures, Tripo card-emblem GLBs, and Blender Cycles photoreal path via `blender_universe_scene.py` + `blender_fpv_scene.py`), plus `city_flythrough` (Three.js cinematic city maket orbit — optional `.glb` or procedural Midtown clay) are also supported in `ALLOWED_TYPES`.
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`), and the flagship full-screen 3D flythrough template `universe_inside_3d` (FPV-style 360° orbit / spatial constellation with synced Bullet Time for 3D + music, real CC0/NASA textures, Tripo card-emblem GLBs, and Blender Cycles photoreal path via `blender_universe_scene.py` + `blender_fpv_scene.py`) are also supported in `ALLOWED_TYPES` (30 total).
 
 Any slide can also set `lower_third: { name, role?, badge?, accent?, start_sec?, duration_sec? }` for a broadcast speaker chyron, `transition` (`fade` / `slide` / `wipe` / `none` / `whip-pan` / `light-leak` / `zoom-blur` / `flash-cut` / `glitch-cut` with auto-paired SFX), `voice_audio` + `voice_words` (live recorded speech track from `scripts/voice_to_deck.py`, bypassing TTS), and `target_duration_sec` (isochronous auto-dubbing within `0.92x–1.12x` via `scripts/translate_deck.py`).
 
@@ -256,7 +257,7 @@ python scripts/mcp_server.py
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
-- Tools (**41**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (read-only plan; not publish pack / not batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (after render → out/ social text), `cinema_oneshot` (paid cloud mini-blockbuster; prefer MCP Tasks), `skeleton_cinema_direct` (skeleton→cinema director / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (multi-lang matrix under work/batch/), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Full when/when-not matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+- Tools (**44**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `export_pptx`, `draft_from_prompt`, `course_pack`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (read-only plan; not publish pack / not batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (after render → out/ social text), `cinema_oneshot` (paid cloud mini-blockbuster; prefer MCP Tasks), `skeleton_cinema_direct` (skeleton→cinema director / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (multi-lang matrix under work/batch/), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Full when/when-not matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<file>`.
 - Prompts: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` describes the pipeline and the rules for agents.

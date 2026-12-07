@@ -23,15 +23,16 @@
 
 Unknown `brand_kit` or `director_preset` IDs fail closed during validation.
 
-## 28 Slide Types (`build_deck.ALLOWED_TYPES`)
+## 30 Slide Types (`build_deck.ALLOWED_TYPES`)
 
 - **Core & storytelling (20)**: `hero_3d`, `outro_3d`, `code_split`, `screen_split`, `ui_recording`, `arch_flow`, `timeline`, `terminal`, `kpi`, `quote`, `ledger_layers`, `tx_journey`, `mesh_network`, `protocol_cosmos`, `versus_split`, `chart_story`, `stat_burst`, `broll_cinematic`, `cinema_clip`, `model_3d`.
 - **Showcase (3, Wave 4C)**: `bento_grid` (adaptive 2/3-column card grid), `device_showcase` (3D laptop/phone/browser mockup with live image/video & callouts), `animated_chart` (multi-series area & grouped bar visualization).
 - **3D Cinema Stage (1, Wave 5A–6B)**: `cinema_stage` (full-bleed Three.js studio & optional headless Blender Cycles/EEVEE backend with 1–3 `.glb`/`.vrm` actors — VRM 0.x/1.0, Mixamo, Ready Player Me, starter — from `list_actors` / `config/actor_catalog.json`, optional 3D stage environment, multi-voice dialogue `turns`, deterministic `AnimationMixer.setTime`, 30 fps RU/EN acoustic-phonetic ARKit/VRM viseme lip-sync (`aa`/`ee`/`oh`/`ou`/`pp`), expressive brow/smile emotions, deterministic eye-gaze `turns[].gaze` (`auto`/`camera`/`speaker`/`audience`) & speech-driven arm gestures, 3-point lighting, and camera cuts `wide` / `closeup` / `over_shoulder` / `auto`).
 - **Specialized 3D (2)**: `radar_arena`, `radar_heart_3d`.
 - **Comparison + flagship universe (2)**: `before_after` (wipe comparison), `universe_inside_3d` (FPV-style 360° Blender/Three universe scenes).
+- **Flagship interiors (2)**: `brain_graph_3d`, `silicon_inside_3d`.
 
-Always confirm exact field names against `docs/DECK_SCHEMA.md` when authoring non-trivial slide types (`cinema_clip`, `model_3d`, `ui_recording`, `code`).
+Always confirm exact field names against `docs/DECK_SCHEMA.md` when authoring non-trivial slide types (`cinema_clip`, `model_3d`, `brain_graph_3d`, `silicon_inside_3d`, `ui_recording`, `code`).
 
 ## Markdown Importer Syntax (`import_markdown`)
 

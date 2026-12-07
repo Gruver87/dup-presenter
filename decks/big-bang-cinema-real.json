@@ -54,6 +54,7 @@
         "loop": true,
         "zoom": 1.05,
         "clip_duration_sec": 12.04,
+        "allow_still_hero": true,
         "shots": [
           {
             "src": "uploads/big-bang-cinema-real/3d3952e025d5.jpg",

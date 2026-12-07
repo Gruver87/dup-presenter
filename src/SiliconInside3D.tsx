@@ -5,6 +5,7 @@ import {
   continueRender,
   delayRender,
   interpolate,
+  random,
   spring,
   staticFile,
   useCurrentFrame,
@@ -269,9 +270,10 @@ function createStage(
   const dustN = 900;
   const dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) {
-    dustPos[i * 3] = (Math.random() - 0.5) * 16;
-    dustPos[i * 3 + 1] = Math.random() * 4;
-    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 12;
+    // Remotion-deterministic dust (frame-stable); not Math.random.
+    dustPos[i * 3] = (random(`silicon-dust-x-${i}`) - 0.5) * 16;
+    dustPos[i * 3 + 1] = random(`silicon-dust-y-${i}`) * 4;
+    dustPos[i * 3 + 2] = (random(`silicon-dust-z-${i}`) - 0.5) * 12;
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));

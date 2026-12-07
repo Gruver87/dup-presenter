@@ -353,8 +353,9 @@ class TestPhase4FFmpegCinemaAssemblerCache(unittest.TestCase):
                 cinema_router.route_generate("fal", "video", prompt="p", out_path=Path(td) / "b.mp4",
                                              image_path=img, duration=5, tier="hero")
             previs_url, hero_url = seen[0]["url"], seen[1]["url"]
-            self.assertIn("wan-i2v", previs_url)
-            self.assertNotIn("wan-i2v", hero_url)
+            # wan-i2v retired on fal; previs uses Wan 2.7 I2V (same family as hero, resolution differs).
+            self.assertIn("wan/v2.7/image-to-video", previs_url)
+            self.assertIn("image-to-video", hero_url)
             self.assertEqual(seen[0]["payload"]["resolution"], "720p")
             self.assertEqual(seen[1]["payload"]["resolution"], "1080p")
 

@@ -16,7 +16,6 @@ Run:
 from __future__ import annotations
 
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -29,7 +28,6 @@ OUT = ROOT / "public" / "cinema" / "silicon_inside" / "control"
 OUT.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(SCRIPTS))
-import blender_silicon_motherboard as sib  # noqa: E402
 import blender_silicon_layer_passes as layers  # noqa: E402
 
 
