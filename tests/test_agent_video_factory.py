@@ -54,6 +54,11 @@ class TestAgentVideoFactory(unittest.TestCase):
         self.assertIn("run_media_qa", tools)
         self.assertGreaterEqual(len(res["mcp_steps"]), 8)
         self.assertFalse(res["written"])
+        self.assertIn("draft_from_prompt", res["factory_ran"])
+        self.assertIn("preview_stills", res["agent_next"])
+        self.assertIn("run_media_qa", res["agent_next"])
+        self.assertEqual(res["mcp_steps"][2]["status"], "done")
+        self.assertEqual(res["mcp_steps"][3]["executor"], "agent_mcp")
 
     def test_use_sample_brief(self) -> None:
         res = avf.plan_agent_video(
@@ -106,11 +111,35 @@ class TestAgentVideoFactory(unittest.TestCase):
             self.assertTrue(deck_file.is_file())
             data = json.loads(deck_file.read_text(encoding="utf-8"))
             self.assertEqual(data.get("brand_kit"), "dup-labs")
+            self.assertEqual(res["mcp_steps"][2]["status"], "done")
+            self.assertIn("deck_doctor", res["factory_ran"])
+            self.assertIn("render_deck", res["agent_next"])
             manifest = ROOT / "out" / "factory" / slug / "plan.json"
             self.assertTrue(manifest.is_file())
             self.assertTrue(str(res.get("manifest_path") or "").endswith("plan.json"))
             man = json.loads(manifest.read_text(encoding="utf-8"))
             self.assertIn("Not Media QA PASS", man.get("manifest_note", ""))
+        finally:
+            if deck_file.is_file():
+                deck_file.unlink()
+
+    def test_write_pptx_export(self) -> None:
+        slug = "zz-factory-pptx-smoke"
+        deck_file = ROOT / "decks" / f"{slug}.json"
+        pptx_file = ROOT / "out" / "factory" / slug / f"{slug}.pptx"
+        try:
+            res = avf.plan_agent_video(
+                "Factory pptx smoke",
+                profile="product",
+                slug=slug,
+                write=True,
+                overwrite=True,
+                pptx=True,
+            )
+            self.assertTrue(res["doctor_ok"])
+            self.assertTrue(str(res.get("pptx_path") or "").endswith(".pptx"))
+            self.assertTrue(pptx_file.is_file())
+            self.assertIn("export_pptx", res["factory_ran"])
         finally:
             if deck_file.is_file():
                 deck_file.unlink()

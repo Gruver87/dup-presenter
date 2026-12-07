@@ -38,6 +38,7 @@ from brand_kits import BrandKitError, apply_brand_kit  # noqa: E402
 from build_deck import DeckValidationError, validate_deck  # noqa: E402
 from deck_doctor import DeckDoctorError, diagnose_deck  # noqa: E402
 from draft_from_prompt import DraftFromPromptError, draft_from_prompt  # noqa: E402
+from export_pptx import PptxExportError, export_deck_pptx  # noqa: E402
 from slide_edit import load_deck_file, resolve_deck_file, write_deck_atomic  # noqa: E402
 
 # Friendly factory profiles → idea_engine genres + default Brand Kit + sample brief.
@@ -180,8 +181,14 @@ def plan_agent_video(
     write: bool = False,
     overwrite: bool = False,
     skip_brand_kit: bool = False,
+    pptx: bool = False,
 ) -> dict[str, Any]:
-    """Build a fail-closed plan + draft estimate. Never claims Media QA PASS."""
+    """Build a fail-closed plan + draft estimate. Never claims Media QA PASS.
+
+    On ``write=True`` the factory **executes** steps 1–3 (draft → brand kit → doctor)
+    and optionally PPTX. Steps 4–7 (preview_stills → render → Media QA) stay for the
+    agent / MCP — Remotion is not invoked here.
+    """
     key = str(profile or "product").strip().lower()
     if key not in PROFILES:
         raise AgentVideoFactoryError(
@@ -224,6 +231,7 @@ def plan_agent_video(
     written = bool(draft.get("written"))
     brand_changes: list[str] = []
     brand_applied = False
+    pptx_path = ""
     deck_out = draft.get("deck") if not written else None
 
     if written and deck_path and not skip_brand_kit:
@@ -237,6 +245,24 @@ def plan_agent_video(
         deck_out = None  # keep write responses compact
     elif written and skip_brand_kit:
         brand_applied = False
+
+    if pptx and written and doctor_ok and deck_path:
+        slug_name = str(draft.get("slug") or Path(deck_path).stem)
+        pptx_out = FACTORY_OUT_DIR / slug_name / f"{slug_name}.pptx"
+        pptx_out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            pptx_res = export_deck_pptx(deck_path, out=pptx_out, overwrite=True)
+            raw_pptx = str(pptx_res.get("path") or pptx_out)
+            try:
+                pptx_path = str(Path(raw_pptx).resolve().relative_to(ROOT)).replace("\\", "/")
+            except ValueError:
+                pptx_path = raw_pptx.replace("\\", "/")
+        except PptxExportError as exc:
+            raise AgentVideoFactoryError(f"export_pptx failed: {exc}") from exc
+    elif pptx and not written:
+        raise AgentVideoFactoryError("--pptx requires --write")
+    elif pptx and not doctor_ok:
+        raise AgentVideoFactoryError("--pptx refused while deck_doctor has errors")
 
     if brand_applied:
         brand_status = "done"
@@ -253,17 +279,26 @@ def plan_agent_video(
             "then re-runs deck_doctor"
         )
 
+    doctor_status = "done" if doctor_ok else "blocked"
+    doctor_note = (
+        "Factory ran diagnose_deck (schema/timing). Refuse render while blocked."
+        if written or draft.get("ok")
+        else "deck_doctor not run"
+    )
+
     mcp_steps: list[dict[str, Any]] = [
         {
             "step": 1,
             "tool": "draft_from_prompt",
             "status": "done" if written or draft.get("ok") else "failed",
+            "executor": "factory",
             "note": "Brief → deck estimate (this factory step)",
         },
         {
             "step": 2,
             "tool": "apply_brand_kit",
             "status": brand_status,
+            "executor": "factory",
             "args": {
                 "deck": deck_path,
                 "brand_kit": kit_id,
@@ -276,46 +311,63 @@ def plan_agent_video(
         {
             "step": 3,
             "tool": "deck_doctor",
-            "status": "pass" if doctor_ok else "blocked",
+            "status": doctor_status,
+            "executor": "factory",
             "args": {"deck": deck_path} if deck_path else {},
-            "note": "Refuse render while ok=false (re-run after brand write)",
+            "note": doctor_note,
         },
         {
             "step": 4,
             "tool": "preview_stills",
             "status": "ready" if doctor_ok and written else "pending_write",
+            "executor": "agent_mcp",
             "args": {"deck": deck_path, "only_slide": True} if deck_path else {},
-            "note": "Spot-check before long MP4",
+            "note": "Agent next: spot-check stills before long MP4 (factory does not Remotion-render)",
         },
         {
             "step": 5,
             "tool": "render_deck",
             "status": "ready" if doctor_ok and written else "pending_write",
+            "executor": "agent_mcp",
             "args": {"deck": deck_path, "draft": True} if deck_path else {},
-            "note": "draft=true first; then draft=false for master",
+            "note": "Agent next: draft=true first; then draft=false for master",
         },
         {
             "step": 6,
             "tool": "render_status",
             "status": "after_render",
+            "executor": "agent_mcp",
             "args": {"slug": draft.get("slug") or ""},
-            "note": "Poll until status=finished and exit_code=0",
+            "note": "Agent next: poll until status=finished and exit_code=0",
         },
         {
             "step": 7,
             "tool": "run_media_qa",
             "status": "after_render",
+            "executor": "agent_mcp",
             "args": {"slug": draft.get("slug") or ""},
-            "note": "Publish ONLY when ok=true and hard_fails=0",
+            "note": "Agent next: publish ONLY when ok=true and hard_fails=0",
         },
         {
             "step": 8,
             "tool": "build_publish_pack",
             "status": "after_qa_pass",
+            "executor": "agent_mcp",
             "args": {"deck": deck_path} if deck_path else {},
-            "note": "Chapters / social copy under out/ — not a substitute for Media QA",
+            "note": "Agent next after QA PASS — not a substitute for Media QA",
         },
     ]
+    if pptx_path:
+        mcp_steps.append(
+            {
+                "step": 9,
+                "tool": "export_pptx",
+                "status": "done",
+                "executor": "factory",
+                "args": {"deck": deck_path, "out": pptx_path},
+                "note": "Office twin for review (not Media QA / not Remotion)",
+            }
+        )
 
     stop_reason = None
     if not doctor_ok:
@@ -326,7 +378,21 @@ def plan_agent_video(
             "(applies brand kit unless --skip-brand-kit)"
         )
     elif written and doctor_ok:
-        stop_reason = "deck written — next: preview_stills → draft render → Media QA"
+        stop_reason = (
+            "factory steps 1–3 done — agent next: preview_stills → render_deck → run_media_qa"
+        )
+
+    factory_ran = [
+        s["tool"]
+        for s in mcp_steps
+        if s.get("executor") == "factory" and s.get("status") in {"done", "pass", "skipped"}
+    ]
+    agent_next = [
+        s["tool"]
+        for s in mcp_steps
+        if s.get("executor") == "agent_mcp"
+        and s.get("status") in {"ready", "pending_write", "after_render", "after_qa_pass"}
+    ]
 
     result: dict[str, Any] = {
         "ok": True,
@@ -352,14 +418,18 @@ def plan_agent_video(
         "idea": draft.get("idea"),
         # Dry-run only: full deck for inspection (omitted after write to keep JSON small).
         "deck": deck_out,
+        "pptx_path": pptx_path,
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
+        "factory_ran": factory_ran,
+        "agent_next": agent_next,
         "stop_reason": stop_reason,
         "manifest_path": "",
         "honesty": (
-            "Planner only: does not render, does not claim Media QA PASS, "
-            "does not touch Windows Credential Manager. "
-            "Render needs git checkout + Remotion or Docker full image."
+            "Factory executes draft → brand_kit → deck_doctor (+ optional PPTX). "
+            "Does NOT Remotion-render and never claims Media QA PASS. "
+            "Agent/MCP continues: preview_stills → render_deck → run_media_qa. "
+            "Cred Manager untouched. Needs git checkout + Remotion or Docker full for MP4."
         ),
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
         "briefs_dir": "docs/guides/factory_briefs/",
@@ -427,6 +497,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="With --write: do not apply brand kit (draft file only)",
     )
+    ap.add_argument(
+        "--pptx",
+        action="store_true",
+        help="With --write: also export office twin under out/factory/<slug>/",
+    )
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
@@ -449,6 +524,7 @@ def main(argv: list[str] | None = None) -> int:
             write=args.write,
             overwrite=args.overwrite,
             skip_brand_kit=bool(args.skip_brand_kit),
+            pptx=bool(args.pptx),
         )
     except AgentVideoFactoryError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))

@@ -27,14 +27,18 @@ Sample briefs live in `docs/guides/factory_briefs/`.
 
 ## Ordered steps (stop on first failure)
 
+**Factory CLI (`--write`) already runs 2–4** (and optional `--pptx`). You continue from 5.
+
 1. `list_decks` — avoid clobbering an existing slug.
 2. `draft_from_prompt` (or factory CLI) — `write: false` first; then `write: true`.
 3. `apply_brand_kit` — factory `--write` applies it (`override_existing: false`); MCP path: dry-run first, then write.
-4. `deck_doctor` — **do not render** while `ok` is false.
-5. `preview_stills` — spot-check (mandatory before long 3D masters).
-6. `render_deck` with `draft: true` → `render_status` → then master `draft: false`.
-7. `run_media_qa` — publish **only** if `ok: true` and `hard_fails == 0`.
-8. Optional: `build_publish_pack`, `export_pptx`, `make_short_cutdown`.
+4. `deck_doctor` — **do not render** while `ok` is false (factory re-runs this on `--write`).
+5. `preview_stills` — **agent next**: spot-check (mandatory before long 3D masters).
+6. `render_deck` with `draft: true` → `render_status` → then master `draft: false` (**agent next**; Remotion).
+7. `run_media_qa` — **agent next**: publish **only** if `ok: true` and `hard_fails == 0`.
+8. Optional: `build_publish_pack`, `export_pptx` / factory `--pptx`, `make_short_cutdown`.
+
+Look at plan JSON fields `factory_ran` vs `agent_next` — do not treat a written deck as a finished video.
 
 ## Forbidden
 
