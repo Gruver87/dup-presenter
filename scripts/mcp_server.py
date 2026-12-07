@@ -385,9 +385,19 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "llm": {"type": "string", "enum": ["auto", "ollama", "deepseek", "cloud"], "default": "auto"},
+                "llm": {
+                    "type": "string",
+                    "enum": ["auto", "ollama", "deepseek", "cloud"],
+                    "default": "auto",
+                    "description": "Art-director LLM backend: auto picks available local/cloud; ollama|deepseek|cloud force one",
+                },
                 "gen": {"type": "string", "default": "", "description": "Optional I2V provider fal|runway|kling|luma|veo|comfyui|auto; empty=plan only"},
-                "tier": {"type": "string", "enum": ["previs", "hero"], "default": "previs"},
+                "tier": {
+                    "type": "string",
+                    "enum": ["previs", "hero"],
+                    "default": "previs",
+                    "description": "previs = draft plan/gen; hero = higher-res path (may require approve)",
+                },
                 "apply_deck": {"type": "boolean", "default": False, "description": "Patch decks/dup-presenter-silicon-inside.json from plan"},
                 "handoff_comfy": {"type": "boolean", "default": True, "description": "Write work/comfy_vace_handoff.json"},
             },
@@ -914,6 +924,102 @@ TOOLS = [
         },
     },
     {
+        "name": "export_pptx",
+        "description": "Export a Presenter deck to an editable PPTX twin (stdlib OOXML). Title/subtitle/bullets on slides; voice_text in speaker notes. Text twin only — not Remotion layout parity. Default out/out/<slug>.pptx; refuses existing unless overwrite=true. Inverse of import_office. When-not: NLE timeline → export_otio; SCORM zip → scorm pack path.",
+        "annotations": {
+            "title": "Export PPTX Twin",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string", "minLength": 1, "description": "Deck slug or path to decks/<slug>.json"},
+                "out": {"type": "string", "description": "Optional output .pptx path (default out/<slug>.pptx)"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing PPTX"},
+            },
+            "required": ["deck"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "draft_from_prompt",
+        "description": "One-line prompt or .md/.txt file → validated Presenter deck + deck_doctor duration/render estimates. Default mode=template (offline deterministic). LLM modes (ollama/cloud/deepseek) fail closed — never silent template fallback. write=true saves decks/<slug>.json. When-not: existing JSON ideas → idea_to_deck; Office → import_office; full project facts plan → plan_deck.",
+        "annotations": {
+            "title": "Draft Deck From Prompt",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "One-line brief / topic"},
+                "file": {"type": "string", "description": "Optional .md/.txt path instead of prompt"},
+                "lang": {"type": "string", "enum": ["en", "ru"], "default": "en", "description": "Deck/VO language"},
+                "genre": {
+                    "type": "string",
+                    "default": "investor_pitch",
+                    "description": "Idea Engine genre id (e.g. investor_pitch, short_60s, tech_explainer)",
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": ["template", "ollama", "cloud", "deepseek"],
+                    "default": "template",
+                    "description": "template=offline deterministic; LLM modes fail closed",
+                },
+                "slug": {"type": "string", "description": "Optional deck slug when write=true"},
+                "write": {"type": "boolean", "default": False, "description": "Write decks/<slug>.json when true"},
+                "overwrite": {"type": "boolean", "default": False, "description": "Allow replacing an existing deck file"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "course_pack",
+        "description": "Build a course/lesson pack manifest from one or more decks (VideoASCode-style). Writes out/courses/<course_id>/course_manifest.json + lesson JSON copies. split_slides=true turns each body slide into a mini-deck lesson. render_lessons=true opt-in runs build_deck --render per lesson (slow). Does not claim masters exist unless out/<slug>.mp4 is on disk. When-not: SCORM zip → scorm pack; single MP4 → render_deck.",
+        "annotations": {
+            "title": "Course Lesson Pack",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "course_id": {"type": "string", "minLength": 1, "description": "Course slug id under out/courses/"},
+                "decks": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "description": "Deck slugs or paths",
+                },
+                "title": {"type": "string", "description": "Human course title (default: prettified course_id)"},
+                "split_slides": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "When true, split each deck into per-slide mini-lessons",
+                },
+                "overwrite": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Allow overwriting existing lesson deck JSON files",
+                },
+                "render_lessons": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Opt-in: run build_deck --render for each lesson (slow)",
+                },
+            },
+            "required": ["course_id", "decks"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "transcript_cut",
         "description": "Descript-like cut: mode=subsequence (default) deletes words from caption timings that remain a keep-order subsequence; mode=asr_realign uses faster-whisper word timestamps (lab-grade phonetic). dry_run=true returns keep intervals only; dry_run=false requires src+dest and ffmpeg concat (audio|video). Refuses reorder/insert. When-not: caption retime/warp_audio → build_deck path; full Short → make_short_cutdown; energy windows → find_semantic_shorts.",
         "annotations": {
@@ -1373,6 +1479,34 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         "properties": {"ok": _BOOL, "written": _BOOL, "slug": _STR, "slides": _INT, "path": _STR},
         "required": ["ok", "written", "slug", "slides"],
     },
+    "export_pptx": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "slug": _STR, "slides": _INT, "path": _STR, "bytes": _INT, "honesty": _STR},
+        "required": ["ok", "slug", "slides", "path"],
+    },
+    "draft_from_prompt": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "slug": _STR,
+            "slides": _INT,
+            "written": _BOOL,
+            "doctor": {"type": "object"},
+            "honesty": _STR,
+        },
+        "required": ["ok", "slug", "slides"],
+    },
+    "course_pack": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "course_id": _STR,
+            "lesson_count": _INT,
+            "path": _STR,
+            "honesty": _STR,
+        },
+        "required": ["ok", "course_id", "lesson_count", "path"],
+    },
     "transcript_cut": {
         "type": "object",
         "properties": {"ok": _BOOL, "dry_run": _BOOL, "intervals": {"type": "array"}, "kept_sec": {"type": "number"}},
@@ -1680,6 +1814,38 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             lang=str(arguments.get("lang") or "en"),
             write=bool(arguments.get("write", False)),
             overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "export_pptx":
+        return _export_pptx(
+            deck=str(arguments.get("deck") or ""),
+            out=str(arguments.get("out") or ""),
+            overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "draft_from_prompt":
+        return _draft_from_prompt(
+            prompt=str(arguments.get("prompt") or ""),
+            file=str(arguments.get("file") or ""),
+            lang=str(arguments.get("lang") or "en"),
+            genre=str(arguments.get("genre") or "investor_pitch"),
+            mode=str(arguments.get("mode") or "template"),
+            slug=str(arguments.get("slug") or ""),
+            write=bool(arguments.get("write", False)),
+            overwrite=bool(arguments.get("overwrite", False)),
+        )
+
+    if name == "course_pack":
+        decks_arg = arguments.get("decks") or []
+        if not isinstance(decks_arg, list):
+            raise ValueError("decks must be an array of strings")
+        return _course_pack(
+            course_id=str(arguments.get("course_id") or ""),
+            decks=[str(x) for x in decks_arg],
+            title=str(arguments.get("title") or ""),
+            split_slides=bool(arguments.get("split_slides", False)),
+            overwrite=bool(arguments.get("overwrite", False)),
+            render_lessons=bool(arguments.get("render_lessons", False)),
         )
 
     if name == "transcript_cut":
@@ -2136,6 +2302,68 @@ def _import_office(
     od = _lazy_import("office_deck", feature="import_office")
     res = od.import_office_file(source, slug=slug, lang=lang, write=write, overwrite=overwrite)
     return {k: v for k, v in res.items() if k != "deck"}
+
+
+def _export_pptx(*, deck: str, out: str = "", overwrite: bool = False) -> dict:
+    xp = _lazy_import("export_pptx", feature="export_pptx")
+    deck_arg = str(deck or "").strip()
+    if not deck_arg:
+        raise ValueError("deck is required")
+    deck_path = Path(deck_arg)
+    if not deck_path.suffix:
+        deck_path = DECKS_DIR / f"{deck_arg}.json"
+    elif not deck_path.is_absolute():
+        deck_path = (ROOT / deck_path).resolve()
+    return xp.export_deck_pptx(
+        deck_path,
+        out=(out.strip() or None),
+        overwrite=overwrite,
+    )
+
+
+def _draft_from_prompt(
+    *,
+    prompt: str = "",
+    file: str = "",
+    lang: str = "en",
+    genre: str = "investor_pitch",
+    mode: str = "template",
+    slug: str = "",
+    write: bool = False,
+    overwrite: bool = False,
+) -> dict:
+    dfp = _lazy_import("draft_from_prompt", feature="draft_from_prompt")
+    res = dfp.draft_from_prompt(
+        prompt,
+        file_path=(file.strip() or None),
+        lang=lang,
+        genre=genre,
+        mode=mode,
+        slug=slug,
+        write=write,
+        overwrite=overwrite,
+    )
+    return {k: v for k, v in res.items() if k != "deck"}
+
+
+def _course_pack(
+    *,
+    course_id: str,
+    decks: list[str],
+    title: str = "",
+    split_slides: bool = False,
+    overwrite: bool = False,
+    render_lessons: bool = False,
+) -> dict:
+    cp = _lazy_import("course_pack", feature="course_pack")
+    return cp.build_course_pack(
+        course_id,
+        decks,
+        title=title,
+        split_slides=split_slides,
+        overwrite=overwrite,
+        render_lessons=render_lessons,
+    )
 
 
 def _transcript_cut(

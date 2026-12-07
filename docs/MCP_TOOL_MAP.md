@@ -1,6 +1,6 @@
-# MCP tool map (41 tools) — when / when-not
+# MCP tool map (44 tools) — when / when-not
 
-Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **41**. Glama TDQS rewards explicit routing among siblings.
+Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **44**. Glama TDQS rewards explicit routing among siblings.
 
 ## Agent order (happy path)
 
@@ -19,7 +19,8 @@ Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — n
 | Group | Tools | Use when | Do not confuse with |
 |-------|-------|----------|---------------------|
 | Discover | `list_decks`, `list_assets`, `list_brands`, `list_actors`, `list_music_catalog` | Inventory before edits | — |
-| Ideate | `generate_ideas`, `idea_to_deck`, `import_markdown`, `import_office` | New deck from topic/MD/PPTX | `critique_deck` on existing |
+| Ideate | `generate_ideas`, `idea_to_deck`, `import_markdown`, `import_office`, `draft_from_prompt` | New deck from topic/MD/PPTX/one-line | `critique_deck` on existing |
+| Course | `course_pack` | Multi-deck / split-slide lesson manifest | SCORM pack / single `render_deck` |
 | Creative QA | `critique_deck`, `auto_fix_deck` | Structure/score/safe fixes | `deck_doctor`, `audit_deck_claims` |
 | Technical QA | `deck_doctor`, `storyboard_status` | Pre-render / gate status | `critique_deck` |
 | Facts | `audit_deck_claims` | Numbers/symbols vs `--repo` | doctor/critique |
@@ -32,7 +33,7 @@ Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — n
 | Locale | `translate_deck`, `pronunciation_dictionary` | One deck / TTS dict (en/ru + de/es/fr/pt/zh) | batch factory |
 | Cinema paid | `cinema_oneshot` | Cloud FLF/chain mini-blockbuster + budget | Remotion `render_deck` alone |
 | Skeleton cinema | `skeleton_cinema_direct` | Ollama/DeepSeek art-direct from Blender L0–L4 (+ optional fal/runway gen) | `cinema_oneshot`, `render_deck` |
-| Export | `export_otio`, `export_blender_stage`, `merge_videos` | NLE / Blender / concat | — |
+| Export | `export_otio`, `export_pptx`, `export_blender_stage`, `merge_videos` | NLE / PPTX twin / Blender / concat | — |
 | Brand | `apply_brand_kit` | Apply `config/brands` (enforce lock when kit.enforce) | — |
 | Short | `make_short_cutdown`, `find_semantic_shorts` | Short deck JSON / hybrid windows | energy-only reframe_viral |
 | Edit media | `transcript_cut`, `screen_reframe` | Word-delete cut / UI saliency 9:16 | `make_short_cutdown` |

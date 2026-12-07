@@ -2232,6 +2232,34 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    if path == "/api/export/pptx":
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_file = DECKS_DIR / f"{slug}.json"
+        if not deck_file.is_file():
+            h._json(404, {"ok": False, "error": f"Дека не найдена: decks/{slug}.json"})
+            return
+        try:
+            from export_pptx import PptxExportError, export_deck_pptx
+
+            res = export_deck_pptx(
+                deck_file,
+                out=str(body.get("out") or "").strip() or None,
+                overwrite=bool(body.get("overwrite", True)),
+            )
+            res["rel_path"] = f"out/{slug}.pptx"
+        except PptxExportError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
     if path == "/api/import-office":
         source = str(body.get("source") or "").strip()
         if not source:
