@@ -142,6 +142,7 @@ DUP Presenter спроектирован так, чтобы вы не сжига
 | `quote` | Цитата в 3D-карточке (`title`, до 220 символов) с атрибуцией в `subtitle` |
 | `outro_3d` | Финальный слайд со ссылкой на репозиторий, бейджами, теглайном и 3D-кубом |
 | `model_3d` | Полноэкранная карусель локальной модели `.glb` (`model3d.model`, в `public/`); вращение детерминировано по кадрам, ошибка загрузки роняет рендер |
+| `city_flythrough` | Кинематографический облёт макета города в Three.js (`city_flythrough.city_model` — опциональный `.glb`, иначе процедурный Midtown clay); камера по CatmullRom + `useCurrentFrame`, закатный свет и туман |
 
 Дополнительно в `ALLOWED_TYPES` поддерживаются 2 специализированных 3D-шаблона (`radar_arena`, `radar_heart_3d`), 3 витринных шаблона (`bento_grid`, `device_showcase`, `animated_chart`), 1 шаблон сравнения **До / После** (`before_after` — анимированная шторка по паре кадров или карточкам метрик), 1 полноценный 3D-шаблон киностудии (`cinema_stage` — 1–3 `.glb`/`.vrm`-актёра, многоголосые диалоги, детерминированный `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM виземы и эмоции, 3-точечный свет, HDRI-освещение, смена камер и опциональный headless-рендер в Blender Cycles/EEVEE через `export_blender_stage`) и флагманский полноэкранный 3D-пролёт `universe_inside_3d` (FPV-стиль / обзор 360°, синхронный Bullet Time для 3D и музыки, реальные CC0/NASA-текстуры, Tripo card-emblem GLB и трассировка Blender Cycles через `blender_universe_scene.py` + `blender_fpv_scene.py`) — всего 28 типов.
 
@@ -253,7 +254,7 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP-сервер (41 инструментов — stdio и `--http` Streamable HTTP, 4 ресурса каталога + по одному на каждую деку, 3 промпта)
+## MCP-сервер (44 инструментов — stdio и `--http` Streamable HTTP, 4 ресурса каталога + по одному на каждую деку, 3 промпта)
 
 `scripts/mcp_server.py` работает по JSON-RPC 2.0 через stdio (и Streamable HTTP 2025-11-25 через `--http --port 8795`). Согласует версию протокола MCP `2025-11-25` и по-прежнему принимает `2024-11-05`. Старт сервера использует только стандартную библиотеку Python (тяжёлые зависимости `numpy`/`scipy`/`pillow`/`httpx` подгружаются лениво с fail-closed подсказкой). В сессиях 2025-11-25 результаты инструментов содержат `structuredContent`, соответствующий `outputSchema` инструмента; текстовый вариант присутствует всегда для старых клиентов.
 
@@ -275,7 +276,7 @@ python scripts/mcp_server.py
 }
 ```
 
-`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 41 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
+`uvx dup-presenter` (или `pip install dup-presenter`) запускает MCP-сервер из встроенной копии `scripts/`, `decks/`, `config/` и `skills/`, которая при первом запуске распаковывается в `%LOCALAPPDATA%/dup-presenter/home` (или `$XDG_DATA_HOME/dup-presenter/home`). Клон для MCP-инструментов без рендера не нужен (сервер регистрирует 44 инструментов). В пакете нет медиа из `public/`, `player.js` и Remotion: инструменты рендера (`render_deck` и др.) требуют Node.js и тулчейн Remotion, поэтому используйте git-клон (`DUP_PRESENTER_HOME=/путь/к/dup-presenter`; если это не клон, запуск отклоняется) или Docker-образ `full`. CLI сборки дек — `dup-presenter-build`; `dup-presenter-console` запускает консоль предпросмотра. В клоне `pip install .` даёт те же команды.
 
 ### Docker (готовые образы GHCR — предпочтительно)
 

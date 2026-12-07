@@ -5,7 +5,7 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **41 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **44 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
 
@@ -33,6 +33,9 @@ Before authoring or directing any new video:
    - Brainstorm & scaffold: `generate_ideas` → `idea_to_deck` (dry-run / overwrite-protected).
    - From Markdown: `import_markdown` (YAML front matter + `## [hero_3d|outro_3d|kpi|timeline] Title`; dry-run unless `write: true`).
    - From Office: `import_office` (`.pptx` stdlib / `.pdf` optional pypdf → hero_3d deck; dry-run unless `write: true`).
+   - From one-line / brief: `draft_from_prompt` (template default + doctor estimates; optional `write`).
+   - Office twin out: `export_pptx` (deck → editable PPTX; voice in notes).
+   - Course pack: `course_pack` (multi-deck / split-slide lesson manifest under `out/courses/`).
    - Apply Brand Kit defaults: `apply_brand_kit` (`write: false` by default; `override_existing: false` preserves explicit deck keys; kit `enforce` locks scalars).
    - Targeted slide edits (never rewrite an entire deck file to edit one slide):
      - `get_slide` — read one slide by `slide_id` (e.g. `s5`).

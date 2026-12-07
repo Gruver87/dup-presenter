@@ -1,0 +1,138 @@
+{
+  "slug": "saas-feature-launch-with-kpis",
+  "lang": "en",
+  "theme": "deep_ocean",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 15,
+  "sfx_enabled": true,
+  "sfx_volume": 0.16,
+  "brand": "DUP LABS",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "rate": "96%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "PITCH",
+      "type": "hero_3d",
+      "title": "SaaS feature launch with KPIs",
+      "subtitle": "Evidence-first product overview",
+      "voice_text": "Welcome to the executive overview of SaaS feature launch with KPIs: the problem we solve, what is verified today, and the roadmap ahead.",
+      "pills": [
+        {
+          "name": "DUP Presenter",
+          "color": "#00f0ff"
+        },
+        {
+          "name": "Investor Pitch",
+          "color": "#10ff88"
+        }
+      ],
+      "cube_faces": [
+        "DUP",
+        "IDEA",
+        "STORY",
+        "3D",
+        "QA",
+        "LIVE"
+      ]
+    },
+    {
+      "id": "s2",
+      "tag": "TRACTION",
+      "type": "kpi",
+      "title": "Verified Today",
+      "subtitle": "Fill with audited or disk-backed numbers only",
+      "voice_text": "Start with honest numbers backed by artifacts on disk, clearly separated from future milestones.",
+      "kpis": [
+        {
+          "value": "v1",
+          "label": "working prototype / pipeline"
+        },
+        {
+          "value": "0",
+          "label": "unverified claims"
+        },
+        {
+          "value": "24/7",
+          "label": "automated verification target"
+        }
+      ],
+      "music_cue": {
+        "action": "mute",
+        "fade_sec": 0.8
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ROADMAP",
+      "type": "timeline",
+      "title": "Execution Roadmap",
+      "subtitle": "Ordered milestones with explicit gates",
+      "voice_text": "Our roadmap moves in strict phases: core stability first, verification and external review second, then controlled scale.",
+      "bullets": [
+        {
+          "title": "Phase 1 · Core",
+          "desc": "Solidify core workflow and tests."
+        },
+        {
+          "title": "Phase 2 · Verify",
+          "desc": "Independent review and stress runs."
+        },
+        {
+          "title": "Phase 3 · Scale",
+          "desc": "Broader rollout with monitoring."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "tag": "CONTACT",
+      "type": "outro_3d",
+      "title": "SaaS feature launch with KPIs · Next Steps",
+      "subtitle": "Evidence pack and code available for inspection",
+      "voice_text": "Thank you for watching this brief on SaaS feature launch with KPIs. All supporting materials are ready for direct inspection.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "Built with DUP Presenter · Idea Engine",
+      "badges": [
+        {
+          "name": "DUP Labs",
+          "color": "#00f0ff"
+        },
+        {
+          "name": "Media QA Gate",
+          "color": "#10ff88"
+        }
+      ],
+      "cube_faces": [
+        "DUP",
+        "LABS",
+        "3D",
+        "TTS",
+        "QA",
+        "1080P"
+      ]
+    }
+  ]
+}

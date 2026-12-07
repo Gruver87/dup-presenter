@@ -144,8 +144,9 @@ Core 20 templates:
 | `quote` | Quote in a 3D card (`title`, up to 220 characters) with attribution in `subtitle` |
 | `outro_3d` | Closing slide with a repository link, badges, a tagline and a 3D cube |
 | `model_3d` | Full-screen turntable of a local `.glb` model (`model3d.model`, under `public/`); rotation is deterministic per frame and a load failure fails the render |
+| `city_flythrough` | Cinematic Three.js flythrough over a city maket (`city_flythrough.city_model` optional `.glb`, else procedural Midtown clay); CatmullRom camera synced to `useCurrentFrame`, sunset light + fog |
 
-Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`), and the flagship full-screen 3D flythrough template `universe_inside_3d` (FPV-style 360° orbit / spatial constellation with synced Bullet Time for 3D + music, real CC0/NASA textures, Tripo card-emblem GLBs, and Blender Cycles photoreal path via `blender_universe_scene.py` + `blender_fpv_scene.py`) are also supported in `ALLOWED_TYPES` (28 total).
+Two additional domain-specific 3D templates (`radar_arena`, `radar_heart_3d`), 3 showcase templates (`bento_grid`, `device_showcase`, `animated_chart`), 1 split-screen comparison template (`before_after` — animated wipe divider over paired images or metric cards), 1 full 3D multi-actor cinema studio template (`cinema_stage` — 1–3 `.glb` actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN ARKit/VRM viseme lip-sync & emotions, 3-point lighting, HDRI world lighting, camera cuts, and optional headless Blender Cycles/EEVEE export via `export_blender_stage`), the flagship full-screen 3D flythrough template `universe_inside_3d` (FPV-style 360° orbit / spatial constellation with synced Bullet Time for 3D + music, real CC0/NASA textures, Tripo card-emblem GLBs, and Blender Cycles photoreal path via `blender_universe_scene.py` + `blender_fpv_scene.py`), plus `city_flythrough` (Three.js cinematic city maket orbit — optional `.glb` or procedural Midtown clay) are also supported in `ALLOWED_TYPES`.
 
 Any slide can also set `lower_third: { name, role?, badge?, accent?, start_sec?, duration_sec? }` for a broadcast speaker chyron, `transition` (`fade` / `slide` / `wipe` / `none` / `whip-pan` / `light-leak` / `zoom-blur` / `flash-cut` / `glitch-cut` with auto-paired SFX), `voice_audio` + `voice_words` (live recorded speech track from `scripts/voice_to_deck.py`, bypassing TTS), and `target_duration_sec` (isochronous auto-dubbing within `0.92x–1.12x` via `scripts/translate_deck.py`).
 
@@ -251,7 +252,7 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP server (41 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
+## MCP server (44 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
@@ -273,7 +274,7 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
-`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 41 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 44 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 ### Docker (prebuilt GHCR — preferred)
 
