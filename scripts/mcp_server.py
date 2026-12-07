@@ -1992,9 +1992,10 @@ PROMPTS: list[dict] = [
     {
         "name": "create-product-video",
         "title": "Create a product video",
-        "description": "Walk through deck selection, validation, preview, render, Media QA and the publish pack, in that order.",
+        "description": "Agent Video Factory path: brief/deck → draft_from_prompt → deck_doctor → preview_stills → render_deck → Media QA → publish pack. See docs/guides/AGENT_VIDEO_FACTORY.md.",
         "arguments": [
-            {"name": "deck", "description": "Deck file inside decks/ (optional; empty means start from list_decks)", "required": False},
+            {"name": "deck", "description": "Deck file inside decks/ (optional; empty means start from list_decks or draft_from_prompt)", "required": False},
+            {"name": "brief", "description": "Optional one-line brief when no deck yet (Agent Video Factory)", "required": False},
         ],
     },
     {
@@ -2020,15 +2021,31 @@ PROMPTS: list[dict] = [
 def _prompt_text(name: str, args: dict[str, str]) -> str:
     if name == "create-product-video":
         deck = args.get("deck", "").strip()
-        start = f"Deck: {deck}." if deck else "No deck given: call list_decks first and pick one."
+        brief = args.get("brief", "").strip()
+        if deck:
+            start = f"Deck: {deck}."
+        elif brief:
+            start = (
+                f"No deck yet. Brief: {brief!r}. "
+                "Call draft_from_prompt (write:false first) or "
+                "`python scripts/agent_video_factory.py` with a profile "
+                "(product|pitch|changelog|short|lesson), then write after review."
+            )
+        else:
+            start = (
+                "No deck given: call list_decks, or start Agent Video Factory "
+                "with draft_from_prompt / scripts/agent_video_factory.py from a brief."
+            )
         return (
-            f"Produce a DUP Presenter video. {start}\n"
-            "1. Run deck_doctor on the deck. Do not continue while it reports ok=false.\n"
-            "2. Run preview_stills (only_slide for a quick check) and review the PNGs.\n"
-            "3. Optionally run plan_video_pack to see the full build plan.\n"
-            "4. Run render_deck, then poll render_status until status is finished.\n"
-            "5. Run run_media_qa on the MP4. Publish only when ok is true.\n"
-            "6. Run build_publish_pack for chapters and post copy."
+            f"Produce a DUP Presenter video via Agent Video Factory. {start}\n"
+            "Follow docs/guides/AGENT_VIDEO_FACTORY.md and skills/.../rules/agent-video-factory.md.\n"
+            "1. Ensure a deck exists (draft_from_prompt write:true only after dry-run review).\n"
+            "2. Run deck_doctor. Do not continue while ok=false.\n"
+            "3. Run preview_stills (spot-check) before a long master render.\n"
+            "4. Run render_deck (draft:true first), poll render_status until finished.\n"
+            "5. Run run_media_qa. Publish only when ok=true and hard_fails=0.\n"
+            "6. Optional: build_publish_pack / export_pptx / make_short_cutdown.\n"
+            "Never claim ready without Media QA PASS on that exact MP4."
         )
     if name == "audit-and-fix":
         deck = args.get("deck", "").strip()

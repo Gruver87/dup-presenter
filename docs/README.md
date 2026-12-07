@@ -15,6 +15,7 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 
 | Guide | Topic |
 |-------|-------|
+| [guides/AGENT_VIDEO_FACTORY.md](guides/AGENT_VIDEO_FACTORY.md) | Agent Video Factory — brief → doctor → render → Media QA |
 | [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md) | Cinema Oneshot — async, budget, planner |
 | [guides/MEDIA_CATALOG.md](guides/MEDIA_CATALOG.md) | Coverr / B-roll / media catalog |
 | [guides/WARP_AUDIO.md](guides/WARP_AUDIO.md) | Transcript `warp_audio` (ffmpeg atempo) |

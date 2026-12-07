@@ -4,11 +4,14 @@ Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_se
 
 ## Agent order (happy path)
 
-1. `list_decks` → pick path  
+**Default for “make a video from a brief”:** [Agent Video Factory](guides/AGENT_VIDEO_FACTORY.md)  
+(`scripts/agent_video_factory.py` or `draft_from_prompt` → doctor → stills → render → Media QA).
+
+1. `list_decks` → pick path **or** Factory / `draft_from_prompt` from a brief  
 2. Optional: `generate_ideas` → `idea_to_deck` **or** `import_markdown` / `import_office`  
 3. `critique_deck` (creative) / `deck_doctor` (technical) / `audit_deck_claims` (facts vs repo)  
 4. `auto_fix_deck` only for the three safe fixes  
-5. `render_deck` → poll `render_status` → `run_media_qa` → `build_publish_pack` / optional `write_provenance_sidecar`  
+5. `preview_stills` → `render_deck` → poll `render_status` → `run_media_qa` → `build_publish_pack` / optional `write_provenance_sidecar`  
 6. Optional: `make_short_cutdown`, `find_semantic_shorts`, `plan_video_pack` (preview only), `run_batch_factory` (matrix)
 
 Paid cinema: `cinema_oneshot` (prefer MCP Tasks / console JobRunner 202).  

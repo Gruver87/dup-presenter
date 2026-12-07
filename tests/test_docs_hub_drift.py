@@ -24,6 +24,7 @@ REQUIRED_HUB_DOCS = (
     "docs/MCP_TOOL_MAP.md",
     "docs/FOR_RECRUITERS.md",
     "docs/FOR_COMPANIES.md",
+    "docs/guides/AGENT_VIDEO_FACTORY.md",
     "docs/guides/CINEMA_ONESHOT.md",
     "docs/guides/MEDIA_CATALOG.md",
     "docs/guides/WARP_AUDIO.md",

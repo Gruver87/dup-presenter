@@ -285,7 +285,12 @@ class TestWave4BMcpToolsAndSkills(unittest.TestCase):
         # Every MCP tool must be named accurately in SKILL.md (prevents stale tool-name drift)
         for tool in mcp_server.TOOLS:
             self.assertIn(f"`{tool['name']}`", text, f"SKILL.md missing MCP tool {tool['name']!r}")
-        for rule in ("deck-schema.md", "visual-qa.md", "nle-otio-workflow.md"):
+        for rule in (
+            "agent-video-factory.md",
+            "deck-schema.md",
+            "visual-qa.md",
+            "nle-otio-workflow.md",
+        ):
             self.assertTrue((ROOT / "skills" / "dup-presenter" / "rules" / rule).is_file(), rule)
         self.assertIn("skills", dup_cli.CODE_DIRS)
 

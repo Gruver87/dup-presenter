@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Agent Video Factory (overlay)
+
+- Planner CLI `scripts/agent_video_factory.py` — brief → `draft_from_prompt` + ordered MCP steps (dry-run default; no Media QA PASS claims).
+- Skill rule `skills/dup-presenter/rules/agent-video-factory.md`; SKILL.md default path for “make a video from a brief”.
+- Guide `docs/guides/AGENT_VIDEO_FACTORY.md`; MCP prompt `create-product-video` steers the same order.
+- Does **not** change Cred Manager, Remotion core, or MCP tool count (still **44**).
+
 ## [0.1.41] - 2026-12-07
 
 Target release: v0.1.41

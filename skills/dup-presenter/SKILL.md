@@ -1,11 +1,23 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 44-tool MCP server (stdio & Streamable HTTP). Use when working with deck JSON/Markdown files, 3D Cinema Stage actors (.glb/.vrm), Music & SFX direction, Brand Kits, product demos, YouTube Shorts, thumbnails, Media QA, Blender Cycles/EEVEE export, or OpenTimelineIO (.otio) NLE handoffs. Prefer docs/MCP_TOOL_MAP.md when choosing among plan_video_pack, build_publish_pack, and run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 44-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
 
 DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **44 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+
+## Agent Video Factory (default when the user wants a video from a brief)
+
+One ordered path — do **not** invent a parallel workflow:
+
+1. Plan: `python scripts/agent_video_factory.py "<brief>" --profile product|pitch|changelog|short|lesson` (dry-run) **or** MCP `draft_from_prompt` with `write: false`.
+2. Review doctor errors; then write (`--write` / `write: true`).
+3. `deck_doctor` → `preview_stills` → `render_deck` (`draft: true` first) → `render_status` → `run_media_qa`.
+4. Claim “ready” **only** after Media QA `ok: true` (`hard_fails: 0`) on that MP4.
+5. Optional: `build_publish_pack`, `export_pptx`, Shorts tools.
+
+Full contract: `rules/agent-video-factory.md` and `docs/guides/AGENT_VIDEO_FACTORY.md`. This overlay does not touch Windows Credential Manager or replace existing tools.
 
 ## Pre-Production Gate (Anti-Reuse & Visual Research — Mandatory for Every New Film)
 
@@ -91,6 +103,7 @@ Before authoring or directing any new video:
 
 ## Detailed Reference Rules
 
+- `rules/agent-video-factory.md` — **default** brief → doctor → render → Media QA path (profiles: product/pitch/changelog/short/lesson).
 - `rules/deck-schema.md` — 30 slide types (including `cinema_stage`, `before_after`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
 - `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
 - `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.
