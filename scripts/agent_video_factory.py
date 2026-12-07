@@ -7,12 +7,14 @@ Does **not** replace Remotion/Cred Manager/MCP tools. It plans the golden path:
 
 Default is dry-run (no deck write, no render). ``--write`` also applies the profile
 brand kit (``override_existing=False``) and re-runs deck_doctor. Use ``--skip-brand-kit``
-to write the draft only.
+to write the draft only. Optional ``--preview-stills`` runs a Remotion still of ``s1``
+(not a master MP4, not Media QA).
 
 Usage:
   python scripts/agent_video_factory.py "SaaS launch in 90 seconds"
   python scripts/agent_video_factory.py --use-sample-brief --profile pitch
   python scripts/agent_video_factory.py --file docs/guides/factory_briefs/product.md --write
+  python scripts/agent_video_factory.py --use-sample-brief --profile product --write --preview-stills
   python scripts/agent_video_factory.py --list-briefs
 """
 
@@ -20,7 +22,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +36,7 @@ DECKS_DIR = ROOT / "decks"
 BRIEFS_DIR = ROOT / "docs" / "guides" / "factory_briefs"
 BRANDS_DIR = ROOT / "config" / "brands"
 FACTORY_OUT_DIR = ROOT / "out" / "factory"
+PREVIEW_TIMEOUT_SEC = 900
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
@@ -129,6 +135,95 @@ def _resolve_file_path(
     return str(rel.relative_to(ROOT)).replace("\\", "/")
 
 
+def _agent_cli_commands(deck_path: str, slug: str) -> list[dict[str, str]]:
+    """Exact local CLI recipes for agent_next steps (never claims Media QA PASS)."""
+    deck = deck_path or f"decks/{slug}.json"
+    safe = slug or Path(deck).stem
+    return [
+        {
+            "tool": "preview_stills",
+            "cli": f"python scripts/build_deck.py {deck} --preview-stills --skip-tts",
+        },
+        {
+            "tool": "render_deck",
+            "cli": f"python scripts/build_deck.py {deck} --render --draft --skip-tts",
+        },
+        {
+            "tool": "render_deck_master",
+            "cli": f"python scripts/build_deck.py {deck} --render",
+        },
+        {
+            "tool": "run_media_qa",
+            "cli": f"python scripts/media_qa.py out/{safe}_draft.mp4",
+        },
+        {
+            "tool": "build_publish_pack",
+            "cli": f"python scripts/publish_pack.py {deck}",
+        },
+    ]
+
+
+def _require_preview_toolchain() -> None:
+    if shutil.which("node") is None:
+        raise AgentVideoFactoryError(
+            "preview-stills needs Node.js + Remotion; no `node` on PATH "
+            "(use Docker full image or install Node 22 + npm ci)"
+        )
+    if not (ROOT / "node_modules").is_dir():
+        raise AgentVideoFactoryError(
+            "preview-stills needs Remotion deps; run `npm ci` in the project root first"
+        )
+
+
+def _run_preview_stills(deck_rel: str, *, slide_id: str = "s1") -> dict[str, Any]:
+    """Spot-check one slide still via build_deck (not master MP4, not Media QA)."""
+    _require_preview_toolchain()
+    deck_path = resolve_deck_file(DECKS_DIR, deck_rel)
+    cmd = [
+        sys.executable,
+        str(SCRIPTS / "build_deck.py"),
+        str(deck_path),
+        "--preview-stills",
+        "--only-slide",
+        slide_id,
+        "--skip-tts",
+    ]
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PREVIEW_TIMEOUT_SEC,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AgentVideoFactoryError(
+            f"preview-stills timed out after {PREVIEW_TIMEOUT_SEC}s"
+        ) from exc
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "")[-800:]
+        raise AgentVideoFactoryError(f"preview-stills failed (exit {proc.returncode}): {err}")
+    deck = load_deck_file(deck_path)
+    slug = str(deck.get("slug") or deck_path.stem)
+    stills_dir = ROOT / "out" / f"{slug}_{slide_id}_stills"
+    if not stills_dir.is_dir():
+        # Fallback when --only-slide keeps base slug naming.
+        alt = ROOT / "out" / f"{slug}_stills"
+        stills_dir = alt if alt.is_dir() else stills_dir
+    pngs = sorted(p.name for p in stills_dir.glob("*.png")) if stills_dir.is_dir() else []
+    if not pngs:
+        raise AgentVideoFactoryError(
+            f"preview-stills reported ok but no PNGs under {stills_dir}"
+        )
+    rel = str(stills_dir.relative_to(ROOT)).replace("\\", "/")
+    return {"stills_dir": rel, "pngs": pngs, "slide_id": slide_id}
+
+
 def _apply_brand_after_write(
     deck_rel: str,
     kit_id: str,
@@ -182,12 +277,13 @@ def plan_agent_video(
     overwrite: bool = False,
     skip_brand_kit: bool = False,
     pptx: bool = False,
+    preview_stills: bool = False,
 ) -> dict[str, Any]:
     """Build a fail-closed plan + draft estimate. Never claims Media QA PASS.
 
     On ``write=True`` the factory **executes** steps 1–3 (draft → brand kit → doctor)
-    and optionally PPTX. Steps 4–7 (preview_stills → render → Media QA) stay for the
-    agent / MCP — Remotion is not invoked here.
+    and optionally PPTX / one-slide ``preview_stills``. Full render + Media QA stay
+    agent / MCP — never claimed PASS here.
     """
     key = str(profile or "product").strip().lower()
     if key not in PROFILES:
@@ -232,6 +328,7 @@ def plan_agent_video(
     brand_changes: list[str] = []
     brand_applied = False
     pptx_path = ""
+    preview_info: dict[str, Any] | None = None
     deck_out = draft.get("deck") if not written else None
 
     if written and deck_path and not skip_brand_kit:
@@ -263,6 +360,13 @@ def plan_agent_video(
         raise AgentVideoFactoryError("--pptx requires --write")
     elif pptx and not doctor_ok:
         raise AgentVideoFactoryError("--pptx refused while deck_doctor has errors")
+
+    if preview_stills and written and doctor_ok and deck_path:
+        preview_info = _run_preview_stills(deck_path, slide_id="s1")
+    elif preview_stills and not written:
+        raise AgentVideoFactoryError("--preview-stills requires --write")
+    elif preview_stills and not doctor_ok:
+        raise AgentVideoFactoryError("--preview-stills refused while deck_doctor has errors")
 
     if brand_applied:
         brand_status = "done"
@@ -319,10 +423,22 @@ def plan_agent_video(
         {
             "step": 4,
             "tool": "preview_stills",
-            "status": "ready" if doctor_ok and written else "pending_write",
-            "executor": "agent_mcp",
-            "args": {"deck": deck_path, "only_slide": True} if deck_path else {},
-            "note": "Agent next: spot-check stills before long MP4 (factory does not Remotion-render)",
+            "status": (
+                "done"
+                if preview_info
+                else ("ready" if doctor_ok and written else "pending_write")
+            ),
+            "executor": "factory" if preview_info else "agent_mcp",
+            "args": (
+                {"deck": deck_path, "only_slide": "s1", "skip_tts": True}
+                if deck_path
+                else {}
+            ),
+            "note": (
+                f"Factory stills: {preview_info.get('stills_dir')} ({len(preview_info.get('pngs') or [])} png)"
+                if preview_info
+                else "Agent next (or factory --preview-stills): spot-check before long MP4"
+            ),
         },
         {
             "step": 5,
@@ -377,6 +493,10 @@ def plan_agent_video(
             "dry-run only — re-run with write=true after review "
             "(applies brand kit unless --skip-brand-kit)"
         )
+    elif written and doctor_ok and preview_info:
+        stop_reason = (
+            "factory steps 1–4 done (incl. s1 stills) — agent next: render_deck → run_media_qa"
+        )
     elif written and doctor_ok:
         stop_reason = (
             "factory steps 1–3 done — agent next: preview_stills → render_deck → run_media_qa"
@@ -419,17 +539,19 @@ def plan_agent_video(
         # Dry-run only: full deck for inspection (omitted after write to keep JSON small).
         "deck": deck_out,
         "pptx_path": pptx_path,
+        "preview_stills": preview_info,
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
         "factory_ran": factory_ran,
         "agent_next": agent_next,
+        "agent_cli": _agent_cli_commands(deck_path, str(draft.get("slug") or "")),
         "stop_reason": stop_reason,
         "manifest_path": "",
         "honesty": (
-            "Factory executes draft → brand_kit → deck_doctor (+ optional PPTX). "
-            "Does NOT Remotion-render and never claims Media QA PASS. "
-            "Agent/MCP continues: preview_stills → render_deck → run_media_qa. "
-            "Cred Manager untouched. Needs git checkout + Remotion or Docker full for MP4."
+            "Factory executes draft → brand_kit → deck_doctor "
+            "(+ optional PPTX / optional s1 preview-stills). "
+            "Never claims Media QA PASS. Full MP4 + QA stay agent/MCP. "
+            "Cred Manager untouched. Needs Remotion or Docker full for preview/render."
         ),
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
         "briefs_dir": "docs/guides/factory_briefs/",
@@ -502,6 +624,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="With --write: also export office twin under out/factory/<slug>/",
     )
+    ap.add_argument(
+        "--preview-stills",
+        action="store_true",
+        help="With --write: Remotion still for slide s1 only (needs Node/npm ci; not Media QA)",
+    )
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
@@ -525,6 +652,7 @@ def main(argv: list[str] | None = None) -> int:
             overwrite=args.overwrite,
             skip_brand_kit=bool(args.skip_brand_kit),
             pptx=bool(args.pptx),
+            preview_stills=bool(args.preview_stills),
         )
     except AgentVideoFactoryError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))

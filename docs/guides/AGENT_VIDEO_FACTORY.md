@@ -19,6 +19,7 @@ python scripts/agent_video_factory.py --use-sample-brief --profile pitch
 python scripts/agent_video_factory.py --list-briefs
 python scripts/agent_video_factory.py "Investor story" --profile pitch --brand-kit investor-clean --write
 python scripts/agent_video_factory.py --use-sample-brief --profile product --write --pptx
+python scripts/agent_video_factory.py --use-sample-brief --profile product --write --preview-stills
 ```
 
 ## Who runs which step
@@ -27,12 +28,13 @@ python scripts/agent_video_factory.py --use-sample-brief --profile product --wri
 |-------|-----|------|
 | 1–3 `draft_from_prompt` → `apply_brand_kit` → `deck_doctor` | **Factory CLI** | On `--write` (doctor also estimated on dry-run) |
 | optional `export_pptx` | **Factory CLI** | `--write --pptx` |
-| 4–7 `preview_stills` → `render_deck` → `render_status` → `run_media_qa` | **Agent / MCP** | After factory write; needs Remotion / Docker `full` |
+| optional `preview_stills` (slide `s1` only) | **Factory CLI** | `--write --preview-stills` (needs Node + `npm ci`) |
+| 4–7 full stills / `render_deck` → `render_status` → `run_media_qa` | **Agent / MCP** | After factory write; needs Remotion / Docker `full` |
 | 8 `build_publish_pack` | **Agent / MCP** | Only after Media QA PASS |
 
 Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`, applies the profile Brand Kit (`override_existing=false`), re-runs `deck_doctor`, and writes planner evidence to `out/factory/<slug>/plan.json` (not Media QA PASS). Use `--skip-brand-kit` to write the draft only.
 
-The JSON result exposes `factory_ran` and `agent_next` so agents do not confuse planner status with a finished MP4.
+The JSON result exposes `factory_ran`, `agent_next`, and `agent_cli` (exact local commands) so agents do not confuse planner status with a finished MP4.
 
 ## Profiles
 

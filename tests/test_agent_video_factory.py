@@ -59,6 +59,9 @@ class TestAgentVideoFactory(unittest.TestCase):
         self.assertIn("run_media_qa", res["agent_next"])
         self.assertEqual(res["mcp_steps"][2]["status"], "done")
         self.assertEqual(res["mcp_steps"][3]["executor"], "agent_mcp")
+        cli_tools = [c["tool"] for c in res["agent_cli"]]
+        self.assertIn("render_deck", cli_tools)
+        self.assertIn("run_media_qa", cli_tools)
 
     def test_use_sample_brief(self) -> None:
         res = avf.plan_agent_video(
@@ -122,6 +125,45 @@ class TestAgentVideoFactory(unittest.TestCase):
         finally:
             if deck_file.is_file():
                 deck_file.unlink()
+
+    def test_preview_stills_mocked(self) -> None:
+        from unittest import mock
+
+        slug = "zz-factory-preview-smoke"
+        deck_file = ROOT / "decks" / f"{slug}.json"
+        stills = ROOT / "out" / f"{slug}_s1_stills"
+        try:
+            with mock.patch.object(avf, "_run_preview_stills") as preview:
+                preview.return_value = {
+                    "stills_dir": f"out/{slug}_s1_stills",
+                    "pngs": ["s1.png"],
+                    "slide_id": "s1",
+                }
+                res = avf.plan_agent_video(
+                    "Factory preview smoke",
+                    profile="product",
+                    slug=slug,
+                    write=True,
+                    overwrite=True,
+                    preview_stills=True,
+                )
+            self.assertEqual(res["mcp_steps"][3]["status"], "done")
+            self.assertEqual(res["mcp_steps"][3]["executor"], "factory")
+            self.assertIn("preview_stills", res["factory_ran"])
+            self.assertNotIn("preview_stills", res["agent_next"])
+            self.assertIn("render_deck", res["agent_next"])
+            preview.assert_called_once()
+        finally:
+            if deck_file.is_file():
+                deck_file.unlink()
+            if stills.is_dir():
+                for p in stills.glob("*"):
+                    p.unlink()
+                stills.rmdir()
+
+    def test_preview_stills_requires_write(self) -> None:
+        with self.assertRaises(avf.AgentVideoFactoryError):
+            avf.plan_agent_video("x", profile="product", preview_stills=True, write=False)
 
     def test_write_pptx_export(self) -> None:
         slug = "zz-factory-pptx-smoke"
