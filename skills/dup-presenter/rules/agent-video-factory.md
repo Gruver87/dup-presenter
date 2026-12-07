@@ -27,18 +27,18 @@ Sample briefs live in `docs/guides/factory_briefs/`.
 
 ## Ordered steps (stop on first failure)
 
-**Factory CLI (`--write`) already runs 2–4** (optional `--pptx`, optional `--preview-stills` for `s1`). You continue from full stills / render.
+**Factory CLI (`--write`) already runs 2–4** (optional `--pptx`, `--preview-stills`, `--render-draft`). You continue with poll → Media QA → master.
 
 1. `list_decks` — avoid clobbering an existing slug.
 2. `draft_from_prompt` (or factory CLI) — `write: false` first; then `write: true`.
 3. `apply_brand_kit` — factory `--write` applies it (`override_existing: false`); MCP path: dry-run first, then write.
 4. `deck_doctor` — **do not render** while `ok` is false (factory re-runs this on `--write`).
 5. `preview_stills` — factory `--preview-stills` does `s1` only; else **agent** full stills before long masters.
-6. `render_deck` with `draft: true` → `render_status` → then master `draft: false` (**agent next**; Remotion).
+6. `render_deck` draft — factory `--render-draft` starts background job; poll `--render-status <slug>` (`started≠PASS`). Master `draft: false` stays **agent**.
 7. `run_media_qa` — **agent next**: publish **only** if `ok: true` and `hard_fails == 0`.
 8. Optional: `build_publish_pack`, `export_pptx` / factory `--pptx`, `make_short_cutdown`.
 
-Look at plan JSON fields `factory_ran`, `agent_next`, and `agent_cli` — do not treat a written deck as a finished video.
+Look at plan JSON fields `factory_ran`, `agent_next`, and `agent_cli` — do not treat `started=true` or a written deck as Media QA PASS.
 
 ## Forbidden
 

@@ -15,6 +15,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - Factory `--write` also emits `out/factory/<slug>/plan.json` (planner artifact; explicitly not Media QA PASS).
 - Honesty split: `factory_ran` (draft/brand/doctor[/pptx]) vs `agent_next` (preview → render → Media QA); optional `--pptx` on write.
 - Optional `--preview-stills` (s1 + `--skip-tts`); plan JSON includes `agent_cli` recipes for render/QA.
+- Optional `--render-draft` (background `--draft --skip-tts`) + `--render-status <slug>` poll; `started≠PASS`.
 - Does **not** change Cred Manager, Remotion core, or MCP tool count (still **44**).
 
 ## [0.1.41] - 2026-12-07

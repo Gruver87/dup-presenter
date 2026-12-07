@@ -15,6 +15,8 @@ Usage:
   python scripts/agent_video_factory.py --use-sample-brief --profile pitch
   python scripts/agent_video_factory.py --file docs/guides/factory_briefs/product.md --write
   python scripts/agent_video_factory.py --use-sample-brief --profile product --write --preview-stills
+  python scripts/agent_video_factory.py --use-sample-brief --profile product --write --render-draft
+  python scripts/agent_video_factory.py --render-status <slug>
   python scripts/agent_video_factory.py --list-briefs
 """
 
@@ -27,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -149,6 +152,10 @@ def _agent_cli_commands(deck_path: str, slug: str) -> list[dict[str, str]]:
             "cli": f"python scripts/build_deck.py {deck} --render --draft --skip-tts",
         },
         {
+            "tool": "render_status",
+            "cli": f"python scripts/agent_video_factory.py --render-status {safe}",
+        },
+        {
             "tool": "render_deck_master",
             "cli": f"python scripts/build_deck.py {deck} --render",
         },
@@ -166,13 +173,126 @@ def _agent_cli_commands(deck_path: str, slug: str) -> list[dict[str, str]]:
 def _require_preview_toolchain() -> None:
     if shutil.which("node") is None:
         raise AgentVideoFactoryError(
-            "preview-stills needs Node.js + Remotion; no `node` on PATH "
+            "preview/render needs Node.js + Remotion; no `node` on PATH "
             "(use Docker full image or install Node 22 + npm ci)"
         )
     if not (ROOT / "node_modules").is_dir():
         raise AgentVideoFactoryError(
-            "preview-stills needs Remotion deps; run `npm ci` in the project root first"
+            "preview/render needs Remotion deps; run `npm ci` in the project root first"
         )
+
+
+def _safe_factory_slug(slug: str) -> str:
+    s = str(slug or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,80}", s):
+        raise AgentVideoFactoryError(f"invalid slug {slug!r}")
+    return s
+
+
+def render_draft_status(slug: str) -> dict[str, Any]:
+    """Poll a factory draft render log. Never claims Media QA PASS."""
+    safe = _safe_factory_slug(slug)
+    log_path = ROOT / "out" / f"{safe}_draft_build.log"
+    mp4_path = ROOT / "out" / f"{safe}_draft.mp4"
+    if not log_path.is_file():
+        return {
+            "ok": True,
+            "slug": safe,
+            "status": "not_started",
+            "mp4": f"out/{safe}_draft.mp4",
+            "honesty": "Status only — not Media QA PASS",
+        }
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"BUILD_EXIT=(\d+)", text)
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    finished = m is not None
+    exit_code = int(m.group(1)) if m else None
+    return {
+        "ok": True,
+        "slug": safe,
+        "status": "finished" if finished else "running",
+        "exit_code": exit_code,
+        "mp4_exists": mp4_path.is_file(),
+        "mp4_bytes": mp4_path.stat().st_size if mp4_path.is_file() else 0,
+        "mp4": f"out/{safe}_draft.mp4",
+        "log": f"out/{safe}_draft_build.log",
+        "tail": lines[-12:],
+        "honesty": (
+            "Draft render finished — run Media QA before any ready/PASS claim"
+            if finished and exit_code == 0
+            else "Status only — not Media QA PASS"
+        ),
+    }
+
+
+def _start_render_draft(deck_rel: str, *, overwrite: bool = True) -> dict[str, Any]:
+    """Background ``--render --draft --skip-tts``. Does not wait; does not run Media QA."""
+    _require_preview_toolchain()
+    deck_path = resolve_deck_file(DECKS_DIR, deck_rel)
+    deck = load_deck_file(deck_path)
+    slug = _safe_factory_slug(str(deck.get("slug") or deck_path.stem))
+    out_dir = ROOT / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_path = out_dir / f"{slug}_draft_build.log"
+    mp4_path = out_dir / f"{slug}_draft.mp4"
+    if log_path.is_file() and "BUILD_EXIT=" not in log_path.read_text(
+        encoding="utf-8", errors="replace"
+    ):
+        raise AgentVideoFactoryError(
+            f"draft render already running for slug {slug!r}; "
+            f"poll: python scripts/agent_video_factory.py --render-status {slug}"
+        )
+    if mp4_path.is_file() and not overwrite:
+        raise AgentVideoFactoryError(
+            f"exists: out/{slug}_draft.mp4 — pass overwrite or delete first"
+        )
+
+    cmd = [
+        sys.executable,
+        str(SCRIPTS / "build_deck.py"),
+        str(deck_path),
+        "--render",
+        "--draft",
+        "--skip-tts",
+    ]
+    if overwrite:
+        cmd.append("--overwrite")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    logf = open(log_path, "w", encoding="utf-8")
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=str(ROOT),
+            stdout=logf,
+            stderr=subprocess.STDOUT,
+            env=env,
+        )
+    except OSError as exc:
+        logf.close()
+        raise AgentVideoFactoryError(f"failed to start draft render: {exc}") from exc
+
+    def _finish() -> None:
+        rc = proc.wait()
+        try:
+            logf.write(f"\nBUILD_EXIT={rc}\n")
+        finally:
+            logf.close()
+
+    threading.Thread(target=_finish, daemon=True).start()
+    return {
+        "started": True,
+        "pid": proc.pid,
+        "slug": slug,
+        "draft": True,
+        "skip_tts": True,
+        "log": f"out/{slug}_draft_build.log",
+        "mp4": f"out/{slug}_draft.mp4",
+        "poll": f"python scripts/agent_video_factory.py --render-status {slug}",
+        "note": (
+            "Background draft render started. Poll --render-status until finished; "
+            "then run Media QA. Never treat started=true as PASS."
+        ),
+    }
 
 
 def _run_preview_stills(deck_rel: str, *, slide_id: str = "s1") -> dict[str, Any]:
@@ -278,12 +398,13 @@ def plan_agent_video(
     skip_brand_kit: bool = False,
     pptx: bool = False,
     preview_stills: bool = False,
+    render_draft: bool = False,
 ) -> dict[str, Any]:
     """Build a fail-closed plan + draft estimate. Never claims Media QA PASS.
 
     On ``write=True`` the factory **executes** steps 1–3 (draft → brand kit → doctor)
-    and optionally PPTX / one-slide ``preview_stills``. Full render + Media QA stay
-    agent / MCP — never claimed PASS here.
+    and optionally PPTX / s1 stills / background ``--render --draft``. Media QA and
+    master render stay agent / MCP — never claimed PASS here.
     """
     key = str(profile or "product").strip().lower()
     if key not in PROFILES:
@@ -329,6 +450,7 @@ def plan_agent_video(
     brand_applied = False
     pptx_path = ""
     preview_info: dict[str, Any] | None = None
+    render_info: dict[str, Any] | None = None
     deck_out = draft.get("deck") if not written else None
 
     if written and deck_path and not skip_brand_kit:
@@ -367,6 +489,13 @@ def plan_agent_video(
         raise AgentVideoFactoryError("--preview-stills requires --write")
     elif preview_stills and not doctor_ok:
         raise AgentVideoFactoryError("--preview-stills refused while deck_doctor has errors")
+
+    if render_draft and written and doctor_ok and deck_path:
+        render_info = _start_render_draft(deck_path, overwrite=True)
+    elif render_draft and not written:
+        raise AgentVideoFactoryError("--render-draft requires --write")
+    elif render_draft and not doctor_ok:
+        raise AgentVideoFactoryError("--render-draft refused while deck_doctor has errors")
 
     if brand_applied:
         brand_status = "done"
@@ -443,25 +572,42 @@ def plan_agent_video(
         {
             "step": 5,
             "tool": "render_deck",
-            "status": "ready" if doctor_ok and written else "pending_write",
-            "executor": "agent_mcp",
-            "args": {"deck": deck_path, "draft": True} if deck_path else {},
-            "note": "Agent next: draft=true first; then draft=false for master",
+            "status": (
+                "started"
+                if render_info
+                else ("ready" if doctor_ok and written else "pending_write")
+            ),
+            "executor": "factory" if render_info else "agent_mcp",
+            "args": (
+                {"deck": deck_path, "draft": True, "skip_tts": True}
+                if deck_path
+                else {}
+            ),
+            "note": (
+                f"Background draft started pid={render_info.get('pid')}; "
+                f"poll --render-status {render_info.get('slug')} (not Media QA)"
+                if render_info
+                else "Agent next (or factory --render-draft): draft=true first; then master"
+            ),
         },
         {
             "step": 6,
             "tool": "render_status",
-            "status": "after_render",
+            "status": "poll" if render_info else "after_render",
             "executor": "agent_mcp",
             "args": {"slug": draft.get("slug") or ""},
-            "note": "Agent next: poll until status=finished and exit_code=0",
+            "note": (
+                f"Poll: python scripts/agent_video_factory.py --render-status {draft.get('slug')}"
+                if render_info
+                else "Agent next: poll until status=finished and exit_code=0"
+            ),
         },
         {
             "step": 7,
             "tool": "run_media_qa",
             "status": "after_render",
             "executor": "agent_mcp",
-            "args": {"slug": draft.get("slug") or ""},
+            "args": {"slug": draft.get("slug") or "", "mp4": f"out/{draft.get('slug')}_draft.mp4"},
             "note": "Agent next: publish ONLY when ok=true and hard_fails=0",
         },
         {
@@ -493,6 +639,11 @@ def plan_agent_video(
             "dry-run only — re-run with write=true after review "
             "(applies brand kit unless --skip-brand-kit)"
         )
+    elif written and doctor_ok and render_info:
+        stop_reason = (
+            "draft render started — poll --render-status, then run_media_qa "
+            "(started≠PASS)"
+        )
     elif written and doctor_ok and preview_info:
         stop_reason = (
             "factory steps 1–4 done (incl. s1 stills) — agent next: render_deck → run_media_qa"
@@ -505,13 +656,15 @@ def plan_agent_video(
     factory_ran = [
         s["tool"]
         for s in mcp_steps
-        if s.get("executor") == "factory" and s.get("status") in {"done", "pass", "skipped"}
+        if s.get("executor") == "factory"
+        and s.get("status") in {"done", "pass", "skipped", "started"}
     ]
     agent_next = [
         s["tool"]
         for s in mcp_steps
         if s.get("executor") == "agent_mcp"
-        and s.get("status") in {"ready", "pending_write", "after_render", "after_qa_pass"}
+        and s.get("status")
+        in {"ready", "pending_write", "after_render", "after_qa_pass", "poll"}
     ]
 
     result: dict[str, Any] = {
@@ -540,6 +693,7 @@ def plan_agent_video(
         "deck": deck_out,
         "pptx_path": pptx_path,
         "preview_stills": preview_info,
+        "render_draft": render_info,
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
         "factory_ran": factory_ran,
@@ -549,8 +703,8 @@ def plan_agent_video(
         "manifest_path": "",
         "honesty": (
             "Factory executes draft → brand_kit → deck_doctor "
-            "(+ optional PPTX / optional s1 preview-stills). "
-            "Never claims Media QA PASS. Full MP4 + QA stay agent/MCP. "
+            "(+ optional PPTX / s1 stills / background draft render). "
+            "started≠PASS. Never claims Media QA PASS. Master + QA stay agent/MCP. "
             "Cred Manager untouched. Needs Remotion or Docker full for preview/render."
         ),
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
@@ -629,12 +783,38 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="With --write: Remotion still for slide s1 only (needs Node/npm ci; not Media QA)",
     )
+    ap.add_argument(
+        "--render-draft",
+        action="store_true",
+        help="With --write: start background --render --draft --skip-tts (poll --render-status; not PASS)",
+    )
+    ap.add_argument(
+        "--render-status",
+        default="",
+        metavar="SLUG",
+        help="Poll out/<slug>_draft_build.log / _draft.mp4 and exit (0=finished ok, 1=running/fail)",
+    )
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
     if args.list_briefs:
         print(json.dumps({"ok": True, "briefs": list_factory_briefs()}, ensure_ascii=False, indent=2))
         return 0
+
+    if args.render_status:
+        try:
+            st = render_draft_status(args.render_status)
+        except AgentVideoFactoryError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
+            return 2
+        print(json.dumps(st, ensure_ascii=False, indent=2))
+        if st.get("status") == "finished" and st.get("exit_code") == 0:
+            return 0
+        if st.get("status") == "running":
+            return 1
+        if st.get("status") == "finished":
+            return 2
+        return 1
 
     try:
         res = plan_agent_video(
@@ -653,6 +833,7 @@ def main(argv: list[str] | None = None) -> int:
             skip_brand_kit=bool(args.skip_brand_kit),
             pptx=bool(args.pptx),
             preview_stills=bool(args.preview_stills),
+            render_draft=bool(args.render_draft),
         )
     except AgentVideoFactoryError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))

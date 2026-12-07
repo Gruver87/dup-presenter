@@ -165,6 +165,53 @@ class TestAgentVideoFactory(unittest.TestCase):
         with self.assertRaises(avf.AgentVideoFactoryError):
             avf.plan_agent_video("x", profile="product", preview_stills=True, write=False)
 
+    def test_render_draft_mocked(self) -> None:
+        from unittest import mock
+
+        slug = "zz-factory-render-draft-smoke"
+        deck_file = ROOT / "decks" / f"{slug}.json"
+        try:
+            with mock.patch.object(avf, "_start_render_draft") as start:
+                start.return_value = {
+                    "started": True,
+                    "pid": 4242,
+                    "slug": slug,
+                    "draft": True,
+                    "skip_tts": True,
+                    "log": f"out/{slug}_draft_build.log",
+                    "mp4": f"out/{slug}_draft.mp4",
+                    "poll": f"python scripts/agent_video_factory.py --render-status {slug}",
+                    "note": "Background draft render started.",
+                }
+                res = avf.plan_agent_video(
+                    "Factory render draft smoke",
+                    profile="product",
+                    slug=slug,
+                    write=True,
+                    overwrite=True,
+                    render_draft=True,
+                )
+            self.assertEqual(res["mcp_steps"][4]["status"], "started")
+            self.assertEqual(res["mcp_steps"][4]["executor"], "factory")
+            self.assertIn("render_deck", res["factory_ran"])
+            self.assertIn("run_media_qa", res["agent_next"])
+            self.assertTrue(res["render_draft"]["started"])
+            self.assertIn("started≠PASS", res["stop_reason"] or "")
+            start.assert_called_once()
+        finally:
+            if deck_file.is_file():
+                deck_file.unlink()
+
+    def test_render_status_not_started(self) -> None:
+        st = avf.render_draft_status("zz-factory-status-missing")
+        self.assertEqual(st["status"], "not_started")
+        code = avf.main(["--render-status", "zz-factory-status-missing"])
+        self.assertEqual(code, 1)
+
+    def test_render_draft_requires_write(self) -> None:
+        with self.assertRaises(avf.AgentVideoFactoryError):
+            avf.plan_agent_video("x", profile="product", render_draft=True, write=False)
+
     def test_write_pptx_export(self) -> None:
         slug = "zz-factory-pptx-smoke"
         deck_file = ROOT / "decks" / f"{slug}.json"
