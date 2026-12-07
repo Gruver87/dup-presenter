@@ -22,6 +22,7 @@ python scripts/agent_video_factory.py --use-sample-brief --profile product --wri
 python scripts/agent_video_factory.py --use-sample-brief --profile product --write --preview-stills
 python scripts/agent_video_factory.py --use-sample-brief --profile product --write --render-draft
 python scripts/agent_video_factory.py --render-status <slug>
+python scripts/agent_video_factory.py --media-qa <slug>
 ```
 
 ## Who runs which step
@@ -32,7 +33,8 @@ python scripts/agent_video_factory.py --render-status <slug>
 | optional `export_pptx` | **Factory CLI** | `--write --pptx` |
 | optional `preview_stills` (slide `s1` only) | **Factory CLI** | `--write --preview-stills` (needs Node + `npm ci`) |
 | optional draft `render_deck` (background) | **Factory CLI** | `--write --render-draft` → poll `--render-status` (`started≠PASS`) |
-| master render → `run_media_qa` | **Agent / MCP** | After draft finished + review; needs Remotion / Docker `full` |
+| `run_media_qa` on draft MP4 | **Factory CLI** | `--media-qa <slug>` after finished draft — exit 0 **only** on real `ok` + `hard_fails=0` |
+| master render | **Agent / MCP** | After draft QA review; needs Remotion / Docker `full` |
 | `build_publish_pack` | **Agent / MCP** | Only after Media QA PASS |
 
 Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`, applies the profile Brand Kit (`override_existing=false`), re-runs `deck_doctor`, and writes planner evidence to `out/factory/<slug>/plan.json` (not Media QA PASS). Use `--skip-brand-kit` to write the draft only.

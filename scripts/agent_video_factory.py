@@ -17,6 +17,7 @@ Usage:
   python scripts/agent_video_factory.py --use-sample-brief --profile product --write --preview-stills
   python scripts/agent_video_factory.py --use-sample-brief --profile product --write --render-draft
   python scripts/agent_video_factory.py --render-status <slug>
+  python scripts/agent_video_factory.py --media-qa <slug>
   python scripts/agent_video_factory.py --list-briefs
 """
 
@@ -48,6 +49,7 @@ from build_deck import DeckValidationError, validate_deck  # noqa: E402
 from deck_doctor import DeckDoctorError, diagnose_deck  # noqa: E402
 from draft_from_prompt import DraftFromPromptError, draft_from_prompt  # noqa: E402
 from export_pptx import PptxExportError, export_deck_pptx  # noqa: E402
+from media_qa import MediaQAError, run_media_qa  # noqa: E402
 from slide_edit import load_deck_file, resolve_deck_file, write_deck_atomic  # noqa: E402
 
 # Friendly factory profiles → idea_engine genres + default Brand Kit + sample brief.
@@ -161,7 +163,7 @@ def _agent_cli_commands(deck_path: str, slug: str) -> list[dict[str, str]]:
         },
         {
             "tool": "run_media_qa",
-            "cli": f"python scripts/media_qa.py out/{safe}_draft.mp4",
+            "cli": f"python scripts/agent_video_factory.py --media-qa {safe}",
         },
         {
             "tool": "build_publish_pack",
@@ -223,6 +225,63 @@ def render_draft_status(slug: str) -> dict[str, Any]:
             else "Status only — not Media QA PASS"
         ),
     }
+
+
+def run_factory_media_qa(slug: str) -> dict[str, Any]:
+    """Run Media QA on ``out/<slug>_draft.mp4`` after a finished draft render.
+
+    Fail-closed: refuses if render is not finished with exit 0 or MP4 missing.
+    Returns the real QA report — never invents PASS. Exit semantics for CLI:
+    process exit 0 only when ``ok`` and ``hard_fails==0``.
+    """
+    safe = _safe_factory_slug(slug)
+    st = render_draft_status(safe)
+    if st.get("status") == "running":
+        raise AgentVideoFactoryError(
+            f"draft render still running for {safe!r}; poll --render-status first"
+        )
+    if st.get("status") != "finished" or st.get("exit_code") != 0:
+        raise AgentVideoFactoryError(
+            f"draft render not finished ok for {safe!r} "
+            f"(status={st.get('status')!r}, exit_code={st.get('exit_code')!r})"
+        )
+    mp4 = ROOT / "out" / f"{safe}_draft.mp4"
+    if not mp4.is_file():
+        raise AgentVideoFactoryError(f"missing draft MP4: out/{safe}_draft.mp4")
+
+    resolved = None
+    resolved_path = ROOT / "src" / "generated" / "deck_resolved.json"
+    if resolved_path.is_file():
+        try:
+            resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            resolved = None
+
+    try:
+        report = run_media_qa(mp4, resolved=resolved, draft=True)
+    except MediaQAError as exc:
+        raise AgentVideoFactoryError(f"media_qa failed: {exc}") from exc
+
+    hard = int(report.get("hard_fails") or 0)
+    passed = bool(report.get("ok")) and hard == 0
+    out_dir = FACTORY_OUT_DIR / safe
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / "media_qa.json"
+    payload = {
+        "ok": passed,
+        "slug": safe,
+        "mp4": f"out/{safe}_draft.mp4",
+        "report_path": f"out/factory/{safe}/media_qa.json",
+        "hard_fails": hard,
+        "qa": report,
+        "honesty": (
+            "Media QA PASS for this draft MP4 only — not soak, not master, not mainnet"
+            if passed
+            else "Media QA FAIL — do not publish; fix then re-render draft"
+        ),
+    }
+    report_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return payload
 
 
 def _start_render_draft(deck_rel: str, *, overwrite: bool = True) -> dict[str, Any]:
@@ -794,6 +853,12 @@ def main(argv: list[str] | None = None) -> int:
         metavar="SLUG",
         help="Poll out/<slug>_draft_build.log / _draft.mp4 and exit (0=finished ok, 1=running/fail)",
     )
+    ap.add_argument(
+        "--media-qa",
+        default="",
+        metavar="SLUG",
+        help="Run Media QA on out/<slug>_draft.mp4 after finished draft (exit 0 only on real PASS)",
+    )
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
@@ -815,6 +880,15 @@ def main(argv: list[str] | None = None) -> int:
         if st.get("status") == "finished":
             return 2
         return 1
+
+    if args.media_qa:
+        try:
+            qa = run_factory_media_qa(args.media_qa)
+        except AgentVideoFactoryError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
+            return 2
+        print(json.dumps(qa, ensure_ascii=False, indent=2))
+        return 0 if qa.get("ok") and int(qa.get("hard_fails") or 0) == 0 else 1
 
     try:
         res = plan_agent_video(

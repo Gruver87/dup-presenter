@@ -212,6 +212,40 @@ class TestAgentVideoFactory(unittest.TestCase):
         with self.assertRaises(avf.AgentVideoFactoryError):
             avf.plan_agent_video("x", profile="product", render_draft=True, write=False)
 
+    def test_media_qa_refuses_before_finished(self) -> None:
+        with self.assertRaises(avf.AgentVideoFactoryError) as ctx:
+            avf.run_factory_media_qa("zz-factory-qa-missing")
+        self.assertIn("not finished", str(ctx.exception).lower())
+
+    def test_media_qa_pass_mocked(self) -> None:
+        from unittest import mock
+
+        slug = "zz-factory-qa-pass"
+        mp4 = ROOT / "out" / f"{slug}_draft.mp4"
+        mp4.parent.mkdir(parents=True, exist_ok=True)
+        mp4.write_bytes(b"\x00" * 12_000)
+        try:
+            with mock.patch.object(avf, "render_draft_status") as st, mock.patch.object(
+                avf, "run_media_qa"
+            ) as qa:
+                st.return_value = {
+                    "status": "finished",
+                    "exit_code": 0,
+                    "mp4_exists": True,
+                }
+                qa.return_value = {"ok": True, "hard_fails": 0, "checks": []}
+                res = avf.run_factory_media_qa(slug)
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["hard_fails"], 0)
+                self.assertIn("PASS", res["honesty"])
+                with mock.patch.object(avf, "run_factory_media_qa", return_value=res):
+                    code = avf.main(["--media-qa", slug])
+                self.assertEqual(code, 0)
+        finally:
+            mp4.unlink(missing_ok=True)
+            report = ROOT / "out" / "factory" / slug / "media_qa.json"
+            report.unlink(missing_ok=True)
+
     def test_write_pptx_export(self) -> None:
         slug = "zz-factory-pptx-smoke"
         deck_file = ROOT / "decks" / f"{slug}.json"

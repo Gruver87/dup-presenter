@@ -35,7 +35,7 @@ Sample briefs live in `docs/guides/factory_briefs/`.
 4. `deck_doctor` — **do not render** while `ok` is false (factory re-runs this on `--write`).
 5. `preview_stills` — factory `--preview-stills` does `s1` only; else **agent** full stills before long masters.
 6. `render_deck` draft — factory `--render-draft` starts background job; poll `--render-status <slug>` (`started≠PASS`). Master `draft: false` stays **agent**.
-7. `run_media_qa` — **agent next**: publish **only** if `ok: true` and `hard_fails == 0`.
+7. `run_media_qa` — factory `--media-qa <slug>` on `out/<slug>_draft.mp4` (exit 0 only on real PASS); or MCP `run_media_qa`. Publish **only** if `ok: true` and `hard_fails == 0`.
 8. Optional: `build_publish_pack`, `export_pptx` / factory `--pptx`, `make_short_cutdown`.
 
 Look at plan JSON fields `factory_ran`, `agent_next`, and `agent_cli` — do not treat `started=true` or a written deck as Media QA PASS.
