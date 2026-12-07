@@ -2039,13 +2039,15 @@ def _prompt_text(name: str, args: dict[str, str]) -> str:
         return (
             f"Produce a DUP Presenter video via Agent Video Factory. {start}\n"
             "Follow docs/guides/AGENT_VIDEO_FACTORY.md and skills/.../rules/agent-video-factory.md.\n"
-            "1. Ensure a deck exists (draft_from_prompt write:true only after dry-run review).\n"
+            "1. Ensure a deck exists (factory CLI --write applies Brand Kit + re-doctor; "
+            "or draft_from_prompt write:true then apply_brand_kit).\n"
             "2. Run deck_doctor. Do not continue while ok=false.\n"
             "3. Run preview_stills (spot-check) before a long master render.\n"
             "4. Run render_deck (draft:true first), poll render_status until finished.\n"
             "5. Run run_media_qa. Publish only when ok=true and hard_fails=0.\n"
             "6. Optional: build_publish_pack / export_pptx / make_short_cutdown.\n"
-            "Never claim ready without Media QA PASS on that exact MP4."
+            "Never claim ready without Media QA PASS on that exact MP4. "
+            "out/factory/<slug>/plan.json is planner evidence only — not QA PASS."
         )
     if name == "audit-and-fix":
         deck = args.get("deck", "").strip()

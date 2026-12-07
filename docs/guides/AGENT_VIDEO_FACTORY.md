@@ -20,7 +20,7 @@ python scripts/agent_video_factory.py --list-briefs
 python scripts/agent_video_factory.py "Investor story" --profile pitch --brand-kit investor-clean --write
 ```
 
-Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`, applies the profile Brand Kit (`override_existing=false`), and re-runs `deck_doctor`. Use `--skip-brand-kit` to write the draft only.
+Dry-run is the default (`written: false`). `--write` creates `decks/<slug>.json`, applies the profile Brand Kit (`override_existing=false`), re-runs `deck_doctor`, and writes planner evidence to `out/factory/<slug>/plan.json` (not Media QA PASS). Use `--skip-brand-kit` to write the draft only.
 
 ## Profiles
 

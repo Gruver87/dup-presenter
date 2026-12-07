@@ -106,6 +106,11 @@ class TestAgentVideoFactory(unittest.TestCase):
             self.assertTrue(deck_file.is_file())
             data = json.loads(deck_file.read_text(encoding="utf-8"))
             self.assertEqual(data.get("brand_kit"), "dup-labs")
+            manifest = ROOT / "out" / "factory" / slug / "plan.json"
+            self.assertTrue(manifest.is_file())
+            self.assertTrue(str(res.get("manifest_path") or "").endswith("plan.json"))
+            man = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertIn("Not Media QA PASS", man.get("manifest_note", ""))
         finally:
             if deck_file.is_file():
                 deck_file.unlink()

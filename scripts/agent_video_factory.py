@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ SCRIPTS = ROOT / "scripts"
 DECKS_DIR = ROOT / "decks"
 BRIEFS_DIR = ROOT / "docs" / "guides" / "factory_briefs"
 BRANDS_DIR = ROOT / "config" / "brands"
+FACTORY_OUT_DIR = ROOT / "out" / "factory"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
@@ -326,7 +328,7 @@ def plan_agent_video(
     elif written and doctor_ok:
         stop_reason = "deck written — next: preview_stills → draft render → Media QA"
 
-    return {
+    result: dict[str, Any] = {
         "ok": True,
         "schema": "dup-agent-video-factory/1",
         "profile": key,
@@ -353,6 +355,7 @@ def plan_agent_video(
         "estimates": doctor.get("estimates") or {},
         "mcp_steps": mcp_steps,
         "stop_reason": stop_reason,
+        "manifest_path": "",
         "honesty": (
             "Planner only: does not render, does not claim Media QA PASS, "
             "does not touch Windows Credential Manager. "
@@ -361,6 +364,25 @@ def plan_agent_video(
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
         "briefs_dir": "docs/guides/factory_briefs/",
     }
+    if written and draft.get("slug"):
+        result["manifest_path"] = _write_factory_manifest(str(draft.get("slug")), result)
+    return result
+
+
+def _write_factory_manifest(slug: str, plan: dict[str, Any]) -> str:
+    """Persist planner evidence under out/factory/<slug>/plan.json (not a Media QA claim)."""
+    safe = re.sub(r"[^a-z0-9_-]+", "-", str(slug).strip().lower()).strip("-")[:62]
+    if len(safe) < 2:
+        raise AgentVideoFactoryError(f"cannot write factory manifest for slug {slug!r}")
+    target_dir = FACTORY_OUT_DIR / safe
+    target_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / "plan.json"
+    payload = {k: v for k, v in plan.items() if k != "deck"}
+    payload["manifest_note"] = (
+        "Factory planner artifact only. Not Media QA PASS. Not soak evidence."
+    )
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return str(path.relative_to(ROOT)).replace("\\", "/")
 
 
 def main(argv: list[str] | None = None) -> int:
