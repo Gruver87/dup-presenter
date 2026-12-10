@@ -33,9 +33,9 @@ Stock decks (including `studio-universal-demo-v2`) may reference a file under `a
 
 Ways forward:
 
-1. Prefer the offline demo path below (known-good sample after `first_run`), or  
-2. Disable deck music in JSON (`music.enabled: false`) and use local narration only for a first one-slide win, or  
-3. Place the expected track under `assets/music/` and re-run doctor.
+1. Prefer **`decks/windows-quickstart.json`** (music off — clean clone friendly) via `-OfflineDemo` below, or  
+2. Disable deck music in JSON (`music.enabled: false`) and use local narration only, or  
+3. Place the expected track under `assets/music/` and re-run doctor (needed for `studio-universal-demo-v2`).
 
 If Node/Python themselves are missing, errors appear **before** doctor meaningfully talks about slides — install via path A first.
 
@@ -43,8 +43,8 @@ If Node/Python themselves are missing, errors appear **before** doctor meaningfu
 
 | Path | Command | Result |
 |------|---------|--------|
-| **A · Host install** | `.\scripts\first_run.ps1` | deps + `deck_doctor` smoke |
-| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | demo MP4, **no cloud keys** |
+| **A · Host install** | `.\scripts\first_run.ps1` | deps + `deck_doctor` on `windows-quickstart` |
+| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | `out/windows-quickstart.mp4`, **no cloud keys**, **no stock music file** |
 | **B · Docker console** | `.\scripts\docker_console.ps1` (pulls `ghcr.io/gruver87/dup-presenter:full`) | UI at **http://127.0.0.1:8787** |
 | **B2 · MCP only** | `docker run -i --rm ghcr.io/gruver87/dup-presenter:lite` | MCP stdio, no clone |
 
@@ -56,7 +56,7 @@ Details: [ONE_CLICK.md](ONE_CLICK.md). No `.exe`; needs Docker Desktop. GHCR pac
 .\scripts\first_run.ps1
 ```
 
-Fail-closed: Node 22 + Python → `npm ci` → `pip install -r requirements.txt` → `deck_doctor` on `studio-universal-demo-v2`.
+Fail-closed: Node 22 + Python → `npm ci` → `pip install -r requirements.txt` → `deck_doctor` on `windows-quickstart` (music off). Cinema demo is soft-checked; it needs `assets/music/` on disk because those tracks are gitignored.
 
 ### 2) Open the local console
 
@@ -68,23 +68,29 @@ python scripts/console_server.py --open
 
 Docker (port **8787**): `.\scripts\docker_console.ps1` — binds published as `127.0.0.1:8787` only.
 
-In the console: tab **06 · Help** → **Открыть demo** → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
+In the console: open `windows-quickstart` → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
 
-### 3) Render the demo (~1 minute of video)
+### 3) Render the Windows quickstart (recommended first MP4)
 
-Privacy Lock (recommended first MP4 — no network TTS/stock):
+Privacy Lock — no cloud keys, no stock soundtrack file:
 
 ```powershell
 .\scripts\first_run.ps1 -SkipNpm -OfflineDemo
 # same as:
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+python scripts/build_deck.py decks/windows-quickstart.json --offline-only --render
 ```
 
 | Artifact | Path |
 |----------|------|
-| Master MP4 | `out/studio-universal-demo-v2.mp4` |
-| Media QA | `out/studio-universal-demo-v2_qa.json` |
-| Captions / chapters / publish text | `out/studio-universal-demo-v2.*` |
+| Master MP4 | `out/windows-quickstart.mp4` |
+| Media QA | `out/windows-quickstart_qa.json` |
+| Captions / chapters / publish text | `out/windows-quickstart.*` |
+
+Cinema flagship (needs local `assets/music/`):
+
+```powershell
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+```
 
 ## What next
 

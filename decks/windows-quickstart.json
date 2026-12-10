@@ -1,0 +1,79 @@
+{
+  "slug": "windows-quickstart",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "hero_3d",
+      "title": "First MP4 without a soundtrack hunt",
+      "subtitle": "Windows quickstart · music off · local narration",
+      "voice_text": "First MP four without a soundtrack hunt. This deck keeps music off so a clean clone can pass deck doctor and render offline.",
+      "pills": [
+        { "name": "music off", "color": "#2563eb" },
+        { "name": "fail-closed", "color": "#0ea5e9" },
+        { "name": "Windows", "color": "#64748b" }
+      ],
+      "cube_faces": ["DECK", "TTS", "MP4", "QA", "LOCAL", "WIN"]
+    },
+    {
+      "id": "s2",
+      "tag": "GATES",
+      "type": "timeline",
+      "title": "Three gates, not one",
+      "voice_text": "Runtime means Node and Python are installed. Deck doctor means this JSON and its assets are ready. Media Q A means the finished MP four passed loudness and stream checks.",
+      "bullets": [
+        { "title": "Runtime", "desc": "Node, Python, FFmpeg on PATH" },
+        { "title": "deck_doctor", "desc": "This deck is ready to render" },
+        { "title": "Media QA", "desc": "Finished MP4 passed hard gates" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "NEXT",
+      "type": "outro_3d",
+      "title": "Then try the cinema demo",
+      "subtitle": "studio-universal-demo-v2 needs assets/music on disk",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "docs/GETTING_STARTED.md",
+      "badges": [
+        { "name": "windows-quickstart", "color": "#2563eb" },
+        { "name": "offline-only", "color": "#0ea5e9" },
+        { "name": "no stock track", "color": "#64748b" }
+      ],
+      "cube_faces": ["NEXT", "CINEMA", "MUSIC", "DOCS", "QA", "SHIP"],
+      "voice_text": "Then try the cinema demo. Studio universal needs a track under assets music. This quickstart does not."
+    }
+  ]
+}

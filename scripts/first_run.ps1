@@ -6,7 +6,7 @@
 #   .\scripts\first_run.ps1
 #   .\scripts\first_run.ps1 -SkipNpm
 #   .\scripts\first_run.ps1 -WithTts
-#   .\scripts\first_run.ps1 -OfflineDemo   # Privacy Lock render, no cloud keys
+#   .\scripts\first_run.ps1 -OfflineDemo   # Privacy Lock render (windows-quickstart, no music file)
 #   .\scripts\docker_console.ps1          # alternate: Docker → http://127.0.0.1:8787
 
 [CmdletBinding()]
@@ -16,6 +16,10 @@ param(
     [switch]$OpenConsole,
     [switch]$OfflineDemo
 )
+
+# Clean-clone smoke deck: music.enabled=false (stock tracks are gitignored under assets/music/).
+$QuickstartDeck = "decks/windows-quickstart.json"
+$CinemaDemoDeck = "decks/studio-universal-demo-v2.json"
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -82,42 +86,62 @@ if ($WithTts) {
     Write-Host "TTS extras skipped (pass -WithTts for Edge/Kokoro/Silero pins)."
 }
 
-# --- smoke: deck_doctor on demo ---
-Write-Step "Smoke: deck_doctor on decks/studio-universal-demo-v2.json"
-$demo = Join-Path $Root "decks\studio-universal-demo-v2.json"
+# --- smoke: deck_doctor on windows-quickstart (no gitignored soundtrack) ---
+Write-Step "Smoke: deck_doctor on $QuickstartDeck"
+$demo = Join-Path $Root ($QuickstartDeck -replace '/', '\')
 if (-not (Test-Path $demo)) {
-    Fail "Demo deck missing: decks/studio-universal-demo-v2.json"
+    Fail "Quickstart deck missing: $QuickstartDeck"
 }
 
-$smoke = @'
+$smoke = @"
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path("scripts").resolve()))
 from deck_doctor import load_and_diagnose
-report = load_and_diagnose("decks/studio-universal-demo-v2.json")
+report = load_and_diagnose("$QuickstartDeck")
 print(json.dumps({"ok": report.get("ok"), "errors": report.get("errors", []), "warnings": report.get("warnings", [])[:5]}, ensure_ascii=False))
 sys.exit(0 if report.get("ok") else 1)
-'@
+"@
 
 & python -c $smoke
 if ($LASTEXITCODE -ne 0) {
-    Fail "deck_doctor reported errors on studio-universal-demo-v2. Fix deck or see TROUBLESHOOTING."
+    Fail "deck_doctor reported errors on windows-quickstart. Fix deck or see TROUBLESHOOTING."
 }
-Write-Host "  deck_doctor: ok"
+Write-Host "  deck_doctor: ok (windows-quickstart, music off)"
+
+# Cinema flagship may require assets/music/* (gitignored). Soft-check only.
+$cinemaPath = Join-Path $Root ($CinemaDemoDeck -replace '/', '\')
+if (Test-Path $cinemaPath) {
+    $cinemaSmoke = @"
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path("scripts").resolve()))
+from deck_doctor import load_and_diagnose
+report = load_and_diagnose("$CinemaDemoDeck")
+print(json.dumps({"ok": report.get("ok"), "errors": report.get("errors", [])[:3]}, ensure_ascii=False))
+sys.exit(0)
+"@
+    $cinemaJson = & python -c $cinemaSmoke 2>$null
+    if ($cinemaJson -match '"ok": true') {
+        Write-Host "  cinema demo deck_doctor: ok ($CinemaDemoDeck)"
+    } else {
+        Write-Host "  cinema demo needs assets/music on disk (gitignored) — use windows-quickstart first." -ForegroundColor Yellow
+    }
+}
 
 # --- optional offline demo MP4 (no cloud keys / no egress) ---
 if ($OfflineDemo) {
-    Write-Step "Offline demo render (Privacy Lock: --offline-only, no cloud keys)"
+    Write-Step "Offline quickstart render (Privacy Lock: --offline-only, no soundtrack file)"
     Write-Host "  This may take several minutes (Remotion + offline TTS fallback)..." -ForegroundColor Yellow
-    & python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+    & python scripts/build_deck.py $QuickstartDeck --offline-only --render
     if ($LASTEXITCODE -ne 0) {
-        Fail "offline demo render failed (exit $LASTEXITCODE). See docs/TROUBLESHOOTING.md"
+        Fail "offline quickstart render failed (exit $LASTEXITCODE). See docs/TROUBLESHOOTING.md"
     }
-    $mp4 = Join-Path $Root "out\studio-universal-demo-v2.mp4"
+    $mp4 = Join-Path $Root "out\windows-quickstart.mp4"
     if (-not (Test-Path $mp4)) {
-        Fail "offline demo finished but out/studio-universal-demo-v2.mp4 missing"
+        Fail "offline demo finished but out/windows-quickstart.mp4 missing"
     }
-    Write-Host "  offline demo OK → $mp4" -ForegroundColor Green
+    Write-Host "  offline quickstart OK → $mp4" -ForegroundColor Green
 }
 
 # --- next steps ---
@@ -126,12 +150,12 @@ Write-Host "First run OK." -ForegroundColor Green
 Write-Host ""
 Write-Host "Happy path (pick one):" -ForegroundColor Cyan
 Write-Host "  1) Console:       python scripts/console_server.py --open"
-Write-Host "  2) Offline MP4:   .\scripts\first_run.ps1 -SkipNpm -OfflineDemo"
+Write-Host "  2) Offline MP4:   .\scripts\first_run.ps1 -SkipNpm -OfflineDemo   → out/windows-quickstart.mp4"
 Write-Host "  3) Docker UI:     .\scripts\docker_console.ps1   → pull ghcr …:full → http://127.0.0.1:8787"
 Write-Host "  4) Docs:          docs/GETTING_STARTED.md  |  docs/ONE_CLICK.md"
 if (-not $OfflineDemo) {
     Write-Host ""
-    Write-Host "  Tip: -OfflineDemo renders demo without cloud keys (Privacy Lock)." -ForegroundColor Yellow
+    Write-Host "  Tip: -OfflineDemo renders windows-quickstart (no cloud keys, no stock music file)." -ForegroundColor Yellow
 }
 Write-Host ""
 

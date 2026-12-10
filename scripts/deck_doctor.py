@@ -226,9 +226,17 @@ def diagnose_deck(
         if music.get("file"):
             chosen = MUSIC_DIR / Path(str(music["file"])).name
             if not chosen.is_file():
-                errors.append(f"music file not found: assets/music/{chosen.name}")
+                errors.append(
+                    f"music file not found: assets/music/{chosen.name} "
+                    "(deck asset miss — not a host/runtime failure; "
+                    "set music.enabled=false or add the file; see decks/windows-quickstart.json)"
+                )
         elif not any(p.is_file() for p in MUSIC_DIR.glob("*")):
-            errors.append("music enabled but assets/music is empty")
+            errors.append(
+                "music enabled but assets/music is empty "
+                "(deck asset miss — not a host/runtime failure; "
+                "set music.enabled=false or add a track; see decks/windows-quickstart.json)"
+            )
 
     slide_secs: list[float] = []
     # Without assets the clip length is unknown: 0.0 leaves the word-based estimate in place.

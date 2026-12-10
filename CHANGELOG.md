@@ -4,9 +4,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-### Docs
+### Docs / Windows first MP4
 
 - `GETTING_STARTED` (EN/RU): explicit **runtime vs `deck_doctor` vs Media QA** table; missing soundtrack called out as deck-asset fail-closed (not host install failure) — beta feedback from Mark Bushe.
+- New clean-clone deck `decks/windows-quickstart.json` (`music.enabled=false`); `first_run.ps1` smoke + `-OfflineDemo` use it instead of cinema demo that needs gitignored `assets/music/*`.
+- `deck_doctor` music-missing errors now point at deck-asset vs runtime and `windows-quickstart`.
 
 ## [0.1.42] - 2026-12-07
 

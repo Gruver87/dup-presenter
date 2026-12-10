@@ -33,9 +33,9 @@
 
 Что делать:
 
-1. Пройти offline-demo путь ниже (проверенный sample после `first_run`), или  
-2. Выключить музыку в JSON (`music.enabled: false`) и сделать первый win на локальной narration / одном слайде, или  
-3. Положить ожидаемый трек в `assets/music/` и снова вызвать doctor.
+1. Предпочесть **`decks/windows-quickstart.json`** (музыка выкл.) через `-OfflineDemo` ниже, или  
+2. Выключить музыку в JSON (`music.enabled: false`) и сделать первый win на локальной narration, или  
+3. Положить трек в `assets/music/` и снова doctor (нужно для `studio-universal-demo-v2`).
 
 Если нет самого Node/Python, ошибка будет **до** осмысленного doctor по слайдам — сначала путь A.
 
@@ -43,8 +43,8 @@
 
 | Путь | Команда | Результат |
 |------|---------|-----------|
-| **A · Host** | `.\scripts\first_run.ps1` | deps + smoke `deck_doctor` |
-| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | демо MP4 **без cloud-ключей** |
+| **A · Host** | `.\scripts\first_run.ps1` | deps + smoke `deck_doctor` на `windows-quickstart` |
+| **A2 · Offline MP4** | `.\scripts\first_run.ps1 -SkipNpm -OfflineDemo` | `out/windows-quickstart.mp4` **без cloud-ключей и без stock-трека** |
 | **B · Docker UI** | `.\scripts\docker_console.ps1` (pull `ghcr.io/gruver87/dup-presenter:full`) | консоль **http://127.0.0.1:8787** |
 | **B2 · только MCP** | `docker run -i --rm ghcr.io/gruver87/dup-presenter:lite` | MCP stdio без клона |
 
@@ -56,27 +56,29 @@
 .\scripts\first_run.ps1
 ```
 
-Fail-closed: Node/Python → `npm ci` → `pip` → `deck_doctor` на `studio-universal-demo-v2`.
+Fail-closed: Node/Python → `npm ci` → `pip` → `deck_doctor` на `windows-quickstart` (музыка выкл.). Cinema-демо soft-check; ему нужен `assets/music/` (треки в gitignore).
 
 ### 2) Консоль
 
 Host (порт **8790**): `python scripts/console_server.py --open`  
 Docker (порт **8787**): `.\scripts\docker_console.ps1`
 
-Вкладка **06 · Справка** → **Открыть demo** → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
+Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
 
-### 3) Рендер демо
+### 3) Рендер Windows quickstart (рекомендуемый первый MP4)
 
-Privacy Lock (рекомендуемый первый MP4):
+Privacy Lock — без cloud-ключей и без stock-саундтрека:
 
 ```powershell
 .\scripts\first_run.ps1 -SkipNpm -OfflineDemo
+# то же:
+python scripts/build_deck.py decks/windows-quickstart.json --offline-only --render
 ```
 
 | Артефакт | Путь |
 |----------|------|
-| Master MP4 | `out/studio-universal-demo-v2.mp4` |
-| Media QA | `out/studio-universal-demo-v2_qa.json` |
+| Master MP4 | `out/windows-quickstart.mp4` |
+| Media QA | `out/windows-quickstart_qa.json` |
 
 ## Дальше
 

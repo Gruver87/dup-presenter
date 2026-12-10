@@ -90,6 +90,18 @@ class DeckDoctorTests(unittest.TestCase):
         report = deck_doctor.diagnose_deck(deck)
         self.assertFalse(report["ok"])
         self.assertTrue(any("music file not found" in e for e in report["errors"]), report["errors"])
+        self.assertTrue(
+            any("not a host/runtime failure" in e for e in report["errors"]),
+            report["errors"],
+        )
+
+    def test_windows_quickstart_deck_is_ok_without_stock_music(self) -> None:
+        """Clean-clone first MP4 path: music off, no gitignored soundtrack required."""
+        path = ROOT / "decks" / "windows-quickstart.json"
+        self.assertTrue(path.is_file(), path)
+        report = deck_doctor.load_and_diagnose(path)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertEqual(report["errors"], [])
 
     def test_load_and_diagnose_accepts_str_and_reports_missing_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
