@@ -15,6 +15,30 @@ No Remotion experience required. Full CLI catalog stays in the root [README](../
 
 Optional: Edge / Kokoro / Silero TTS pins via `requirements-tts.txt` (pass `-WithTts` to first-run).
 
+## Runtime vs doctor vs Media QA (read this once)
+
+Beta testers often mix these up. They are **three different gates**:
+
+| Gate | Question it answers | Typical command | Fail means |
+|------|---------------------|-----------------|------------|
+| **Runtime / host** | Is Node, Python, npm deps, FFmpeg installed so tools can start? | `.\scripts\first_run.ps1` (install half) | Fix the missing tool version / re-run install — **not** a bad slide |
+| **`deck_doctor`** | Is **this deck** ready to render (schema, screens, music file on disk, cinema coverage)? | `python scripts/deck_doctor.py decks/<slug>.json` · console **Deck Doctor** | Fix **deck assets / JSON** — runtime can be fine and doctor still red |
+| **Media QA** | Did the **finished MP4** pass loudness / streams / blackdetect / bitrate? | runs after `--render` → `out/<slug>_qa.json` | Fix render/audio settings — doctor may have been green |
+
+`deck_doctor` is **not** “is Remotion installed?” and **not** creative critique. Green doctor ⇒ safe to start render; it does **not** claim the MP4 will pass Media QA.
+
+### Missing soundtrack vs missing runtime
+
+Stock decks (including `studio-universal-demo-v2`) may reference a file under `assets/music/`. If that file is absent, **doctor fails closed** (exit non-zero, no near-green MP4). That is a **deck asset** miss, not “Windows runtime broken.”
+
+Ways forward:
+
+1. Prefer the offline demo path below (known-good sample after `first_run`), or  
+2. Disable deck music in JSON (`music.enabled: false`) and use local narration only for a first one-slide win, or  
+3. Place the expected track under `assets/music/` and re-run doctor.
+
+If Node/Python themselves are missing, errors appear **before** doctor meaningfully talks about slides — install via path A first.
+
 ## Happy path (pick one)
 
 | Path | Command | Result |

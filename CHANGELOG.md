@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Docs
+
+- `GETTING_STARTED` (EN/RU): explicit **runtime vs `deck_doctor` vs Media QA** table; missing soundtrack called out as deck-asset fail-closed (not host install failure) — beta feedback from Mark Bushe.
+
 ## [0.1.42] - 2026-12-07
 
 Target release: v0.1.42
