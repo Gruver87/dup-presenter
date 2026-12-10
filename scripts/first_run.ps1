@@ -93,17 +93,30 @@ if (-not (Test-Path $demo)) {
     Fail "Quickstart deck missing: $QuickstartDeck"
 }
 
-$smoke = @"
+# PowerShell eats quotes inside `python -c $code` — run via temp files + argv.
+$smokePy = Join-Path $env:TEMP "dup_presenter_first_run_smoke.py"
+@'
 import json, sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path("scripts").resolve()))
 from deck_doctor import load_and_diagnose
-report = load_and_diagnose("$QuickstartDeck")
-print(json.dumps({"ok": report.get("ok"), "errors": report.get("errors", []), "warnings": report.get("warnings", [])[:5]}, ensure_ascii=False))
-sys.exit(0 if report.get("ok") else 1)
-"@
 
-& python -c $smoke
+report = load_and_diagnose(sys.argv[1])
+print(
+    json.dumps(
+        {
+            "ok": report.get("ok"),
+            "errors": report.get("errors", []),
+            "warnings": report.get("warnings", [])[:5],
+        },
+        ensure_ascii=False,
+    )
+)
+sys.exit(0 if report.get("ok") else 1)
+'@ | Set-Content -Path $smokePy -Encoding utf8
+
+& python $smokePy $QuickstartDeck
 if ($LASTEXITCODE -ne 0) {
     Fail "deck_doctor reported errors on windows-quickstart. Fix deck or see TROUBLESHOOTING."
 }
@@ -112,17 +125,19 @@ Write-Host "  deck_doctor: ok (windows-quickstart, music off)"
 # Cinema flagship may require assets/music/* (gitignored). Soft-check only.
 $cinemaPath = Join-Path $Root ($CinemaDemoDeck -replace '/', '\')
 if (Test-Path $cinemaPath) {
-    $cinemaSmoke = @"
+    $cinemaPy = Join-Path $env:TEMP "dup_presenter_first_run_cinema_smoke.py"
+    @'
 import json, sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path("scripts").resolve()))
 from deck_doctor import load_and_diagnose
-report = load_and_diagnose("$CinemaDemoDeck")
+
+report = load_and_diagnose(sys.argv[1])
 print(json.dumps({"ok": report.get("ok"), "errors": report.get("errors", [])[:3]}, ensure_ascii=False))
-sys.exit(0)
-"@
-    $cinemaJson = & python -c $cinemaSmoke 2>$null
-    if ($cinemaJson -match '"ok": true') {
+'@ | Set-Content -Path $cinemaPy -Encoding utf8
+    $cinemaJson = & python $cinemaPy $CinemaDemoDeck 2>$null
+    if ($cinemaJson -match '"ok":\s*true') {
         Write-Host "  cinema demo deck_doctor: ok ($CinemaDemoDeck)"
     } else {
         Write-Host "  cinema demo needs assets/music on disk (gitignored) — use windows-quickstart first." -ForegroundColor Yellow
