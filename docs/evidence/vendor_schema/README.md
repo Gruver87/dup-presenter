@@ -13,7 +13,7 @@ Live API field names / status URLs for cinema adapters are **unverified** until 
 
 | File | What must be proven |
 |------|---------------------|
-| `fal_previs_tail_frame.json` | `fal-ai/wan/v2.7/image-to-video` accepts `end_image_url` (not `wan-i2v` / not `tail_image_url`). Lab: `scripts/vendor_schema_lab_fal_tail.py` |
+| `fal_previs_tail_frame.json` | **Live (2026-12-10/11):** `fal-ai/wan/v2.7/image-to-video` + `end_image_url` (not `wan-i2v` / not `tail_image_url`). Lab: `scripts/vendor_schema_lab_fal_tail.py --live`. Single call ≠ soak. |
 | `luma_mid_keyframes.json` | Dream Machine accepts `frame0..N` mid keyframes |
 | `veo_last_frame.json` | Veo preview accepts last-frame conditioning |
 | `veo_download_auth.json` | Download URL works with documented auth under `DUP_OPEN_READ=0` |

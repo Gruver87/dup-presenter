@@ -11,6 +11,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - Cinema Stage look: softer starter PBR, tighter framing/lighting; remaster `cinema-stage-demo` (new Release tag — do not rewrite Phase 1 tag).
 - `@pixiv/three-vrm` + [`AVATAR_VRM_IMPORT.md`](docs/AVATAR_VRM_IMPORT.md) + `scripts/import_rpm_actor.py` (RPM/Avaturn one-liner).
 
+### P0 evidence — Fal FLF live pack
+
+- `scripts/vendor_schema_lab_fal_tail.py --live`: fixtures ≥256² (Fal min 240); pack `fal_previs_tail_frame.json` → `verified_live=true` (single call ≠ soak).
+
 ### Phase 2 — HeyGen BYO + flagship
 
 - `avatar_adapter`: HeyGen **API v3** (`POST /v3/videos` + poll); refuse without egress grant; v2 generate retired.

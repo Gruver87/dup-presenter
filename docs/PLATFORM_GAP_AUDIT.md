@@ -16,7 +16,7 @@
 | Translate langs | en/ru + de/es/fr/pt/zh (Edge; no Silero twin for long-tail) |
 | Cinema providers | ComfyUI, Runway, fal, Kling, Luma, Veo via `cinema_router` |
 | Oneshot | `cinema_oneshot` + mandatory `--budget`, async JobRunner **202**, `plan_source` **llm** (default) \| script \| template (opt-in); optional `claim_identity_lock` |
-| Vendor schema packs | HeyGen **live**; Fal FLF / Kling / Luma / Veo packs still `verified_live=false` until their labs |
+| Vendor schema packs | HeyGen **live**; Fal FLF **live** (`fal_previs_tail_frame`); Kling / Luma / Veo still `verified_live=false` until their labs |
 | Soak | **not claimed** |
 
 ## What Presenter already owns (strengths)
@@ -35,7 +35,7 @@
 
 | Capability | Leaders | Presenter today | Gap |
 |------------|---------|-----------------|-----|
-| Continuous take | Long single-API clips | Oneshot stitch / `long_take` when FLF verified | Fal/other FLF live labs; no soak |
+| Continuous take | Long single-API clips | Oneshot stitch / `long_take` when FLF verified | Fal FLF pack live; Kling/Luma/Veo labs + soak still open |
 | Native audio in gen | Veo / Kling | `--keep-native-audio` + LUFS | Pack `kling_native_audio` still unverified |
 | Multi-ref identity | Kling / Pika | `oneshot_refs` stills | Multi-ref **lock** not claimed |
 | Edit uploaded clip by prompt | Kling / Luma Modify | Stock + Remotion cut | No prompt-rework product tool |
@@ -75,7 +75,7 @@
 
 ### P0 — evidence / honesty
 
-1. Live **Fal FLF** lab → `fal_previs_tail_frame` `verified_live=true` only after `scripts/vendor_schema_lab_fal_tail.py --live` + egress APPROVE `queue.fal.run` (public schema probe already on disk; pack still false until paid call). Other cinema packs (Kling/Luma/Veo) remain false until their labs.
+1. Remaining **vendor schema labs** (Kling mid / native-audio, Luma mid, Veo last-frame / download auth) — set `verified_live=true` only with redacted packs. **Fal FLF** and **HeyGen** packs are live on disk (single-call evidence ≠ soak).
 2. Keep this audit + EXPERT_AUDIT honesty in sync when claims change.
 3. Optional packaged oneshot/UHD lab folders — **no 48h soak claim**.
 

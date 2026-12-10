@@ -32,9 +32,10 @@ FLF_MODEL = "fal-ai/wan/v2.7/image-to-video"
 
 
 def _write_tiny_png(path: Path, rgb: tuple[int, int, int]) -> None:
+    """Write a solid PNG large enough for Fal Wan 2.7 (min 240×240)."""
     from PIL import Image
 
-    Image.new("RGB", (64, 64), rgb).save(path)
+    Image.new("RGB", (256, 256), rgb).save(path)
 
 
 def cmd_status() -> int:
