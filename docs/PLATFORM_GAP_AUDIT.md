@@ -1,6 +1,6 @@
 ﻿# DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-11 · **Tip / PyPI:** `v0.1.42` / `dup-presenter==0.1.42`  
+**Date:** 2026-12-11 · **Tip / PyPI:** `v0.1.43` / `dup-presenter==0.1.43`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).  
 **Avatar story:** default = stylized [`CINEMA_STAGE_HOSTS.md`](CINEMA_STAGE_HOSTS.md); HeyGen BYO pack [`heygen_status_endpoint.json`](evidence/vendor_schema/heygen_status_endpoint.json) has `verified_live=true` (2026-12-10 lab, not SaaS SLA). Phase 3: lab DX + Stage look remaster Release `showreel-cinema-stage-look-p3` + VRM/RPM import docs.
@@ -69,7 +69,7 @@
 | 0.1.38 | Audit backlog: budget UX, llm oneshot default, ASR realign, identity-lock claim gate, console competitive strip | **DONE** |
 | 0.1.39 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
 | 0.1.40 | GHCR prebuilt `lite`/`full` images + compose/docs prefer pull | **DONE** |
-| tip (unreleased) | Phase 1–3 avatars: Stage hosts + HeyGen BYO live pack + lab DX / Stage look remaster / VRM path; MCP 45 | **DONE on disk** (software tag still v0.1.42) |
+| 0.1.43 | Phase 1–3 avatars + Fal FLF live + Kling mid honesty + CredMan Kling | **DONE** |
 
 ## Still open (ordered backlog)
 

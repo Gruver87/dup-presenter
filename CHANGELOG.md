@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-11
+
+Target release: v0.1.43
+
 ### Phase 3 — Avatar DX + Stage look + VRM path
 
 - HeyGen lab: `GET /v3/avatars` auto-pick → `work/avatar_lab/chosen_avatar.json`; duration clamp vs cinema daily cap; budget honesty in docs + `CinemaApiError`.
@@ -28,9 +32,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ### Docs / Cinema Stage hosts (Phase 1 recognition)
 
-- `decks/cinema-stage-demo.json`: awareness timeline + honest “stylized hosts ≠ HeyGen” dialogue; outro counts **30 / 44**; `music.enabled=false`.
+- `decks/cinema-stage-demo.json`: awareness timeline + honest “stylized hosts ≠ HeyGen” dialogue; outro counts **30 / 45**; `music.enabled=false`.
 - New [`docs/CINEMA_STAGE_HOSTS.md`](docs/CINEMA_STAGE_HOSTS.md); wired from README EN/RU, GETTING_STARTED(+RU), ONE_CLICK, docs hub; `first_run` tip for Stage path.
-- `PLATFORM_GAP_AUDIT` snapshot refreshed to tip **0.1.42** / 30 types / 44 tools (soak still not claimed).
+- `PLATFORM_GAP_AUDIT` snapshot refreshed to tip **0.1.43** / 30 types / 45 tools (soak still not claimed).
 - **Fix:** `tts_cache.build_cache_key` now hashes `cinema_stage` dialogue turns (was ignoring turn text → stale WAV after script edits).
 
 ### Docs / Windows first MP4
