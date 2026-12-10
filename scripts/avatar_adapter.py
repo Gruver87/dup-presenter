@@ -73,6 +73,54 @@ def estimate_avatar_credits(duration_sec: int) -> int:
     return AVATAR_CREDITS_PER_SEC * dur
 
 
+def max_avatar_duration_for_budget(*, reserve_headroom: int = 0) -> int:
+    """Largest duration_sec that fits remaining cinema daily credits (fail-closed honesty)."""
+    st = budget_status()
+    rem = st.get("remaining_credits")
+    if rem is None:
+        return 120
+    available = max(0, int(rem) - int(reserve_headroom))
+    if available < AVATAR_CREDITS_PER_SEC:
+        return 0
+    return min(120, available // AVATAR_CREDITS_PER_SEC)
+
+
+def list_heygen_avatars(*, limit: int = 20) -> list[dict[str, Any]]:
+    """GET /v3/avatars — requires key + egress grant. Returns redacted look summaries (full ids)."""
+    api_key = _require_heygen_key()
+    if ensure_egress_approval(HEYGEN_HOST) is None:
+        raise AvatarAdapterError(
+            f"egress APPROVE required for {HEYGEN_HOST}: "
+            f"python scripts/egress_approve.py --host {HEYGEN_HOST}"
+        )
+    headers = {
+        "X-Api-Key": api_key,
+        "Accept": "application/json",
+        "User-Agent": "DUP-Presenter/1.4",
+    }
+    parsed = _http_json("GET", f"{HEYGEN_BASE}/avatars", headers=headers)
+    raw = parsed.get("data")
+    if not isinstance(raw, list):
+        raise AvatarAdapterError("HeyGen /v3/avatars returned unexpected shape")
+    out: list[dict[str, Any]] = []
+    for item in raw[: max(1, min(int(limit), 100))]:
+        if not isinstance(item, dict):
+            continue
+        aid = str(item.get("id") or item.get("avatar_id") or "").strip()
+        if not aid:
+            continue
+        out.append(
+            {
+                "avatar_id": aid,
+                "name": str(item.get("name") or ""),
+                "gender": str(item.get("gender") or ""),
+                "default_voice_id": str(item.get("default_voice_id") or ""),
+                "looks_count": item.get("looks_count"),
+            }
+        )
+    return out
+
+
 def _require_heygen_key() -> str:
     key = os.environ.get(HEYGEN_ENV, "").strip()
     if not key:

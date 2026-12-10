@@ -1115,6 +1115,22 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "avatar_lab_status",
+        "description": "Read-only HeyGen BYO avatar lab readiness + last redacted receipt + cinema budget honesty (15×duration_sec vs daily cap). Does not call vendors or print API keys. verified_live follows on-disk evidence pack only. When-not: does not generate talking-heads — use scripts/heygen_phase2_lab.py after egress APPROVE; default hosts remain cinema_stage (docs/CINEMA_STAGE_HOSTS.md).",
+        "annotations": {
+            "title": "Avatar Lab Status",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1527,6 +1543,18 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         "properties": {"ok": _BOOL, "sidecar": _STR, "sha256": _STR, "c2pa_binary_embedded": _BOOL},
         "required": ["ok", "sidecar", "sha256", "c2pa_binary_embedded"],
     },
+    "avatar_lab_status": {
+        "type": "object",
+        "properties": {
+            "ok": _BOOL,
+            "verified_live": _BOOL,
+            "default": _BOOL,
+            "honesty": _STR,
+            "budget_honesty": _OBJ,
+            "last_receipt": {"type": ["object", "null"]},
+        },
+        "required": ["ok", "verified_live", "default", "honesty"],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -1887,6 +1915,10 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             action=str(arguments.get("action") or "render"),
             overwrite=bool(arguments.get("overwrite", False)),
         )
+
+    if name == "avatar_lab_status":
+        lab = _lazy_import("avatar_lab", feature="avatar_lab_status")
+        return lab.avatar_lab_status()
 
     if name == "list_actors":
         return _list_actors()

@@ -21,6 +21,17 @@ from office_deck import OfficeDeckError, deck_from_pptx  # noqa: E402
 from transcript_cut import TranscriptCutError, extract_words_from_captions, plan_keep_intervals  # noqa: E402
 
 
+def _walk_strings(obj: object):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _walk_strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _walk_strings(v)
+
+
 def _minimal_pptx(path: Path, texts: list[list[str]]) -> None:
     """Write a tiny PPTX with one slide per texts[i] text runs."""
     ns = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -180,8 +191,19 @@ class AvatarLabTests(unittest.TestCase):
 
         st = avatar_lab_status()
         self.assertTrue(st["ok"])
-        self.assertFalse(st["verified_live"])
         self.assertFalse(st["default"])
+        self.assertIn("budget_honesty", st)
+        self.assertEqual(st["budget_honesty"]["credits_per_sec"], 15)
+        self.assertIn("last_receipt", st)
+        # verified_live follows on-disk evidence pack only (may be true after Phase 2 lab).
+        pack = ROOT / "docs" / "evidence" / "vendor_schema" / "heygen_status_endpoint.json"
+        if pack.is_file():
+            live = bool(json.loads(pack.read_text(encoding="utf-8")).get("verified_live"))
+            self.assertEqual(st["verified_live"], live)
+        blob = json.dumps(st)
+        # Never leak live secret material (env var name HEYGEN_API_KEY is OK in honesty text).
+        self.assertNotRegex(blob, r"(?i)(\"sk-[a-z0-9]{8,}\"|heygen[_-]?api[_-]?key\"\s*:\s*\"[^\"]{8,}\")")
+        self.assertFalse(any(isinstance(v, str) and v.startswith("sk-") for v in _walk_strings(st)))
 
 
 if __name__ == "__main__":

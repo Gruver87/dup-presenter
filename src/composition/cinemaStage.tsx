@@ -3,6 +3,7 @@ import { AbsoluteFill, continueRender, delayRender, staticFile, useCurrentFrame,
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { VRMLoaderPlugin } from "@pixiv/three-vrm";
 import type {
   CinemaStageActor,
   CinemaStageCamera,
@@ -272,9 +273,10 @@ function cameraPoseForMode(
   turnProgress: number,
   actorCount: number
 ): { pos: THREE.Vector3; target: THREE.Vector3; fov: number } {
-  const wideZ = actorCount >= 3 ? 5.15 : actorCount === 2 ? 4.45 : 3.9;
-  const widePos = new THREE.Vector3(0, 1.46, wideZ);
-  const wideTarget = new THREE.Vector3(0, 1.04, 0);
+  // Tighter broadcast framing — less “toy doll on a table”, more mid-shot studio
+  const wideZ = actorCount >= 3 ? 4.85 : actorCount === 2 ? 4.15 : 3.55;
+  const widePos = new THREE.Vector3(0, 1.38, wideZ);
+  const wideTarget = new THREE.Vector3(0, 1.12, 0);
 
   let effective: CinemaStageCamera = mode;
   if (mode === "auto") {
@@ -291,32 +293,32 @@ function cameraPoseForMode(
 
   if (effective === "wide" || !actor) {
     // Gentle cinematic drift even on wide shot
-    const drift = (turnProgress - 0.5) * 0.16;
+    const drift = (turnProgress - 0.5) * 0.12;
     return {
-      pos: new THREE.Vector3(widePos.x + drift, widePos.y, widePos.z - turnProgress * 0.18),
+      pos: new THREE.Vector3(widePos.x + drift, widePos.y, widePos.z - turnProgress * 0.14),
       target: wideTarget,
-      fov: 35,
+      fov: 32,
     };
   }
 
   const headY = actor.headY;
   if (effective === "closeup") {
     // Auto-zoom push-in during speaker's line (hero head + shoulders framing)
-    const zoomPush = turnProgress * 0.22;
-    const sideBias = actor.baseX * 0.14;
+    const zoomPush = turnProgress * 0.18;
+    const sideBias = actor.baseX * 0.1;
     return {
-      pos: new THREE.Vector3(actor.baseX + sideBias, headY + 0.04, 2.42 - zoomPush),
-      target: new THREE.Vector3(actor.baseX, headY - 0.14, 0.05),
-      fov: 32,
+      pos: new THREE.Vector3(actor.baseX + sideBias, headY + 0.02, 2.18 - zoomPush),
+      target: new THREE.Vector3(actor.baseX, headY - 0.08, 0.04),
+      fov: 28,
     };
   }
 
   // over_shoulder: angled two-shot favoring active speaker
   const dir = actor.baseX >= 0 ? -1 : 1;
   return {
-    pos: new THREE.Vector3(actor.baseX + dir * 1.48, headY + 0.12, 2.9 - turnProgress * 0.2),
-    target: new THREE.Vector3(actor.baseX * 0.72, headY - 0.14, 0.0),
-    fov: 33,
+    pos: new THREE.Vector3(actor.baseX + dir * 1.28, headY + 0.08, 2.55 - turnProgress * 0.16),
+    target: new THREE.Vector3(actor.baseX * 0.68, headY - 0.06, 0.0),
+    fov: 30,
   };
 }
 
@@ -325,46 +327,46 @@ function setupStudioLights(
   lighting: CinemaStageLighting
 ): { spotLight: THREE.SpotLight; spotTarget: THREE.Object3D } {
   if (lighting === "dramatic") {
-    scene.add(new THREE.HemisphereLight(0x60a5fa, 0x050812, 0.22));
-    const key = new THREE.DirectionalLight(0xfff1dc, 1.9);
-    key.position.set(3.2, 4.5, 4.2);
+    scene.add(new THREE.HemisphereLight(0x7aa2c8, 0x06080f, 0.18));
+    const key = new THREE.DirectionalLight(0xfff0df, 2.15);
+    key.position.set(3.0, 4.8, 3.8);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x4b7cff, 0.48);
-    fill.position.set(-4.0, 2.0, 2.5);
+    const fill = new THREE.DirectionalLight(0x5b7bb8, 0.42);
+    fill.position.set(-3.6, 2.2, 2.8);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xff4fd8, 1.45);
-    rim.position.set(0.0, 3.5, -4.5);
+    const rim = new THREE.DirectionalLight(0xc084fc, 1.15);
+    rim.position.set(0.2, 3.8, -4.2);
     scene.add(rim);
   } else if (lighting === "neon_studio") {
-    scene.add(new THREE.HemisphereLight(0x38bdf8, 0x0b0518, 0.28));
-    const key = new THREE.DirectionalLight(0xeef8ff, 1.45);
-    key.position.set(2.8, 4.2, 4.8);
+    scene.add(new THREE.HemisphereLight(0x4b9ec9, 0x080612, 0.22));
+    const key = new THREE.DirectionalLight(0xf4f8ff, 1.7);
+    key.position.set(2.6, 4.4, 4.4);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x30d5ff, 0.78);
-    fill.position.set(-4.2, 2.4, 2.2);
+    const fill = new THREE.DirectionalLight(0x2bb8d9, 0.62);
+    fill.position.set(-3.8, 2.6, 2.4);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xd946ef, 1.35);
-    rim.position.set(2.4, 3.0, -4.2);
+    const rim = new THREE.DirectionalLight(0xc026d3, 1.05);
+    rim.position.set(2.2, 3.2, -3.8);
     scene.add(rim);
   } else {
-    // studio_3point (default broadcast 3-point rig: warm key, cool fill, crisp rim)
-    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x070b16, 0.32));
-    const key = new THREE.DirectionalLight(0xfff6e8, 1.65);
-    key.position.set(3.4, 4.4, 5.0);
+    // studio_3point — softer hemisphere, warmer key, cooler fill (broadcast, not toy neon)
+    scene.add(new THREE.HemisphereLight(0xb8c9dc, 0x0a0c14, 0.26));
+    const key = new THREE.DirectionalLight(0xfff4e6, 1.95);
+    key.position.set(3.2, 4.6, 4.6);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x60a5fa, 0.68);
-    fill.position.set(-4.2, 2.5, 3.4);
+    const fill = new THREE.DirectionalLight(0x8aa4c8, 0.55);
+    fill.position.set(-3.8, 2.6, 3.2);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.2);
-    rim.position.set(0.0, 3.4, -4.4);
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.95);
+    rim.position.set(0.15, 3.6, -4.0);
     scene.add(rim);
   }
 
   const spotTarget = new THREE.Object3D();
-  spotTarget.position.set(0, 1.1, 0);
+  spotTarget.position.set(0, 1.25, 0);
   scene.add(spotTarget);
-  const spotLight = new THREE.SpotLight(0xffffff, 2.2, 12, Math.PI / 5, 0.55, 1.2);
-  spotLight.position.set(0, 3.9, 2.4);
+  const spotLight = new THREE.SpotLight(0xfff8f0, 2.55, 14, Math.PI / 5.5, 0.42, 1.15);
+  spotLight.position.set(0.15, 4.05, 2.55);
   spotLight.target = spotTarget;
   scene.add(spotLight);
   return { spotLight, spotTarget };
@@ -907,24 +909,26 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
+    renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050812);
-    scene.fog = new THREE.FogExp2(0x050812, 0.038);
+    scene.background = new THREE.Color(0x070a12);
+    scene.fog = new THREE.FogExp2(0x070a12, 0.028);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.26;
+    scene.environmentIntensity = 0.34;
 
     const { spotLight, spotTarget } = setupStudioLights(scene, cfg.lighting ?? "studio_3point");
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-    camera.position.set(0, 1.46, 4.45);
-    camera.lookAt(0, 1.04, 0);
+    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 100);
+    camera.position.set(0, 1.38, 4.15);
+    camera.lookAt(0, 1.12, 0);
 
     const loader = new GLTFLoader();
+    // VRM 0.x / 1.0: expressionManager + lookAt when present; starter GLB morph path unchanged.
+    loader.register((parser) => new VRMLoaderPlugin(parser));
     const actorsSpec: CinemaStageActor[] = cfg.actors;
     const turns = cfg.resolved_turns && cfg.resolved_turns.length ? cfg.resolved_turns : cfg.turns || [];
     const lipEnvelope = cfg.lip_envelope || [];

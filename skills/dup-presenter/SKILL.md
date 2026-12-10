@@ -5,7 +5,7 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **44 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **45 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Agent Video Factory (default when the user wants a video from a brief)
 
@@ -38,7 +38,8 @@ Before authoring or directing any new video:
    - `list_decks` — find the exact `decks/<name>.json` path so you never clobber an existing deck.
    - `list_brands` — inspect reusable Brand Kits in `config/brands/*.json` (`dup-labs`, `investor-clean`, `dev-launch`).
    - `list_assets` — inspect real `.glb`, image, video, and audio paths in `public/`. **Never invent asset paths.**
-   - `list_actors` — inspect registered 3D Cinema Stage actors & stages (`config/actor_catalog.json`: starter hosts `nova-host`, `atlas-cohost`, stage `neon-studio-stage`, plus promoted/imported `.glb` assets with capability tiers).
+   - `list_actors` — inspect registered 3D Cinema Stage actors & stages (`config/actor_catalog.json`: starter hosts `nova-host`, `atlas-cohost`, stage `neon-studio-stage`, plus promoted/imported `.glb`/`.vrm` assets with capability tiers).
+   - `avatar_lab_status` — HeyGen BYO readiness + last redacted receipt + cinema budget honesty (no API key). Does not generate clips.
    - `list_music_catalog` — inspect local music tracks in `assets/music/` with DSP passports (`duration_sec`, `bpm_est`, `energy`, `drop_sec`, `mood`, `license`), valid `music_cue` actions (`continue`/`mute`/`boost`/`switch`), and procedural `slide.sfx` library names (`whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`, `click`, `terminal`, `error`, `success`).
 
 2. **Author, import, or brand the deck (dry-run before write)**

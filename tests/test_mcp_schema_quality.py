@@ -16,7 +16,7 @@ import mcp_server  # noqa: E402
 class McpSchemaQualityTests(unittest.TestCase):
     def test_expected_tool_count_and_unique_names(self) -> None:
         names = [t["name"] for t in mcp_server.TOOLS]
-        self.assertEqual(len(names), 44)
+        self.assertEqual(len(names), 45)
         self.assertEqual(len(names), len(set(names)))
 
     def test_every_tool_has_description_and_annotations(self) -> None:

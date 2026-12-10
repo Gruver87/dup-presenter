@@ -18,7 +18,7 @@ import mcp_server as m  # noqa: E402
 
 class TestMcpTdqsHygiene(unittest.TestCase):
     def test_exactly_41_tools(self) -> None:
-        self.assertEqual(len(m.TOOLS), 44)
+        self.assertEqual(len(m.TOOLS), 45)
 
     def test_hygiene_passes(self) -> None:
         errs = hygiene.check_tools(list(m.TOOLS))
@@ -27,7 +27,7 @@ class TestMcpTdqsHygiene(unittest.TestCase):
     def test_readme_claims_40(self) -> None:
         for name in ("README.md", "README.ru.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertTrue(re.search(r"44\s+tools|44\s+инструмент", text, flags=re.I))
+            self.assertTrue(re.search(r"45\s+tools|45\s+инструмент", text, flags=re.I))
             self.assertNotIn("Tools (34)", text)
             self.assertNotIn("Инструменты (34)", text)
             self.assertNotIn("Tools (35)", text)

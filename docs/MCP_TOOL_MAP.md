@@ -1,6 +1,6 @@
-# MCP tool map (44 tools) — when / when-not
+# MCP tool map (45 tools) — when / when-not
 
-Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **44**. Glama TDQS rewards explicit routing among siblings.
+Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **45**. Glama TDQS rewards explicit routing among siblings.
 
 ## Agent order (happy path)
 
@@ -41,6 +41,7 @@ Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — n
 | Short | `make_short_cutdown`, `find_semantic_shorts` | Short deck JSON / hybrid windows | energy-only reframe_viral |
 | Edit media | `transcript_cut`, `screen_reframe` | Word-delete cut / UI saliency 9:16 | `make_short_cutdown` |
 | Provenance | `write_provenance_sidecar` | JSON sidecar SHA-256 (not binary C2PA) | Media QA |
+| Avatar BYO | `avatar_lab_status` | HeyGen readiness + last receipt + budget honesty (no key) | `heygen_phase2_lab.py` generate; cinema_stage hosts |
 
 ## Ambiguous trio (Glama coherence)
 

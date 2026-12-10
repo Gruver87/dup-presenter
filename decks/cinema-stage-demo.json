@@ -26,9 +26,9 @@
       "title": "Welcome to DUP 3D Studio",
       "cinema_stage": {
         "stage": "neon-studio-stage",
-        "lighting": "studio_3point",
-        "headline": "DUP Cinema Stage · 3D Studio",
-        "caption": "Local Three.js · AnimationMixer · Morph Lip-Sync",
+        "lighting": "neon_studio",
+        "headline": "DUP Cinema Stage · Broadcast hosts",
+        "caption": "Local Three.js · tighter framing · morph lip-sync",
         "actors": [
           {
             "id": "nova-host",
@@ -82,7 +82,7 @@
       "bullets": [
         { "title": "Deck as code", "desc": "JSON / Markdown → validated slides" },
         { "title": "Local render", "desc": "TTS → Remotion → −16 LUFS master" },
-        { "title": "Agent MCP", "desc": "44 tools — doctor, render, stage export" },
+        { "title": "Agent MCP", "desc": "45 tools — doctor, render, avatar lab status" },
         { "title": "Honest hosts", "desc": "3D Stage ≠ photoreal SaaS avatars" }
       ]
     },
@@ -91,7 +91,7 @@
       "type": "outro_3d",
       "tag": "NEXT",
       "title": "Clone it. Render hosts. Ship MP4.",
-      "subtitle": "30 slide types · 44 MCP tools · Cinema Stage hosts",
+      "subtitle": "30 slide types · 45 MCP tools · Cinema Stage hosts",
       "url": "github.com/Gruver87/dup-presenter",
       "tagline": "docs/CINEMA_STAGE_HOSTS.md · Serverdex MCP listing",
       "badges": [

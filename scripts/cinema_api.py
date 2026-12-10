@@ -259,8 +259,12 @@ def _reserve(cost: int, meta: dict[str, Any]) -> None:
         data = _read_budget_locked()
         spent = int(data["spent"])
         if cap is not None and spent + cost > cap:
+            rem = max(0, cap - spent)
+            # Shared ledger for Runway/cinema + HeyGen avatar estimates (15×seconds).
             raise CinemaApiError(
-                f"Дневной лимит Runway исчерпан: нужно {cost} кредитов, осталось {max(0, cap - spent)} из {cap}"
+                f"Дневной лимит cinema-бюджета исчерпан: нужно {cost} кредитов, "
+                f"осталось {rem} из {cap}. Для HeyGen BYO: duration_sec ≤ remaining/{15} "
+                f"(см. docs/AVATAR_HEYGEN.md); или DUP_CINEMA_DAILY_CREDITS=unlimited."
             )
         data["spent"] = spent + cost
         data["log"].append({"ts": int(time.time()), "event": "reserve", "cost": cost, **meta})

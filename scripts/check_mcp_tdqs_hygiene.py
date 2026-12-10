@@ -49,8 +49,8 @@ class TdqsHygieneError(RuntimeError):
 def check_tools(tools: list[dict]) -> list[str]:
     errors: list[str] = []
     names = {str(t.get("name") or "") for t in tools}
-    if len(tools) != 44:
-        errors.append(f"expected 44 tools, got {len(tools)}")
+    if len(tools) != 45:
+        errors.append(f"expected 45 tools, got {len(tools)}")
     for t in tools:
         name = str(t.get("name") or "")
         desc = str(t.get("description") or "").strip()

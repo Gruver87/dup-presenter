@@ -323,8 +323,9 @@ class TestCinemaStageOtioConsoleAndMcp(unittest.TestCase):
             out_otio = Path(tmp) / "cinema-stage-demo.otio"
             summary = export_otio.export_otio(ROOT / "decks" / "cinema-stage-demo.json", out_path=out_otio)
             self.assertTrue(out_otio.is_file())
-            self.assertEqual(summary["video_clips"], 2)
-            self.assertEqual(summary["markers"], 2)
+            # cinema-stage-demo: cinema_stage + timeline + outro_3d
+            self.assertEqual(summary["video_clips"], 3)
+            self.assertEqual(summary["markers"], 3)
             otio_doc = json.loads(out_otio.read_text(encoding="utf-8"))
             self.assertEqual(otio_doc["tracks"]["markers"][0]["color"], "MAGENTA")
 

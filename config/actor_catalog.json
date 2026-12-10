@@ -10,7 +10,7 @@
       "default_voice_ru": "svetlana",
       "default_scale": 1.0,
       "bytes": 129644,
-      "sha256": "73e362d43dd686df7552c1fb3e0cb965960a55af3f36ffc97442a6812ff54756",
+      "sha256": "5d2798d30393925737cfcbc89289109a7a68e8a8ed3c85b2c918fb6c151aaf7a",
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
@@ -53,7 +53,7 @@
       "default_voice_ru": "dmitry",
       "default_scale": 1.0,
       "bytes": 129664,
-      "sha256": "0a6a62676219147395beb1602d0264f665f498c0571cf3cf73b242a809b719bc",
+      "sha256": "1c99b12ea9860c99903c9af159ef6e7691ec0401443eea305fbb11ea754d9de3",
       "tier": "full_rig_morph",
       "capabilities": [
         "rigged",
@@ -359,8 +359,8 @@
       "file": "stages/neon-studio-stage.glb",
       "origin": "starter-procedural",
       "default_lighting": "studio_3point",
-      "bytes": 30444,
-      "sha256": "d9584ffcdb8fcf68d83c013dbd69d26da2d4f10c24daa65d215e6a4ed397fd85"
+      "bytes": 30448,
+      "sha256": "f2198f399c29e9bb001316dd6a4664c4c816ff68357d7f5eda8d0ae959edfbea"
     }
   ]
 }

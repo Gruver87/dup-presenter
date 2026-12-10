@@ -111,7 +111,8 @@ Still stuck on doctor vs runtime? Re-read the table above, then [TROUBLESHOOTING
 | Want | Do |
 |------|----|
 | **Cinema Stage hosts** (stylized 3D, not HeyGen) | [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · `python scripts/starter_actors.py` then render `decks/cinema-stage-demo.json` |
-| **HeyGen BYO** (opt-in photoreal) | [AVATAR_HEYGEN.md](AVATAR_HEYGEN.md) · key + egress APPROVE + `heygen_phase2_lab.py` |
+| **VRM / RPM import** (local Stage) | [AVATAR_VRM_IMPORT.md](AVATAR_VRM_IMPORT.md) · `python scripts/import_rpm_actor.py <file.vrm>` |
+| **HeyGen BYO** (opt-in photoreal) | [AVATAR_HEYGEN.md](AVATAR_HEYGEN.md) · key + egress APPROVE + `heygen_phase2_lab.py` · MCP `avatar_lab_status` |
 | Vertical Short | `python scripts/make_cutdown.py decks/studio-universal-demo-v2.json` then render the `*-short.json` |
 | SaaS / light corporate look | Decks: `saas-product-demo`, `saas-feature-launch`, `saas-changelog`, `saas-tutorial` — or apply preset `saas_product` / brand kit `saas-clean` (console Edit). Vertical: `creator_clean`. Investor light: `tech_pitch` / `investor-clean`. |
 | HQ master | add `--hq` to `build_deck.py --render` |

@@ -434,10 +434,11 @@ def build_starter_actor_glb(
     """Build a sleek stylized 3D host GLB with skeleton skin, jawOpen/eyeBlink morphs, and Idle/Talk clips."""
     b = _GlbBuilder()
 
-    m_body = b.add_material(f"{name}_body", body_rgba, metallic=0.28, roughness=0.32)
-    m_trim = b.add_material(f"{name}_trim", trim_rgba, metallic=0.55, roughness=0.28)
-    m_visor = b.add_material(f"{name}_visor", [0.05, 0.08, 0.14, 1.0], metallic=0.85, roughness=0.12)
-    m_glow = b.add_material(f"{name}_glow", accent_rgba, metallic=0.1, roughness=0.2, emissive=emissive_rgb)
+    # Soft shell + restrained metal trim (less “toy chrome”, more broadcast host)
+    m_body = b.add_material(f"{name}_body", body_rgba, metallic=0.12, roughness=0.58)
+    m_trim = b.add_material(f"{name}_trim", trim_rgba, metallic=0.42, roughness=0.38)
+    m_visor = b.add_material(f"{name}_visor", [0.04, 0.06, 0.1, 1.0], metallic=0.78, roughness=0.18)
+    m_glow = b.add_material(f"{name}_glow", accent_rgba, metallic=0.08, roughness=0.35, emissive=emissive_rgb)
 
     # --- Base / Lower pedestal (feet rest cleanly at y = 0.0) ---
     base_p, base_n, base_i = _make_cylinder(0.24, 0.19, 0.14, y_bottom=0.0, sectors=24)
@@ -763,11 +764,11 @@ def build_starter_actor_glb(
 def build_starter_stage_glb() -> bytes:
     """Build a sleek neon broadcast studio stage (.glb) with y=0 actor floor, backdrop & pillars."""
     b = _GlbBuilder()
-    m_floor = b.add_material("stage_floor", [0.035, 0.05, 0.09, 1.0], metallic=0.18, roughness=0.45)
-    m_wall = b.add_material("stage_wall", [0.03, 0.045, 0.085, 1.0], metallic=0.15, roughness=0.68, double_sided=True)
-    m_cyan = b.add_material("stage_cyan", [0.18, 0.85, 1.0, 1.0], metallic=0.1, roughness=0.25, emissive=[0.12, 0.68, 0.92])
-    m_mag = b.add_material("stage_magenta", [0.82, 0.28, 0.95, 1.0], metallic=0.1, roughness=0.25, emissive=[0.55, 0.16, 0.78])
-    m_desk = b.add_material("stage_desk", [0.06, 0.08, 0.13, 1.0], metallic=0.25, roughness=0.36)
+    m_floor = b.add_material("stage_floor", [0.04, 0.055, 0.085, 1.0], metallic=0.22, roughness=0.52)
+    m_wall = b.add_material("stage_wall", [0.035, 0.05, 0.08, 1.0], metallic=0.12, roughness=0.72, double_sided=True)
+    m_cyan = b.add_material("stage_cyan", [0.22, 0.72, 0.92, 1.0], metallic=0.12, roughness=0.32, emissive=[0.08, 0.42, 0.58])
+    m_mag = b.add_material("stage_magenta", [0.68, 0.32, 0.82, 1.0], metallic=0.12, roughness=0.32, emissive=[0.32, 0.12, 0.45])
+    m_desk = b.add_material("stage_desk", [0.07, 0.09, 0.12, 1.0], metallic=0.28, roughness=0.42)
 
     # Studio circular floor deck top rests at y = 0.0 (thickness goes below to -0.18)
     floor_p, floor_n, floor_i = _make_cylinder(4.8, 4.8, 0.18, y_bottom=-0.18, sectors=40)
@@ -817,10 +818,10 @@ STARTER_SPECS: dict[str, dict[str, Any]] = {
         "default_voice_ru": "svetlana",
         "builder": lambda: build_starter_actor_glb(
             name="nova_host",
-            body_rgba=[0.58, 0.68, 0.80, 1.0],
-            accent_rgba=[0.18, 0.92, 1.0, 1.0],
-            emissive_rgb=[0.14, 0.82, 0.98],
-            trim_rgba=[0.14, 0.19, 0.28, 1.0],
+            body_rgba=[0.62, 0.7, 0.78, 1.0],
+            accent_rgba=[0.28, 0.78, 0.92, 1.0],
+            emissive_rgb=[0.1, 0.48, 0.62],
+            trim_rgba=[0.16, 0.2, 0.28, 1.0],
             head_scale=(0.98, 0.92, 0.92),
             shoulder_width=0.34,
         ),
@@ -833,10 +834,10 @@ STARTER_SPECS: dict[str, dict[str, Any]] = {
         "default_voice_ru": "dmitry",
         "builder": lambda: build_starter_actor_glb(
             name="atlas_cohost",
-            body_rgba=[0.14, 0.17, 0.24, 1.0],
-            accent_rgba=[1.0, 0.74, 0.22, 1.0],
-            emissive_rgb=[0.95, 0.62, 0.14],
-            trim_rgba=[0.42, 0.48, 0.58, 1.0],
+            body_rgba=[0.16, 0.18, 0.24, 1.0],
+            accent_rgba=[0.92, 0.68, 0.28, 1.0],
+            emissive_rgb=[0.55, 0.36, 0.1],
+            trim_rgba=[0.38, 0.42, 0.5, 1.0],
             head_scale=(1.06, 0.96, 0.98),
             shoulder_width=0.37,
         ),

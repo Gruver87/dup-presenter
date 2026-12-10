@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Phase 3 — Avatar DX + Stage look + VRM path
+
+- HeyGen lab: `GET /v3/avatars` auto-pick → `work/avatar_lab/chosen_avatar.json`; duration clamp vs cinema daily cap; budget honesty in docs + `CinemaApiError`.
+- `avatar_lab_status` MCP tool (**45**) + console `/api/avatar/lab` include last redacted receipt (never API key).
+- Cinema Stage look: softer starter PBR, tighter framing/lighting; remaster `cinema-stage-demo` (new Release tag — do not rewrite Phase 1 tag).
+- `@pixiv/three-vrm` + [`AVATAR_VRM_IMPORT.md`](docs/AVATAR_VRM_IMPORT.md) + `scripts/import_rpm_actor.py` (RPM/Avaturn one-liner).
+
 ### Phase 2 — HeyGen BYO + flagship
 
 - `avatar_adapter`: HeyGen **API v3** (`POST /v3/videos` + poll); refuse without egress grant; v2 generate retired.
