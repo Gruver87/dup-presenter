@@ -11,6 +11,7 @@
   "transition": { "style": "fade", "frames": 12 },
   "sfx": { "enabled": true, "volume": 0.18, "profile": "standard" },
   "audio": { "loudnorm": true, "loudness_profile": "broadcast" },
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.0 },
   "voice": {
     "lang": "en",
     "speaker": "af_bella",
@@ -49,38 +50,56 @@
             "actor": "nova-host",
             "camera": "wide",
             "emotion": "happy",
-            "text": "Welcome to DUP Cinema Stage! Two 3D hosts, studio lighting, and real-time voice synthesis on one declarative slide."
+            "text": "Welcome to DUP Cinema Stage! Two stylized 3D hosts, studio lighting, and local voice synthesis on one declarative slide."
           },
           {
             "actor": "atlas-cohost",
             "camera": "closeup",
             "emotion": "serious",
-            "text": "Every frame is deterministic. AnimationMixer runs via setTime, mouth morphs track the WAV envelope, and the camera cuts cleanly to the active speaker."
+            "text": "These are Cinema Stage hosts — not photoreal SaaS talking-heads. Every frame is deterministic: AnimationMixer setTime, mouth morphs on the WAV envelope, clean cuts to the speaker."
           },
           {
             "actor": "nova-host",
             "camera": "over_shoulder",
             "emotion": "surprised",
-            "text": "And you can drop any Mixamo, Sketchfab, or 3D Studio model right into the actor library and reuse it across decks."
+            "text": "Drop Mixamo, Sketchfab, or Ready Player Me models into the actor library and reuse them across decks — still local, still fail-closed."
           },
           {
             "actor": "atlas-cohost",
             "camera": "wide",
             "emotion": "happy",
-            "text": "Zero cloud lock-in, full Media QA, and ready for broadcast."
+            "text": "Agents drive this over MCP. Media QA gates the master. Zero cloud lock-in for the Stage path."
           }
         ]
       }
     },
     {
+      "id": "s_what",
+      "type": "timeline",
+      "tag": "WHAT IT IS",
+      "title": "What DUP Presenter is",
+      "voice_text": "DUP Presenter is a local declarative studio: JSON decks, neural TTS, Remotion cinema, and Media QA. Agents run it over MCP. Cinema Stage is the stylized host path — HeyGen-class photoreal stays optional and lab-only.",
+      "bullets": [
+        { "title": "Deck as code", "desc": "JSON / Markdown → validated slides" },
+        { "title": "Local render", "desc": "TTS → Remotion → −16 LUFS master" },
+        { "title": "Agent MCP", "desc": "44 tools — doctor, render, stage export" },
+        { "title": "Honest hosts", "desc": "3D Stage ≠ photoreal SaaS avatars" }
+      ]
+    },
+    {
       "id": "cs_outro",
       "type": "outro_3d",
-      "tag": "DUP PRESENTER",
-      "title": "Build Your Own 3D Dialogue",
-      "subtitle": "26 slide types · 31 MCP tools · Local Three.js",
-      "url": "https://github.com/Gruver87/dup-presenter",
-      "tagline": "uvx dup-presenter",
-      "voice_text": "Try Cinema Stage locally with DUP Presenter. Import your own 3D actors or start with Nova and Atlas right out of the box."
+      "tag": "NEXT",
+      "title": "Clone it. Render hosts. Ship MP4.",
+      "subtitle": "30 slide types · 44 MCP tools · Cinema Stage hosts",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "docs/CINEMA_STAGE_HOSTS.md · Serverdex MCP listing",
+      "badges": [
+        { "name": "cinema-stage", "color": "#2563eb" },
+        { "name": "stylized hosts", "color": "#0ea5e9" },
+        { "name": "not HeyGen", "color": "#64748b" }
+      ],
+      "voice_text": "Clone DUP Presenter. Start with windows quickstart if you need a first MP4 without a soundtrack. Then open cinema-stage-demo for Nova and Atlas. Photoreal talking-heads are a later optional path — not this demo."
     }
   ]
 }

@@ -65,6 +65,34 @@ class TestTTSCacheUnit(unittest.TestCase):
             kw = {**base, **mut}
             self.assertNotEqual(k0, build_cache_key(**kw), f"key did not change for {mut}")
 
+    def test_cinema_stage_turns_affect_cache_key(self) -> None:
+        """Dialogue edits must bust the WAV cache (hosts pack honesty)."""
+        common = dict(
+            mode="cinema_stage",
+            lang="en",
+            speaker_a="af_bella",
+            speaker_b="af_bella,am_michael",
+            base_rate="100%",
+            sample_rate=48000,
+            dsp_signature="v1:fps=30",
+            pronunciation_sha="en",
+            asr_tag="estimated",
+        )
+        k_old = build_cache_key(
+            **common,
+            turns=[("af_bella:nova-host", "Welcome old line.")],
+        )
+        k_new = build_cache_key(
+            **common,
+            turns=[("af_bella:nova-host", "Welcome stylized hosts — not photoreal.")],
+        )
+        self.assertNotEqual(k_old, k_new)
+        k_same = build_cache_key(
+            **common,
+            turns=[("af_bella:nova-host", "Welcome stylized hosts — not photoreal.")],
+        )
+        self.assertEqual(k_new, k_same)
+
     def test_put_get_and_shift_offsets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache = SlideTTSCache(Path(tmp))

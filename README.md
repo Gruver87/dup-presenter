@@ -102,6 +102,10 @@ decks/<slug>.json  (or examples/*.md -> scripts/md_deck.py)
 
 Detailed diagram and module map: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.md) · Full deck schema: [**`docs/DECK_SCHEMA.md`**](docs/DECK_SCHEMA.md).
 
+### 3D Cinema Stage hosts (avatar story — Phase 1)
+
+Shipped path for on-screen “hosts”: stylized multi-actor **`cinema_stage`** (Nova + Atlas starters, morph lip-sync, local TTS) — **not** HeyGen/Synthesia photoreal talking-heads. Guide: [**`docs/CINEMA_STAGE_HOSTS.md`**](docs/CINEMA_STAGE_HOSTS.md) · demo deck `decks/cinema-stage-demo.json`.
+
 ---
 
 ## Two-Stage Workflow: Max Out Free Resources → Upgrade on Top

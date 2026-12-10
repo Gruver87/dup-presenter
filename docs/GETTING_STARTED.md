@@ -110,6 +110,7 @@ Still stuck on doctor vs runtime? Re-read the table above, then [TROUBLESHOOTING
 
 | Want | Do |
 |------|----|
+| **Cinema Stage hosts** (stylized 3D, not HeyGen) | [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · `python scripts/starter_actors.py` then render `decks/cinema-stage-demo.json` |
 | Vertical Short | `python scripts/make_cutdown.py decks/studio-universal-demo-v2.json` then render the `*-short.json` |
 | SaaS / light corporate look | Decks: `saas-product-demo`, `saas-feature-launch`, `saas-changelog`, `saas-tutorial` — or apply preset `saas_product` / brand kit `saas-clean` (console Edit). Vertical: `creator_clean`. Investor light: `tech_pitch` / `investor-clean`. |
 | HQ master | add `--hq` to `build_deck.py --render` |

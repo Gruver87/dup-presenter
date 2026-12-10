@@ -4,6 +4,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Docs / Cinema Stage hosts (Phase 1 recognition)
+
+- `decks/cinema-stage-demo.json`: awareness timeline + honest “stylized hosts ≠ HeyGen” dialogue; outro counts **30 / 44**; `music.enabled=false`.
+- New [`docs/CINEMA_STAGE_HOSTS.md`](docs/CINEMA_STAGE_HOSTS.md); wired from README EN/RU, GETTING_STARTED(+RU), ONE_CLICK, docs hub; `first_run` tip for Stage path.
+- `PLATFORM_GAP_AUDIT` snapshot refreshed to tip **0.1.42** / 30 types / 44 tools (soak still not claimed).
+- **Fix:** `tts_cache.build_cache_key` now hashes `cinema_stage` dialogue turns (was ignoring turn text → stale WAV after script edits).
+
+### Docs / Windows first MP4
+
 ### Docs / Windows first MP4
 
 - README EN/RU: Serverdex listing badge (free claim verification link).

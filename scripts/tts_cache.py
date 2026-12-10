@@ -89,6 +89,9 @@ def build_cache_key(
     }
     if mode == "podcast":
         payload["turns"] = [[sp, txt] for sp, txt in (turns or [])]
+    elif mode == "cinema_stage":
+        # Must hash dialogue turns — otherwise script edits keep a stale WAV (Phase 1 hosts pack).
+        payload["turns"] = [[sp, txt] for sp, txt in (turns or [])]
     else:
         payload["plain"] = plain
         payload["voice_ssml"] = voice_ssml or ""

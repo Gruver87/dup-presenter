@@ -98,10 +98,22 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only 
 | Master MP4 | `out/studio-universal-demo-v2.mp4` |
 | Media QA | `out/studio-universal-demo-v2_qa.json` |
 
+### Cinema Stage (стилизованные 3D-хосты)
+
+Это **не** фотореал HeyGen/Synthesia. Локальные Nova/Atlas + lip-sync на WAV:
+
+```powershell
+python scripts/starter_actors.py
+python scripts/build_deck.py decks/cinema-stage-demo.json --offline-only --render --overwrite
+```
+
+Полностью (EN): [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md).
+
 ## Дальше
 
 | Задача | Действие |
 |--------|----------|
+| Cinema Stage hosts | [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · `starter_actors.py` → `cinema-stage-demo` |
 | Short 9:16 | `make_cutdown.py` → рендер `*-short.json` |
 | SaaS / светлый корпоративный вид | Деки `saas-product-demo`, `saas-feature-launch`, `saas-changelog`, `saas-tutorial` — или пресет `saas_product` / brand kit `saas-clean` (консоль Edit). Вертикаль: `creator_clean`. Инвестор light: `tech_pitch` / `investor-clean`. |
 | HQ | `--hq` |

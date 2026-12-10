@@ -38,6 +38,15 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only 
 
 See [GETTING_STARTED.md](GETTING_STARTED.md) § Cinema second step.
 
+**Cinema Stage hosts** (stylized 3D Nova/Atlas — not photoreal SaaS avatars): after quickstart,
+
+```powershell
+python scripts/starter_actors.py
+python scripts/build_deck.py decks/cinema-stage-demo.json --offline-only --render --overwrite
+```
+
+Full notes: [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md).
+
 ## B) Prebuilt Docker images (GHCR) — no local Node/Python
 
 Images: **`ghcr.io/gruver87/dup-presenter`**

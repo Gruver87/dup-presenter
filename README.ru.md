@@ -100,6 +100,10 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 
 Подробная схема и карта всех модулей: [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.md) · Полная схема де́ка: [**`docs/DECK_SCHEMA.md`**](docs/DECK_SCHEMA.md).
 
+### 3D Cinema Stage hosts (аватар — Phase 1)
+
+Shipped-путь «хостов» на экране: стилизованный multi-actor **`cinema_stage`** (Nova + Atlas, morph lip-sync, локальный TTS) — **не** фотореал HeyGen/Synthesia. Гайд: [**`docs/CINEMA_STAGE_HOSTS.md`**](docs/CINEMA_STAGE_HOSTS.md) · демо `decks/cinema-stage-demo.json`.
+
 ---
 
 ## Принцип «Максимум из бесплатного → Апгрейд поверх готового»

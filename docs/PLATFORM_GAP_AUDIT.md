@@ -1,15 +1,16 @@
 ﻿# DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-03 · **Tip / PyPI:** `v0.1.40` / `dup-presenter==0.1.40`  
+**Date:** 2026-12-10 · **Tip / PyPI:** `v0.1.42` / `dup-presenter==0.1.42`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
-**Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).
+**Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).  
+**Avatar story (Phase 1):** stylized [`CINEMA_STAGE_HOSTS.md`](CINEMA_STAGE_HOSTS.md) — not HeyGen photoreal (`verified_live` still false).
 
 ## Snapshot (on disk)
 
 | Surface | State |
 |---------|--------|
-| Slide types (`ALLOWED_TYPES`) | **28** (incl. `universe_inside_3d`, `cinema_stage`) |
-| MCP tools | **40** (stdio + HTTP) |
+| Slide types (`ALLOWED_TYPES`) | **30** (incl. `universe_inside_3d`, `cinema_stage`, `brain_graph_3d`, `silicon_inside_3d`) |
+| MCP tools | **44** (stdio + HTTP) |
 | Director presets | **7** (`cinema_cosmos` … `saas_product`, `creator_clean`) |
 | Brand kits | **4** (`dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`) + optional `enforce` |
 | Translate langs | en/ru + de/es/fr/pt/zh (Edge; no Silero twin for long-tail) |
