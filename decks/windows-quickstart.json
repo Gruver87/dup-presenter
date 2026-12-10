@@ -72,7 +72,7 @@
         { "name": "offline-only", "color": "#0ea5e9" },
         { "name": "no stock track", "color": "#64748b" }
       ],
-      "cube_faces": ["NEXT", "CINEMA", "MUSIC", "DOCS", "QA", "SHIP"],
+      "cube_faces": ["NEXT", "CINEMA", "DEMO", "DOCS", "QA", "SHIP"],
       "voice_text": "Then try the cinema demo. Studio universal needs a track under assets music. This quickstart does not."
     }
   ]

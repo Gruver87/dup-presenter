@@ -94,6 +94,7 @@ if (-not (Test-Path $demo)) {
 }
 
 # PowerShell eats quotes inside `python -c $code` — run via temp files + argv.
+# OfflineDemo will replace out/windows-quickstart.mp4 → diagnose with overwrite=true.
 $smokePy = Join-Path $env:TEMP "dup_presenter_first_run_smoke.py"
 @'
 import json, sys
@@ -102,7 +103,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path("scripts").resolve()))
 from deck_doctor import load_and_diagnose
 
-report = load_and_diagnose(sys.argv[1])
+overwrite = len(sys.argv) > 2 and sys.argv[2] == "1"
+report = load_and_diagnose(sys.argv[1], overwrite=overwrite)
 print(
     json.dumps(
         {
@@ -116,7 +118,8 @@ print(
 sys.exit(0 if report.get("ok") else 1)
 '@ | Set-Content -Path $smokePy -Encoding utf8
 
-& python $smokePy $QuickstartDeck
+$smokeOverwrite = if ($OfflineDemo) { "1" } else { "0" }
+& python $smokePy $QuickstartDeck $smokeOverwrite
 if ($LASTEXITCODE -ne 0) {
     Fail "deck_doctor reported errors on windows-quickstart. Fix deck or see TROUBLESHOOTING."
 }
@@ -148,7 +151,8 @@ print(json.dumps({"ok": report.get("ok"), "errors": report.get("errors", [])[:3]
 if ($OfflineDemo) {
     Write-Step "Offline quickstart render (Privacy Lock: --offline-only, no soundtrack file)"
     Write-Host "  This may take several minutes (Remotion + offline TTS fallback)..." -ForegroundColor Yellow
-    & python scripts/build_deck.py $QuickstartDeck --offline-only --render
+    # --overwrite: re-running OfflineDemo replaces the prior quickstart master intentionally
+    & python scripts/build_deck.py $QuickstartDeck --offline-only --render --overwrite
     if ($LASTEXITCODE -ne 0) {
         Fail "offline quickstart render failed (exit $LASTEXITCODE). See docs/TROUBLESHOOTING.md"
     }
