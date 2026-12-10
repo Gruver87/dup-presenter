@@ -21,6 +21,7 @@ PROVIDER_KEY_NAMES: tuple[str, ...] = (
     "DUP_LLM_BASE_URL", "DUP_LLM_MODEL", "DUP_LLM_API_KEY",
     "SERPER_API_KEY", "BRAVE_API_KEY", "TRIPO_API_KEY", "FAL_KEY",
     "RUNWAYML_API_SECRET",
+    "KLING_API_KEY", "LUMA_API_KEY", "VEO_API_KEY", "HEYGEN_API_KEY",
 )
 MEDIA_KEY_NAMES: tuple[str, ...] = ("PEXELS_API_KEY", "PIXABAY_API_KEY", "COVERR_API_KEY")
 # TikTok publishing credentials (client key/secret and rotating OAuth tokens), read by tiktok_uploader.py.

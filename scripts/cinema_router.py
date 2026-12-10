@@ -195,13 +195,24 @@ def _require_provider_key(provider: str) -> str:
     spec = CLOUD_ADAPTER_SPECS[provider]
     env_var = str(spec["env_var"])
     key = os.environ.get(env_var, "").strip().strip("\ufeff")
+    if not key:
+        # Windows Credential Manager (DUP-Presenter/<NAME>) — same path as console_system.
+        try:
+            from credstore import CredStoreError, get_secret
+
+            key = (get_secret(env_var) or "").strip().strip("\ufeff")
+            if key:
+                os.environ[env_var] = key
+        except CredStoreError:
+            key = ""
     # Operators sometimes paste "Key …" / "Bearer …" into the env var.
     for prefix in ("Key ", "KEY ", "Bearer ", "BEARER "):
         if key.startswith(prefix):
             key = key[len(prefix) :].strip()
     if not key:
         raise CinemaRouterError(
-            f"Provider {provider!r} is not configured: set {env_var} in environment (daily budget guard applies)"
+            f"Provider {provider!r} is not configured: set {env_var} in environment "
+            f"or Windows Credential Manager DUP-Presenter/{env_var} (daily budget guard applies)"
         )
     # HTTP Authorization header values must be latin-1; non-ASCII → urllib UnicodeEncodeError.
     if not key.isascii():

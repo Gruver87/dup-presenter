@@ -6,7 +6,7 @@
   "honesty": "Kling mid-keyframes stay unverified. Adapter CLOUD_ADAPTER_SPECS.kling.supports_mid_keyframes=false because scripts/cinema_router.py image2video only sends image + optional image_tail — it must not report mid_keyframes>0 without a vendor field. Live lab needs KLING_API_KEY + egress APPROVE api.klingai.com + documented mid API (not invented). Single call ≠ soak.",
   "lab_command": "python scripts/vendor_schema_lab_kling_mid.py --live  # (scaffold; refuses without key + wiring)",
   "redacted_notes": {
-    "blocked_on": ["KLING_API_KEY missing on operator host (2026-12-11 check)", "mid field not serialized in current image2video payload"],
+    "blocked_on": ["Kling account balance empty (operator 2026-12-11)", "mid field not serialized in current image2video payload"],
     "flf_note": "start+end via image_tail remains available; mid is separate"
   }
 }
