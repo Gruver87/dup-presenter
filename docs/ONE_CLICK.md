@@ -18,7 +18,7 @@ Flags:
 | `-SkipNpm` | Skip `npm ci` (Node deps already installed) |
 | `-WithTts` | Also `pip install -r requirements-tts.txt` |
 | `-OpenConsole` | After smoke OK, start `console_server.py --open` |
-| `-OfflineDemo` | Render `studio-universal-demo-v2` with `--offline-only` (no cloud keys) |
+| `-OfflineDemo` | Render `windows-quickstart` with `--offline-only` (no cloud keys, **no stock music file**) |
 
 Script: [`scripts/first_run.ps1`](../scripts/first_run.ps1).
 
@@ -28,7 +28,15 @@ Offline demo only (after a successful first_run):
 .\scripts\first_run.ps1 -SkipNpm -OfflineDemo
 ```
 
-Output: `out/studio-universal-demo-v2.mp4` (+ QA / captions).
+Output: `out/windows-quickstart.mp4` (+ QA / captions). Re-runs pass `--overwrite` so a prior quickstart master is replaced intentionally.
+
+Cinema flagship (`studio-universal-demo-v2`) is a **second step**: place the track named in that deck under `assets/music/` (gitignored), then:
+
+```powershell
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+```
+
+See [GETTING_STARTED.md](GETTING_STARTED.md) § Cinema second step.
 
 ## B) Prebuilt Docker images (GHCR) — no local Node/Python
 

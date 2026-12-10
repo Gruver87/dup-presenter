@@ -1,0 +1,365 @@
+{
+  "slug": "dup-presenter-platform-engine",
+  "title": "DUP PRESENTER — Unusual Montage Showreel",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "whip-pan",
+  "transition_frames": 8,
+  "sfx_enabled": true,
+  "sfx_volume": 0.18,
+  "music": {
+    "enabled": true,
+    "file": "gr0za-background-music-background-637356.mp3",
+    "volume": 0.12,
+    "duck_db": -10.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.07,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP Presenter — Unusual Montage Showreel (v0.1.42)",
+    "beat-sync hard cuts · whip-pan · living Grok plates · Media QA",
+    "github.com/Gruver87/dup-presenter"
+  ],
+  "slides": [
+    {
+      "id": "s01",
+      "type": "cinema_clip",
+      "tag": "COLD OPEN · HARD CUTS",
+      "title": "Монтаж, которого нет в CapCut",
+      "transition": "flash-cut",
+      "sfx": [
+        { "name": "riser", "at_sec": 0.12, "volume": 0.3 },
+        { "name": "impact", "at_sec": 1.0, "volume": 0.28 }
+      ],
+      "cinema": {
+        "badge": "UNUSUAL MONTAGE · BEAT-SYNC · LIVING PLATES",
+        "grade": "vivid",
+        "cut_style": "beat_sync",
+        "crossfade_frames": 0,
+        "letterbox": true,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/bb_01_explosion.mp4", "duration_sec": 2.8, "zoom": 1.06 },
+          { "src": "cinema/bb_06_theia_moon.mp4", "duration_sec": 2.6, "zoom": 1.05 },
+          { "src": "cinema/bb_04_lava_earth.mp4", "duration_sec": 2.5, "zoom": 1.05 },
+          { "src": "cinema/bz_03_fantasy_tunnel.mp4", "duration_sec": 2.7, "zoom": 1.04 },
+          { "src": "cinema/u_00_genesis_pulse.mp4", "duration_sec": 2.8, "zoom": 1.05 },
+          { "src": "cinema/imax_console_portal.mp4", "duration_sec": 2.6, "zoom": 1.03 }
+        ]
+      },
+      "voice_text": "Забудьте плавные растворения. Это катушка Presenter: жёсткие бит-синк склейки, порталы и живые пластины Grok — монтаж как удар, не как слайдшоу."
+    },
+    {
+      "id": "s02",
+      "type": "hero_3d",
+      "tag": "DUP PRESENTER",
+      "title": "Unusual Montage Engine",
+      "subtitle": "JSON → beat cuts → Media QA",
+      "transition": "glitch-cut",
+      "voice_text": "DUP Presenter. Движок необычного монтажа: сценарий как код, склейки по ритму, эфир только после жёсткого Media QA.",
+      "pills": [
+        { "name": "beat_sync", "color": "#ff2e63" },
+        { "name": "whip-pan", "color": "#00f0ff" },
+        { "name": "hard_fails=0", "color": "#10ff88" }
+      ],
+      "cube_faces": ["CUT", "BEAT", "3D", "QA", "MP4", "SHIP"]
+    },
+    {
+      "id": "s03",
+      "type": "cinema_clip",
+      "tag": "TUNNEL · COLUMNS · 360",
+      "title": "Туннель фантазии → объёмные колонны",
+      "transition": "light-leak",
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 2.5,
+        "fade_sec": 0.6
+      },
+      "sfx": [
+        { "name": "whoosh", "at_sec": 0.08, "volume": 0.26 },
+        { "name": "impact", "at_sec": 0.9, "volume": 0.24 }
+      ],
+      "cinema": {
+        "badge": "SURREAL ARCHITECTURE · TUNNEL + BYZANTINE + VOLUMETRIC",
+        "grade": "vivid",
+        "cut_style": "hard",
+        "crossfade_frames": 0,
+        "letterbox": true,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/bz_03_fantasy_tunnel.mp4", "duration_sec": 3.2, "zoom": 1.04 },
+          { "src": "cinema/bz_01_unfolding_core.mp4", "duration_sec": 3.0, "zoom": 1.03 },
+          { "src": "cinema/bz_02_byzantine_columns.mp4", "duration_sec": 3.2, "zoom": 1.03 },
+          { "src": "cinema/dp_02_volumetric_columns.mp4", "duration_sec": 3.4, "zoom": 1.04 },
+          { "src": "cinema/a3_01_byzantine_lens.mp4", "duration_sec": 2.8, "zoom": 1.05 }
+        ]
+      },
+      "voice_text": "Необычная архитектура: фантазийный туннель, раскрывающееся ядро, византийские колонны и объёмные кристаллы данных — камера режет пространство, а не листает слайды."
+    },
+    {
+      "id": "s04",
+      "type": "radar_heart_3d",
+      "tag": "WEBGL · INSIDE THE CORE",
+      "title": "Камера внутри живого ядра",
+      "transition": "zoom-blur",
+      "heart3d": {
+        "scene": "presenter_core",
+        "bg_video": "cinema/vr360_inside_a.mp4",
+        "bg_tint": "rgba(4, 10, 22, 0.45)",
+        "bg_opacity": 0.88,
+        "world_title": "Three.js · 360° inside the reactor",
+        "emblem_label": "DUP Presenter · Unusual Cut",
+        "headline": "Не пререндер-склейка — полёт внутри сцены",
+        "repo_caption": "WebGL2 · PBR · deterministic frames",
+        "repo_url": "https://github.com/Gruver87/dup-presenter",
+        "chips": ["360° orbital", "living bg plate", "zero CapCut"],
+        "disclaimer": "Real-time Three.js path · living VR360 plate under the core"
+      },
+      "voice_text": "Вот необычный ход: камера летит внутри живого трёхмерного ядра, а под ним — VR триста шестьдесят пластина. Это не таймлайн в монтажке."
+    },
+    {
+      "id": "s05",
+      "type": "cinema_clip",
+      "tag": "COSMOS VIOLENCE",
+      "title": "Тея · лава · океаны · аккреция",
+      "transition": "flash-cut",
+      "music_cue": {
+        "action": "switch",
+        "track": "atlasaudio-epic-emotional-640150.mp3",
+        "start_offset_sec": "drop",
+        "fade_sec": 1.0
+      },
+      "sfx": [
+        { "name": "impact", "at_sec": 0.1, "volume": 0.3 },
+        { "name": "riser", "at_sec": 0.05, "volume": 0.22 }
+      ],
+      "cinema": {
+        "badge": "GROK COSMOS · THEIA / LAVA / OCEANS / ACCRETION",
+        "grade": "vivid",
+        "cut_style": "beat_sync",
+        "crossfade_frames": 0,
+        "letterbox": true,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/bb_06_theia_moon.mp4", "duration_sec": 3.0, "zoom": 1.05 },
+          { "src": "cinema/bb_03_accretion.mp4", "duration_sec": 2.8, "zoom": 1.05 },
+          { "src": "cinema/bb_04_lava_earth.mp4", "duration_sec": 2.7, "zoom": 1.04 },
+          { "src": "cinema/bb_05_oceans_earth.mp4", "duration_sec": 2.8, "zoom": 1.04 },
+          { "src": "cinema/u_09_convergence_supernova.mp4", "duration_sec": 3.2, "zoom": 1.06 }
+        ]
+      },
+      "voice_text": "Космическое насилие монтажа: удар Теи, аккреция, лава, океаны и сверхновая сходимости. Drop музыки — и склейка садится на бит."
+    },
+    {
+      "id": "s06",
+      "type": "silicon_inside_3d",
+      "tag": "SILICON CUTAWAY",
+      "title": "Разрез машины эфира",
+      "transition": "wipe",
+      "voice_text": "Резкий cutaway внутрь платы: лазерный HUD, слои чипа, полёт камеры. Инженерия как кинокадр.",
+      "silicon": {
+        "stage_label": "CUTAWAY",
+        "chip_focus": "MCP_CORE",
+        "hud_title": "UNUSUAL MONTAGE · LOCAL RENDER",
+        "model": "cinema/silicon_inside/motherboard.glb",
+        "plate": "cinema/silicon_inside/hero_trace.png",
+        "camera_mode": "fly",
+        "ticker_lines": [
+          "BEAT-SYNC · HARD CUTS · FAIL-CLOSED QA",
+          "44 MCP · LIVING PLATES · NO FAKE PASS"
+        ],
+        "wrap_layers": [
+          {"file": "cinema/silicon_inside/layers/L0_skeleton.png", "at": 0.0, "label": "SKELETON"},
+          {"file": "cinema/silicon_inside/layers/L1_pcb.png", "at": 0.2, "label": "PCB"},
+          {"file": "cinema/silicon_inside/layers/L2_metal.png", "at": 0.4, "label": "METAL"},
+          {"file": "cinema/silicon_inside/layers/L3_chips.png", "at": 0.6, "label": "CHIPS"},
+          {"file": "cinema/silicon_inside/layers/L4_beauty.png", "at": 0.8, "label": "BEAUTY"}
+        ],
+        "wrap_mask": "cinema/silicon_inside/textures/laser_burn_mask.jpg",
+        "cinema_grade": "neon_cyan",
+        "dolly_strength": 0.9,
+        "mask_softness": 0.24,
+        "neon_mode": "dual",
+        "glow_strength": 0.96,
+        "glass_stack": true
+      }
+    },
+    {
+      "id": "s07",
+      "type": "cinema_clip",
+      "tag": "OBSIDIAN · IMAX · VR360",
+      "title": "Консоль-портал и чёрный обсидиан",
+      "transition": "glitch-cut",
+      "sfx": [
+        { "name": "whoosh", "at_sec": 0.1, "volume": 0.25 }
+      ],
+      "cinema": {
+        "badge": "SURREAL OPS · IMAX PORTAL · OBSIDIAN · VR360",
+        "grade": "vivid",
+        "cut_style": "hard",
+        "crossfade_frames": 0,
+        "letterbox": false,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/imax_console_portal.mp4", "duration_sec": 3.0, "zoom": 1.03 },
+          { "src": "cinema/obsidian_console_portal.mp4", "duration_sec": 2.8, "zoom": 1.02 },
+          { "src": "cinema/a3_07_obsidian_monolith.mp4", "duration_sec": 2.6, "zoom": 1.04 },
+          { "src": "cinema/imax_metrics_holo.mp4", "duration_sec": 2.7, "zoom": 1.03 },
+          { "src": "cinema/vr360_inside_b.mp4", "duration_sec": 3.0, "zoom": 1.02 },
+          { "src": "cinema/obsidian_six_station.mp4", "duration_sec": 2.8, "zoom": 1.03 }
+        ]
+      },
+      "voice_text": "Сюрреализм операций: IMAX-портал, обсидиановые монолиты, голографические метрики и VR триста шестьдесят изнутри. Студия выглядит как командный мостик, не как презентация."
+    },
+    {
+      "id": "s08",
+      "type": "cinema_clip",
+      "tag": "PIPELINE STACCATO",
+      "title": "Конвейер рваным ритмом",
+      "transition": "whip-pan",
+      "music_cue": {
+        "action": "boost",
+        "gain_db": 3.0,
+        "fade_sec": 0.5
+      },
+      "sfx": [
+        { "name": "impact", "at_sec": 0.08, "volume": 0.28 }
+      ],
+      "cinema": {
+        "badge": "JSON→TTS→3D→MUSIC→LUFS→QA · STACCATO",
+        "grade": "vivid",
+        "cut_style": "beat_sync",
+        "crossfade_frames": 0,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/a3_03_json_to_cinema.mp4", "duration_sec": 2.5, "zoom": 1.04 },
+          { "src": "cinema/dp_03_pipeline_reactor.mp4", "duration_sec": 2.8, "zoom": 1.03 },
+          { "src": "cinema/a3_08_six_station_pipeline.mp4", "duration_sec": 2.6, "zoom": 1.04 },
+          { "src": "cinema/a3_06_media_qa_prism.mp4", "duration_sec": 2.5, "zoom": 1.05 },
+          { "src": "cinema/dup_02_presenter_hd.mp4", "duration_sec": 2.8, "zoom": 1.04 },
+          { "src": "cinema/u_02_presenter_action.mp4", "duration_sec": 2.7, "zoom": 1.04 }
+        ]
+      },
+      "voice_text": "Конвейер стаккато: JSON в кино, реактор пайплайна, шесть станций, призма Media QA. Каждый шаг — удар, сломанный шаг — стоп."
+    },
+    {
+      "id": "s09",
+      "type": "stat_burst",
+      "tag": "PUNCH",
+      "title": "Что режет катушка",
+      "transition": "flash-cut",
+      "voice_text": "Бит-синк. Жёсткие склейки. Живые пластины. Колонны. Кремний. Гейт качества. Вот арсенал необычного монтажа.",
+      "stat_burst": {
+        "kicker": "NOT A SLIDESHOW",
+        "headline": "CUT·BEAT·QA",
+        "caption": "hard cuts · letterbox cosmos · VR360 core · fail-closed",
+        "chips": [
+          { "label": "beat_sync", "color": "#ff2e63" },
+          { "label": "living plates", "color": "#00f0ff" },
+          { "label": "hard_fails=0", "color": "#10ff88" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "cinema_clip",
+      "tag": "HOSTS · VRM GLITCH",
+      "title": "Живые хосты в рваном ритме",
+      "transition": "glitch-cut",
+      "cinema": {
+        "badge": "VRM · HOLOGRAM · CATHEDRAL · DIRECTOR",
+        "grade": "vivid",
+        "cut_style": "hard",
+        "crossfade_frames": 0,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dp_04_vrm_hologram_stage.mp4", "duration_sec": 3.0, "zoom": 1.03 },
+          { "src": "cinema/bz_04_living_vrm_cathedral.mp4", "duration_sec": 3.0, "zoom": 1.03 },
+          { "src": "cinema/a3_02_living_director.mp4", "duration_sec": 2.6, "zoom": 1.04 },
+          { "src": "cinema/dp_01_inside_camera_world.mp4", "duration_sec": 3.0, "zoom": 1.02 }
+        ]
+      },
+      "voice_text": "Хосты не из клипарта: голограмма VRM, собор персонажей, живой режиссёр и камера внутри мира — реплика режет кадр."
+    },
+    {
+      "id": "s11",
+      "type": "terminal",
+      "tag": "FACTORY",
+      "title": "Один CLI до странного эфира",
+      "transition": "wipe",
+      "voice_text": "Один путь Factory: колода, бренд, action-монтаж, рендер, Media QA. Красиво — ещё не PASS.",
+      "code": {
+        "filename": "terminal · unusual montage",
+        "lines": [
+          { "text": "$ python scripts/build_deck.py decks/dup-presenter-platform-engine.json --render --montage action --overwrite", "color": "#22d3ee" },
+          { "text": "# beat grid → hard cuts → J/L voice offsets", "color": "#a3e635" },
+          { "text": "# PASS только при hard_fails=0", "color": "#34d399" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "cinema_clip",
+      "tag": "FINALE · SUPERNOVA STACCATO",
+      "title": "Финал без растворения",
+      "transition": "flash-cut",
+      "sfx": [
+        { "name": "riser", "at_sec": 0.15, "volume": 0.3 },
+        { "name": "impact", "at_sec": 1.1, "volume": 0.28 }
+      ],
+      "cinema": {
+        "badge": "FINALE · SUPERNOVA · SOLAR · NEBULA · HARD OUT",
+        "grade": "vivid",
+        "cut_style": "beat_sync",
+        "crossfade_frames": 0,
+        "letterbox": true,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/u_09_convergence_supernova.mp4", "duration_sec": 3.0, "zoom": 1.06 },
+          { "src": "cinema/dup_00_solar_intro_hd.mp4", "duration_sec": 2.8, "zoom": 1.04 },
+          { "src": "cinema/bb_02_nebulae_stars.mp4", "duration_sec": 2.6, "zoom": 1.04 },
+          { "src": "cinema/dup_09_finale_hd.mp4", "duration_sec": 3.4, "zoom": 1.05 }
+        ]
+      },
+      "voice_text": "Финал стаккато: сверхновая, солнечный интро, туманность и HD-финал. После PASS — платформы. Не раньше."
+    },
+    {
+      "id": "s13",
+      "type": "outro_3d",
+      "tag": "OUT",
+      "title": "DUP Presenter",
+      "subtitle": "Unusual Montage · v0.1.42",
+      "transition": "glitch-cut",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "Бит-синк · порталы · колонны · Media QA",
+      "badges": [
+        { "name": "beat_sync", "color": "#ff2e63" },
+        { "name": "Factory", "color": "#00f0ff" },
+        { "name": "Media QA", "color": "#10ff88" },
+        { "name": "Showreel", "color": "#fbbf24" }
+      ],
+      "cube_faces": ["CUT", "BEAT", "3D", "QA", "MP4", "SHIP"],
+      "voice_text": "DUP Presenter. Необычный монтаж из JSON. Соберите колоду, сядьте на бит, пройдите Media QA — и выходите в эфир без самообмана."
+    }
+  ]
+}

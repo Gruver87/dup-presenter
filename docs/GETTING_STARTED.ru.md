@@ -80,6 +80,24 @@ python scripts/build_deck.py decks/windows-quickstart.json --offline-only --rend
 | Master MP4 | `out/windows-quickstart.mp4` |
 | Media QA | `out/windows-quickstart_qa.json` |
 
+### 4) Cinema — второй шаг (после quickstart)
+
+`studio-universal-demo-v2` ждёт локальный саундтрек. Файлы в `assets/music/` в **gitignore** — чистый клон упадёт на `deck_doctor` по этой колоде, пока не положишь трек. Это пропуск ассета колоды, не «сломался Windows runtime».
+
+1. Возьми имя файла из деки (`music.file` — сейчас `atlasaudio-epic-emotional-640150.mp3`).
+2. Положи совпадающий файл в `assets/music/<это-имя>` (Pixabay / catalog CC ок; бинарники в git не коммитить).
+3. Doctor, затем offline-рендер:
+
+```powershell
+python scripts/deck_doctor.py decks/studio-universal-demo-v2.json
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
+```
+
+| Артефакт | Путь |
+|----------|------|
+| Master MP4 | `out/studio-universal-demo-v2.mp4` |
+| Media QA | `out/studio-universal-demo-v2_qa.json` |
+
 ## Дальше
 
 | Задача | Действие |

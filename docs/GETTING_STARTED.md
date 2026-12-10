@@ -86,11 +86,25 @@ python scripts/build_deck.py decks/windows-quickstart.json --offline-only --rend
 | Media QA | `out/windows-quickstart_qa.json` |
 | Captions / chapters / publish text | `out/windows-quickstart.*` |
 
-Cinema flagship (needs local `assets/music/`):
+### 4) Cinema second step (after quickstart)
+
+`studio-universal-demo-v2` expects a local soundtrack. Tracks under `assets/music/` are **gitignored** — a clean clone will fail `deck_doctor` on that deck until you add the file. That is a deck-asset miss, not a broken Windows runtime.
+
+1. Read the filename from the deck (`music.file` — currently `atlasaudio-epic-emotional-640150.mp3`).
+2. Place a matching file at `assets/music/<that-filename>` (Pixabay / catalog CC track is fine; do not commit binaries).
+3. Confirm doctor, then render offline:
 
 ```powershell
+python scripts/deck_doctor.py decks/studio-universal-demo-v2.json
 python scripts/build_deck.py decks/studio-universal-demo-v2.json --offline-only --render
 ```
+
+| Artifact | Path |
+|----------|------|
+| Master MP4 | `out/studio-universal-demo-v2.mp4` |
+| Media QA | `out/studio-universal-demo-v2_qa.json` |
+
+Still stuck on doctor vs runtime? Re-read the table above, then [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## What next
 
