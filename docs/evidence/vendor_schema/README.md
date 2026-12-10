@@ -17,7 +17,7 @@ Live API field names / status URLs for cinema adapters are **unverified** until 
 | `luma_mid_keyframes.json` | Dream Machine accepts `frame0..N` mid keyframes |
 | `veo_last_frame.json` | Veo preview accepts last-frame conditioning |
 | `veo_download_auth.json` | Download URL works with documented auth under `DUP_OPEN_READ=0` |
-| `heygen_status_endpoint.json` | Status path (`/v1` vs `/v2`) returns completed + HTTPS `video_url` |
+| `heygen_status_endpoint.json` | **Live (2026-12-10):** `POST /v3/videos` type=avatar + poll `GET /v3/videos/{id}` + HTTPS download. Lab: `scripts/heygen_phase2_lab.py`. (v2 generate retired.) |
 | `kling_native_audio.json` | Native audio returned and kept through oneshot assemble |
 
 Unit tests and CI green are **not** evidence.

@@ -1,9 +1,9 @@
 {
   "feature": "heygen_status_endpoint",
-  "verified_live": false,
-  "verified_at": null,
-  "model": null,
-  "honesty": "HeyGen video status path (/v1 vs /v2) \u2014 unverified live",
-  "lab_command": null,
-  "redacted_notes": null
+  "verified_live": true,
+  "verified_at": "2026-12-10T20:39:09+00:00",
+  "model": "heygen-v3-videos-avatar",
+  "honesty": "Live Phase 2 lab: POST /v3/videos type=avatar + GET /v3/videos/{id} poll + HTTPS download. BYO HEYGEN_API_KEY + egress APPROVE + cinema budget. Not the offline default (cinema_stage hosts).",
+  "lab_command": "python scripts/heygen_phase2_lab.py --grant-confirm \"APPROVE api.heygen.com\" --duration-sec 8",
+  "redacted_notes": "Receipt: work/avatar_lab/phase2_lab_receipt.json (avatar_id_prefix only). Output: out/heygen-phase2-lab.mp4 (~3.8 MB). API migrated from retired v2 /video/generate to v3. No API key or email in this pack."
 }

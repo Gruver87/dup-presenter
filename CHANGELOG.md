@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+### Phase 2 — HeyGen BYO + flagship
+
+- `avatar_adapter`: HeyGen **API v3** (`POST /v3/videos` + poll); refuse without egress grant; v2 generate retired.
+- `scripts/heygen_phase2_lab.py` + evidence pack `heygen_status_endpoint.json` (`verified_live=true`, 2026-12-10).
+- Docs: [`AVATAR_HEYGEN.md`](docs/AVATAR_HEYGEN.md); `avatar_lab` reads on-disk pack.
+- Flagship deck `decks/dup-presenter-flagship-phase2.json` (Stage default vs HeyGen BYO cinema_clip); master via Release.
+
 ### Docs / Cinema Stage hosts (Phase 1 recognition)
 
 - `decks/cinema-stage-demo.json`: awareness timeline + honest “stylized hosts ≠ HeyGen” dialogue; outro counts **30 / 44**; `music.enabled=false`.

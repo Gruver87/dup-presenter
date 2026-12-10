@@ -36,7 +36,7 @@ python scripts/console_server.py --open
 
 - Slide type contract: [`DECK_SCHEMA.md`](DECK_SCHEMA.md) (`cinema_stage`)
 - Optional photoreal stills/MP4 via Blender: MCP `export_blender_stage` / `scripts/blender_stage_export.py` (needs Blender on PATH)
-- Optional cloud talking-head: lab only — see `scripts/avatar_lab.py` (not the default recognition story)
+- Optional cloud talking-head (Phase 2 BYO): [AVATAR_HEYGEN.md](AVATAR_HEYGEN.md) · `scripts/heygen_phase2_lab.py` (not the default recognition story)
 
 ## Honesty
 

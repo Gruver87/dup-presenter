@@ -33,7 +33,8 @@ from secret_guard import (
 install_egress_guard()
 
 HEYGEN_HOST = "api.heygen.com"
-HEYGEN_BASE = f"https://{HEYGEN_HOST}/v2"
+# v1/v2 sunset (2026-10-31). Live path is v3 Create Video + poll.
+HEYGEN_BASE = f"https://{HEYGEN_HOST}/v3"
 HEYGEN_ENV = "HEYGEN_API_KEY"
 SUPPORTED_AVATAR_PROVIDERS = frozenset({"heygen"})
 AVATAR_CREDITS_PER_SEC = 15
@@ -171,27 +172,30 @@ def generate_avatar_clip(
     api_key = _require_heygen_key()
     # Advisory pre-check (urllib egress guard still enforces). Receipt records whether a grant existed.
     approval = ensure_egress_approval(HEYGEN_HOST)
+    if approval is None:
+        raise AvatarAdapterError(
+            f"egress APPROVE required for {HEYGEN_HOST}: "
+            f"python scripts/egress_approve.py --host {HEYGEN_HOST}"
+        )
 
     headers = {
         "X-Api-Key": api_key,
         "Accept": "application/json",
         "User-Agent": "DUP-Presenter/1.4",
     }
-    voice_payload: dict[str, Any] = {"type": "text", "input_text": text}
-    if voice_id.strip():
-        voice_payload["voice_id"] = voice_id.strip()
-    payload = {
-        "video_inputs": [
-            {
-                "character": {"type": "avatar", "avatar_id": aid, "avatar_style": "normal"},
-                "voice": voice_payload,
-            }
-        ],
-        "dimension": {"width": 1280, "height": 720},
+    # POST /v3/videos type=avatar (v2 /video/generate retired 2026-10-31).
+    payload: dict[str, Any] = {
+        "type": "avatar",
+        "avatar_id": aid,
+        "script": text,
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
     }
+    if voice_id.strip():
+        payload["voice_id"] = voice_id.strip()
 
     def _run() -> dict[str, Any]:
-        created = _http_json("POST", f"{HEYGEN_BASE}/video/generate", headers=headers, payload=payload)
+        created = _http_json("POST", f"{HEYGEN_BASE}/videos", headers=headers, payload=payload)
         data = created.get("data") if isinstance(created.get("data"), dict) else created
         video_id = str(data.get("video_id") or data.get("id") or "").strip()
         if not video_id:
@@ -201,14 +205,15 @@ def generate_avatar_clip(
         media_url = ""
         qid = urllib.parse.quote(video_id, safe="")
         while time.monotonic() < deadline:
-            st = _http_json("GET", f"{HEYGEN_BASE}/video_status.get?video_id={qid}", headers=headers)
+            st = _http_json("GET", f"{HEYGEN_BASE}/videos/{qid}", headers=headers)
             body = st.get("data") if isinstance(st.get("data"), dict) else st
             status = str(body.get("status") or body.get("state") or "").lower()
             if status in {"completed", "done", "success"}:
                 media_url = str(body.get("video_url") or body.get("url") or "").strip()
                 break
             if status in {"failed", "error", "canceled", "cancelled"}:
-                raise AvatarAdapterError(f"HeyGen video {video_id} failed: {body.get('error') or status}")
+                err = body.get("error") or body.get("failure_message") or status
+                raise AvatarAdapterError(f"HeyGen video {video_id} failed: {err}")
             time.sleep(DEFAULT_POLL_INTERVAL_SEC)
         else:
             raise AvatarAdapterError(f"HeyGen video {video_id} timed out after {poll_timeout_sec:.0f}s")
@@ -221,13 +226,14 @@ def generate_avatar_clip(
         return {
             "ok": True,
             "provider": "heygen",
+            "api": "v3",
             "avatar_id": aid,
             "video_id": video_id,
             "out_path": str(out_path),
             "credits": cost,
             "credits_are_estimates": True,
-            "egress_approval_recorded": approval is not None,
-            "ai_disclosure": "AI-generated talking avatar; C2PA not embedded",
+            "egress_approval_recorded": True,
+            "ai_disclosure": "AI-generated talking avatar (HeyGen BYO); C2PA not embedded",
             "c2pa": "not_embedded",
             "default": False,
         }

@@ -1,0 +1,98 @@
+{
+  "slug": "dup-presenter-flagship-phase2",
+  "title": "DUP Presenter — Flagship Phase 2",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "saas-clean",
+  "director_preset": "saas_product",
+  "theme": "corporate_blue",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "hero_3d",
+      "title": "What is DUP Presenter?",
+      "subtitle": "Local declarative studio · agents over MCP",
+      "voice_text": "What is DUP Presenter? A local declarative studio: JSON decks, neural TTS, Remotion cinema, and Media QA — driven by agents over MCP.",
+      "pills": [
+        { "name": "local studio", "color": "#2563eb" },
+        { "name": "44 MCP tools", "color": "#0ea5e9" },
+        { "name": "fail-closed", "color": "#64748b" }
+      ],
+      "cube_faces": ["JSON", "TTS", "MP4", "QA", "MCP", "HOSTS"]
+    },
+    {
+      "id": "s2",
+      "tag": "HOSTS",
+      "type": "timeline",
+      "title": "Two avatar paths — honest",
+      "voice_text": "Default hosts are Cinema Stage: stylized local 3D with morph lip-sync. Photoreal talking-heads are optional HeyGen bring-your-own — key, egress approve, and budget. Not the offline default.",
+      "bullets": [
+        { "title": "Cinema Stage", "desc": "Nova/Atlas · local · docs/CINEMA_STAGE_HOSTS.md" },
+        { "title": "HeyGen BYO", "desc": "Cloud photoreal · docs/AVATAR_HEYGEN.md" },
+        { "title": "Quickstart", "desc": "windows-quickstart · no stock track" },
+        { "title": "MCP listing", "desc": "Serverdex · free Active" }
+      ]
+    },
+    {
+      "id": "s3",
+      "tag": "HEYGEN BYO",
+      "type": "cinema_clip",
+      "title": "Photoreal segment — HeyGen BYO",
+      "voice_text": "This photoreal segment was rendered with a bring-your-own HeyGen key on API v3. DUP Presenter is not Synthesia. Stage hosts stay local.",
+      "cinema": {
+        "badge": "HEYGEN BYO · NOT DEFAULT · AI DISCLOSURE",
+        "grade": "none",
+        "cut_style": "hard",
+        "crossfade_frames": 0,
+        "letterbox": false,
+        "loop": false,
+        "shots": [
+          { "src": "cinema/heygen-phase2-lab.mp4", "duration_sec": 13.44, "zoom": 1.0 }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "NEXT",
+      "type": "outro_3d",
+      "title": "Clone. Render hosts. Or BYO HeyGen.",
+      "subtitle": "30 slide types · 44 MCP tools · Media QA",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "docs/CINEMA_STAGE_HOSTS.md · docs/AVATAR_HEYGEN.md · Serverdex",
+      "badges": [
+        { "name": "flagship-phase2", "color": "#2563eb" },
+        { "name": "stage default", "color": "#0ea5e9" },
+        { "name": "heygen optional", "color": "#64748b" }
+      ],
+      "voice_text": "Clone the repo. Start with windows quickstart or Cinema Stage hosts. Photoreal HeyGen stays optional. See Serverdex for the MCP listing."
+    }
+  ]
+}
