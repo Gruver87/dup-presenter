@@ -100,9 +100,14 @@ class OneshotPlannerTests(unittest.TestCase):
 
 
 class VendorSchemaTests(unittest.TestCase):
-    def test_unverified_by_default(self) -> None:
-        # Evidence stubs ship with verified_live=false until live labs.
-        self.assertFalse(vs.is_verified_live("fal_previs_tail_frame"))
+    def test_evidence_packs_match_disk(self) -> None:
+        # Live labs flip packs on disk; do not assume everything is false forever.
+        self.assertTrue(vs.is_verified_live("fal_previs_tail_frame"))
+        self.assertTrue(vs.is_verified_live("heygen_status_endpoint"))
+        # Still gated until their labs:
+        self.assertFalse(vs.is_verified_live("kling_mid_keyframes"))
+        self.assertFalse(vs.is_verified_live("luma_mid_keyframes"))
+        self.assertFalse(vs.is_verified_live("veo_last_frame"))
 
 
 class AtempoTests(unittest.TestCase):
