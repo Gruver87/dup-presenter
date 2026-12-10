@@ -81,7 +81,7 @@
 
 ### P1 — cinema fidelity (paid path)
 
-1. Kling mid-keyframes — **gated** (`kling_mid_keyframes` pack; `verified_live=false` until live lab).
+1. Kling mid-keyframes — **honesty lock:** `supports_mid_keyframes=false` until mid frames are serialized + `kling_mid_keyframes` live pack (`KLING_API_KEY` still required). Refuse silent mid drop.
 2. Multi-ref identity lock — **fail-closed claim path** (`claim_identity_lock` + pack); live lock still unverified.
 3. Prefer FLF providers; keep Runway-only destruction refuse.
 4. Cloud upscale — productize-on-pack only (`cloud_upscale_submit`).

@@ -2,6 +2,8 @@
 
 Authoritative count: `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **45**. Glama TDQS rewards explicit routing among siblings.
 
+**Niche:** local Factory + Media QA + evidence-gated cinema — not CapCut / HeyGen-default / Shotstack clone. Stage hosts offline; photoreal = BYO only (`avatar_lab_status`).
+
 ## Agent order (happy path)
 
 **Default for “make a video from a brief”:** [Agent Video Factory](guides/AGENT_VIDEO_FACTORY.md)  

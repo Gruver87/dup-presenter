@@ -15,6 +15,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 - `scripts/vendor_schema_lab_fal_tail.py --live`: fixtures ≥256² (Fal min 240); pack `fal_previs_tail_frame.json` → `verified_live=true` (single call ≠ soak).
 
+### Niche honesty — Kling mid
+
+- Kling `supports_mid_keyframes=false` until image2video actually sends mids (was advertised while payload only had `image`/`image_tail`). Lab scaffold `vendor_schema_lab_kling_mid.py` refuses `--live` without wiring + key. Skill niche lock: Stage default / evidence-gated cinema / no CapCut clone.
+
 ### Phase 2 — HeyGen BYO + flagship
 
 - `avatar_adapter`: HeyGen **API v3** (`POST /v3/videos` + poll); refuse without egress grant; v2 generate retired.

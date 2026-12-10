@@ -84,8 +84,11 @@ CLOUD_ADAPTER_SPECS: dict[str, dict[str, Any]] = {
         "endpoint": "https://api.klingai.com/v1",
         "supports_1080p": True,
         "supports_first_last_frame": True,
-        # Mid-keyframes gated on docs/evidence/vendor_schema/kling_mid_keyframes.json verified_live.
-        "supports_mid_keyframes": True,
+        # Mid-keyframes: image2video payload today only sends image + optional image_tail.
+        # Do NOT advertise supports_mid_keyframes until a lab wires a verified mid field
+        # (pack kling_mid_keyframes) — otherwise oneshot would report mid_keyframes>0 while
+        # the vendor never received mids (dishonest green).
+        "supports_mid_keyframes": False,
         "supports_native_audio": True,
         "max_take_sec": 30,
         "default_video_model": "kling-v2-1",
@@ -416,6 +419,12 @@ def _generate_video_cloud_direct(
         if not mp.is_file():
             raise CinemaRouterError(f"mid keyframe missing: {mp}")
     if mids and not spec.get("supports_mid_keyframes"):
+        if provider == "kling":
+            raise CinemaRouterError(
+                "provider 'kling' mid-keyframes are not wired on image2video (only image + "
+                "image_tail today). Refuse silent mid drop — omit mid_image_paths, use "
+                "provider=luma when mid pack is live, or wait for kling_mid_keyframes lab + wiring"
+            )
         raise CinemaRouterError(
             f"provider {provider!r} does not support mid-keyframes in this adapter; use luma "
             f"or omit mid_image_paths"

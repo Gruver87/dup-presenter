@@ -1,11 +1,23 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 44-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 45-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
 
 DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **45 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+
+## Niche lock (do not abandon)
+
+Presenter is a **local declarative agent studio** — not HeyGen/Synthesia/CapCut/Shotstack.
+
+| Default | Opt-in only |
+|---------|-------------|
+| Cinema Stage stylized hosts (offline) | HeyGen BYO (`avatar_lab_status` / lab; never print keys) |
+| Remotion deck → Media QA | Paid cinema oneshot / FLF **only** with evidence packs `verified_live` |
+| MCP Factory happy path below | UGC ads, hosted NLE, “we are Synthesia” marketing |
+
+Refuse silent fallbacks, invented `verified_live`, and CapCut-clone feature sprawl.
 
 ## Agent Video Factory (default when the user wants a video from a brief)
 
