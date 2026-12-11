@@ -280,6 +280,8 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
+**Sibling (optional):** keep [DUP ProofPack](https://github.com/Gruver87/dup-proofpack) as a **second** MCP — do not merge tool lists. After render + Media QA, you may seal `out/<slug>.mp4` for an honesty hole map (`docs/PROOFPACK_BRIDGE.md`, `scripts/seal_render_with_proofpack.py`). Seal ≠ Media QA PASS ≠ authentic. Dual Cursor example: ProofPack `examples/cursor-mcp.dup-labs.example.json`.
+
 `uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 45 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 ### Docker (prebuilt GHCR — preferred)

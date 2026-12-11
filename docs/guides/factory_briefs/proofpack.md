@@ -13,3 +13,6 @@ Must cover:
 6. Outro — only real GitHub URLs; refuse PASS / authentic / mainnet-ready language.
 
 Decks: `decks/dup-proofpack-pitch-en.json`, `decks/dup-proofpack-pitch-ru.json`.
+
+Optional after this pitch render: seal `out/` with ProofPack
+(`docs/PROOFPACK_BRIDGE.md`) — show residual risks; never claim the trailer is authentic.

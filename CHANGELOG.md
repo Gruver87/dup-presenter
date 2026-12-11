@@ -4,6 +4,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Optional ProofPack sibling bridge:** [`docs/PROOFPACK_BRIDGE.md`](docs/PROOFPACK_BRIDGE.md) +
+  `scripts/seal_render_with_proofpack.py` (soft dep on `proofpack` CLI). Seals `out/`
+  artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠
+  Media QA PASS. Tests: `tests/test_seal_render_with_proofpack.py`.
+
 ## [0.1.43] - 2026-12-11
 
 Target release: v0.1.43
