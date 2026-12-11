@@ -1,0 +1,160 @@
+{
+  "slug": "dup-agent-roomba-cinema-ru",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "neon_cyber",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "edge_tts",
+    "lang": "ru",
+    "speaker": "dmitry",
+    "rate": "95%",
+    "ambient_volume": 0.1,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP Agent Roomba cinema · DUP Labs",
+    "Пластины: Grok Imagine HD (dup_10_*) — Tripo GLB после egress APPROVE",
+    "Честность: dry-run · Корзина · без облака · без API keys",
+    "github.com/Gruver87/dup-agent-roomba"
+  ],
+  "slides": [
+    {
+      "id": "rb0",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ",
+      "title": "Агенты оставляют мусор. Roomba сначала слушает.",
+      "cinema": {
+        "badge": "ROOMBA · ЛОКАЛЬНЫЙ CLEANER",
+        "grade": "vivid",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_10_agent_roomba_hd.mp4", "duration_sec": 7.5, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_10_agent_roomba_b_hd.mp4", "duration_sec": 7.5, "playback_rate": 1.0, "zoom": 1.04, "kind": "video" }
+        ]
+      },
+      "voice_text": "Агентные машины оставляют кэши, worktree и обломки моделей. DUP Agent Roomba находит мусор, объясняет риск, делает dry-run и отправляет в Корзину — никогда в облако."
+    },
+    {
+      "id": "rb1",
+      "type": "hero_3d",
+      "tag": "КРЮЧОК",
+      "title": "Универсальный локальный cleaner для AI-мусора",
+      "subtitle": "Без аккаунтов · Без API keys · Windows-first · v0.5.5",
+      "voice_text": "Универсальный локальный cleaner для AI-мусора на диске. Без аккаунтов. Без ключей. Без облака. Сначала Windows, с localhost-дашбордом и MCP для агентов.",
+      "pills": [
+        { "name": "dry-run", "color": "#ccff00" },
+        { "name": "Корзина", "color": "#38bdf8" },
+        { "name": "MCP", "color": "#f0b429" }
+      ],
+      "cube_faces": ["SCAN", "RISK", "DRY", "BIN", "MCP", "LOCAL"]
+    },
+    {
+      "id": "rb2",
+      "type": "timeline",
+      "tag": "ПОТОК",
+      "title": "Найти → объяснить → dry-run → Корзина",
+      "voice_text": "Сканируй Ollama, Hugging Face, Docker, виртуальные окружения и worktree. Объясни риск. Dry-run. Затем Корзина или vendor CLI — никогда тихий wipe.",
+      "bullets": [
+        { "title": "Discover", "desc": "Кэши, модели, worktree" },
+        { "title": "Explain", "desc": "Риск до удаления" },
+        { "title": "Dry-run", "desc": "Превью каждого шага" },
+        { "title": "Recycle", "desc": "Корзина или CLI" }
+      ]
+    },
+    {
+      "id": "rb3",
+      "type": "cinema_clip",
+      "tag": "ЭМБЛЕМА",
+      "title": "Орбитальный sweeper — только локальные кольца",
+      "cinema": {
+        "badge": "ЭМБЛЕМА · NO CLOUD",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_10_agent_roomba_b_hd.mp4", "duration_sec": 8.0, "playback_rate": 0.95, "zoom": 1.05, "kind": "video" }
+        ]
+      },
+      "voice_text": "Эмблема — орбитальный sweeper: кольца чистят мусор без выноса данных с машины. Дашборд на localhost восемь семь восемь восемь. MCP — для агентов, которым нужна осторожная метла."
+    },
+    {
+      "id": "rb4",
+      "type": "kpi",
+      "tag": "ПОВЕРХНОСТЬ",
+      "title": "Что трогает — и от чего отказывается",
+      "voice_text": "Адаптеры Ollama, Hugging Face, Docker и пакетных менеджеров. Гарды безопасности и фильтры возраста. Установка одним кликом или один exe. Отказывает облачным аккаунтам и тихому удалению.",
+      "kpis": [
+        { "value": "0", "label": "Облачных аккаунтов" },
+        { "value": "MCP", "label": "Инструменты агента" },
+        { "value": "UI", "label": "127.0.0.1:8788" },
+        { "value": "BIN", "label": "Не silent wipe" }
+      ]
+    },
+    {
+      "id": "rb5",
+      "type": "code_split",
+      "tag": "СТАРТ",
+      "title": "Поставь и открой метлу",
+      "voice_text": "Двойной клик install на Windows, или pip install, затем дашборд. Или говори с ним по MCP как с любым инструментом DUP Labs.",
+      "bullets": [
+        { "title": "install.bat", "desc": "Один клик Windows" },
+        { "title": "dashboard", "desc": "Localhost UI" },
+        { "title": "MCP", "desc": "agent-roomba tools" }
+      ],
+      "code": {
+        "filename": "start.ps1",
+        "lines": [
+          { "text": "pip install -e .", "color": "#e8eef4" },
+          { "text": "agent-roomba dashboard", "color": "#ccff00" },
+          { "text": "# → http://127.0.0.1:8788/", "color": "#38bdf8" },
+          { "text": "# dry-run before purge", "color": "#f0b429" }
+        ]
+      }
+    },
+    {
+      "id": "rb6",
+      "type": "quote",
+      "tag": "ЧЕСТНОСТЬ",
+      "title": "Уборка — не оценка готовности.",
+      "subtitle": "Сначала dry-run. Корзина. Без выдуманного PASS.",
+      "voice_text": "Уборка — не оценка готовности. Сначала dry-run. Предпочитай Корзину. Никогда не выдумывай PASS только потому что диск стал тише."
+    },
+    {
+      "id": "rb7",
+      "type": "outro_3d",
+      "tag": "ФИНАЛ",
+      "title": "DUP Agent Roomba",
+      "subtitle": "MIT · Local · MCP · DUP Labs",
+      "url": "github.com/Gruver87/dup-agent-roomba",
+      "tagline": "Найти · объяснить · dry-run · Корзина",
+      "badges": [
+        { "name": "v0.5.5", "color": "#ccff00" },
+        { "name": "no cloud", "color": "#38bdf8" },
+        { "name": "dry-run", "color": "#f0b429" }
+      ],
+      "cube_faces": ["DUP", "SCAN", "DRY", "BIN", "MCP", "OPEN"],
+      "voice_text": "DUP Agent Roomba открыт на GitHub. Мети мусор. Держи честность. Оставайся локальным."
+    }
+  ]
+}

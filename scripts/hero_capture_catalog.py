@@ -102,6 +102,28 @@ CHAPTER_HEROES: dict[str, dict[str, str | float]] = {
             "cinematic rim light, no text, no logos, no cuts"
         ),
     },
+    "dup-proofpack": {
+        "hd": "dup_09_proofpack_hd.mp4",
+        "frame": "u9_0.jpg",
+        "displace": 0.52,
+        "armature": "gold",
+        "motion": (
+            "Slow deliberate camera orbit around the ice-amber cryptographic seal emblem, "
+            "subject stays centered, holographic crack lines shimmer with residual energy, "
+            "volumetric rim light, no text, no logos, no cuts"
+        ),
+    },
+    "dup-agent-roomba": {
+        "hd": "dup_10_agent_roomba_hd.mp4",
+        "frame": "u10_0.jpg",
+        "displace": 0.5,
+        "armature": "cyan",
+        "motion": (
+            "Slow deliberate camera orbit around the lime-copper orbital sweeper disc, "
+            "subject stays centered, concentric cleaning rings pulse gently, "
+            "volumetric rim light, no text, no logos, no cuts"
+        ),
+    },
 }
 
 CHAPTER_IDS: tuple[str, ...] = tuple(CHAPTER_HEROES.keys())

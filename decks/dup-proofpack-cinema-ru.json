@@ -1,0 +1,171 @@
+{
+  "slug": "dup-proofpack-cinema-ru",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "edge_tts",
+    "lang": "ru",
+    "speaker": "dmitry",
+    "rate": "95%",
+    "ambient_volume": 0.1,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP ProofPack cinema · DUP Labs",
+    "Пластины: Grok Imagine HD (dup_09_*) — Tripo GLB после egress APPROVE",
+    "Честность: seal ≠ PASS ≠ authentic ≠ soak",
+    "github.com/Gruver87/dup-proofpack"
+  ],
+  "slides": [
+    {
+      "id": "pp0",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ",
+      "title": "После зелёной проверки дыры остаются",
+      "cinema": {
+        "badge": "PROOFPACK · КАРТА ДЫР",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_09_proofpack_hd.mp4", "duration_sec": 7.5, "playback_rate": 1.0, "zoom": 1.02, "kind": "video" },
+          { "src": "cinema/dup_09_proofpack_b_hd.mp4", "duration_sec": 7.5, "playback_rate": 1.0, "zoom": 1.04, "kind": "video" }
+        ]
+      },
+      "voice_text": "Пиры продают valid. DUP продаёт карту дыр. Это DUP ProofPack — криптографическая печать для файлов и логов агентов без зелёного театра."
+    },
+    {
+      "id": "pp1",
+      "type": "hero_3d",
+      "tag": "КРЮЧОК",
+      "title": "Запечатай байты. Покажи, что ещё лгут.",
+      "subtitle": "Fail-closed · v0.9.4 · Не C2PA",
+      "voice_text": "Запечатай байты. Затем честно покажи, что злоумышленник всё ещё может утверждать после зелёной проверки. Не C two P A. Не authentic. Не PASS.",
+      "pills": [
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "RAS", "color": "#67e8f9" },
+        { "name": "не PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["SEAL", "RAS", "TRIAD", "SCORE", "OIDC", "MCP"]
+    },
+    {
+      "id": "pp2",
+      "type": "versus_split",
+      "tag": "НАПРОТИВ",
+      "title": "Театр valid против честного стека",
+      "subtitle": "Берём рельсы. Отказываем маркетинг.",
+      "voice_text": "Пиры продают значок valid. ProofPack выдаёт residual attack surface, триаду доказательств и scorecard без полей pass и score percent.",
+      "versus": {
+        "left": {
+          "label": "Мир пиров",
+          "badge": "VALID",
+          "accent": "#ff2e63",
+          "points": ["C2PA identity theatre", "SLSA builder-good", "Пропуски evidence зеленеют"]
+        },
+        "right": {
+          "label": "ProofPack",
+          "badge": "HOLE MAP",
+          "accent": "#10ff88",
+          "points": ["still_attackable после green", "unavailable ≠ satisfied", "Scorecard без pass"]
+        },
+        "verdict": "Целостность — да. Авторство — нет. Готовность не выдумываем."
+      }
+    },
+    {
+      "id": "pp3",
+      "type": "cinema_clip",
+      "tag": "ЭМБЛЕМА",
+      "title": "Печать изо льда и трещин — нарочно",
+      "cinema": {
+        "badge": "ЭМБЛЕМА · ОСТАТОЧНЫЙ СВЕТ",
+        "grade": "cinema_cold",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          { "src": "cinema/dup_09_proofpack_b_hd.mp4", "duration_sec": 8.0, "playback_rate": 0.95, "zoom": 1.06, "kind": "video" }
+        ]
+      },
+      "voice_text": "Эмблема — треснувшая печать не случайно. Зелёная целостность всё равно оставляет остаточные утверждения — часы, отсутствие подписи, пустые внешние рельсы. Мы печатаем карту этих дыр."
+    },
+    {
+      "id": "pp4",
+      "type": "timeline",
+      "tag": "СТЕК",
+      "title": "Честный стек от края до края",
+      "voice_text": "Seal и verify. Residual attack surface. Rail scorecard. Operator policy gate. Опционально OpenTimestamps, tip bind и Release Honesty на колёсах.",
+      "bullets": [
+        { "title": "Seal + verify", "desc": "proves / does_not_prove" },
+        { "title": "RAS", "desc": "still_attackable" },
+        { "title": "Scorecard", "desc": "триада — без балла" },
+        { "title": "Policy Gate", "desc": "contract_met ≠ PASS" },
+        { "title": "Опц. рельсы", "desc": "OTS · tip · OIDC" }
+      ]
+    },
+    {
+      "id": "pp5",
+      "type": "code_split",
+      "tag": "ДЕМО",
+      "title": "Три команды. Без театра значков.",
+      "voice_text": "Установи, запечатай, проверь. Смотри список остаточных рисков на простом языке. Export HTML — только хеш в браузере, не авторство.",
+      "bullets": [
+        { "title": "seal", "desc": "Хеш + честные claims" },
+        { "title": "verify", "desc": "Защищено vs открыто" },
+        { "title": "export-html", "desc": "Только браузерный хеш" }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          { "text": "pip install dup-proofpack", "color": "#e8eef4" },
+          { "text": "proofpack seal ./file --close", "color": "#67e8f9" },
+          { "text": "proofpack verify ./file.proofpack", "color": "#10ff88" },
+          { "text": "proofpack export-html ./file.proofpack", "color": "#f5c46b" }
+        ]
+      }
+    },
+    {
+      "id": "pp6",
+      "type": "quote",
+      "tag": "ЧЕСТНОСТЬ",
+      "title": "CI green — не soak. Finalized — не авторство.",
+      "subtitle": "Пакеты evidence или unavailable — никогда тихий green",
+      "voice_text": "C I green — не soak. Запечатанный ролик — не authentic. Оценка Glama — не PASS. Мы отказываем словарю, который красит готовность без паков."
+    },
+    {
+      "id": "pp7",
+      "type": "outro_3d",
+      "tag": "ФИНАЛ",
+      "title": "DUP ProofPack",
+      "subtitle": "MIT · PyPI · MCP · Glama · DUP Labs",
+      "url": "github.com/Gruver87/dup-proofpack",
+      "tagline": "Пиры продают valid. Мы — карту дыр.",
+      "badges": [
+        { "name": "v0.9.4", "color": "#67e8f9" },
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "не PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["DUP", "SEAL", "RAS", "GATE", "MCP", "OPEN"],
+      "voice_text": "DUP ProofPack открыт на GitHub и PyPI. Печатай что прогнал. Картируй что ещё лгут. Отказывай зелёный театр."
+    }
+  ]
+}

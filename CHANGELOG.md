@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **ProofPack + Agent Roomba cinema:** flagship decks
+  `dup-proofpack-cinema-{en,ru}`, `dup-agent-roomba-cinema-{en,ru}` with living
+  HD emblem plates (`cinema/dup_09_*`, `cinema/dup_10_*`, Grok Imagine — gitignored).
+  Emblem crops under `product_emblems/emblem_crops/`; registered in
+  `hero_capture_catalog.py`. Tripo GLB bake needs interactive egress APPROVE.
+  Factory brief: `docs/guides/factory_briefs/agent-roomba.md`.
 - **Optional ProofPack sibling bridge:** [`docs/PROOFPACK_BRIDGE.md`](docs/PROOFPACK_BRIDGE.md) +
   `scripts/seal_render_with_proofpack.py` (soft dep on `proofpack` CLI). Seals `out/`
   artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠

@@ -1,0 +1,196 @@
+{
+  "slug": "dup-proofpack-cinema-en",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "rate": "96%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP ProofPack cinema · DUP Labs",
+    "Plates: Grok Imagine HD emblem orbits (dup_09_*) — not Tripo GLB until egress APPROVE",
+    "Honesty: seal ≠ PASS ≠ authentic ≠ soak",
+    "github.com/Gruver87/dup-proofpack"
+  ],
+  "slides": [
+    {
+      "id": "pp0",
+      "type": "cinema_clip",
+      "tag": "PROLOGUE",
+      "title": "After green verify, the holes remain",
+      "cinema": {
+        "badge": "PROOFPACK · HOLE MAP",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_proofpack_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_09_proofpack_b_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.04,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Peers sell valid. DUP sells the hole map. Welcome to DUP ProofPack — a cryptographic seal for files and AI agent logs that refuses green theatre."
+    },
+    {
+      "id": "pp1",
+      "type": "hero_3d",
+      "tag": "HOOK",
+      "title": "Seal the bytes. List what still lies.",
+      "subtitle": "Fail-closed content integrity · v0.9.4 · Not C2PA",
+      "voice_text": "Seal the bytes. Then honestly list what an adversary can still claim after a green check. Not C two P A. Not authentic. Not PASS.",
+      "pills": [
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "RAS", "color": "#67e8f9" },
+        { "name": "not PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["SEAL", "RAS", "TRIAD", "SCORE", "OIDC", "MCP"]
+    },
+    {
+      "id": "pp2",
+      "type": "versus_split",
+      "tag": "VERSUS",
+      "title": "Valid theatre vs honesty stack",
+      "subtitle": "Borrow rails. Refuse marketing claims.",
+      "voice_text": "Peer tools sell a valid badge. ProofPack emits residual attack surface, an evidence triad, and a scorecard that hard-refuses pass and score percent.",
+      "versus": {
+        "left": {
+          "label": "Peer world",
+          "badge": "VALID",
+          "accent": "#ff2e63",
+          "points": [
+            "C2PA identity theatre",
+            "SLSA builder-good marketing",
+            "Missing evidence soft-greens"
+          ]
+        },
+        "right": {
+          "label": "ProofPack",
+          "badge": "HOLE MAP",
+          "accent": "#10ff88",
+          "points": [
+            "still_attackable after green",
+            "unavailable is not satisfied",
+            "Scorecard refuses pass fields"
+          ]
+        },
+        "verdict": "Integrity yes. Authorship no. Readiness never invented."
+      }
+    },
+    {
+      "id": "pp3",
+      "type": "cinema_clip",
+      "tag": "EMBLEM",
+      "title": "The seal is ice and fracture — on purpose",
+      "cinema": {
+        "badge": "EMBLEM · RESIDUAL LIGHT",
+        "grade": "cinema_cold",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_proofpack_b_hd.mp4",
+            "duration_sec": 8.0,
+            "playback_rate": 0.95,
+            "zoom": 1.06,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "The emblem is a fractured seal for a reason. Green integrity still leaves residual claims — clock lies, unsigned stories, missing external rails. We seal the map of those holes."
+    },
+    {
+      "id": "pp4",
+      "type": "timeline",
+      "tag": "STACK",
+      "title": "Honesty stack, end to end",
+      "voice_text": "Seal and verify. Residual attack surface. Rail scorecard. Operator policy gate. Optional OpenTimestamps, tip bind, and Release Honesty on wheels.",
+      "bullets": [
+        { "title": "Seal + verify", "desc": "proves / does_not_prove" },
+        { "title": "RAS", "desc": "still_attackable after green" },
+        { "title": "Scorecard", "desc": "triad map — no green score" },
+        { "title": "Policy Gate", "desc": "contract_met ≠ PASS" },
+        { "title": "Optional rails", "desc": "OTS · tip · OIDC attest" }
+      ]
+    },
+    {
+      "id": "pp5",
+      "type": "code_split",
+      "tag": "DEMO",
+      "title": "Three commands. No badge theatre.",
+      "voice_text": "Install, seal, verify. Watch the plain-language residual list. Export HTML for a recipient hash check — hash only, not authorship.",
+      "bullets": [
+        { "title": "seal", "desc": "Hash + honest claims" },
+        { "title": "verify", "desc": "Protected vs still open" },
+        { "title": "export-html", "desc": "Browser hash check only" }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          { "text": "pip install dup-proofpack", "color": "#e8eef4" },
+          { "text": "proofpack seal ./file --close", "color": "#67e8f9" },
+          { "text": "proofpack verify ./file.proofpack", "color": "#10ff88" },
+          { "text": "proofpack export-html ./file.proofpack", "color": "#f5c46b" }
+        ]
+      }
+    },
+    {
+      "id": "pp6",
+      "type": "quote",
+      "tag": "HONESTY",
+      "title": "CI green is not soak. Finalized is not authorship.",
+      "subtitle": "Evidence packs or unavailable — never silent green",
+      "voice_text": "C I green is not soak. A sealed trailer is not authentic. Glama grades are not PASS. We refuse the vocabulary that paints readiness without packs."
+    },
+    {
+      "id": "pp7",
+      "type": "outro_3d",
+      "tag": "OUTRO",
+      "title": "DUP ProofPack",
+      "subtitle": "MIT · PyPI · MCP · Glama · DUP Labs",
+      "url": "github.com/Gruver87/dup-proofpack",
+      "tagline": "Peers sell valid. We sell the hole map.",
+      "badges": [
+        { "name": "v0.9.4", "color": "#67e8f9" },
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "not PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["DUP", "SEAL", "RAS", "GATE", "MCP", "OPEN"],
+      "voice_text": "DUP ProofPack is open on GitHub and PyPI. Seal what you ran. Map what still lies. Refuse green theatre."
+    }
+  ]
+}

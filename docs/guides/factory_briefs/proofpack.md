@@ -14,5 +14,9 @@ Must cover:
 
 Decks: `decks/dup-proofpack-pitch-en.json`, `decks/dup-proofpack-pitch-ru.json`.
 
-Optional after this pitch render: seal `out/` with ProofPack
-(`docs/PROOFPACK_BRIDGE.md`) — show residual risks; never claim the trailer is authentic.
+Cinema decks (flagship plates): `decks/dup-proofpack-cinema-en.json`,
+`decks/dup-proofpack-cinema-ru.json` — HD emblem orbits `cinema/dup_09_proofpack*_hd.mp4`.
+Tripo GLB: `python scripts/hero_capture_paid.py --bake --ids dup-proofpack` after egress APPROVE.
+
+Optional after render: seal `out/` with ProofPack (`docs/PROOFPACK_BRIDGE.md`) —
+show residual risks; never claim the trailer is authentic.
