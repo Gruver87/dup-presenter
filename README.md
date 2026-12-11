@@ -71,7 +71,31 @@ The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP 
 - Deck: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Release: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
 - Sample deck about the **DUP Market Radar** product (separate repository [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), rendered by DUP Presenter.
 
-### 4. SaaS / light corporate corridor (`corporate_blue`)
+### 4. DUP ProofPack cinema (EN & RU, 1080p)
+
+Fail-closed content-seal pitch with living emblem plates (Grok Imagine HD orbits + Remotion). Media QA `hard_fails=0`. Trailer ≠ PASS / ≠ authentic / ≠ soak.
+
+| Russian (`77.8 s`, `−16 LUFS`) | English (`100.8 s`, `−16.1 LUFS`) |
+|---|---|
+| [![ProofPack cinema RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) | [![ProofPack cinema EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) |
+
+- Decks: [`decks/dup-proofpack-cinema-ru.json`](decks/dup-proofpack-cinema-ru.json) · [`decks/dup-proofpack-cinema-en.json`](decks/dup-proofpack-cinema-en.json)
+- Release: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
+- Product repo: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
+
+### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
+
+Local AI-junk cleaner pitch (discover → dry-run → Recycle Bin). Media QA `hard_fails=0`. Cleaning ≠ readiness grade.
+
+| Russian (`79.8 s`, `−16 LUFS`) | English (`105.8 s`, `−16.2 LUFS`) |
+|---|---|
+| [![Roomba cinema RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) | [![Roomba cinema EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) |
+
+- Decks: [`decks/dup-agent-roomba-cinema-ru.json`](decks/dup-agent-roomba-cinema-ru.json) · [`decks/dup-agent-roomba-cinema-en.json`](decks/dup-agent-roomba-cinema-en.json)
+- Release: [**`media-dup-agent-roomba-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema)
+- Product repo: [`Gruver87/dup-agent-roomba`](https://github.com/Gruver87/dup-agent-roomba)
+
+### 6. SaaS / light corporate corridor (`corporate_blue`)
 
 - Decks (no crypto/cosmos claims):
   - [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — product walkthrough

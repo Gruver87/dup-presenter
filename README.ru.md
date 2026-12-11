@@ -69,7 +69,31 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 - Дека: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Релиз: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
 - Пример презентации о продукте **DUP Market Radar** (отдельный репозиторий [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), собранный DUP Presenter.
 
-### 4. SaaS / светлый корпоративный коридор (`corporate_blue`)
+### 4. DUP ProofPack cinema (EN & RU, 1080p)
+
+Fail-closed pitch про content-seal с живыми эмблем-плейтами (Grok Imagine HD + Remotion). Media QA `hard_fails=0`. Трейлер ≠ PASS / ≠ authentic / ≠ soak.
+
+| Русский (`77.8 с`, `−16 LUFS`) | English (`100.8 с`, `−16.1 LUFS`) |
+|---|---|
+| [![ProofPack cinema RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) | [![ProofPack cinema EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) |
+
+- Деки: [`decks/dup-proofpack-cinema-ru.json`](decks/dup-proofpack-cinema-ru.json) · [`decks/dup-proofpack-cinema-en.json`](decks/dup-proofpack-cinema-en.json)
+- Релиз: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
+- Продукт: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
+
+### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
+
+Pitch локального AI-мусорщика (discover → dry-run → Корзина). Media QA `hard_fails=0`. Уборка ≠ оценка готовности.
+
+| Русский (`79.8 с`, `−16 LUFS`) | English (`105.8 с`, `−16.2 LUFS`) |
+|---|---|
+| [![Roomba cinema RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) | [![Roomba cinema EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) |
+
+- Деки: [`decks/dup-agent-roomba-cinema-ru.json`](decks/dup-agent-roomba-cinema-ru.json) · [`decks/dup-agent-roomba-cinema-en.json`](decks/dup-agent-roomba-cinema-en.json)
+- Релиз: [**`media-dup-agent-roomba-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema)
+- Продукт: [`Gruver87/dup-agent-roomba`](https://github.com/Gruver87/dup-agent-roomba)
+
+### 6. SaaS / светлый корпоративный коридор (`corporate_blue`)
 
 - Деки (без crypto/cosmos-claims):
   - [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — product walkthrough
