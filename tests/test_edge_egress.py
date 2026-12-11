@@ -73,7 +73,7 @@ class DeckFallbackTests(unittest.TestCase):
         deck = {"lang": "ru", "voice": {"speaker": "dmitry", "fallback_speaker": "eugene"}, "slides": []}
         calls: list[tuple[str, str, str]] = []
 
-        def fake_synth(d, a, b, voice_used):
+        def fake_synth(d, a, b, voice_used, **_kwargs):
             calls.append((a, b, voice_used))
             return {"voice_used": voice_used}
 

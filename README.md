@@ -64,7 +64,7 @@ The whole DUP Labs ecosystem as a cinema-style film, rendered end-to-end by DUP 
 - Decks: [`decks/dup-protocol-cosmos.json`](decks/dup-protocol-cosmos.json) (RU) and [`decks/dup-protocol-cosmos-en.json`](decks/dup-protocol-cosmos-en.json) (EN), theme `quantum_ledger`, 10 scenes, flagship slides `protocol_cosmos`, `ledger_layers`, `tx_journey`, `mesh_network`.
 - Release with MP4, `.srt/.vtt`, `_chapters.txt` and `_qa.json`: [**`media-dup-protocol-cosmos`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos).
 
-### 3. DUP Market Radar Showcase v2 (`142 s`, `−16 LUFS`, Media QA PASS)
+### 3. DUP Market Radar Showcase v2 (`142 s`, `−16 LUFS`, Media QA `hard_fails=0`)
 
 [![Watch the demo: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
 

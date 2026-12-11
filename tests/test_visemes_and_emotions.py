@@ -184,7 +184,7 @@ class TestBuildDeckVisemeSynthesisAndCache(unittest.TestCase):
         calls: list[str] = []
 
         class _FakeSynther:
-            def __init__(self, rate: str) -> None:
+            def __init__(self, rate: str, **_kwargs) -> None:
                 self.rate = rate
 
             def synth_with_timings(self, speaker: str, text: str) -> tuple[np.ndarray, list[dict]]:

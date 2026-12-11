@@ -62,7 +62,7 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 - Деки: [`decks/dup-protocol-cosmos.json`](decks/dup-protocol-cosmos.json) (RU) и [`decks/dup-protocol-cosmos-en.json`](decks/dup-protocol-cosmos-en.json) (EN), тема `quantum_ledger`, 10 сцен, флагманский слайд `protocol_cosmos`, `ledger_layers`, `tx_journey`, `mesh_network`.
 - Релиз с MP4, `.srt/.vtt`, `_chapters.txt` и `_qa.json`: [**`media-dup-protocol-cosmos`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos).
 
-### 3. DUP Market Radar Showcase v2 (`142 с`, `−16 LUFS`, Media QA PASS)
+### 3. DUP Market Radar Showcase v2 (`142 с`, `−16 LUFS`, Media QA `hard_fails=0`)
 
 [![Смотреть демо: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
 

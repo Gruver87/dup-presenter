@@ -173,7 +173,16 @@ def _validate_safe_public_rel(value: object, field: str, sid: str) -> str:
         or value.startswith(("/", "\\"))
     ):
         raise DeckValidationError(f"Slide {sid}: {field} must be a safe relative path under public/")
-    return value.strip()
+    rel = value.strip().replace("\\", "/")
+    public_root = PUBLIC_DIR.resolve()
+    full = (PUBLIC_DIR / rel).resolve()
+    try:
+        full.relative_to(public_root)
+    except ValueError as exc:
+        raise DeckValidationError(
+            f"Slide {sid}: {field} escapes public/ after resolve ({rel!r})"
+        ) from exc
+    return rel
 
 
 def _validate_cinema_media_params(
@@ -1638,12 +1647,18 @@ def postprocess_voice(x: np.ndarray) -> np.ndarray:
     return y.astype(np.float32)
 
 
-def ensure_silero(lang: str = "ru") -> Path:
+def ensure_silero(lang: str = "ru", *, allow_download: bool = True) -> Path:
     url, path = SILERO_MODELS[lang]
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        print(f"[tts] downloading Silero ({lang}) model -> {path}")
-        urllib.request.urlretrieve(url, path)
+    if path.is_file():
+        return path
+    if not allow_download:
+        raise DeckValidationError(
+            f"--offline-only / Privacy Lock: Silero model missing at {path} "
+            f"(refusing network download of {url})"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"[tts] downloading Silero ({lang}) model -> {path}")
+    urllib.request.urlretrieve(url, path)
     return path
 
 
@@ -1795,8 +1810,9 @@ def attach_music(deck: dict, resolved: dict) -> None:
 class VoiceSynth:
     """Routes each speaker to its engine (Silero RU/EN or Kokoro EN). Engines load lazily; no fallback."""
 
-    def __init__(self, rate: str) -> None:
+    def __init__(self, rate: str, *, allow_network_model_download: bool = True) -> None:
         self.rate = rate
+        self.allow_network_model_download = allow_network_model_download
         self._silero: dict[str, object] = {}
         self._kokoro: KokoroEngine | None = None
 
@@ -1806,7 +1822,9 @@ class VoiceSynth:
             # module level made every deck/MCP/gate test (and CI without torch) fail at import time.
             import torch
 
-            model = torch.package.PackageImporter(str(ensure_silero(lang))).load_pickle("tts_models", "model")
+            model = torch.package.PackageImporter(
+                str(ensure_silero(lang, allow_download=self.allow_network_model_download))
+            ).load_pickle("tts_models", "model")
             model.to(torch.device("cpu"))
             self._silero[lang] = model
         return self._silero[lang]
@@ -2055,7 +2073,9 @@ def synthesize_deck(
     The voice actually used is recorded as resolved["voice_used"].
     """
     cache_enabled = bool(use_tts_cache) and os.environ.get("DUP_NO_TTS_CACHE", "").strip() not in ("1", "true", "yes")
-    extra_kw: dict[str, object] = {}
+    extra_kw: dict[str, object] = {
+        "allow_network_model_download": not offline_only,
+    }
     if not cache_enabled:
         extra_kw["use_tts_cache"] = False
     if tts_cache_dir is not None:
@@ -2146,6 +2166,7 @@ def _synthesize_deck_with(
     use_tts_cache: bool = True,
     tts_cache_dir: Path | None = None,
     force_edge_fallback: str | None = None,
+    allow_network_model_download: bool = True,
 ) -> dict:
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
     RESOLVED_JSON.parent.mkdir(parents=True, exist_ok=True)
@@ -2173,7 +2194,7 @@ def _synthesize_deck_with(
     sfx_volume = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
     sfx_files = ensure_sfx_files(SR) if sfx_enabled else {}
 
-    synther = VoiceSynth(rate)
+    synther = VoiceSynth(rate, allow_network_model_download=allow_network_model_download)
     cache = SlideTTSCache(tts_cache_dir, enabled=use_tts_cache)
     dsp_sig = f"hp={VOICE_HIGHPASS_HZ}:rms={VOICE_TARGET_RMS_DBFS}:pk={VOICE_PEAK_CEILING_DBFS}"
     pron_sha = pronunciation_digest(get_latin_ru()) if lang == "ru" else "en"

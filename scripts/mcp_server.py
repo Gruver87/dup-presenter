@@ -2078,7 +2078,7 @@ def _prompt_text(name: str, args: dict[str, str]) -> str:
             "4. Run render_deck (draft:true first), poll render_status until finished.\n"
             "5. Run run_media_qa. Publish only when ok=true and hard_fails=0.\n"
             "6. Optional: build_publish_pack / export_pptx / make_short_cutdown.\n"
-            "Never claim ready without Media QA PASS on that exact MP4. "
+            "Never claim ready without Media QA hard_fails=0 on that exact MP4. "
             "out/factory/<slug>/plan.json is planner evidence only — not QA PASS."
         )
     if name == "audit-and-fix":

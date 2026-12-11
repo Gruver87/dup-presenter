@@ -54,6 +54,26 @@ def _probe_streams(mp4_path: Path) -> dict:
     return json.loads(res.stdout)
 
 
+def _parse_silence_spans(stderr: str, duration_sec: float) -> list[dict]:
+    """Parse silencedetect spans; ignore 1.5s head/tail fade margins."""
+    silences: list[dict] = []
+    cur_start: float | None = None
+    for line in stderr.splitlines():
+        ms = re.search(r"silence_start:\s*([0-9.]+)", line)
+        if ms:
+            cur_start = float(ms.group(1))
+        me = re.search(r"silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)", line)
+        if me and cur_start is not None:
+            end_t = float(me.group(1))
+            dur_t = float(me.group(2))
+            if cur_start > 1.5 and end_t < max(0.0, duration_sec - 1.5):
+                silences.append(
+                    {"start": round(cur_start, 2), "end": round(end_t, 2), "dur": round(dur_t, 2)}
+                )
+            cur_start = None
+    return silences
+
+
 def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
     ffmpeg = find_ffmpeg()
     af = "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json,silencedetect=noise=-45dB:d=2.0"
@@ -70,21 +90,31 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
     stderr = res.stderr
     m = re.search(r"\{\s*\"input_i\"[\s\S]*?\}", stderr)
     loud = json.loads(m.group(0)) if m else {}
+    silences = _parse_silence_spans(stderr, duration_sec)
 
-    # Parse silencedetect spans (ignore 1.5s head/tail fade margins)
-    silences: list[dict] = []
-    cur_start: float | None = None
-    for line in stderr.splitlines():
-        ms = re.search(r"silence_start:\s*([0-9.]+)", line)
-        if ms:
-            cur_start = float(ms.group(1))
-        me = re.search(r"silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)", line)
-        if me and cur_start is not None:
-            end_t = float(me.group(1))
-            dur_t = float(me.group(2))
-            if cur_start > 1.5 and end_t < max(0.0, duration_sec - 1.5):
-                silences.append({"start": round(cur_start, 2), "end": round(end_t, 2), "dur": round(dur_t, 2)})
-            cur_start = None
+    # Speech-band silence: music beds must not mask missing narration.
+    speech_silences: list[dict] = []
+    sp = subprocess.run(
+        [
+            str(ffmpeg),
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            str(mp4_path),
+            "-vn",
+            "-af",
+            "highpass=f=250,lowpass=f=3500,silencedetect=noise=-40dB:d=2.0",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if sp.returncode == 0:
+        speech_silences = _parse_silence_spans(sp.stderr, duration_sec)
 
     def _flt(val: object) -> float | None:
         try:
@@ -99,12 +129,60 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
         "lra": _flt(loud.get("input_lra")),
         "interior_silences": silences,
         "max_interior_silence_sec": max((s["dur"] for s in silences), default=0.0),
+        "speech_band_silences": speech_silences,
+        "max_speech_band_silence_sec": max((s["dur"] for s in speech_silences), default=0.0),
     }
+
+
+def _resolved_has_voice(resolved: dict | None) -> bool:
+    if not isinstance(resolved, dict):
+        return False
+    for slide in resolved.get("slides") or []:
+        if not isinstance(slide, dict):
+            continue
+        if str(slide.get("voice_text") or "").strip():
+            return True
+        if str(slide.get("voice_ssml") or "").strip():
+            return True
+        turns = ((slide.get("cinema_stage") or {}) if isinstance(slide.get("cinema_stage"), dict) else {}).get("turns")
+        if isinstance(turns, list) and any(
+            isinstance(t, dict) and str(t.get("text") or "").strip() for t in turns
+        ):
+            return True
+    return False
+
+
+def _resolved_has_motion_slides(resolved: dict | None) -> bool:
+    if not isinstance(resolved, dict):
+        return False
+    for slide in resolved.get("slides") or []:
+        if isinstance(slide, dict) and str(slide.get("type") or "") in _MOTION_SLIDE_TYPES:
+            return True
+    return False
 
 
 BLACK_MAX_SEC = 0.6          # any black span longer than this (except the opening frame) fails the gate
 BLACK_OPENING_TOL_SEC = 0.1  # a black span that starts at t=0 and ends this early is a legitimate fade-in
-FREEZE_WARN_SEC = 6.0        # a frozen picture longer than this is a warning (static end cards may hold)
+FREEZE_WARN_SEC = 6.0        # a frozen picture longer than this is a soft warning (static end cards may hold)
+FREEZE_HARD_MOTION_SEC = 3.0  # freeze inside motion slide types is a hard defect (dead WebGL/GLB)
+LUFS_TOLERANCE_DRAFT = 2.5
+LUFS_TOLERANCE_FINAL = 1.0
+# Slide types that must keep moving — a long freeze here is not an "end card".
+_MOTION_SLIDE_TYPES = frozenset(
+    {
+        "model_3d",
+        "brain_graph_3d",
+        "silicon_inside_3d",
+        "universe_inside_3d",
+        "cinema_clip",
+        "heart_3d",
+        "mesh_network",
+        "protocol_cosmos",
+        "ledger_layers",
+        "tx_journey",
+        "cinema_stage",
+    }
+)
 VIDEO_MAX_BITRATE_BPS = 16_000_000  # broadcast 1080p standard ceiling; the 34 Mbps renders that stuttered are rejected
 VIDEO_MAX_BITRATE_HQ_BPS = 24_000_000  # high-quality (--hq / render.quality="high") 1080p master ceiling
 VIDEO_MAX_BITRATE_UHD_BPS = 50_000_000  # uhd / 4K master ceiling
@@ -259,8 +337,8 @@ def run_media_qa(
 ) -> dict:
     """Run fail-closed Media QA checks on a rendered MP4. Returns structured QA report.
 
-    ``target_lufs`` is the loudness profile target (default -16.0 = broadcast). The +/- 2.5 LU
-    tolerance applies around that target when loudnorm was applied.
+    ``target_lufs`` is the loudness profile target (default -16.0 = broadcast).
+    Draft tolerance is +/- 2.5 LU; final (``draft=False``) uses +/- 1.0 LU.
     ``quality`` selects the dynamic video bitrate ceiling
     (``standard`` = 16 Mbps, ``high`` = 24 Mbps, ``uhd`` = 50 Mbps).
     When omitted, falls back to ``resolved["render"]["quality"]`` if present, else ``"standard"``.
@@ -340,13 +418,16 @@ def run_media_qa(
     lufs = audio_qa.get("integrated_lufs")
     tp = audio_qa.get("true_peak_dbtp")
     max_sil = float(audio_qa.get("max_interior_silence_sec", 0.0))
+    max_speech_sil = float(audio_qa.get("max_speech_band_silence_sec", 0.0))
+    lufs_tol = LUFS_TOLERANCE_DRAFT if draft else LUFS_TOLERANCE_FINAL
 
     if lufs is not None:
         if expect_loudnorm:
             add(
                 "loudness_broadcast",
-                loudness_within_target(lufs, target_lufs),
-                f"{lufs} LUFS (target {target_lufs} +/- 2.5)",
+                loudness_within_target(lufs, target_lufs, tolerance=lufs_tol),
+                f"{lufs} LUFS (target {target_lufs} +/- {lufs_tol}"
+                f"{'; draft' if draft else '; final'})",
             )
         else:
             add("loudness_audible", -28.0 <= lufs <= -8.0, f"{lufs} LUFS")
@@ -354,7 +435,9 @@ def run_media_qa(
         add("loudness_measured", False, "could not measure integrated LUFS")
 
     if tp is not None:
-        add("no_clipping", tp <= -0.2, f"True Peak {tp} dBTP (limit <= -0.2)")
+        # Final masters: keep True Peak at or below -1.0 dBTP (broadcast headroom).
+        tp_limit = -0.2 if draft else -1.0
+        add("no_clipping", tp <= tp_limit, f"True Peak {tp} dBTP (limit <= {tp_limit})")
     else:
         add("no_clipping", False, "could not measure True Peak")
 
@@ -363,6 +446,13 @@ def run_media_qa(
         max_sil <= max_silence_sec,
         f"max interior silence {max_sil:.2f}s (limit <= {max_silence_sec}s)",
     )
+    if _resolved_has_voice(resolved):
+        add(
+            "no_long_speech_band_dead_air",
+            max_speech_sil <= max_silence_sec,
+            f"max speech-band silence {max_speech_sil:.2f}s (limit <= {max_silence_sec}s; "
+            "music beds must not mask missing narration)",
+        )
 
     # Video-level gates: black frames, frozen picture, pixel format, bitrate, frame rate.
     video_qa = _measure_video_qa(mp4_path, duration_sec) if v_stream else {}
@@ -381,6 +471,13 @@ def run_media_qa(
         f"max frozen picture {max_freeze:.2f}s (warn > {FREEZE_WARN_SEC}s; static end cards may hold)",
         severity="soft",
     )
+    if _resolved_has_motion_slides(resolved):
+        add(
+            "no_motion_slide_freeze",
+            max_freeze <= FREEZE_HARD_MOTION_SEC,
+            f"max freeze {max_freeze:.2f}s with motion slide types present "
+            f"(hard > {FREEZE_HARD_MOTION_SEC}s — dead WebGL/GLB is not an end card)",
+        )
 
     if v_stream:
         pix_fmt = str(v_stream.get("pix_fmt") or "")
@@ -405,12 +502,13 @@ def run_media_qa(
         add("frame_rate_30", abs(fps_val - 30.0) < 0.01, f"r_frame_rate={fr} (expected 30 fps)")
 
     hard_fails = [c for c in checks if not c["ok"] and c["severity"] == "hard"]
-    return {
+    report = {
         "ok": len(hard_fails) == 0,
         "draft": bool(draft),
         "render_quality": eff_quality,
         "video_max_bitrate_bps": max_bitrate_bps,
         "expected_scale": expected_scale,
+        "lufs_tolerance": lufs_tol,
         "mp4": mp4_path.name,
         "bytes": size_bytes,
         "sha256": file_sha256(mp4_path),
@@ -422,7 +520,18 @@ def run_media_qa(
         "video": video_qa,
         "checks": checks,
         "hard_fails": len(hard_fails),
+        "note": (
+            "hard_fails=0 is Media QA integrity only — not PASS, not soak, not authentic."
+        ),
     }
+    if isinstance(resolved, dict):
+        if resolved.get("slug"):
+            report["slug"] = resolved.get("slug")
+        if resolved.get("source_deck_sha256"):
+            report["source_deck_sha256"] = resolved.get("source_deck_sha256")
+        if resolved.get("theme"):
+            report["theme"] = resolved.get("theme")
+    return report
 
 
 def validate_multi_angle_stills(

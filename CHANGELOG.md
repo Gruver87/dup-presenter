@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Media QA honesty gates (code-reviewed):** speech-band dead-air (music must not
+  mask missing narration); freeze → hard when motion slide types are present;
+  final LUFS tolerance +/-1.0 LU (draft stays +/-2.5); True Peak ≤ −1.0 dBTP on
+  finals; `_qa.json` records `source_deck_sha256` / slug / `lufs_tolerance`.
+  Path resolve under `public/`; Silero download refused under `--offline-only`.
+  README/ARCHITECTURE wording: `hard_fails=0`, tool/template counts aligned.
+  Tests: `tests/test_media_qa_honesty_gates.py`. Still ≠ PASS / ≠ soak.
 - **ProofPack + Agent Roomba cinema:** flagship decks
   `dup-proofpack-cinema-{en,ru}`, `dup-agent-roomba-cinema-{en,ru}` with living
   HD emblem plates (`cinema/dup_09_*`, `cinema/dup_10_*`, Grok Imagine — gitignored).
