@@ -1,0 +1,162 @@
+{
+  "slug": "dup-proofpack-pitch-en",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "tech_pitch",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 14,
+  "sfx_enabled": true,
+  "sfx_volume": 0.12,
+  "music": {
+    "enabled": false,
+    "volume": 0.08,
+    "duck_db": -10.5
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "rate": "96%",
+    "ambient_volume": 0.1,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "hero_3d",
+      "title": "Peers sell valid. We sell the hole map.",
+      "subtitle": "DUP ProofPack · fail-closed content integrity · v0.9",
+      "voice_text": "Peers sell valid. We sell the hole map. DUP ProofPack is fail-closed content integrity from DUP Labs — not C two P A, not PASS theatre.",
+      "pills": [
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "RAS", "color": "#3d9cf0" },
+        { "name": "not C2PA", "color": "#f0b429" }
+      ],
+      "cube_faces": ["SEAL", "RAS", "TRIAD", "SCORE", "L1", "OIDC"]
+    },
+    {
+      "id": "s2",
+      "tag": "PROBLEM",
+      "type": "quote",
+      "title": "Green verify still leaves lies an adversary can tell.",
+      "subtitle": "Missing evidence must not collapse into OK",
+      "voice_text": "Green verify still leaves lies an adversary can tell. Missing evidence must not collapse into O K."
+    },
+    {
+      "id": "s3",
+      "tag": "VERSUS",
+      "type": "versus_split",
+      "title": "Peer validators vs DUP honesty",
+      "subtitle": "Same rails where useful — opposite claim surface",
+      "voice_text": "Peer validators sell a valid badge. DUP emits residual attack surface, an evidence triad, and a scorecard with no pass field.",
+      "versus": {
+        "left": {
+          "label": "Peer tools",
+          "badge": "VALID THEATRE",
+          "accent": "#ff2e63",
+          "points": [
+            "C2PA identity badges",
+            "SLSA builder-good marketing",
+            "Missing evidence often soft-green"
+          ]
+        },
+        "right": {
+          "label": "ProofPack",
+          "badge": "HOLE MAP",
+          "accent": "#10ff88",
+          "points": [
+            "still_attackable after green",
+            "unavailable is not satisfied",
+            "Scorecard refuses pass and score percent"
+          ]
+        },
+        "verdict": "Borrow verification mechanics. Refuse marketing claims."
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "STACK",
+      "type": "timeline",
+      "title": "Honesty stack, end to end",
+      "voice_text": "Seal bytes, emit residual attack surface, score rails, enforce an operator policy gate, then optionally bind time, D U P tip, and Release Honesty on wheels.",
+      "bullets": [
+        { "title": "Seal + verify", "desc": "SHA-256 pack, proves / does_not_prove" },
+        { "title": "RAS", "desc": "still_attackable after green" },
+        { "title": "Scorecard", "desc": "Triad map — no green score" },
+        { "title": "Policy Gate", "desc": "contract_met is not PASS" },
+        { "title": "Optional rails", "desc": "OTS, TSA, Rekor, L1 ladder, OIDC" }
+      ]
+    },
+    {
+      "id": "s5",
+      "tag": "EXCLUSIVE",
+      "type": "kpi",
+      "title": "What only DUP ships this way",
+      "voice_text": "Residual attack surface, Release Honesty instead of S L S A theatre, and an honest finalized ladder on Experimental — not invented finality.",
+      "kpis": [
+        { "value": "RAS", "label": "Hole list after green" },
+        { "value": "OIDC≠SLSA", "label": "Release Honesty" },
+        { "value": "L1", "label": "Honest finalized only" },
+        { "value": "Gate", "label": "Operator contract" }
+      ]
+    },
+    {
+      "id": "s6",
+      "tag": "DEMO",
+      "type": "code_split",
+      "title": "Three commands, no badge theatre",
+      "voice_text": "Seal, scorecard, require. Watch for the missing pass field — that absence is the product.",
+      "bullets": [
+        { "title": "seal", "desc": "Hash + honest claims" },
+        { "title": "scorecard", "desc": "Map of rails and residuals" },
+        { "title": "require", "desc": "Operator contract, not PASS" }
+      ],
+      "code": {
+        "filename": "demo.ps1",
+        "lines": [
+          { "text": "proofpack seal demo.txt --close", "color": "#e8eef4" },
+          { "text": "proofpack scorecard demo.txt.proofpack --json", "color": "#3d9cf0" },
+          { "text": "proofpack require ... --policy policy.json", "color": "#10ff88" },
+          { "text": "# no pass / score_percent in output", "color": "#f0b429" }
+        ]
+      }
+    },
+    {
+      "id": "s7",
+      "tag": "HONESTY",
+      "type": "quote",
+      "title": "CI green is not soak. Finalized is not authorship.",
+      "subtitle": "Evidence packs or unavailable — never silent green",
+      "voice_text": "C I green is not soak. Finalized is not authorship. We seal what we ran, and mark live rails unavailable when we did not."
+    },
+    {
+      "id": "s8",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "DUP ProofPack",
+      "subtitle": "Presentation-ready · MIT · DUP Labs",
+      "url": "github.com/Gruver87/dup-proofpack",
+      "tagline": "docs/PRESENTATION.md · docs/DEMO_SCRIPT.md",
+      "badges": [
+        { "name": "v0.9", "color": "#3d9cf0" },
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "not PASS", "color": "#f0b429" }
+      ],
+      "cube_faces": ["DUP", "SEAL", "RAS", "GATE", "OIDC", "OPEN"],
+      "voice_text": "DUP ProofPack is open on GitHub. Read the presentation one-pager, run the demo script, and refuse green theatre."
+    }
+  ]
+}
