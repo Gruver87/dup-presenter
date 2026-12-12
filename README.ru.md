@@ -83,10 +83,15 @@ Fail-closed pitch про content-seal с живыми эмблем-плейта�
 
 ### 4c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
 
-Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB на диске; **media-релиз после Media QA `hard_fails=0`**. Seal ≠ PASS / ≠ soak / ≠ authentic.
+Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB. Media QA `hard_fails=0`. Seal ≠ PASS / ≠ soak / ≠ authentic.
+
+[![BlackBox cinema EN](docs/media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
+
+English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге только EN; RU-дека в репо, MP4 ещё не выложен. Трейлер ≠ PASS.
 
 - Деки: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
 - Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)
+- Релиз: [**`media-dup-blackbox-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
 - Продукт: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
 
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)

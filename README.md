@@ -93,12 +93,17 @@ Longer Hole-Map trailer (`152.5 s`, `−16.1 LUFS`, Media QA `hard_fails=0`). EN
 - Brief: [`docs/guides/factory_briefs/proofpack-imax.md`](docs/guides/factory_briefs/proofpack-imax.md)
 - Release: [**`media-dup-proofpack-imax`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-imax)
 
-### 4c. DUP BlackBox cinema decks (EN & RU) — JSON ready
+### 4c. DUP BlackBox cinema (EN, 1080p)
 
-Local MCP flight-recorder pitch (hash-chain · hole map · seal). Own Grok HD plates `dup_11_*` + product card/emblem + Tripo GLB on disk; **media release after Media QA `hard_fails=0`**. Seal ≠ PASS / ≠ soak / ≠ authentic.
+Local MCP flight-recorder pitch (hash-chain · hole map · seal). Own Grok HD plates `dup_11_*` + product card/emblem + Tripo GLB. Media QA `hard_fails=0`. Seal ≠ PASS / ≠ soak / ≠ authentic.
+
+[![BlackBox cinema EN](docs/media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
+
+English (`95.3 s`, broadcast loudnorm ≈ `−16 LUFS`). EN only in this media tag; RU deck is in-repo, MP4 not shipped yet. Trailer ≠ PASS.
 
 - Decks: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
 - Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)
+- Release: [**`media-dup-blackbox-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
 - Product repo: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
 
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)

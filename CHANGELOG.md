@@ -33,6 +33,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠
   Media QA PASS. Tests: `tests/test_seal_render_with_proofpack.py`.
 
+## [0.1.45] - 2026-12-12
+
+Target release: v0.1.45
+
+- **CI:** BlackBox cinema deck tests validate schema + own-plate paths without
+  requiring gitignored `public/cinema/dup_11_*` binaries on CI runners.
+- **Media:** EN trailer release `media-dup-blackbox-cinema` (Media QA
+  `hard_fails=0`, `95.3 s`, `−16.06 LUFS`). RU MP4 not in this tag. Trailer ≠ PASS.
+
 ## [0.1.44] - 2026-12-12
 
 Target release: v0.1.44
@@ -43,8 +52,8 @@ Target release: v0.1.44
   capture GLB baked (`tripo_card_emblem_v1`).
 - **Tripo CDN download hardening:** rewrite dead `cdn.tripo3d.ai` →
   `openapi-dl.data.tripo3d.com` + DoH IPv4 pin when system DNS fails; allow-list
-  `cdn.tripo3d.com` / `openapi-dl.data.tripo3d.com`. Media tag only after
-  Media QA `hard_fails=0`. Seal ≠ PASS. Tests: `tests/test_blackbox_cinema_decks.py`.
+  `cdn.tripo3d.com` / `openapi-dl.data.tripo3d.com`. Seal ≠ PASS.
+  Tests: `tests/test_blackbox_cinema_decks.py`.
 
 ## [0.1.43] - 2026-12-11
 
