@@ -49,6 +49,9 @@ Target release: v0.1.46
   - **H13:** `CITATION.cff` Media QA wording → `hard_fails=0` (≠ PASS).
   - Tests: `test_media_qa_honesty_gates.py`, `test_seal_render_with_proofpack.py`.
 
+Tagged at `02fc6a7`, published to PyPI (`dup-presenter==0.1.46`) via OIDC Trusted
+Publishing (run `49029464752`). CI verify `49029116773` green. Not PASS / not soak.
+
 ## [0.1.45] - 2026-12-12
 
 Target release: v0.1.45
