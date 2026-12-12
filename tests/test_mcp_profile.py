@@ -80,7 +80,7 @@ class TestMcpProfile(unittest.TestCase):
         self.assertEqual(len(tools), 18)
 
     def test_cli_argparse_defaults_to_core(self) -> None:
-        """Process entry defaults to core; module import stays full for unit tests."""
+        """Process entry (main) argparse defaults to core for agents."""
         import argparse
 
         # Mirror the flags in mcp_server.main without running the server.
@@ -89,7 +89,12 @@ class TestMcpProfile(unittest.TestCase):
         ap.add_argument("--http", action="store_true")
         parsed = ap.parse_args([])
         self.assertEqual(parsed.profile, "core")
-        self.assertEqual(mcp_server._PROFILE, "full")  # import default for tests
+
+    def test_module_import_default_is_full(self) -> None:
+        """Fresh import default is full so legacy unit tests see the whole catalog."""
+        # Bypass setUp/tearDown mutation: re-read the intended constant from source.
+        src = (ROOT / "scripts" / "mcp_server.py").read_text(encoding="utf-8")
+        self.assertIn('_PROFILE: str = "full"', src)
 
 
 if __name__ == "__main__":
