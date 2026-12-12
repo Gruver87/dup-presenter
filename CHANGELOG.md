@@ -4,6 +4,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
+  factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
+  Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.
 - **Dashboard UX P0 (Qwen review):** MCP `--profile core|full` (CLI default core = 18,
   full = 45; module import stays full for unit tests); full-only `tools/call` →
   explicit `isError`. Console: `.pill.checked` for Media QA / capability (never green

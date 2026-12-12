@@ -83,6 +83,16 @@ Fail-closed content-seal pitch with living emblem plates (Grok Imagine HD orbits
 - Release: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
 - Product repo: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
 
+### 4b. DUP ProofPack IMAX trailer (EN, 1080p)
+
+Longer Hole-Map trailer (`152.5 s`, `−16.1 LUFS`, Media QA `hard_fails=0`). EN only in this media tag; RU deck is in-repo, MP4 not shipped yet. Trailer ≠ PASS / ≠ authentic / ≠ soak.
+
+[![ProofPack IMAX EN](docs/media/dup-proofpack-imax-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-imax)
+
+- Decks: [`decks/dup-proofpack-imax-en.json`](decks/dup-proofpack-imax-en.json) · [`decks/dup-proofpack-imax-ru.json`](decks/dup-proofpack-imax-ru.json)
+- Brief: [`docs/guides/factory_briefs/proofpack-imax.md`](docs/guides/factory_briefs/proofpack-imax.md)
+- Release: [**`media-dup-proofpack-imax`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-imax)
+
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
 
 Local AI-junk cleaner pitch (discover → dry-run → Recycle Bin). Media QA `hard_fails=0`. Cleaning ≠ readiness grade.

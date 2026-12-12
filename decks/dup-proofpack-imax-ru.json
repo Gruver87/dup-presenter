@@ -1,0 +1,455 @@
+{
+  "slug": "dup-proofpack-imax-ru",
+  "title": "DUP ProofPack · IMAX Карта дыр",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": {
+    "enabled": false
+  },
+  "audio": {
+    "loudnorm": true,
+    "loudness_profile": "broadcast"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "edge_tts",
+    "lang": "ru",
+    "speaker": "dmitry",
+    "speaker_b": "eugene",
+    "rate": "100%",
+    "ambient_volume": 0.08
+  },
+  "credits_lines": [
+    "DUP ProofPack · IMAX Карта дыр · DUP Labs",
+    "Плиты: существующие HD-орбиты эмблемы (cinema/dup_09_*) · GLB: существующие capture и card модели",
+    "Собрано в DUP Presenter как инструменте — не влитый MCP-сервер",
+    "Честность: трейлер ≠ готовность · печать ≠ PASS · зелёный CI ≠ soak · нет свидетельств ≠ ОК",
+    "github.com/Gruver87/dup-proofpack"
+  ],
+  "slides": [
+    {
+      "id": "pp00",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ",
+      "title": "Зелёная галочка — фраза, а не доказательство всего",
+      "cinema": {
+        "badge": "PROOFPACK · КАРТА ДЫР",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_proofpack_hd.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_09_proofpack_b_hd.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.05,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Зелёная галочка — это фраза, а не доказательство всего. Пруфпак запечатывает байты и публикует дыры, которые остались. Это карта дыр."
+    },
+    {
+      "id": "pp01",
+      "type": "hero_3d",
+      "tag": "КРЮК",
+      "title": "Запечатай то, что запускал. Опубликуй то, что ещё лжёт.",
+      "subtitle": "Fail-closed целостность контента · v0.9.x · не бейдж авторства",
+      "pills": [
+        {
+          "name": "fail-closed",
+          "color": "#10ff88"
+        },
+        {
+          "name": "RAS",
+          "color": "#67e8f9"
+        },
+        {
+          "name": "без поля PASS",
+          "color": "#f5c46b"
+        }
+      ],
+      "cube_faces": [
+        "SEAL",
+        "RAS",
+        "TRIAD",
+        "SCORE",
+        "GATE",
+        "HOLES"
+      ],
+      "voice_text": "Запечатай то, что запускал. И перечисли, что противник всё ещё может заявить после успешной проверки. Целостность — да. Авторство — нет."
+    },
+    {
+      "id": "pp02",
+      "type": "versus_split",
+      "tag": "РИНГ",
+      "title": "Театр «валидно» против стека честности",
+      "subtitle": "Рельсы берём. Маркетинг — нет.",
+      "versus": {
+        "left": {
+          "label": "Мир бейджей",
+          "badge": "VALID",
+          "accent": "#ff2e63",
+          "points": [
+            "Театр идентичности вокруг подписи",
+            "«Хороший билдер» как вердикт",
+            "Нет свидетельств — мягкий зелёный"
+          ]
+        },
+        "right": {
+          "label": "ProofPack",
+          "badge": "HOLE MAP",
+          "accent": "#10ff88",
+          "points": [
+            "still_attackable после зелёного",
+            "недоступно ≠ выполнено",
+            "Скоркарта без вердикта и процентов"
+          ]
+        },
+        "verdict": "Целостность — да. Авторство — нет. Готовность не выдумываем."
+      },
+      "voice_text": "Чужие демо продают бейдж «валидно». Пруфпак отдаёт остаточную поверхность атаки, триаду свидетельств и скоркарту без вердикта и без процентов."
+    },
+    {
+      "id": "pp03",
+      "type": "cinema_stage",
+      "tag": "ДИАЛОГ",
+      "title": "Философ и инженер",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "Два ведущих · один вопрос · что значит зелёный?",
+        "caption": "Стилизованные 3D-ведущие · детерминированные кадры · не фотореал-аватары",
+        "actors": [
+          {
+            "id": "nova-host",
+            "label": "Нова",
+            "slot": "left",
+            "voice": "dmitry",
+            "scale": 1.0
+          },
+          {
+            "id": "atlas-cohost",
+            "label": "Атлас",
+            "slot": "right",
+            "voice": "eugene",
+            "scale": 1.0
+          }
+        ],
+        "turns": [
+          {
+            "actor": "nova-host",
+            "camera": "wide",
+            "emotion": "serious",
+            "text": "Если историю можно подделать вокруг подписи, что вообще значит зелёный цвет?"
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "Только то, что байты совпали. Ни слова о часах, намерении и настоящем авторе."
+          },
+          {
+            "actor": "nova-host",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "Значит честность — не бейдж, а опубликованный предел."
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Именно. Недоступное свидетельство остаётся недоступным. Мы не смягчаем его до зелёного."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pp04",
+      "type": "model_3d",
+      "tag": "ЭМБЛЕМА",
+      "title": "Печать расколота намеренно",
+      "model3d": {
+        "model": "cinema/product_emblems/capture/dup-proofpack.glb",
+        "scale": 1.6,
+        "rotate_deg_per_sec": 22,
+        "headline": "Грани, которые защитим · трещины, которые нет",
+        "caption": "Существующий capture GLB · детерминированный поворотный стол"
+      },
+      "voice_text": "Эмблема — расколотая печать. Каждая грань — заявление, которое мы защитим. Каждая трещина — то, которое не защитим."
+    },
+    {
+      "id": "pp05",
+      "type": "ledger_layers",
+      "tag": "СТЕК",
+      "title": "Пять слоёв честности",
+      "layers": [
+        {
+          "id": "l1",
+          "name": "Печать и проверка",
+          "tech": "hash · proves / does_not_prove",
+          "desc": "Байты привязаны к манифесту, рядом явный список не-заявлений",
+          "guarantee": "Заявление об авторстве не выдаётся",
+          "accent": "#67e8f9"
+        },
+        {
+          "id": "l2",
+          "name": "RAS · остаточная поверхность атаки",
+          "tech": "still_attackable после зелёного",
+          "desc": "Истории противника, которые переживают успешную проверку",
+          "guarantee": "Дыры печатаются, а не прячутся",
+          "accent": "#10ff88"
+        },
+        {
+          "id": "l3",
+          "name": "Триада и скоркарта",
+          "tech": "свидетельства · рельсы · оператор",
+          "desc": "Каждый рельс: есть, частично или недоступен",
+          "guarantee": "Без поля pass и без процентов оценки",
+          "accent": "#a855f7"
+        },
+        {
+          "id": "l4",
+          "name": "Policy Gate",
+          "tech": "require · contract_met",
+          "desc": "Код возврата решает ваш контракт, а не наш маркетинг",
+          "guarantee": "contract_met — это не PASS",
+          "accent": "#f5c46b"
+        },
+        {
+          "id": "l5",
+          "name": "Release Honesty",
+          "tech": "обратная сторона заявлений",
+          "desc": "Что этот релиз прямо отказывается заявлять",
+          "guarantee": "Недостающие свидетельства остаются недостающими",
+          "accent": "#ff2e63"
+        }
+      ],
+      "voice_text": "Пять слоёв: печать и проверка, остаточная поверхность атаки, триада и скоркарта, операторский гейт политики, и честность релиза на обратной стороне заявлений."
+    },
+    {
+      "id": "pp06",
+      "type": "timeline",
+      "tag": "СВИДЕТЕЛЬСТВА",
+      "title": "Что показать можем — и что не можем",
+      "bullets": [
+        {
+          "title": "Публичный репозиторий",
+          "desc": "github.com/Gruver87/dup-proofpack"
+        },
+        {
+          "title": "Тег v0.9.x",
+          "desc": "ставится, есть демо-скрипт"
+        },
+        {
+          "title": "CI + OIDC аттестация",
+          "desc": "провенанс сборки, не выносливость"
+        },
+        {
+          "title": "Юнит-паки самосвидетельства",
+          "desc": "малые, воспроизводимые, локальные"
+        },
+        {
+          "title": "Свидетельства soak",
+          "desc": "недоступно — не «выполнено»"
+        }
+      ],
+      "voice_text": "Честная опись сегодня: юнит-паки самосвидетельства, си-ай с аттестацией о-ай-ди-си, публичный тег. Свидетельства соук — недоступны. Не выполнено, а недоступно."
+    },
+    {
+      "id": "pp07",
+      "type": "code_split",
+      "tag": "ДЕМО",
+      "title": "Печать → скоркарта → require",
+      "bullets": [
+        {
+          "title": "seal",
+          "desc": "хеш и честные заявления"
+        },
+        {
+          "title": "scorecard",
+          "desc": "карта рельсов без вердикта"
+        },
+        {
+          "title": "require",
+          "desc": "ваша политика, ваш код возврата"
+        }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          {
+            "text": "# полный flow: docs/DEMO_SCRIPT.md",
+            "color": "#7c8b9a"
+          },
+          {
+            "text": "pip install dup-proofpack",
+            "color": "#e8eef4"
+          },
+          {
+            "text": "proofpack seal ./file --close",
+            "color": "#67e8f9"
+          },
+          {
+            "text": "proofpack scorecard ./file.proofpack",
+            "color": "#10ff88"
+          },
+          {
+            "text": "proofpack require ./file.proofpack",
+            "color": "#f5c46b"
+          }
+        ]
+      },
+      "voice_text": "Три команды. Печать файла. Скоркарта. Затем ваш собственный риквайр. Выполненный контракт — это не бейдж пасс, это ваш гейт и ваш риск."
+    },
+    {
+      "id": "pp08",
+      "type": "bento_grid",
+      "tag": "ТРЕКШН",
+      "title": "Трекшн с намеренно пустой ячейкой",
+      "bento": {
+        "columns": 3,
+        "cards": [
+          {
+            "title": "Репозиторий",
+            "value": "public",
+            "subtitle": "Gruver87/dup-proofpack — код, доки, демо-скрипт",
+            "accent": "cyan"
+          },
+          {
+            "title": "Тег релиза",
+            "value": "v0.9.x",
+            "subtitle": "версионированная поверхность, честный changelog",
+            "accent": "violet"
+          },
+          {
+            "title": "CI + OIDC",
+            "value": "attested",
+            "subtitle": "провенанс сборки — это не длительный soak",
+            "accent": "emerald"
+          },
+          {
+            "title": "Самосвидетельство",
+            "value": "unit packs",
+            "subtitle": "воспроизводимые проверки, не данные выносливости",
+            "accent": "amber"
+          },
+          {
+            "title": "Soak",
+            "value": "unavailable",
+            "subtitle": "пустая ячейка оставлена в кадре специально",
+            "accent": "rose"
+          },
+          {
+            "title": "Скоркарта",
+            "value": "no PASS",
+            "subtitle": "ни поля вердикта, ни процентов оценки",
+            "accent": "slate"
+          }
+        ]
+      },
+      "voice_text": "Трекшн без театра: один публичный репозиторий, тег ноль-девять, аттестация си-ай, юнит-паки и намеренно пустая ячейка там, где был бы соук."
+    },
+    {
+      "id": "pp09",
+      "type": "model_3d",
+      "tag": "АРТЕФАКТ",
+      "title": "Карточка, которую отдаёшь ревьюеру",
+      "model3d": {
+        "model": "models3d/card-dup-proofpack_4bab5614b7.glb",
+        "scale": 1.5,
+        "rotate_deg_per_sec": 18,
+        "headline": "Хеши · заявления · открытые дыры",
+        "caption": "Существующий card GLB · закрывается при нехватке свидетельств"
+      },
+      "voice_text": "Эта карточка — артефакт для ревьюера: хеши, заявления и открытые дыры в одном файле, который закрывается при нехватке свидетельств."
+    },
+    {
+      "id": "pp10",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ",
+      "title": "Трейлер — это не готовность",
+      "cinema": {
+        "badge": "ФИНАЛ · ТРЕЙЛЕР ≠ ГОТОВНОСТЬ",
+        "grade": "cinema_cold",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_finale_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 0.95,
+            "zoom": 1.04,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Этот трейлер собран инструментом. Печать на мастере докажет байты, а не готовность. Трейлер — не соук. Печать — не пасс."
+    },
+    {
+      "id": "pp11",
+      "type": "quote",
+      "tag": "ПРОСЬБА",
+      "title": "Ревью стека честности — не запуск токена.",
+      "subtitle": "Просьба: код-ревью · истории противника · партнёрство",
+      "voice_text": "Мы просим ревью и партнёрство по стеку честности. Приносите самые злые истории противника — мы их картируем, а не продаём."
+    },
+    {
+      "id": "pp12",
+      "type": "outro_3d",
+      "tag": "ФИНАЛ",
+      "title": "DUP ProofPack",
+      "subtitle": "Открытый код · собрано в DUP Presenter как инструменте",
+      "url": "github.com/Gruver87/dup-proofpack",
+      "tagline": "Другие продают «валидно». Мы публикуем карту дыр.",
+      "badges": [
+        {
+          "name": "v0.9.x",
+          "color": "#67e8f9"
+        },
+        {
+          "name": "fail-closed",
+          "color": "#10ff88"
+        },
+        {
+          "name": "без поля PASS",
+          "color": "#f5c46b"
+        }
+      ],
+      "cube_faces": [
+        "SEAL",
+        "RAS",
+        "TRIAD",
+        "GATE",
+        "HOLES",
+        "OPEN"
+      ],
+      "voice_text": "Пруфпак открыт на Гитхабе. Запечатай то, что запускал. Опубликуй то, что ещё лжёт. Откажись от зелёного театра."
+    }
+  ]
+}

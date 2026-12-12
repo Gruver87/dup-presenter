@@ -1,0 +1,455 @@
+{
+  "slug": "dup-proofpack-imax-en",
+  "title": "DUP ProofPack · IMAX Hole Map",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": {
+    "enabled": false
+  },
+  "audio": {
+    "loudnorm": true,
+    "loudness_profile": "broadcast"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "speaker_b": "af_bella",
+    "rate": "96%",
+    "ambient_volume": 0.08
+  },
+  "credits_lines": [
+    "DUP ProofPack · IMAX Hole Map · DUP Labs",
+    "Plates: existing HD emblem orbits (cinema/dup_09_*) · GLB: existing capture + card models",
+    "Rendered with DUP Presenter as a tool — not a merged MCP server",
+    "Honesty: trailer ≠ readiness · seal ≠ PASS · CI green ≠ soak · missing evidence ≠ OK",
+    "github.com/Gruver87/dup-proofpack"
+  ],
+  "slides": [
+    {
+      "id": "pp00",
+      "type": "cinema_clip",
+      "tag": "PROLOGUE",
+      "title": "A green check is a sentence, not a proof of everything",
+      "cinema": {
+        "badge": "PROOFPACK · HOLE MAP",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_proofpack_hd.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_09_proofpack_b_hd.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.05,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "A green check is a sentence, not a proof of everything. ProofPack seals the bytes, then publishes the holes that remain. This is the hole map."
+    },
+    {
+      "id": "pp01",
+      "type": "hero_3d",
+      "tag": "HOOK",
+      "title": "Seal what you ran. Publish what still lies.",
+      "subtitle": "Fail-closed content integrity · v0.9.x · not an authorship badge",
+      "pills": [
+        {
+          "name": "fail-closed",
+          "color": "#10ff88"
+        },
+        {
+          "name": "RAS",
+          "color": "#67e8f9"
+        },
+        {
+          "name": "no PASS field",
+          "color": "#f5c46b"
+        }
+      ],
+      "cube_faces": [
+        "SEAL",
+        "RAS",
+        "TRIAD",
+        "SCORE",
+        "GATE",
+        "HOLES"
+      ],
+      "voice_text": "Seal what you ran. Then list what an adversary can still claim after verification succeeds. Integrity, yes. Authorship, no. Readiness, never invented."
+    },
+    {
+      "id": "pp02",
+      "type": "versus_split",
+      "tag": "VERSUS",
+      "title": "Valid theatre vs the honesty stack",
+      "subtitle": "Borrow the rails. Refuse the marketing.",
+      "versus": {
+        "left": {
+          "label": "Badge world",
+          "badge": "VALID",
+          "accent": "#ff2e63",
+          "points": [
+            "Identity theatre around a signature",
+            "Builder-good marketing as a verdict",
+            "Missing evidence soft-greens"
+          ]
+        },
+        "right": {
+          "label": "ProofPack",
+          "badge": "HOLE MAP",
+          "accent": "#10ff88",
+          "points": [
+            "still_attackable after green",
+            "unavailable is not satisfied",
+            "Scorecard refuses pass and score percent"
+          ]
+        },
+        "verdict": "Integrity yes. Authorship no. Readiness never invented."
+      },
+      "voice_text": "Peer demos sell a valid badge. ProofPack ships residual attack surface, an evidence triad, and a scorecard that refuses pass fields and score percentages."
+    },
+    {
+      "id": "pp03",
+      "type": "cinema_stage",
+      "tag": "DIALOGUE",
+      "title": "Philosophy meets engineering",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "Two hosts · one question · what does green mean?",
+        "caption": "Stylized 3D hosts · deterministic frames · not photoreal talking-heads",
+        "actors": [
+          {
+            "id": "nova-host",
+            "label": "Nova",
+            "slot": "left",
+            "voice": "af_bella",
+            "scale": 1.0
+          },
+          {
+            "id": "atlas-cohost",
+            "label": "Atlas",
+            "slot": "right",
+            "voice": "am_michael",
+            "scale": 1.0
+          }
+        ],
+        "turns": [
+          {
+            "actor": "nova-host",
+            "camera": "wide",
+            "emotion": "serious",
+            "text": "If a story can be forged around a signature, what does green even mean?"
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "It means the bytes match. Nothing about clocks, intent, or who really wrote it."
+          },
+          {
+            "actor": "nova-host",
+            "camera": "over_shoulder",
+            "emotion": "surprised",
+            "text": "So honesty is not a badge. It is a published limit."
+          },
+          {
+            "actor": "atlas-cohost",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Exactly. Unavailable evidence stays unavailable. We refuse to soften it into green."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pp04",
+      "type": "model_3d",
+      "tag": "EMBLEM",
+      "title": "The seal is fractured on purpose",
+      "model3d": {
+        "model": "cinema/product_emblems/capture/dup-proofpack.glb",
+        "scale": 1.6,
+        "rotate_deg_per_sec": 22,
+        "headline": "Facets we defend · cracks we do not",
+        "caption": "Existing capture GLB · deterministic turntable"
+      },
+      "voice_text": "The emblem is a fractured seal. Every facet is a claim we can defend. Every crack is a claim we cannot."
+    },
+    {
+      "id": "pp05",
+      "type": "ledger_layers",
+      "tag": "STACK",
+      "title": "Five layers of the honesty stack",
+      "layers": [
+        {
+          "id": "l1",
+          "name": "Seal + verify",
+          "tech": "hash · proves / does_not_prove",
+          "desc": "Bytes bound to a manifest, with an explicit non-claims list",
+          "guarantee": "No authorship claim is emitted",
+          "accent": "#67e8f9"
+        },
+        {
+          "id": "l2",
+          "name": "RAS · residual attack surface",
+          "tech": "still_attackable after green",
+          "desc": "Adversary stories that survive a successful verification",
+          "guarantee": "Holes are printed, never hidden",
+          "accent": "#10ff88"
+        },
+        {
+          "id": "l3",
+          "name": "Triad + Scorecard",
+          "tech": "evidence · rails · operator",
+          "desc": "Each rail is present, partial, or unavailable",
+          "guarantee": "No pass field, no score percent",
+          "accent": "#a855f7"
+        },
+        {
+          "id": "l4",
+          "name": "Policy Gate",
+          "tech": "require · contract_met",
+          "desc": "Your contract decides the exit code, not our marketing",
+          "guarantee": "contract_met is not PASS",
+          "accent": "#f5c46b"
+        },
+        {
+          "id": "l5",
+          "name": "Release Honesty",
+          "tech": "opposite claim surface",
+          "desc": "What this release explicitly refuses to claim",
+          "guarantee": "Missing evidence stays missing",
+          "accent": "#ff2e63"
+        }
+      ],
+      "voice_text": "Five layers. Seal and verify. Residual attack surface. Evidence triad and scorecard. Operator policy gate. Release honesty on the opposite claim surface."
+    },
+    {
+      "id": "pp06",
+      "type": "timeline",
+      "tag": "EVIDENCE",
+      "title": "What we can show — and what we cannot",
+      "bullets": [
+        {
+          "title": "Public repository",
+          "desc": "github.com/Gruver87/dup-proofpack"
+        },
+        {
+          "title": "Tag v0.9.x",
+          "desc": "installable, documented demo script"
+        },
+        {
+          "title": "CI + OIDC attest",
+          "desc": "build provenance, not endurance"
+        },
+        {
+          "title": "Unit self-evidence packs",
+          "desc": "small, replayable, local"
+        },
+        {
+          "title": "Soak evidence",
+          "desc": "unavailable — not satisfied"
+        }
+      ],
+      "voice_text": "Today's honest ledger: unit self-evidence packs, CI with OIDC attestation, a public tag. Soak evidence: unavailable. Not satisfied — unavailable."
+    },
+    {
+      "id": "pp07",
+      "type": "code_split",
+      "tag": "DEMO",
+      "title": "Seal → scorecard → require",
+      "bullets": [
+        {
+          "title": "seal",
+          "desc": "hash plus honest claims"
+        },
+        {
+          "title": "scorecard",
+          "desc": "rail map, no verdict field"
+        },
+        {
+          "title": "require",
+          "desc": "your policy, your exit code"
+        }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          {
+            "text": "# full flow: docs/DEMO_SCRIPT.md",
+            "color": "#7c8b9a"
+          },
+          {
+            "text": "pip install dup-proofpack",
+            "color": "#e8eef4"
+          },
+          {
+            "text": "proofpack seal ./file --close",
+            "color": "#67e8f9"
+          },
+          {
+            "text": "proofpack scorecard ./file.proofpack",
+            "color": "#10ff88"
+          },
+          {
+            "text": "proofpack require ./file.proofpack",
+            "color": "#f5c46b"
+          }
+        ]
+      },
+      "voice_text": "Three commands. Seal the file. Print the scorecard. Then require your own policy. Contract met is not a pass badge; it is your gate."
+    },
+    {
+      "id": "pp08",
+      "type": "bento_grid",
+      "tag": "TRACTION",
+      "title": "Traction with an empty cell kept visible",
+      "bento": {
+        "columns": 3,
+        "cards": [
+          {
+            "title": "Repository",
+            "value": "public",
+            "subtitle": "Gruver87/dup-proofpack — code, docs, demo script",
+            "accent": "cyan"
+          },
+          {
+            "title": "Release tag",
+            "value": "v0.9.x",
+            "subtitle": "versioned surface, honest changelog",
+            "accent": "violet"
+          },
+          {
+            "title": "CI + OIDC",
+            "value": "attested",
+            "subtitle": "build provenance is not long-run soak",
+            "accent": "emerald"
+          },
+          {
+            "title": "Self-evidence",
+            "value": "unit packs",
+            "subtitle": "replayable checks, not endurance data",
+            "accent": "amber"
+          },
+          {
+            "title": "Soak",
+            "value": "unavailable",
+            "subtitle": "empty cell kept on screen on purpose",
+            "accent": "rose"
+          },
+          {
+            "title": "Scorecard",
+            "value": "no PASS",
+            "subtitle": "no verdict field, no score percent",
+            "accent": "slate"
+          }
+        ]
+      },
+      "voice_text": "Traction without theatre: one public repository, a zero nine tag, CI attestation, unit packs, and a deliberately empty cell where soak would go."
+    },
+    {
+      "id": "pp09",
+      "type": "model_3d",
+      "tag": "ARTIFACT",
+      "title": "The card you hand a reviewer",
+      "model3d": {
+        "model": "models3d/card-dup-proofpack_4bab5614b7.glb",
+        "scale": 1.5,
+        "rotate_deg_per_sec": 18,
+        "headline": "Hashes · claims · open holes",
+        "caption": "Existing card GLB · fails closed when evidence is missing"
+      },
+      "voice_text": "This card is the artifact you hand a reviewer: hashes, claims, and open holes, in one file that fails closed when evidence is missing."
+    },
+    {
+      "id": "pp10",
+      "type": "cinema_clip",
+      "tag": "FINALE",
+      "title": "The trailer is not the readiness",
+      "cinema": {
+        "badge": "FINALE · TRAILER ≠ READINESS",
+        "grade": "cinema_cold",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_09_finale_hd.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 0.95,
+            "zoom": 1.04,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "This trailer was rendered by a tool. A seal on the master proves bytes, not readiness. Trailer is not soak. Seal is not pass."
+    },
+    {
+      "id": "pp11",
+      "type": "quote",
+      "tag": "ASK",
+      "title": "Review the honesty stack — not a token launch.",
+      "subtitle": "Ask · code review · adversary stories · partnership",
+      "voice_text": "We ask for review and partnership on the honesty stack. Bring your hardest adversary story. We will map it, not market it."
+    },
+    {
+      "id": "pp12",
+      "type": "outro_3d",
+      "tag": "OUTRO",
+      "title": "DUP ProofPack",
+      "subtitle": "Open source · rendered with DUP Presenter as a tool",
+      "url": "github.com/Gruver87/dup-proofpack",
+      "tagline": "Peers sell valid. We publish the hole map.",
+      "badges": [
+        {
+          "name": "v0.9.x",
+          "color": "#67e8f9"
+        },
+        {
+          "name": "fail-closed",
+          "color": "#10ff88"
+        },
+        {
+          "name": "no PASS field",
+          "color": "#f5c46b"
+        }
+      ],
+      "cube_faces": [
+        "SEAL",
+        "RAS",
+        "TRIAD",
+        "GATE",
+        "HOLES",
+        "OPEN"
+      ],
+      "voice_text": "ProofPack is open on GitHub. Seal what you ran. Map what still lies. Refuse green theatre."
+    }
+  ]
+}
