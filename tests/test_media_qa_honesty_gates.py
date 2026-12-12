@@ -71,9 +71,9 @@ class SilenceSpanHonestyTests(unittest.TestCase):
         self.assertEqual(len(spans), 1)
         self.assertEqual(spans[0]["dur"], 3.0)
 
-    def test_speech_band_detector_failure_raises(self) -> None:
+    def test_speech_band_both_detectors_fail_does_not_paint_zero(self) -> None:
         mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
-        fake_ok = mock.Mock(
+        fake_loud = mock.Mock(
             returncode=0,
             stderr='{"input_i": -16.0, "input_tp": -1.5, "input_lra": 5.0}\n'
             "silence_start: 2.0\nsilence_end: 4.0 | silence_duration: 2.0\n",
@@ -83,11 +83,78 @@ class SilenceSpanHonestyTests(unittest.TestCase):
                 mock.patch.object(
                     media_qa.subprocess,
                     "run",
-                    side_effect=[fake_ok, fake_fail],
+                    side_effect=[fake_loud, fake_fail, fake_fail],
                 ):
-            with self.assertRaises(media_qa.MediaQAError) as ctx:
-                media_qa._measure_audio_qa(mp4, 10.0)
-        self.assertIn("speech-band", str(ctx.exception).lower())
+            out = media_qa._measure_audio_qa(mp4, 10.0)
+        self.assertEqual(out["speech_band_detector"], "failed")
+        self.assertIsNone(out["max_speech_band_silence_sec"])
+
+    def test_speech_band_fallback_used_when_primary_fails(self) -> None:
+        mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
+        fake_loud = mock.Mock(
+            returncode=0,
+            stderr='{"input_i": -16.0, "input_tp": -1.5, "input_lra": 5.0}\n',
+        )
+        fake_primary_fail = mock.Mock(returncode=8, stderr="highpass missing")
+        fake_fallback_ok = mock.Mock(
+            returncode=0,
+            stderr="silence_start: 2.0\nsilence_end: 5.0 | silence_duration: 3.0\n",
+        )
+        with mock.patch.object(media_qa, "find_ffmpeg", return_value="ffmpeg"), \
+                mock.patch.object(
+                    media_qa.subprocess,
+                    "run",
+                    side_effect=[fake_loud, fake_primary_fail, fake_fallback_ok],
+                ):
+            out = media_qa._measure_audio_qa(mp4, 10.0)
+        self.assertEqual(out["speech_band_detector"], "fallback_fullband")
+        self.assertEqual(out["max_speech_band_silence_sec"], 3.0)
+
+    def test_voice_present_detector_failed_is_hard(self) -> None:
+        fake_probe = {
+            "streams": [
+                {
+                    "codec_type": "video",
+                    "codec_name": "h264",
+                    "width": 1920,
+                    "height": 1080,
+                    "pix_fmt": "yuv420p",
+                    "bit_rate": "8000000",
+                    "r_frame_rate": "30/1",
+                },
+                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "48000"},
+            ],
+            "format": {"duration": "10.0", "bit_rate": "9000000"},
+        }
+        fake_audio = {
+            "integrated_lufs": -16.0,
+            "true_peak_dbtp": -1.5,
+            "lra": 5.0,
+            "interior_silences": [],
+            "max_interior_silence_sec": 0.0,
+            "speech_band_silences": [],
+            "max_speech_band_silence_sec": None,
+            "speech_band_detector": "failed",
+        }
+        fake_video = {"black_defects": [], "max_freeze_sec": 0.0, "freezes": []}
+        mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
+        resolved = {
+            "width": 1920,
+            "height": 1080,
+            "total_seconds": 10.0,
+            "slug": "voice-lab",
+            "slides": [{"type": "hero", "voice_text": "hello"}],
+        }
+        with mock.patch.object(media_qa, "_probe_streams", return_value=fake_probe), \
+                mock.patch.object(media_qa, "_measure_audio_qa", return_value=fake_audio), \
+                mock.patch.object(media_qa, "_measure_video_qa", return_value=fake_video), \
+                mock.patch.object(Path, "is_file", return_value=True), \
+                mock.patch.object(Path, "stat", return_value=mock.Mock(st_size=100_000)), \
+                mock.patch.object(media_qa, "file_sha256", return_value="deadbeef"):
+            qa = media_qa.run_media_qa(mp4, resolved=resolved, draft=False)
+        names = {c["name"]: c for c in qa["checks"]}
+        self.assertFalse(names["no_long_speech_band_dead_air"]["ok"])
+        self.assertFalse(qa["ok"])
 
 
 class RunMediaQaFreezeHardTests(unittest.TestCase):

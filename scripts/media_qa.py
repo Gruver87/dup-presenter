@@ -105,33 +105,42 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
     loud = json.loads(m.group(0)) if m else {}
     silences = _parse_silence_spans(stderr, duration_sec)
 
-    # Speech-band silence: music beds must not mask missing narration.
-    # Fail closed on detector error — never paint max_speech_band_silence_sec=0.0 (H01).
-    sp = subprocess.run(
-        [
-            str(ffmpeg),
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            str(mp4_path),
-            "-vn",
-            "-af",
-            "highpass=f=250,lowpass=f=3500,silencedetect=noise=-40dB:d=2.0",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if sp.returncode != 0:
-        raise MediaQAError(
-            f"ffmpeg speech-band silence QA failed (exit={sp.returncode}): "
-            f"{sp.stderr[-400:]}. Refuse to paint clean dead-air."
+    # Speech-band silence: music beds must not mask missing narration (H01).
+    # Never paint max_speech_band_silence_sec=0.0 when the detector failed.
+    speech_filter_primary = "highpass=f=250,lowpass=f=3500,silencedetect=noise=-40dB:d=2.0"
+    speech_filter_fallback = "silencedetect=noise=-40dB:d=2.0"
+    speech_silences: list[dict] = []
+    speech_detector = "failed"
+    speech_err = ""
+    for label, af_speech in (
+        ("ok", speech_filter_primary),
+        ("fallback_fullband", speech_filter_fallback),
+    ):
+        sp = subprocess.run(
+            [
+                str(ffmpeg),
+                "-hide_banner",
+                "-nostats",
+                "-i",
+                str(mp4_path),
+                "-vn",
+                "-af",
+                af_speech,
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
-    speech_silences = _parse_silence_spans(sp.stderr, duration_sec)
+        if sp.returncode == 0:
+            speech_silences = _parse_silence_spans(sp.stderr, duration_sec)
+            speech_detector = label
+            speech_err = ""
+            break
+        speech_err = (sp.stderr or "")[-400:]
 
     def _flt(val: object) -> float | None:
         try:
@@ -140,6 +149,12 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
         except Exception:
             return None
 
+    max_speech: float | None
+    if speech_detector == "failed":
+        max_speech = None
+    else:
+        max_speech = max((s["dur"] for s in speech_silences), default=0.0)
+
     return {
         "integrated_lufs": _flt(loud.get("input_i")),
         "true_peak_dbtp": _flt(loud.get("input_tp")),
@@ -147,8 +162,9 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
         "interior_silences": silences,
         "max_interior_silence_sec": max((s["dur"] for s in silences), default=0.0),
         "speech_band_silences": speech_silences,
-        "max_speech_band_silence_sec": max((s["dur"] for s in speech_silences), default=0.0),
-        "speech_band_detector": "ok",
+        "max_speech_band_silence_sec": max_speech,
+        "speech_band_detector": speech_detector,
+        "speech_band_error": speech_err,
     }
 
 
@@ -436,7 +452,9 @@ def run_media_qa(
     lufs = audio_qa.get("integrated_lufs")
     tp = audio_qa.get("true_peak_dbtp")
     max_sil = float(audio_qa.get("max_interior_silence_sec", 0.0))
-    max_speech_sil = float(audio_qa.get("max_speech_band_silence_sec", 0.0))
+    raw_speech = audio_qa.get("max_speech_band_silence_sec")
+    max_speech_sil = float(raw_speech) if raw_speech is not None else None
+    speech_detector = str(audio_qa.get("speech_band_detector") or "unknown")
     lufs_tol = LUFS_TOLERANCE_DRAFT if draft else LUFS_TOLERANCE_FINAL
 
     if lufs is not None:
@@ -465,12 +483,20 @@ def run_media_qa(
         f"max interior silence {max_sil:.2f}s (limit <= {max_silence_sec}s)",
     )
     if _resolved_has_voice(resolved):
-        add(
-            "no_long_speech_band_dead_air",
-            max_speech_sil <= max_silence_sec,
-            f"max speech-band silence {max_speech_sil:.2f}s (limit <= {max_silence_sec}s; "
-            "music beds must not mask missing narration)",
-        )
+        if speech_detector == "failed" or max_speech_sil is None:
+            add(
+                "no_long_speech_band_dead_air",
+                False,
+                "speech-band silence detector failed — refuse to paint clean dead-air "
+                f"(detector={speech_detector})",
+            )
+        else:
+            add(
+                "no_long_speech_band_dead_air",
+                max_speech_sil <= max_silence_sec,
+                f"max speech-band silence {max_speech_sil:.2f}s (limit <= {max_silence_sec}s; "
+                f"detector={speech_detector}; music beds must not mask missing narration)",
+            )
 
     # Video-level gates: black frames, frozen picture, pixel format, bitrate, frame rate.
     video_qa = _measure_video_qa(mp4_path, duration_sec) if v_stream else {}

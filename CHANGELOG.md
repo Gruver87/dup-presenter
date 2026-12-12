@@ -38,8 +38,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 Target release: v0.1.46
 
 - **P0 honesty (Qwen audit + principal verify — not PASS / not soak):**
-  - Media QA **H01:** speech-band silence detector failure raises (never paints
-    `max_speech_band_silence_sec=0.0`).
+  - Media QA **H01:** speech-band silence never paints `0.0` on detector fail;
+    primary band-pass → fullband fallback; both fail → `null` + hard check when
+    voice present (CI-safe vs aborting entire QA on ffmpeg exit 8).
   - Media QA **H02:** whole-file / near-full-track silence kept (head/tail fade
     filter no longer drops muted tracks).
   - ProofPack bridge **H03:** `--also-qa` requires `ok=true`, `hard_fails=0`, MP4
