@@ -81,6 +81,14 @@ Fail-closed pitch про content-seal с живыми эмблем-плейта�
 - Релиз: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
 - Продукт: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
 
+### 4c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
+
+Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). JSON валидируется offline. **HD-пластины эмблемы и media-релиз pending** (без чужих пластин ProofPack/Roomba; трейлер не заявлен). Seal ≠ PASS / ≠ soak / ≠ authentic.
+
+- Деки: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
+- Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)
+- Продукт: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
+
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
 
 Pitch локального AI-мусорщика (discover → dry-run → Корзина). Media QA `hard_fails=0`. Уборка ≠ оценка готовности.

@@ -1,0 +1,159 @@
+{
+  "slug": "dup-blackbox-cinema-ru",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "edge_tts",
+    "lang": "ru",
+    "speaker": "dmitry",
+    "rate": "95%",
+    "ambient_volume": 0.1,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP BlackBox cinema · DUP Labs",
+    "JSON-дека готова — HD-орбиты эмблемы pending (без чужих пластин)",
+    "Честность: seal ≠ PASS ≠ authentic ≠ soak · ready всегда false",
+    "github.com/Gruver87/dup-blackbox"
+  ],
+  "slides": [
+    {
+      "id": "bb0",
+      "type": "hero_3d",
+      "tag": "ПРОЛОГ",
+      "title": "Чат — это не бортовой самописец",
+      "subtitle": "Мульти-MCP прогонам нужна локальная хеш-цепочка — не зелёная сказка",
+      "voice_text": "Агенты вызывают много M C P инструментов. Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента. DUP BlackBox — локальный самописец для мульти-M C P прогонов.",
+      "pills": [
+        { "name": "хеш-цепь", "color": "#67e8f9" },
+        { "name": "карта дыр", "color": "#10ff88" },
+        { "name": "не PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["REC", "CHAIN", "SEAL", "HOLE", "DIFF", "MCP"]
+    },
+    {
+      "id": "bb1",
+      "type": "versus_split",
+      "tag": "VERSUS",
+      "title": "Чат-лог против запечатанного журнала",
+      "subtitle": "Целостность наблюдения — никогда готовность миссии",
+      "voice_text": "Чат выбрасывают. BlackBox пишет вызовы инструментов в хеш-цепочку JSON L, печатает дайджесты и карту дыр — что цепь всё ещё не доказывает. Ready всегда false.",
+      "versus": {
+        "left": {
+          "label": "Чат-остаток",
+          "badge": "СТОРЯ",
+          "accent": "#ff2e63",
+          "points": [
+            "Нет append-only цепи",
+            "Нет seal / verify",
+            "Легко выдумать PASS"
+          ]
+        },
+        "right": {
+          "label": "BlackBox",
+          "badge": "ЖУРНАЛ",
+          "accent": "#10ff88",
+          "points": [
+            "Хеш-цепь events.jsonl",
+            "Seal + verify + карта дыр",
+            "ready всегда false"
+          ]
+        },
+        "verdict": "Наблюдённые байты — да. Готовность миссии — никогда."
+      }
+    },
+    {
+      "id": "bb2",
+      "type": "timeline",
+      "tag": "ПОТОК",
+      "title": "Запись → карта дыр → seal → verify",
+      "voice_text": "Создай сессию. Пиши вызовы и результаты. Карта дыр и capture gaps. Seal дайджестов. Verify цепи. Diff двух сессий. Мягкий отказ политики — никогда hard ban.",
+      "bullets": [
+        { "title": "Запись", "desc": "MCP shim или CLI" },
+        { "title": "Карта дыр", "desc": "Что ещё не доказать" },
+        { "title": "Seal", "desc": "Только локальные дайджесты" },
+        { "title": "Verify / diff", "desc": "Целостность ≠ PASS" },
+        { "title": "Policy", "desc": "Мягкий отказ · YAML/JSON" }
+      ]
+    },
+    {
+      "id": "bb3",
+      "type": "kpi",
+      "tag": "ПОВЕРХНОСТЬ",
+      "title": "Что есть — и что остаётся отдельно",
+      "voice_text": "Локальные сессии, cassette, SQLite-индекс, HTML-отчёт, pack и prune, watch, стабильный M C P stub. Каталоги сиблингов не сливаются — без единого шлюза.",
+      "kpis": [
+        { "value": "MCP", "label": "Recorder shim" },
+        { "value": "UI", "label": "127.0.0.1:8765" },
+        { "value": "0", "label": "Облачные ключи" },
+        { "value": "≠", "label": "Слияние каталогов" }
+      ]
+    },
+    {
+      "id": "bb4",
+      "type": "code_split",
+      "tag": "ДЕМО",
+      "title": "Шестьдесят секунд до запечатанного журнала",
+      "voice_text": "Поставь editable. Doctor. Init. Запиши вызов и результат. Close. Seal. Verify. Смотри: ready остаётся false.",
+      "bullets": [
+        { "title": "init", "desc": "Новый журнал сессии" },
+        { "title": "tool", "desc": "фазы call + result" },
+        { "title": "seal / verify", "desc": "Только дайджесты" }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          { "text": "pip install -e \".[dev]\"", "color": "#e8eef4" },
+          { "text": "blackbox init --label demo", "color": "#67e8f9" },
+          { "text": "blackbox seal --session <path>", "color": "#10ff88" },
+          { "text": "blackbox verify --session <path>", "color": "#f5c46b" }
+        ]
+      }
+    },
+    {
+      "id": "bb5",
+      "type": "quote",
+      "tag": "ЧЕСТНОСТЬ",
+      "title": "Зелёная цепь — это не готовый агент.",
+      "subtitle": "Seal = наблюдённые байты — никогда PASS / soak миссии",
+      "voice_text": "Зелёная цепь — это не готовый агент. Seal значит: эти байты наблюдали. Никогда не выдумывай PASS, soak или authentic из локального самописца."
+    },
+    {
+      "id": "bb6",
+      "type": "outro_3d",
+      "tag": "ФИНАЛ",
+      "title": "DUP BlackBox",
+      "subtitle": "MIT · Local · MCP · DUP Labs",
+      "url": "github.com/Gruver87/dup-blackbox",
+      "tagline": "Запиши прогон. Карта дыр. Откажись от зелёного театра.",
+      "badges": [
+        { "name": "v0.2.5", "color": "#67e8f9" },
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "не PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["DUP", "REC", "SEAL", "HOLE", "MCP", "OPEN"],
+      "voice_text": "DUP BlackBox открыт на GitHub. Запиши прогон. Карта дыр. Каталоги сиблингов M C P держи отдельно. Оставайся честным."
+    }
+  ]
+}

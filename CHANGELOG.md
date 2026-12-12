@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **BlackBox cinema decks (JSON):** `decks/dup-blackbox-cinema-{en,ru}.json` +
+  factory brief. Offline `validate_deck` OK; **no HD plates / no media tag yet**
+  (refuse borrowed sibling plates). Seal ≠ PASS. Tests:
+  `tests/test_blackbox_cinema_decks.py`.
 - **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
   factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
   Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.

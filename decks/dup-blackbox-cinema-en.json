@@ -1,0 +1,158 @@
+{
+  "slug": "dup-blackbox-cinema-en",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 16,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": { "enabled": false },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "rate": "96%",
+    "ambient_volume": 0.08,
+    "mode": "single"
+  },
+  "credits_lines": [
+    "DUP BlackBox cinema · DUP Labs",
+    "Deck JSON ready — HD emblem orbits pending (no borrowed sibling plates)",
+    "Honesty: seal ≠ PASS ≠ authentic ≠ soak · ready always false",
+    "github.com/Gruver87/dup-blackbox"
+  ],
+  "slides": [
+    {
+      "id": "bb0",
+      "type": "hero_3d",
+      "tag": "PROLOGUE",
+      "title": "Chat residue is not a flight recorder",
+      "subtitle": "Multi-MCP runs need a local hash chain — not a green story",
+      "voice_text": "Agents call many M C P tools. When something fails — or succeeds — you get chat residue, not a sealed timeline. Welcome to DUP BlackBox: a local flight recorder for multi-M C P agent runs.",
+      "pills": [
+        { "name": "hash-chain", "color": "#67e8f9" },
+        { "name": "hole map", "color": "#10ff88" },
+        { "name": "not PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["REC", "CHAIN", "SEAL", "HOLE", "DIFF", "MCP"]
+    },
+    {
+      "id": "bb1",
+      "type": "versus_split",
+      "tag": "VERSUS",
+      "title": "Chat log vs sealed journal",
+      "subtitle": "Observation integrity — never mission readiness",
+      "voice_text": "A chat log is disposable. BlackBox appends tool calls as a hash-chained JSON L journal, seals digests, and prints a hole map of what the chain still cannot prove. Ready is always false.",
+      "versus": {
+        "left": {
+          "label": "Chat residue",
+          "badge": "STORY",
+          "accent": "#ff2e63",
+          "points": [
+            "No append-only chain",
+            "No seal / verify digests",
+            "Easy to invent PASS"
+          ]
+        },
+        "right": {
+          "label": "BlackBox",
+          "badge": "JOURNAL",
+          "accent": "#10ff88",
+          "points": [
+            "Hash-chained events.jsonl",
+            "Seal + verify + hole map",
+            "ready always false"
+          ]
+        },
+        "verdict": "Observed bytes yes. Mission ready never invented."
+      }
+    },
+    {
+      "id": "bb2",
+      "type": "timeline",
+      "tag": "FLOW",
+      "title": "Record → hole map → seal → verify",
+      "voice_text": "Init a session. Record tool calls and results. Map holes and capture gaps. Seal digests. Verify the chain. Diff two sessions. Soft policy refuses — never hard bans.",
+      "bullets": [
+        { "title": "Record", "desc": "MCP shim or CLI tools" },
+        { "title": "Hole map", "desc": "What still cannot prove" },
+        { "title": "Seal", "desc": "Local digests only" },
+        { "title": "Verify / diff", "desc": "Integrity ≠ PASS" },
+        { "title": "Policy", "desc": "Soft refuse · YAML/JSON" }
+      ]
+    },
+    {
+      "id": "bb3",
+      "type": "kpi",
+      "tag": "SURFACE",
+      "title": "What ships — and what stays separate",
+      "voice_text": "Local sessions, cassette export, SQLite query index, HTML report, pack and prune, watch tail, and a stable M C P stub surface. Sibling catalogs stay separate — no unified gateway.",
+      "kpis": [
+        { "value": "MCP", "label": "Recorder shim" },
+        { "value": "UI", "label": "127.0.0.1:8765" },
+        { "value": "0", "label": "Cloud keys required" },
+        { "value": "≠", "label": "Catalog merge" }
+      ]
+    },
+    {
+      "id": "bb4",
+      "type": "code_split",
+      "tag": "DEMO",
+      "title": "Sixty seconds to a sealed journal",
+      "voice_text": "Install editable. Doctor. Init. Record a tool call and result. Close. Seal. Verify. Watch ready stay false the whole way.",
+      "bullets": [
+        { "title": "init", "desc": "New session journal" },
+        { "title": "tool", "desc": "call + result phases" },
+        { "title": "seal / verify", "desc": "Digests only" }
+      ],
+      "code": {
+        "filename": "demo.sh",
+        "lines": [
+          { "text": "pip install -e \".[dev]\"", "color": "#e8eef4" },
+          { "text": "blackbox init --label demo", "color": "#67e8f9" },
+          { "text": "blackbox seal --session <path>", "color": "#10ff88" },
+          { "text": "blackbox verify --session <path>", "color": "#f5c46b" }
+        ]
+      }
+    },
+    {
+      "id": "bb5",
+      "type": "quote",
+      "tag": "HONESTY",
+      "title": "A green chain is not a ready agent.",
+      "subtitle": "Seal means observed bytes — never mission PASS / soak",
+      "voice_text": "A green chain is not a ready agent. Seal means these bytes were observed. Never invent PASS, soak, or authentic from a local recorder."
+    },
+    {
+      "id": "bb6",
+      "type": "outro_3d",
+      "tag": "OUTRO",
+      "title": "DUP BlackBox",
+      "subtitle": "MIT · Local · MCP · DUP Labs",
+      "url": "github.com/Gruver87/dup-blackbox",
+      "tagline": "Record the run. Map the holes. Refuse green theatre.",
+      "badges": [
+        { "name": "v0.2.5", "color": "#67e8f9" },
+        { "name": "fail-closed", "color": "#10ff88" },
+        { "name": "not PASS", "color": "#f5c46b" }
+      ],
+      "cube_faces": ["DUP", "REC", "SEAL", "HOLE", "MCP", "OPEN"],
+      "voice_text": "DUP BlackBox is open on GitHub. Record the run. Map the holes. Keep sibling M C P catalogs separate. Stay honest."
+    }
+  ]
+}

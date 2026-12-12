@@ -93,7 +93,13 @@ Longer Hole-Map trailer (`152.5 s`, `−16.1 LUFS`, Media QA `hard_fails=0`). EN
 - Brief: [`docs/guides/factory_briefs/proofpack-imax.md`](docs/guides/factory_briefs/proofpack-imax.md)
 - Release: [**`media-dup-proofpack-imax`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-imax)
 
-Sibling (not a Presenter deck): [`dup-blackbox`](https://github.com/Gruver87/dup-blackbox) — local MCP flight recorder (hash-chain · seal · hole map). Optional `blackbox proofpack` after seal. Not PASS.
+### 4c. DUP BlackBox cinema decks (EN & RU) — JSON ready
+
+Local MCP flight-recorder pitch (hash-chain · hole map · seal). Deck JSON validates offline. **HD emblem plates + media release pending** (no borrowed ProofPack/Roomba plates; trailer not claimed). Seal ≠ PASS / ≠ soak / ≠ authentic.
+
+- Decks: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
+- Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)
+- Product repo: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
 
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
 
