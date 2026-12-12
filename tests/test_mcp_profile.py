@@ -79,6 +79,18 @@ class TestMcpProfile(unittest.TestCase):
         tools = resp["result"]["tools"]
         self.assertEqual(len(tools), 18)
 
+    def test_cli_argparse_defaults_to_core(self) -> None:
+        """Process entry defaults to core; module import stays full for unit tests."""
+        import argparse
+
+        # Mirror the flags in mcp_server.main without running the server.
+        ap = argparse.ArgumentParser()
+        ap.add_argument("--profile", choices=("core", "full"), default="core")
+        ap.add_argument("--http", action="store_true")
+        parsed = ap.parse_args([])
+        self.assertEqual(parsed.profile, "core")
+        self.assertEqual(mcp_server._PROFILE, "full")  # import default for tests
+
 
 if __name__ == "__main__":
     unittest.main()

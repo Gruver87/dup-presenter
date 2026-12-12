@@ -4,11 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-- **Dashboard UX P0 (Qwen review):** MCP `--profile core|full` (default core = 18,
-  full = 45); full-only `tools/call` → explicit `isError`. Console: `.pill.checked`
-  for Media QA / capability (never green PASS theatre on `hard_fails=0`); First-10-min
-  panel = Open demo / Deck Doctor / Build MP4 + Docker one-liner. Tests:
-  `tests/test_mcp_profile.py`. Docs: `MCP_TOOL_MAP.md`, README.
+- **Dashboard UX P0 (Qwen review):** MCP `--profile core|full` (CLI default core = 18,
+  full = 45; module import stays full for unit tests); full-only `tools/call` →
+  explicit `isError`. Console: `.pill.checked` for Media QA / capability (never green
+  PASS theatre on `hard_fails=0`); First-10-min panel = Open demo / Deck Doctor /
+  Build MP4 + Docker one-liner. Tests: `tests/test_mcp_profile.py`. Docs:
+  `MCP_TOOL_MAP.md`, README.
 - **Media QA honesty gates (code-reviewed):** speech-band dead-air (music must not
   mask missing narration); freeze → hard when motion slide types are present;
   final LUFS tolerance +/-1.0 LU (draft stays +/-2.5); True Peak ≤ −1.0 dBTP on

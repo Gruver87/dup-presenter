@@ -97,7 +97,9 @@ CORE_TOOL_NAMES: frozenset[str] = frozenset({
     "storyboard_status",
     "list_assets",
 })
-_PROFILE: str = "core"  # set in main() from --profile
+# Module default is full so unit tests importing handle_rpc see the whole catalog.
+# CLI / process entry (main) defaults to core — that is the agent-facing surface.
+_PROFILE: str = "full"
 TASKS = TaskManager()
 _STDOUT_LOCK = threading.Lock()
 _NOTIFY_SINK: Callable[[dict], None] | None = None
