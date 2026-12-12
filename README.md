@@ -282,7 +282,7 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP server (18 core by default / 45 full — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
+## MCP server (18 core by default / 45 tools full — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
 
 `scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). **Default `--profile core` exposes 18 happy-path tools**; `--profile full` exposes all **45**. A call to a full-only tool under `core` returns an explicit `isError` (never a silent no-op). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
