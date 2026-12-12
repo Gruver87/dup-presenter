@@ -75,6 +75,29 @@ PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
 _SESSION: dict[str, str] = {"protocol": PROTOCOL_VERSION}
+# Default agent surface: core (~18). Full catalog remains available via --profile full.
+# Counts are locked by tests/test_mcp_profile.py — do not pad for Glama metrics.
+CORE_TOOL_NAMES: frozenset[str] = frozenset({
+    "list_decks",
+    "get_slide",
+    "update_slide",
+    "import_markdown",
+    "draft_from_prompt",
+    "deck_doctor",
+    "critique_deck",
+    "audit_deck_claims",
+    "preview_stills",
+    "render_deck",
+    "render_status",
+    "run_media_qa",
+    "build_publish_pack",
+    "make_short_cutdown",
+    "pronunciation_dictionary",
+    "render_thumbnail",
+    "storyboard_status",
+    "list_assets",
+})
+_PROFILE: str = "core"  # set in main() from --profile
 TASKS = TaskManager()
 _STDOUT_LOCK = threading.Lock()
 _NOTIFY_SINK: Callable[[dict], None] | None = None
@@ -2929,11 +2952,45 @@ def _rpc_error(req_id, code: int, message: str, data: object = None) -> dict:
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
+def _all_tool_names() -> frozenset[str]:
+    return frozenset(t["name"] for t in TOOLS)
+
+
+def _active_tool_names() -> frozenset[str]:
+    if _PROFILE == "full":
+        return _all_tool_names()
+    return CORE_TOOL_NAMES
+
+
 def _tools_for_session() -> list[dict]:
-    """Tool list for the negotiated protocol. outputSchema is sent only where the spec defines it."""
+    """Tool list for the negotiated protocol + active --profile. outputSchema only where the spec defines it."""
+    allowed = _active_tool_names()
+    tools = [t for t in TOOLS if t["name"] in allowed]
     if _structured_enabled():
-        return TOOLS
-    return [{k: v for k, v in t.items() if k != "outputSchema"} for t in TOOLS]
+        return tools
+    return [{k: v for k, v in t.items() if k != "outputSchema"} for t in tools]
+
+
+def _profile_gate_error(name: str) -> dict | None:
+    """Refuse hidden tools explicitly (no silent no-op). Unknown names stay unknown."""
+    if name in _active_tool_names():
+        return None
+    if name in _all_tool_names():
+        return {
+            "content": [{
+                "type": "text",
+                "text": (
+                    f"Error: tool '{name}' is available only with --profile full "
+                    f"(current profile={_PROFILE}). Restart mcp_server with --profile full, "
+                    f"or call a core tool. Core has {len(CORE_TOOL_NAMES)} tools; full has {len(TOOLS)}."
+                ),
+            }],
+            "isError": True,
+        }
+    return {
+        "content": [{"type": "text", "text": f"Error: unknown tool '{name}'"}],
+        "isError": True,
+    }
 
 
 def handle_rpc(req: dict) -> dict | None:
@@ -3029,6 +3086,9 @@ def handle_rpc(req: dict) -> dict | None:
         arguments = params.get("arguments") or {}
         progress_token = valid_progress_token(params.get("_meta"))
         task_req = params.get("task")
+        gated = _profile_gate_error(name)
+        if gated is not None:
+            return {"jsonrpc": "2.0", "id": req_id, "result": gated}
 
         def _execute_tool() -> dict:
             try:
@@ -3074,22 +3134,34 @@ def handle_rpc(req: dict) -> dict | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if "--http" in args:
-        import argparse
+    import argparse
 
-        ap = argparse.ArgumentParser(description="DUP Presenter MCP 2025-11-25 Server (stdio or Streamable HTTP)")
-        ap.add_argument("--http", action="store_true", help="Serve MCP 2025-11-25 Streamable HTTP transport")
-        ap.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; non-loopback requires --bearer-token)")
-        ap.add_argument("--port", type=int, default=8795, help="Bind port (default 8795)")
-        ap.add_argument("--bearer-token", default="", help="Optional Bearer token (or set DUP_MCP_HTTP_TOKEN)")
-        ap.add_argument("--allow-origin", action="append", default=[], help="Additional explicit CORS Origin to allow")
-        parsed = ap.parse_args(args)
+    global _PROFILE
+    args = list(sys.argv[1:] if argv is None else argv)
+    ap = argparse.ArgumentParser(description="DUP Presenter MCP 2025-11-25 Server (stdio or Streamable HTTP)")
+    ap.add_argument(
+        "--profile",
+        choices=("core", "full"),
+        default="core",
+        help="Tool surface: core (~18 happy-path tools, default) or full (all 45). Hidden tools refuse with isError.",
+    )
+    ap.add_argument("--http", action="store_true", help="Serve MCP 2025-11-25 Streamable HTTP transport")
+    ap.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; non-loopback requires --bearer-token)")
+    ap.add_argument("--port", type=int, default=8795, help="Bind port (default 8795)")
+    ap.add_argument("--bearer-token", default="", help="Optional Bearer token (or set DUP_MCP_HTTP_TOKEN)")
+    ap.add_argument("--allow-origin", action="append", default=[], help="Additional explicit CORS Origin to allow")
+    parsed = ap.parse_args(args)
+    _PROFILE = parsed.profile
+    sys.stderr.write(
+        f"[dup-presenter-mcp] profile={_PROFILE} tools={len(_active_tool_names())}/{len(TOOLS)}\n"
+    )
+
+    if parsed.http:
         try:
             return serve_mcp_http(
                 handle_rpc_fn=handle_rpc,
                 server_info=SERVER_INFO,
-                tools_count=len(TOOLS),
+                tools_count=len(_active_tool_names()),
                 host=parsed.host,
                 port=parsed.port,
                 bearer_token=parsed.bearer_token or None,

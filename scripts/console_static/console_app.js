@@ -759,6 +759,21 @@ $("makeShortBtn").onclick = async () => {
     loadDeck(d.slug);
   }
 };
+function setMediaQaResultPill(d) {
+  const el = $("stMediaQaResult");
+  if (!el) return;
+  const hard = Number(d.hard_fails || 0);
+  if (d.ok && hard === 0) {
+    el.className = "pill checked";
+    el.textContent = "QA checked · not grade";
+    el.title = (d.honesty || "hard_fails=0 is Media QA integrity only — not PASS, not soak, not authentic.");
+  } else {
+    el.className = "pill err";
+    el.textContent = `QA fail · hard=${hard}`;
+    el.title = "Media QA hard fail — do not publish";
+  }
+}
+
 $("runQaBtn").onclick = async () => {
   if (!requireSlug()) return;
   showStudioOut("Запускаю Media QA Gate (LUFS, True Peak, тишина)...");
@@ -769,8 +784,15 @@ $("runQaBtn").onclick = async () => {
   });
   const d = await r.json();
   if (d.error) { showStudioOut(`Ошибка: ${d.error}`); return; }
-  const status = d.ok ? "PASS" : "FAIL";
-  const fails = (d.hard_fails || []).length ? `\nHard fails:\n- ${d.hard_fails.join("\n- ")}` : "";
+  setMediaQaResultPill(d);
+  const hard = Number(d.hard_fails || 0);
+  const status = (d.ok && hard === 0)
+    ? "checked (integrity only — not quality grade / not PASS)"
+    : `FAIL (hard_fails=${hard})`;
+  const failedChecks = (d.checks || []).filter((c) => c && c.ok === false && c.severity === "hard");
+  const fails = failedChecks.length
+    ? `\nHard fails:\n- ${failedChecks.map((c) => c.name || c.id || JSON.stringify(c)).join("\n- ")}`
+    : "";
   const au = d.audio || {};
   showStudioOut(`Media QA: ${status} | LUFS=${au.integrated_lufs ?? "?"} | TP=${au.true_peak_dbtp ?? "?"} dBTP | max_silence=${au.max_interior_silence_sec ?? "?"}s${fails}`);
   loadDeck(CURRENT_SLUG);
@@ -2561,11 +2583,13 @@ async function runCsBlenderAction(mode) {
     } else if (mode === "master" && d.master) {
       const m = d.master;
       const lufs = m.loudness ? `${m.loudness.output_lufs} LUFS / ${m.loudness.output_tp_db} dBTP` : "—";
-      const qaBadge = m.qa_ok ? `MEDIA QA PASS (hard_fails=0)` : `MEDIA QA FAIL (hard_fails=${m.hard_fails})`;
+      const qaBadge = m.qa_ok
+        ? `MEDIA QA checked (hard_fails=0 · not grade / not PASS)`
+        : `MEDIA QA FAIL (hard_fails=${m.hard_fails})`;
       if (statusEl) statusEl.textContent = `Мастер готов: ${(m.master_bytes / 1048576).toFixed(2)} МБ · ${lufs} · ${qaBadge}`;
       if (outEl) {
         outEl.innerHTML = `${d.master_url ? `<video src="${esc(d.master_url)}?t=${Date.now()}" controls style="width:100%;max-height:340px;border-radius:8px;"></video>` : ""}
-          <div style="font-size:0.78rem;color:${m.qa_ok ? "#00d4b8" : "#f87171"};font-weight:600;">${esc(qaBadge)} · ${esc(lufs)}</div>
+          <div style="font-size:0.78rem;color:${m.qa_ok ? "#67e8f9" : "#f87171"};font-weight:600;">${esc(qaBadge)} · ${esc(lufs)}</div>
           <code style="font-size:0.72rem;color:var(--muted);word-break:break-all;">${esc(m.master_mp4)}</code>`;
       }
     } else {
@@ -2762,29 +2786,31 @@ async function loadStudioStatus() {
     if (!d.ok) return;
     if ($("stVerPill") && d.version) $("stVerPill").textContent = `v${d.version}`;
     if ($("stQaPill") && d.qa_ceilings) {
-      $("stQaPill").textContent = `QA ${d.qa_ceilings.standard_mbps}M / ${d.qa_ceilings.high_mbps}M HQ`;
+      $("stQaPill").className = "pill checked";
+      $("stQaPill").textContent = `QA ceilings ${d.qa_ceilings.standard_mbps}M / ${d.qa_ceilings.high_mbps}M HQ`;
+      $("stQaPill").title = "Bitrate ceilings for Media QA — not a quality grade / not PASS";
     }
     const reEl = $("stEsrganPill");
     if (reEl && d.realesrgan) {
       reEl.textContent = d.realesrgan.available ? "Real-ESRGAN: ON" : "Upscale: Lanczos";
-      reEl.className = d.realesrgan.available ? "pill ok" : "pill run";
+      reEl.className = d.realesrgan.available ? "pill checked" : "pill run";
       reEl.title = d.realesrgan.binary || d.realesrgan.reason || "";
     }
     const blEl = $("stBlenderPill");
     if (blEl && d.blender) {
       blEl.textContent = d.blender.available ? `Blender: ${d.blender.version || "ON"}` : "Blender: OFF";
-      blEl.className = d.blender.available ? "pill ok" : "pill";
+      blEl.className = d.blender.available ? "pill checked" : "pill";
     }
     const cfEl = $("stComfyPill");
     if (cfEl && d.comfyui) {
       cfEl.textContent = d.comfyui.available ? "ComfyUI: ON" : "ComfyUI: OFF";
-      cfEl.className = d.comfyui.available ? "pill ok" : "pill";
+      cfEl.className = d.comfyui.available ? "pill checked" : "pill";
       cfEl.title = d.comfyui.url || d.comfyui.reason || "";
     }
     const whEl = $("stWhisperPill");
     if (whEl && d.faster_whisper) {
       whEl.textContent = d.faster_whisper.available ? "Whisper: ON" : "Whisper: OFF";
-      whEl.className = d.faster_whisper.available ? "pill ok" : "pill";
+      whEl.className = d.faster_whisper.available ? "pill checked" : "pill";
       whEl.title = d.faster_whisper.reason || "";
     }
   } catch (_) {}
@@ -3182,6 +3208,10 @@ if ($("mcRefreshBtn")) $("mcRefreshBtn").onclick = () => refreshMediaCatalogStat
 if ($("brSearchBtn")) $("brSearchBtn").onclick = () => searchBrollHub();
 if (typeof loadBrandKitsSelect === "function") loadBrandKitsSelect();
 if ($("helpRefreshCatalogBtn")) $("helpRefreshCatalogBtn").onclick = () => refreshMediaCatalogStatus("helpCatalogBox");
+function helpMsg(text) {
+  if ($("helpActionMsg")) $("helpActionMsg").textContent = text || "";
+}
+
 if ($("helpOpenDemoBtn")) {
   $("helpOpenDemoBtn").onclick = async () => {
     const demo = "studio-universal-demo-v2";
@@ -3192,15 +3222,41 @@ if ($("helpOpenDemoBtn")) {
         if (has) {
           sel.value = Array.from(sel.options).find((o) => o.value === demo || (o.value || "").includes(demo)).value;
         } else {
-          // try exact stem as value used by console state
           sel.value = demo;
         }
       }
       CURRENT_SLUG = (sel && sel.value) || demo;
       if (typeof loadDeck === "function") loadDeck(CURRENT_SLUG);
       document.querySelector('[data-tab="edit"]').click();
+      helpMsg(`Demo открыт: ${CURRENT_SLUG}. Дальше — Deck Doctor, затем сборка.`);
     } catch (err) {
-      if ($("helpCatalogBox")) $("helpCatalogBox").textContent = `Не удалось открыть demo: ${err.message || err}`;
+      helpMsg(`Не удалось открыть demo: ${err.message || err}`);
+    }
+  };
+}
+if ($("helpDoctorBtn")) {
+  $("helpDoctorBtn").onclick = async () => {
+    if (!CURRENT_SLUG) {
+      helpMsg("Сначала «Открыть demo».");
+      return;
+    }
+    document.querySelector('[data-tab="edit"]').click();
+    if ($("doctorDeckBtn")) $("doctorDeckBtn").click();
+    else helpMsg("Deck Doctor кнопка недоступна — открой вкладку Редактор.");
+  };
+}
+if ($("helpRenderBtn")) {
+  $("helpRenderBtn").onclick = async () => {
+    if (!CURRENT_SLUG) {
+      helpMsg("Сначала «Открыть demo».");
+      return;
+    }
+    document.querySelector('[data-tab="edit"]').click();
+    if ($("sbMasterBtn")) {
+      $("sbMasterBtn").click();
+      helpMsg(`Сборка MP4 запущена для ${CURRENT_SLUG} — смотри вкладку Логи. После — Media QA (не PASS-театр).`);
+    } else {
+      helpMsg("Кнопка мастер-сборки недоступна — открой редактор / storyboard.");
     }
   };
 }

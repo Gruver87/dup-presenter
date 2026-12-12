@@ -282,11 +282,11 @@ python scripts/console_server.py --open
 python scripts/mcp_server.py
 ```
 
-## MCP server (45 tools — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
+## MCP server (18 core by default / 45 full — stdio & `--http` Streamable HTTP, 4 catalog resources + one per deck, 3 prompts)
 
-`scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
+`scripts/mcp_server.py` speaks newline-delimited JSON-RPC 2.0 over stdio (and Streamable HTTP 2025-11-25 via `--http --port 8795`). **Default `--profile core` exposes 18 happy-path tools**; `--profile full` exposes all **45**. A call to a full-only tool under `core` returns an explicit `isError` (never a silent no-op). It negotiates MCP protocol `2025-11-25` and still accepts `2024-11-05`. Startup uses only the Python standard library (heavy runtime deps like `numpy`/`scipy`/`pillow`/`httpx` are loaded lazily with fail-closed hints). In 2025-11-25 sessions, tool results include `structuredContent` that matches each tool's `outputSchema`; text content is always included for older clients.
 
-- Tools (**45**): `list_decks`, `list_assets`, `list_brands`, `apply_brand_kit`, `list_actors`, `list_music_catalog`, `get_slide`, `update_slide`, `insert_slide`, `remove_slide`, `move_slide`, `import_markdown`, `import_office`, `export_pptx`, `draft_from_prompt`, `course_pack`, `translate_deck`, `storyboard_status`, `generate_ideas`, `idea_to_deck`, `critique_deck`, `auto_fix_deck`, `plan_video_pack` (read-only plan; not publish pack / not batch), `render_thumbnail`, `audit_deck_claims`, `make_short_cutdown`, `find_semantic_shorts`, `transcript_cut`, `screen_reframe`, `write_provenance_sidecar`, `avatar_lab_status`, `run_media_qa`, `pronunciation_dictionary`, `build_publish_pack` (after render → out/ social text), `cinema_oneshot` (paid cloud mini-blockbuster; prefer MCP Tasks), `skeleton_cinema_direct` (skeleton→cinema director / silicon plates), `merge_videos`, `export_otio`, `export_blender_stage`, `run_batch_factory` (multi-lang matrix under work/batch/), `deck_doctor`, `render_deck`, `render_status`, `preview_stills`, `render_slide_clip`. Full when/when-not matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+- Tools (**18** default / **45** full): core = doctor → render → Media QA → publish path; full adds cinema, batch, OTIO, avatar lab, etc. Matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 - Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<file>`.
 - Prompts: `create-product-video`, `audit-and-fix`, `make-short`.
 - Agent Skill: `skills/dup-presenter/SKILL.md` describes the pipeline and the rules for agents.
@@ -304,9 +304,11 @@ Add to Cursor (`.cursor/mcp.json`) or Claude Desktop:
 }
 ```
 
+For the full catalog: add `"--profile", "full"` to `args`. Default is core (18 tools).
+
 **Sibling (optional):** keep [DUP ProofPack](https://github.com/Gruver87/dup-proofpack) as a **second** MCP — do not merge tool lists. After render + Media QA, you may seal `out/<slug>.mp4` for an honesty hole map (`docs/PROOFPACK_BRIDGE.md`, `scripts/seal_render_with_proofpack.py`). Seal ≠ Media QA PASS ≠ authentic. Dual Cursor example: ProofPack `examples/cursor-mcp.dup-labs.example.json`.
 
-`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (the server lists 45 tools). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
+`uvx dup-presenter` (or `pip install dup-presenter`) starts the MCP server from a bundled copy of `scripts/`, `decks/`, `config/`, and `skills/`, unpacked on first run into `%LOCALAPPDATA%/dup-presenter/home` (or `$XDG_DATA_HOME/dup-presenter/home`). No checkout is needed for the MCP tools that do not render (default core lists 18 tools; pass `--profile full` for 45). The bundle does not include `public/` media, `player.js` or Remotion: render tools (`render_deck`, etc.) need Node.js and the Remotion toolchain, so use a git checkout (`DUP_PRESENTER_HOME=/path/to/dup-presenter`, which is refused if it is not a checkout) or the Docker `full` image. The deck builder CLI is `dup-presenter-build`; `dup-presenter-console` starts the preview console. In a checkout, `pip install .` provides the same commands.
 
 ### Docker (prebuilt GHCR — preferred)
 
