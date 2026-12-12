@@ -13,6 +13,7 @@ Exit: 0 seals ok (residuals expected); 2 missing/refuse; 1 seal error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -21,13 +22,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Banned claim vocabulary — keep aligned with ProofPack honesty policy.
+# Banned claim vocabulary — scanned against real inputs (claims/gaps/QA text).
 _FORBIDDEN_CLAIM_SNIPPETS = (
     "PASS",
     "authentic",
     "human-made",
     "mainnet-ready",
     "soak_pass",
+    "soak passed",
 )
 
 
@@ -56,6 +58,23 @@ def _run_proofpack(exe: str, args: list[str]) -> subprocess.CompletedProcess[str
         errors="replace",
         check=False,
     )
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _assert_no_forbidden(label: str, text: str) -> None:
+    lower = text.lower()
+    for bad in _FORBIDDEN_CLAIM_SNIPPETS:
+        if bad.lower() in lower:
+            raise SealRenderError(
+                f"refuse: forbidden claim vocabulary {bad!r} in {label}"
+            )
 
 
 def resolve_targets(
@@ -93,6 +112,36 @@ def resolve_targets(
     return targets
 
 
+def require_qa_honesty(qa_path: Path, mp4_path: Path) -> dict:
+    """Refuse sealing a failed / unbound Media QA report (H03)."""
+    try:
+        data = json.loads(qa_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SealRenderError(f"refuse: cannot read QA JSON {qa_path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise SealRenderError(f"refuse: QA JSON must be an object: {qa_path}")
+    _assert_no_forbidden(f"QA file {qa_path.name}", json.dumps(data, ensure_ascii=False))
+
+    hard_fails = int(data.get("hard_fails") or 0)
+    ok = data.get("ok")
+    if ok is not True or hard_fails > 0:
+        raise SealRenderError(
+            f"refuse: Media QA not clean for seal (ok={ok!r}, hard_fails={hard_fails}). "
+            "Fix the render / re-run Media QA before ProofPack seal. "
+            "Seal ≠ Media QA PASS — and we will not seal a failing QA report."
+        )
+
+    qa_sha = str(data.get("sha256") or "").strip().lower()
+    if qa_sha:
+        mp4_sha = _sha256_file(mp4_path).lower()
+        if qa_sha != mp4_sha:
+            raise SealRenderError(
+                f"refuse: QA sha256 {qa_sha[:12]}… ≠ MP4 sha256 {mp4_sha[:12]}… "
+                "(QA report is not bound to this file)"
+            )
+    return data
+
+
 def seal_one(exe: str, path: Path, *, dry_run: bool) -> dict:
     claims = [
         "kind=presenter-render-artifact",
@@ -100,10 +149,14 @@ def seal_one(exe: str, path: Path, *, dry_run: bool) -> dict:
         "evidence=local-seal-only",
         "sibling=dup-presenter",
     ]
+    gaps = [
+        "MEDIA_QA_SEPARATE=Presenter Media QA is a separate gate — seal is not QA integrity override",
+        "MARKETING_CLAIMS=deck/narration claims are not proven by this seal",
+    ]
     for c in claims:
-        for bad in _FORBIDDEN_CLAIM_SNIPPETS:
-            if bad.lower() in c.lower():
-                raise SealRenderError(f"refuse: forbidden claim vocabulary in {c!r}")
+        _assert_no_forbidden("claim", c)
+    for g in gaps:
+        _assert_no_forbidden("gap", g)
 
     cmd = [
         "seal",
@@ -117,9 +170,9 @@ def seal_one(exe: str, path: Path, *, dry_run: bool) -> dict:
         "--claim",
         claims[3],
         "--gap",
-        "MEDIA_QA_SEPARATE=Presenter Media QA is a separate gate — seal is not QA PASS",
+        gaps[0],
         "--gap",
-        "MARKETING_CLAIMS=deck/narration claims are not proven by this seal",
+        gaps[1],
         "--close",
         "--json",
     ]
@@ -132,18 +185,24 @@ def seal_one(exe: str, path: Path, *, dry_run: bool) -> dict:
         raise SealRenderError(f"proofpack seal failed rc={proc.returncode}: {err[:500]}")
     try:
         payload = json.loads(proc.stdout or "{}")
-    except json.JSONDecodeError:
-        payload = {"raw": (proc.stdout or "")[:1000]}
-    return {"path": str(path), "seal": payload}
+    except json.JSONDecodeError as exc:
+        raise SealRenderError(
+            f"refuse: proofpack seal returned non-JSON stdout: {(proc.stdout or '')[:400]}"
+        ) from exc
+    return {"path": str(path), "seal": payload, "dry_run": bool(dry_run)}
 
 
-def scorecard(exe: str, pack_dir: Path) -> str:
+def scorecard(exe: str, pack_dir: Path) -> tuple[str, bool]:
+    """Return (text, ok). ok=False when scorecard process refuses."""
     proc = _run_proofpack(exe, ["scorecard", str(pack_dir)])
     out = (proc.stdout or "").strip()
     if proc.returncode != 0:
         err = (proc.stderr or "").strip()
-        return f"scorecard refuse rc={proc.returncode}: {err[:400]}\n{out[:400]}"
-    return out
+        return (
+            f"scorecard refuse rc={proc.returncode}: {err[:400]}\n{out[:400]}",
+            False,
+        )
+    return out, True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--also-qa",
         action="store_true",
-        help="Also seal out/<slug>_qa.json (or sibling of --mp4)",
+        help="Also seal out/<slug>_qa.json (requires ok=true, hard_fails=0, sha bind)",
     )
     p.add_argument(
         "--also-deck",
@@ -191,17 +250,39 @@ def main(argv: list[str] | None = None) -> int:
             also_qa=bool(args.also_qa),
             also_deck=args.also_deck,
         )
+        mp4_path = next((t for t in targets if t.suffix.lower() == ".mp4"), None)
+        if args.also_qa:
+            qa_path = next((t for t in targets if t.name.endswith("_qa.json")), None)
+            if mp4_path is None or qa_path is None:
+                raise SealRenderError("refuse: --also-qa requires an MP4 and a *_qa.json")
+            require_qa_honesty(qa_path, mp4_path)
+
         results = []
+        scorecard_ok = True
         for path in targets:
             results.append(seal_one(exe, path, dry_run=bool(args.dry_run)))
-            print(f"sealed: {path}")
             if args.dry_run:
+                print(f"dry-run: would seal {path}")
                 continue
+            print(f"sealed: {path}")
             pack = path.parent / f"{path.name}.proofpack"
-            if pack.is_dir() and not args.skip_scorecard:
-                print(scorecard(exe, pack))
-        print(json.dumps({"ok": True, "dry_run": bool(args.dry_run), "results": results}, indent=2))
-        return 0
+            if not pack.is_dir():
+                raise SealRenderError(
+                    f"refuse: expected pack dir missing after seal: {pack}"
+                )
+            if not args.skip_scorecard:
+                text, ok = scorecard(exe, pack)
+                print(text)
+                if not ok:
+                    scorecard_ok = False
+        payload = {
+            "ok": bool(scorecard_ok),
+            "dry_run": bool(args.dry_run),
+            "results": results,
+            "honesty": "ProofPack seal ≠ Media QA PASS ≠ soak ≠ authentic.",
+        }
+        print(json.dumps(payload, indent=2))
+        return 0 if scorecard_ok else 2
     except SealRenderError as exc:
         print(f"REFUSE: {exc}", file=sys.stderr)
         return 2

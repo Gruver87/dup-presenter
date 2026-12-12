@@ -33,6 +33,21 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠
   Media QA PASS. Tests: `tests/test_seal_render_with_proofpack.py`.
 
+## [0.1.46] - 2026-12-13
+
+Target release: v0.1.46
+
+- **P0 honesty (Qwen audit + principal verify — not PASS / not soak):**
+  - Media QA **H01:** speech-band silence detector failure raises (never paints
+    `max_speech_band_silence_sec=0.0`).
+  - Media QA **H02:** whole-file / near-full-track silence kept (head/tail fade
+    filter no longer drops muted tracks).
+  - ProofPack bridge **H03:** `--also-qa` requires `ok=true`, `hard_fails=0`, MP4
+    sha bind; dry-run prints `would seal`; scorecard refuse → exit 2; forbidden
+    vocab scans real inputs; non-JSON seal stdout refused.
+  - **H13:** `CITATION.cff` Media QA wording → `hard_fails=0` (≠ PASS).
+  - Tests: `test_media_qa_honesty_gates.py`, `test_seal_render_with_proofpack.py`.
+
 ## [0.1.45] - 2026-12-12
 
 Target release: v0.1.45

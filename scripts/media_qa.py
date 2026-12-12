@@ -55,9 +55,15 @@ def _probe_streams(mp4_path: Path) -> dict:
 
 
 def _parse_silence_spans(stderr: str, duration_sec: float) -> list[dict]:
-    """Parse silencedetect spans; ignore 1.5s head/tail fade margins."""
+    """Parse silencedetect spans.
+
+    Ignore short 1.5s head/tail fade margins for *interior* dead air, but keep
+    near-full-file silence (start near 0 and end near EOF) so music-only / muted
+    tracks cannot paint clean (H02).
+    """
     silences: list[dict] = []
     cur_start: float | None = None
+    dur = max(0.0, float(duration_sec))
     for line in stderr.splitlines():
         ms = re.search(r"silence_start:\s*([0-9.]+)", line)
         if ms:
@@ -66,7 +72,14 @@ def _parse_silence_spans(stderr: str, duration_sec: float) -> list[dict]:
         if me and cur_start is not None:
             end_t = float(me.group(1))
             dur_t = float(me.group(2))
-            if cur_start > 1.5 and end_t < max(0.0, duration_sec - 1.5):
+            interior = cur_start > 1.5 and end_t < max(0.0, dur - 1.5)
+            # Whole-track (or nearly) silence — never drop.
+            full_cover = (
+                cur_start <= 1.5
+                and end_t >= max(0.0, dur - 1.5)
+                and dur_t >= max(2.0, dur * 0.5)
+            )
+            if interior or full_cover:
                 silences.append(
                     {"start": round(cur_start, 2), "end": round(end_t, 2), "dur": round(dur_t, 2)}
                 )
@@ -93,7 +106,7 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
     silences = _parse_silence_spans(stderr, duration_sec)
 
     # Speech-band silence: music beds must not mask missing narration.
-    speech_silences: list[dict] = []
+    # Fail closed on detector error — never paint max_speech_band_silence_sec=0.0 (H01).
     sp = subprocess.run(
         [
             str(ffmpeg),
@@ -113,8 +126,12 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
         encoding="utf-8",
         errors="replace",
     )
-    if sp.returncode == 0:
-        speech_silences = _parse_silence_spans(sp.stderr, duration_sec)
+    if sp.returncode != 0:
+        raise MediaQAError(
+            f"ffmpeg speech-band silence QA failed (exit={sp.returncode}): "
+            f"{sp.stderr[-400:]}. Refuse to paint clean dead-air."
+        )
+    speech_silences = _parse_silence_spans(sp.stderr, duration_sec)
 
     def _flt(val: object) -> float | None:
         try:
@@ -131,6 +148,7 @@ def _measure_audio_qa(mp4_path: Path, duration_sec: float) -> dict:
         "max_interior_silence_sec": max((s["dur"] for s in silences), default=0.0),
         "speech_band_silences": speech_silences,
         "max_speech_band_silence_sec": max((s["dur"] for s in speech_silences), default=0.0),
+        "speech_band_detector": "ok",
     }
 
 

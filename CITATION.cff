@@ -33,7 +33,7 @@ keywords:
   - fail-closed
   - dup-labs
 license: MIT
-version: "0.1.45"
+version: "0.1.46"
 date-released: "2026-12-02"
 identifiers:
   - type: url
@@ -83,7 +83,7 @@ identifiers:
     description: "Release v1.2.0 — quantum_ledger cosmic theme, protocol_cosmos reactor slide, RU+EN cosmos decks, 14 slide types, 12 themes, 137 unit tests"
   - type: url
     value: "https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos"
-    description: "Rendered showcase MP4s (RU + EN, 1920x1080, -16 LUFS, Media QA PASS)"
+    description: "Rendered showcase MP4s (RU + EN, 1920x1080, -16 LUFS, Media QA hard_fails=0 — integrity only; ≠ PASS ≠ soak ≠ authentic)"
 preferred-citation:
   type: software
   authors:
@@ -92,4 +92,4 @@ preferred-citation:
   title: "DUP Presenter"
   year: 2026
   url: "https://github.com/Gruver87/dup-presenter"
-  version: "0.1.45"
+  version: "0.1.46"

@@ -53,6 +53,43 @@ class SileroOfflineGuardTests(unittest.TestCase):
         self.assertIn("offline-only", str(ctx.exception).lower())
 
 
+class SilenceSpanHonestyTests(unittest.TestCase):
+    def test_whole_file_silence_is_kept(self) -> None:
+        stderr = "silence_start: 0\nsilence_end: 10.0 | silence_duration: 10.0\n"
+        spans = media_qa._parse_silence_spans(stderr, 10.0)
+        self.assertTrue(spans)
+        self.assertGreaterEqual(spans[0]["dur"], 9.0)
+
+    def test_head_fade_only_is_dropped(self) -> None:
+        stderr = "silence_start: 0.0\nsilence_end: 1.0 | silence_duration: 1.0\n"
+        spans = media_qa._parse_silence_spans(stderr, 10.0)
+        self.assertEqual(spans, [])
+
+    def test_interior_silence_kept(self) -> None:
+        stderr = "silence_start: 2.0\nsilence_end: 5.0 | silence_duration: 3.0\n"
+        spans = media_qa._parse_silence_spans(stderr, 10.0)
+        self.assertEqual(len(spans), 1)
+        self.assertEqual(spans[0]["dur"], 3.0)
+
+    def test_speech_band_detector_failure_raises(self) -> None:
+        mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
+        fake_ok = mock.Mock(
+            returncode=0,
+            stderr='{"input_i": -16.0, "input_tp": -1.5, "input_lra": 5.0}\n'
+            "silence_start: 2.0\nsilence_end: 4.0 | silence_duration: 2.0\n",
+        )
+        fake_fail = mock.Mock(returncode=1, stderr="filter graph fail")
+        with mock.patch.object(media_qa, "find_ffmpeg", return_value="ffmpeg"), \
+                mock.patch.object(
+                    media_qa.subprocess,
+                    "run",
+                    side_effect=[fake_ok, fake_fail],
+                ):
+            with self.assertRaises(media_qa.MediaQAError) as ctx:
+                media_qa._measure_audio_qa(mp4, 10.0)
+        self.assertIn("speech-band", str(ctx.exception).lower())
+
+
 class RunMediaQaFreezeHardTests(unittest.TestCase):
     def test_motion_freeze_is_hard_when_resolved_has_3d(self) -> None:
         # Stub probe/audio/video so we only exercise freeze severity wiring.

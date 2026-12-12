@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -47,3 +48,39 @@ def test_main_refuses_without_proofpack(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
 def test_docs_exist():
     assert (ROOT / "docs" / "PROOFPACK_BRIDGE.md").is_file()
+
+
+def test_require_qa_honesty_refuses_hard_fails(tmp_path: Path):
+    mp4 = tmp_path / "x.mp4"
+    qa = tmp_path / "x_qa.json"
+    mp4.write_bytes(b"fake-bytes")
+    qa.write_text(
+        json.dumps({"ok": True, "hard_fails": 3, "sha256": "dead"}),
+        encoding="utf-8",
+    )
+    with pytest.raises(bridge.SealRenderError, match="hard_fails"):
+        bridge.require_qa_honesty(qa, mp4)
+
+
+def test_require_qa_honesty_refuses_sha_mismatch(tmp_path: Path):
+    mp4 = tmp_path / "x.mp4"
+    qa = tmp_path / "x_qa.json"
+    mp4.write_bytes(b"fake-bytes")
+    real = bridge._sha256_file(mp4)
+    qa.write_text(
+        json.dumps({"ok": True, "hard_fails": 0, "sha256": "0" * 64}),
+        encoding="utf-8",
+    )
+    with pytest.raises(bridge.SealRenderError, match="sha256"):
+        bridge.require_qa_honesty(qa, mp4)
+    qa.write_text(
+        json.dumps({"ok": True, "hard_fails": 0, "sha256": real}),
+        encoding="utf-8",
+    )
+    data = bridge.require_qa_honesty(qa, mp4)
+    assert data["ok"] is True
+
+
+def test_forbidden_vocab_scans_real_text():
+    with pytest.raises(bridge.SealRenderError, match="forbidden"):
+        bridge._assert_no_forbidden("qa", "Media QA PASS on this file")
