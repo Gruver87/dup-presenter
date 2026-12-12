@@ -93,6 +93,8 @@ Longer Hole-Map trailer (`152.5 s`, `−16.1 LUFS`, Media QA `hard_fails=0`). EN
 - Brief: [`docs/guides/factory_briefs/proofpack-imax.md`](docs/guides/factory_briefs/proofpack-imax.md)
 - Release: [**`media-dup-proofpack-imax`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-imax)
 
+Sibling (not a Presenter deck): [`dup-blackbox`](https://github.com/Gruver87/dup-blackbox) — local MCP flight recorder (hash-chain · seal · hole map). Optional `blackbox proofpack` after seal. Not PASS.
+
 ### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
 
 Local AI-junk cleaner pitch (discover → dry-run → Recycle Bin). Media QA `hard_fails=0`. Cleaning ≠ readiness grade.
