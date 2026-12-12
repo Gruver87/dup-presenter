@@ -95,7 +95,7 @@ Longer Hole-Map trailer (`152.5 s`, `−16.1 LUFS`, Media QA `hard_fails=0`). EN
 
 ### 4c. DUP BlackBox cinema decks (EN & RU) — JSON ready
 
-Local MCP flight-recorder pitch (hash-chain · hole map · seal). Deck JSON validates offline. **HD emblem plates + media release pending** (no borrowed ProofPack/Roomba plates; trailer not claimed). Seal ≠ PASS / ≠ soak / ≠ authentic.
+Local MCP flight-recorder pitch (hash-chain · hole map · seal). Own Grok HD plates `dup_11_*` + product card/emblem + Tripo GLB on disk; **media release after Media QA `hard_fails=0`**. Seal ≠ PASS / ≠ soak / ≠ authentic.
 
 - Decks: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
 - Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)

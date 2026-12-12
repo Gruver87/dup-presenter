@@ -127,6 +127,8 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "api.tripo3d.ai",
         "openapi.tripo3d.ai",
         "cdn.tripo3d.ai",
+        "cdn.tripo3d.com",
+        "openapi-dl.data.tripo3d.com",
         "queue.fal.run",
         "api.klingai.com",
         "api.lumalabs.ai",
@@ -142,6 +144,7 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
 ALLOWED_OUTBOUND_SUFFIXES: tuple[str, ...] = (
     ".runwayml.com",
     ".tripo3d.ai",
+    ".tripo3d.com",
     ".pexels.com",
     ".pixabay.com",
     ".coverr.co",

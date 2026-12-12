@@ -33,24 +33,39 @@
   },
   "credits_lines": [
     "DUP BlackBox cinema · DUP Labs",
-    "JSON-дека готова — HD-орбиты эмблемы pending (без чужих пластин)",
+    "Пластины: Grok Imagine HD-орбиты (dup_11_*) — Tripo GLB ждёт egress APPROVE",
     "Честность: seal ≠ PASS ≠ authentic ≠ soak · ready всегда false",
     "github.com/Gruver87/dup-blackbox"
   ],
   "slides": [
     {
       "id": "bb0",
-      "type": "hero_3d",
+      "type": "cinema_clip",
       "tag": "ПРОЛОГ",
       "title": "Чат — это не бортовой самописец",
-      "subtitle": "Мульти-MCP прогонам нужна локальная хеш-цепочка — не зелёная сказка",
-      "voice_text": "Агенты вызывают много M C P инструментов. Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента. DUP BlackBox — локальный самописец для мульти-M C P прогонов.",
-      "pills": [
-        { "name": "хеш-цепь", "color": "#67e8f9" },
-        { "name": "карта дыр", "color": "#10ff88" },
-        { "name": "не PASS", "color": "#f5c46b" }
-      ],
-      "cube_faces": ["REC", "CHAIN", "SEAL", "HOLE", "DIFF", "MCP"]
+      "cinema": {
+        "badge": "BLACKBOX · САМОПИСЕЦ",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_11_blackbox_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_11_blackbox_b_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.04,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Агенты вызывают много M C P инструментов. Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента. DUP BlackBox — локальный самописец для мульти-M C P прогонов."
     },
     {
       "id": "bb1",

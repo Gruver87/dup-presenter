@@ -14,12 +14,15 @@ Fail-closed policy:
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
 import re
+import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -107,29 +110,115 @@ def list_models() -> list[dict[str, Any]]:
     return out
 
 
-def _download_glb(url: str) -> bytes:
-    if not str(url).startswith("https://"):
-        raise Studio3DError("3D API вернул небезопасную ссылку на .glb (ожидается https://)")
+# Tripo docs still cite cdn.tripo3d.ai, but that name is NXDOMAIN (2026-12). Live downloads
+# use openapi-dl.data.tripo3d.com (CloudFront). Some resolvers also fail system DNS for Tripo CDN.
+_TRIPO_DEAD_CDN_HOSTS = frozenset({"cdn.tripo3d.ai"})
+_TRIPO_LIVE_CDN_HOST = "openapi-dl.data.tripo3d.com"
+
+
+def _rewrite_stale_tripo_cdn_url(url: str) -> str:
+    """Map dead Tripo CDN hostnames onto the live download host; keep path/query/fragment."""
+    parsed = urllib.parse.urlparse(str(url))
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if host not in _TRIPO_DEAD_CDN_HOSTS:
+        return str(url)
+    # Replace netloc only (preserve userinfo absence, path, query, fragment).
+    rebuilt = parsed._replace(netloc=_TRIPO_LIVE_CDN_HOST)
+    return urllib.parse.urlunparse(rebuilt)
+
+
+def _resolve_ipv4_via_doh(host: str) -> str:
+    """Resolve A record via Google DoH when system DNS cannot see Tripo CDN hosts."""
+    clean = (host or "").strip().lower().rstrip(".")
+    if not clean or "/" in clean or ":" in clean:
+        raise Studio3DError(f"Некорректный хост для DoH: {host!r}")
+    q = urllib.parse.quote(clean, safe="")
+    req = urllib.request.Request(
+        f"https://dns.google/resolve?name={q}&type=A",
+        headers={"Accept": "application/dns-json", "User-Agent": "DUP-Presenter/1.3"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise Studio3DError(f"DoH resolve failed for {clean}: {exc}") from exc
+    for ans in payload.get("Answer") or []:
+        if int(ans.get("type") or 0) != 1:
+            continue
+        ip = str(ans.get("data") or "").strip()
+        if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", ip):
+            return ip
+    raise Studio3DError(f"DoH returned no A record for {clean}")
+
+
+@contextlib.contextmanager
+def _pin_host_ipv4(host: str, ipv4: str):
+    """Temporarily pin getaddrinfo(host) → ipv4 so urllib keeps the hostname (SNI/Host/egress)."""
+    clean_host = host.lower().rstrip(".")
+    original = socket.getaddrinfo
+
+    def _patched(name: str, port: int | str | None, *args: Any, **kwargs: Any):  # noqa: ANN401
+        if str(name).lower().rstrip(".") == clean_host:
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    socket.IPPROTO_TCP,
+                    "",
+                    (ipv4, int(port or 0)),
+                )
+            ]
+        return original(name, port, *args, **kwargs)
+
+    socket.getaddrinfo = _patched  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = original  # type: ignore[assignment]
+
+
+def _download_glb_bytes(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "DUP-Presenter/1.3"})
     chunks: list[bytes] = []
     total = 0
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        if not str(resp.geturl()).startswith("https://"):
+            raise Studio3DError("Ссылка на .glb перенаправила на небезопасный адрес (не https://)")
+        while True:
+            ch = resp.read(256 * 1024)
+            if not ch:
+                break
+            total += len(ch)
+            if total > MAX_GLB_BYTES:
+                raise Studio3DError("Скачанный .glb превышает лимит 50 МБ")
+            chunks.append(ch)
+    return b"".join(chunks)
+
+
+def _download_glb(url: str) -> bytes:
+    if not str(url).startswith("https://"):
+        raise Studio3DError("3D API вернул небезопасную ссылку на .glb (ожидается https://)")
+    target = _rewrite_stale_tripo_cdn_url(str(url))
+    host = (urllib.parse.urlparse(target).hostname or "").lower().rstrip(".")
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            if not str(resp.geturl()).startswith("https://"):
-                raise Studio3DError("Ссылка на .glb перенаправила на небезопасный адрес (не https://)")
-            while True:
-                ch = resp.read(256 * 1024)
-                if not ch:
-                    break
-                total += len(ch)
-                if total > MAX_GLB_BYTES:
-                    raise Studio3DError("Скачанный .glb превышает лимит 50 МБ")
-                chunks.append(ch)
+        return _download_glb_bytes(target)
     except Studio3DError:
         raise
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise Studio3DError(f"Не удалось скачать .glb: {exc}") from exc
-    return b"".join(chunks)
+    except (urllib.error.URLError, TimeoutError, OSError) as first_exc:
+        # System DNS often fails for Tripo CDN even when the name is live on public resolvers.
+        try:
+            ipv4 = _resolve_ipv4_via_doh(host)
+            with _pin_host_ipv4(host, ipv4):
+                return _download_glb_bytes(target)
+        except Studio3DError as doh_exc:
+            raise Studio3DError(
+                f"Не удалось скачать .glb (host={host}): {first_exc}; DoH fallback: {doh_exc}"
+            ) from doh_exc
+        except (urllib.error.URLError, TimeoutError, OSError) as second_exc:
+            raise Studio3DError(
+                f"Не удалось скачать .glb (host={host}, doh-pin={ipv4}): {second_exc}"
+            ) from second_exc
 
 
 def _generate_via_tripo3d(image_bytes: bytes, ext: str, api_key: str) -> bytes:

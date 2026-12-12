@@ -32,24 +32,39 @@
   },
   "credits_lines": [
     "DUP BlackBox cinema · DUP Labs",
-    "Deck JSON ready — HD emblem orbits pending (no borrowed sibling plates)",
+    "Plates: Grok Imagine HD emblem orbits (dup_11_*) — Tripo GLB pending egress APPROVE",
     "Honesty: seal ≠ PASS ≠ authentic ≠ soak · ready always false",
     "github.com/Gruver87/dup-blackbox"
   ],
   "slides": [
     {
       "id": "bb0",
-      "type": "hero_3d",
+      "type": "cinema_clip",
       "tag": "PROLOGUE",
       "title": "Chat residue is not a flight recorder",
-      "subtitle": "Multi-MCP runs need a local hash chain — not a green story",
-      "voice_text": "Agents call many M C P tools. When something fails — or succeeds — you get chat residue, not a sealed timeline. Welcome to DUP BlackBox: a local flight recorder for multi-M C P agent runs.",
-      "pills": [
-        { "name": "hash-chain", "color": "#67e8f9" },
-        { "name": "hole map", "color": "#10ff88" },
-        { "name": "not PASS", "color": "#f5c46b" }
-      ],
-      "cube_faces": ["REC", "CHAIN", "SEAL", "HOLE", "DIFF", "MCP"]
+      "cinema": {
+        "badge": "BLACKBOX · FLIGHT RECORDER",
+        "grade": "cinema_cold",
+        "crossfade_frames": 18,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/dup_11_blackbox_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video"
+          },
+          {
+            "src": "cinema/dup_11_blackbox_b_hd.mp4",
+            "duration_sec": 7.5,
+            "playback_rate": 1.0,
+            "zoom": 1.04,
+            "kind": "video"
+          }
+        ]
+      },
+      "voice_text": "Agents call many M C P tools. When something fails — or succeeds — you get chat residue, not a sealed timeline. Welcome to DUP BlackBox: a local flight recorder for multi-M C P agent runs."
     },
     {
       "id": "bb1",

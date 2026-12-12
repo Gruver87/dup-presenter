@@ -124,6 +124,17 @@ CHAPTER_HEROES: dict[str, dict[str, str | float]] = {
             "volumetric rim light, no text, no logos, no cuts"
         ),
     },
+    "dup-blackbox": {
+        "hd": "dup_11_blackbox_hd.mp4",
+        "frame": "u11_0.jpg",
+        "displace": 0.5,
+        "armature": "cyan",
+        "motion": (
+            "Slow deliberate camera orbit around the matte black flight-recorder cube "
+            "with cyan hash-chain ring, subject stays centered, crystalline lattice core "
+            "shimmers, volumetric cyan rim light, no text, no logos, no cuts"
+        ),
+    },
 }
 
 CHAPTER_IDS: tuple[str, ...] = tuple(CHAPTER_HEROES.keys())

@@ -4,10 +4,6 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
-- **BlackBox cinema decks (JSON):** `decks/dup-blackbox-cinema-{en,ru}.json` +
-  factory brief. Offline `validate_deck` OK; **no HD plates / no media tag yet**
-  (refuse borrowed sibling plates). Seal ≠ PASS. Tests:
-  `tests/test_blackbox_cinema_decks.py`.
 - **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
   factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
   Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.
@@ -36,6 +32,19 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   `scripts/seal_render_with_proofpack.py` (soft dep on `proofpack` CLI). Seals `out/`
   artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠
   Media QA PASS. Tests: `tests/test_seal_render_with_proofpack.py`.
+
+## [0.1.44] - 2026-12-12
+
+Target release: v0.1.44
+
+- **BlackBox cinema decks + Grok emblem pack + Tripo GLB:** decks
+  `dup-blackbox-cinema-{en,ru}` wired to own `cinema/dup_11_blackbox_*_hd.mp4`;
+  product card/emblem under `product_emblems/`; catalog id `dup-blackbox`;
+  capture GLB baked (`tripo_card_emblem_v1`).
+- **Tripo CDN download hardening:** rewrite dead `cdn.tripo3d.ai` →
+  `openapi-dl.data.tripo3d.com` + DoH IPv4 pin when system DNS fails; allow-list
+  `cdn.tripo3d.com` / `openapi-dl.data.tripo3d.com`. Media tag only after
+  Media QA `hard_fails=0`. Seal ≠ PASS. Tests: `tests/test_blackbox_cinema_decks.py`.
 
 ## [0.1.43] - 2026-12-11
 
