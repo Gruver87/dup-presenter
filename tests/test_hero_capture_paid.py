@@ -78,6 +78,10 @@ class TestHeroCapturePaidGate(unittest.TestCase):
         self.assertIn("dup-labs-hub", hcp.ALL_IDS)
         self.assertIn("dup-labs-hub", hcp.HUB_IDS)
 
+    def test_faultline_outer_id(self) -> None:
+        self.assertIn("dup-faultline", hcp.OUTER_IDS)
+        self.assertIn("dup-faultline", hcp.ALL_IDS)
+
 
 if __name__ == "__main__":
     unittest.main()

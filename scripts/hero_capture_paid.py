@@ -50,6 +50,7 @@ OUTER_IDS: tuple[str, ...] = (
     "dup-radar-news-mcp",
     "dup-skill-security-scan",
     "dup-skills-eval",
+    "dup-faultline",
 )
 ALL_IDS: tuple[str, ...] = tuple(dict.fromkeys([*HUB_IDS, *CHAPTER_IDS, *OUTER_IDS]))
 

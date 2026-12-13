@@ -33,6 +33,17 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   artifacts after Media QA — residuals expected; never merges MCP servers; seal ≠
   Media QA PASS. Tests: `tests/test_seal_render_with_proofpack.py`.
 
+## [0.1.47] - 2026-12-13
+
+Target release: v0.1.47
+
+- **Faultline product card + Tripo GLB:** Grok card/emblem under
+  `product_emblems/` (gitignored cinema binaries); bake id `dup-faultline` in
+  `OUTER_IDS`; capture GLB `tripo_card_emblem_v1` (sha `9e6bf5e07773…`, ~8.0 MB).
+  Factory brief: `docs/guides/factory_briefs/faultline.md`. HeyGen skipped
+  (face-only). Card+Tripo ≠ PASS / ≠ soak.
+  Tests: `tests/test_hero_capture_paid.py` (`dup-faultline` in OUTER_IDS).
+
 ## [0.1.46] - 2026-12-13
 
 Target release: v0.1.46
