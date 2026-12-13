@@ -44,6 +44,9 @@ Target release: v0.1.47
   (face-only). Card+Tripo ≠ PASS / ≠ soak.
   Tests: `tests/test_hero_capture_paid.py` (`dup-faultline` in OUTER_IDS).
 
+Tagged at `6acd244`, published to PyPI (`dup-presenter==0.1.47`) via OIDC Trusted
+Publishing (run `49072535783`). CI verify `49072270780` green. Not PASS / not soak.
+
 ## [0.1.46] - 2026-12-13
 
 Target release: v0.1.46
