@@ -15,6 +15,10 @@ Target release: v0.1.48
   Deliberation: real DeepSeek + Ollama Qwen → `docs/deliberation/*0.1.48*`.
   Host/Origin CSRF guard unchanged. Open folder already wired.
   Tests: `tests/test_console_pulpit.py`. Not PASS / not soak.
+
+Tagged at `302475a`, published to PyPI (`dup-presenter==0.1.48`) via OIDC Trusted
+Publishing (run `49171088003`). CI verify `49170575299` green. Not PASS / not soak.
+
 - **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
   factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
   Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.
