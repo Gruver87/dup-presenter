@@ -230,24 +230,30 @@ class ConsoleHandler(BaseHTTPRequestHandler):
 
     def _json(self, code: int, payload: dict[str, Any]) -> None:
         safe_payload = redact_secrets(payload)
+        if "ready" not in safe_payload:
+            safe_payload = {**safe_payload, "ready": False}
         raw = json.dumps(safe_payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(raw)
 
     def _send_asset(self, asset: StaticAsset) -> None:
         """Serve a resolved static asset (see console_assets.py) or answer its error as JSON."""
         if asset.path is None:
-            self._json(asset.status, {"ok": False, "error": asset.error})
+            self._json(asset.status, {"ok": False, "error": asset.error, "ready": False})
             return
         data = asset.path.read_bytes()
         self.send_response(asset.status)
         self.send_header("Content-Type", asset.content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", asset.cache_control)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(data)
 

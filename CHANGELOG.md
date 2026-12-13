@@ -4,6 +4,17 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-14
+
+Target release: v0.1.48
+
+- **Honesty Console kit (shell):** RU/EN/ES/PT/DE chrome, dark/light/system theme,
+  regular/compact density, world clocks, Scratch map (`decks/`/`out/`/`work/`),
+  `/api/health` + payloads keep `ready=false`, `X-Frame-Options: DENY`,
+  `docs/CONSOLE.md`, screenshots `docs/console/console-{ru,en}.png`.
+  Deliberation: real DeepSeek + Ollama Qwen → `docs/deliberation/*0.1.48*`.
+  Host/Origin CSRF guard unchanged. Open folder already wired.
+  Tests: `tests/test_console_pulpit.py`. Not PASS / not soak.
 - **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
   factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
   Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.

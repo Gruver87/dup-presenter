@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" translate="no" data-theme="dark" data-density="regular">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="google" content="notranslate"/>
+<meta name="color-scheme" content="dark light"/>
 <title>DUP Presenter — Console</title>
 <script type="importmap">
 {"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}
@@ -28,6 +30,31 @@
   --log-bg: #0f172a; --log-fg: #d7e3f4;
   --shadow: 0 8px 24px rgba(15,23,42,0.08);
 }
+@media (prefers-color-scheme: light) {
+  html[data-theme="system"] {
+    --bg0: #e9eff7; --bg1: #f6f9fd; --bg2: rgba(241,246,252,0.94); --ink: #0f172a; --muted: #52647a;
+    --line: rgba(15,23,42,0.12); --line-strong: rgba(15,23,42,0.24);
+    --panel: rgba(255,255,255,0.92); --panel-solid: #ffffff;
+    --side: rgba(255,255,255,0.86); --accent: #0d9488; --accent2: #0284c7;
+    --ok: #15803d; --bad: #be123c; --warn: #b45309;
+    --log-bg: #0f172a; --log-fg: #d7e3f4;
+    --shadow: 0 8px 24px rgba(15,23,42,0.08);
+  }
+}
+html[data-density="compact"] body { font-size: 14px; }
+html[data-density="compact"] .panel { padding: 14px 16px; margin-bottom: 12px; }
+html[data-density="compact"] .main { padding: 14px 18px 28px; }
+.clocks { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; gap: 2px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 2px; flex-wrap: wrap; }
+.seg button {
+  appearance: none; border: 0; border-radius: 6px; padding: 4px 8px; font: inherit;
+  font-size: 0.72rem; font-weight: 700; background: transparent; color: var(--muted); cursor: pointer;
+}
+.seg button.on, .seg button.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #041017;
+}
+html[data-theme="light"] .seg button.on, html[data-theme="light"] .seg button.active { color: #fff; }
+.scratch-line { font-size: 0.74rem; color: var(--muted); font-family: var(--font-mono); word-break: break-all; line-height: 1.45; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
@@ -223,18 +250,36 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <div id="jobBadge">...</div>
       <button class="btn sm" id="internetToggleBtn" style="width:100%;justify-content:center;font-weight:600;">Интернет: ON</button>
       <button class="btn sm" id="bootstrapBtn" style="width:100%;justify-content:center;" data-i18n="btn_bootstrap">Авто-настройка / Ollama</button>
-      <div class="row">
-        <button class="btn sm" id="uiLangBtn" style="flex:1;justify-content:center;">EN / RU</button>
-        <button class="btn sm" id="themeBtn" style="flex:1;justify-content:center;" data-i18n="btn_theme">Тема</button>
+      <div class="seg" role="group" aria-label="Language" style="width:100%;">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="es">ES</button>
+        <button type="button" data-lang="pt">PT</button>
+        <button type="button" data-lang="de">DE</button>
       </div>
+      <div class="seg" role="group" aria-label="Theme" style="width:100%;">
+        <button type="button" data-theme-set="dark" data-i18n="th_dark">Тёмная</button>
+        <button type="button" data-theme-set="light" data-i18n="th_light">Светлая</button>
+        <button type="button" data-theme-set="system" data-i18n="th_sys">Система</button>
+      </div>
+      <div class="seg" role="group" aria-label="Density" style="width:100%;">
+        <button type="button" data-den="regular" data-i18n="den_reg">Обычная</button>
+        <button type="button" data-den="compact" data-i18n="den_cmp">Компакт</button>
+      </div>
+      <div id="scratchLine" class="scratch-line">scratch: … · ready=false</div>
     </div>
   </aside>
 
   <main class="main">
     <div id="studioHeaderBar" class="studio-bar">
-      <div class="studio-bar-title">DUP Studio Control · Broadcast &amp; Cinema Engine</div>
+      <div>
+        <div class="studio-bar-title">DUP Studio Control · Broadcast &amp; Cinema Engine</div>
+        <div id="clocks" class="clocks" style="margin-top:4px;">LOC — · UTC — · NY — · LON —</div>
+        <div id="statusHonesty" class="clocks" style="margin-top:2px;">localhost · ready=false · ≠ PASS · not soak</div>
+      </div>
       <div class="studio-pills">
-        <span id="stVerPill" class="pill">v0.1.33</span>
+        <span id="stVerPill" class="pill">v0.1.48</span>
+        <span id="stReadyPill" class="pill" title="API ready is always false — never PASS theatre">ready=false</span>
         <span id="stQaPill" class="pill checked" title="Bitrate ceilings for Media QA — not a quality grade / not PASS">QA ceilings 16M / 24M HQ</span>
         <span id="stEsrganPill" class="pill">Real-ESRGAN: ...</span>
         <span id="stBlenderPill" class="pill">Blender: ...</span>
@@ -1222,8 +1267,8 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
     <section id="tab-help" class="tab hidden">
       <div class="panel">
         <h2 style="margin-top:0;" data-i18n="help_h2">Первые 10 минут</h2>
-        <p style="font-size:0.9rem;line-height:1.5;margin:0 0 12px;color:var(--ink);">
-          Локальная студия (не HeyGen). Три шага здесь → Docker одной строкой ниже.
+        <p style="font-size:0.9rem;line-height:1.5;margin:0 0 12px;color:var(--ink);" data-i18n="help_intro">
+          Локальная студия (не HeyGen). localhost · ready=false · never PASS · not soak.
           Консоль: <code>http://127.0.0.1:8787</code> (Docker) или host <code>:8790</code>.
         </p>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -1247,6 +1292,13 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <li><button class="btn sm" id="helpRefreshCatalogBtn" type="button">Обновить media catalog</button></li>
           </ul>
         </details>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <h3 style="margin-top:0;" data-i18n="scratch_h3">Scratch map</h3>
+        <p id="scratchHelp" class="scratch-line" style="margin:0 0 8px;">…</p>
+        <p style="font-size:0.82rem;color:var(--muted);margin:0;" data-i18n="scratch_note">
+          decks/ · out/ · work/ под корнем репо. Не путать с PASS / soak.
+        </p>
       </div>
       <div class="panel" style="margin-top:12px;">
         <h3 style="margin-top:0;">Privacy Lock · ключи</h3>

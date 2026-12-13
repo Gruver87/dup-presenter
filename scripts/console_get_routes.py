@@ -53,7 +53,12 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
     """Handle all non-static GET API routes for ConsoleHandler."""
     path = parsed.path
     if path == "/api/live":
-        h._json(200, {"ok": True, "live": True, "product": "DUP Presenter Console"})
+        h._json(200, {
+            "ok": True,
+            "live": True,
+            "product": "DUP Presenter Console",
+            "ready": False,
+        })
         return
 
     if path == "/api/health":
@@ -66,6 +71,20 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             "pid": os.getpid(),
             "started_ts": getattr(srv, "STARTED_TS", 0),
             "routes_v2": True,
+            "ready": False,
+            "honesty": "ready=false · never PASS · not soak · localhost Host + Origin guard",
+        })
+        return
+
+    if path == "/api/scratch":
+        h._json(200, {
+            "ok": True,
+            "ready": False,
+            "root": str(ROOT),
+            "decks": str(DECKS_DIR),
+            "out": str(OUT_DIR),
+            "work": str(WORK_DIR),
+            "note": "Presenter scratch = repo decks/out/work — not PASS / not soak",
         })
         return
 

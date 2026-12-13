@@ -1,6 +1,7 @@
 // DUP Presenter console UI (extracted from console_ui.html). Classic script: same globals and handler scope as before.
 // Served by console_server.py at /static/console_app.js (whitelisted in console_assets.py).
 
+const LANGS = ["ru", "en", "es", "pt", "de"];
 const I18N = {
   ru: {
     brand_sub: "Студия видео по коду",
@@ -11,6 +12,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Справка",
     help_h2: "Справка оператора · First 10 minutes",
+    help_intro: "Локальная студия (не HeyGen). localhost · ready=false · never PASS · not soak. Консоль: http://127.0.0.1:8787 (Docker) или host :8790.",
+    scratch_h3: "Scratch map",
+    scratch_note: "decks/ · out/ · work/ под корнем репо. Не путать с PASS / soak.",
+    th_dark: "Тёмная",
+    th_light: "Светлая",
+    th_sys: "Система",
+    den_reg: "Обычная",
+    den_cmp: "Компакт",
+    status_line: "localhost · ready=false · ≠ PASS · not soak",
     opt_cap_box: "Субтитры: рамка",
     opt_cap_karaoke: "Караоке (подсветка слов)",
     opt_cap_bold: "Крупные (bold)",
@@ -82,6 +92,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Help",
     help_h2: "Operator help · First 10 minutes",
+    help_intro: "Local studio (not HeyGen). localhost · ready=false · never PASS · not soak. Console: http://127.0.0.1:8787 (Docker) or host :8790.",
+    scratch_h3: "Scratch map",
+    scratch_note: "decks/ · out/ · work/ under the repo root. Not PASS / not soak.",
+    th_dark: "Dark",
+    th_light: "Light",
+    th_sys: "System",
+    den_reg: "Regular",
+    den_cmp: "Compact",
+    status_line: "localhost · ready=false · ≠ PASS · not soak",
     opt_cap_box: "Subtitles: box",
     opt_cap_karaoke: "Karaoke (word highlight)",
     opt_cap_bold: "Large (bold)",
@@ -144,16 +163,140 @@ const I18N = {
     chk_music: "Background music",
     bgq_ph: "Background: 2-4 English words (e.g. server room)",
   },
+  es: {
+    brand_sub: "Estudio código → vídeo",
+    nav_new: "01 · Vídeo nuevo",
+    nav_edit: "02 · Editor",
+    nav_merge: "03 · Fusionar",
+    nav_logs: "04 · Logs",
+    nav_3d: "05 · 3D Studio",
+    nav_help: "06 · Ayuda",
+    help_h2: "Ayuda · primeros 10 minutos",
+    help_intro: "Estudio local. localhost · ready=false · never PASS · not soak.",
+    scratch_h3: "Scratch map",
+    scratch_note: "decks/ · out/ · work/ en la raíz del repo. ≠ PASS / ≠ soak.",
+    th_dark: "Oscuro",
+    th_light: "Claro",
+    th_sys: "Sistema",
+    den_reg: "Normal",
+    den_cmp: "Compacto",
+    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    btn_pick: "Elegir carpeta…",
+    btn_bootstrap: "Auto-setup / Ollama",
+    btn_theme: "Tema",
+  },
+  pt: {
+    brand_sub: "Estúdio código → vídeo",
+    nav_new: "01 · Novo vídeo",
+    nav_edit: "02 · Editor",
+    nav_merge: "03 · Mesclar",
+    nav_logs: "04 · Logs",
+    nav_3d: "05 · 3D Studio",
+    nav_help: "06 · Ajuda",
+    help_h2: "Ajuda · primeiros 10 minutos",
+    help_intro: "Estúdio local. localhost · ready=false · never PASS · not soak.",
+    scratch_h3: "Scratch map",
+    scratch_note: "decks/ · out/ · work/ na raiz do repo. ≠ PASS / ≠ soak.",
+    th_dark: "Escuro",
+    th_light: "Claro",
+    th_sys: "Sistema",
+    den_reg: "Normal",
+    den_cmp: "Compacto",
+    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    btn_pick: "Escolher pasta…",
+    btn_bootstrap: "Auto-setup / Ollama",
+    btn_theme: "Tema",
+  },
+  de: {
+    brand_sub: "Code-zu-Video Studio",
+    nav_new: "01 · Neues Video",
+    nav_edit: "02 · Editor",
+    nav_merge: "03 · Zusammenfügen",
+    nav_logs: "04 · Logs",
+    nav_3d: "05 · 3D Studio",
+    nav_help: "06 · Hilfe",
+    help_h2: "Hilfe · erste 10 Minuten",
+    help_intro: "Lokales Studio. localhost · ready=false · never PASS · not soak.",
+    scratch_h3: "Scratch map",
+    scratch_note: "decks/ · out/ · work/ unter Repo-Root. ≠ PASS / ≠ soak.",
+    th_dark: "Dunkel",
+    th_light: "Hell",
+    th_sys: "System",
+    den_reg: "Normal",
+    den_cmp: "Kompakt",
+    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    btn_pick: "Ordner wählen…",
+    btn_bootstrap: "Auto-Setup / Ollama",
+    btn_theme: "Thema",
+  },
 };
 
-let UI_LANG = localStorage.getItem("dup_presenter_ui_lang") || "ru";
+let UI_LANG = "ru";
+let UI_THEME = "dark";
+let UI_DENSITY = "regular";
+try {
+  const s = localStorage.getItem("dup_presenter_ui_lang");
+  if (LANGS.indexOf(s) >= 0) UI_LANG = s;
+  const th = localStorage.getItem("dup_presenter_ui_theme");
+  if (th === "dark" || th === "light" || th === "system") UI_THEME = th;
+  const den = localStorage.getItem("dup_presenter_ui_density");
+  if (den === "regular" || den === "compact") UI_DENSITY = den;
+} catch (e) { /* ignore */ }
 let STATE = null;
 let CURRENT_SLUG = "";
 let CURRENT_LANG = "ru";
 let MERGE_QUEUE = [];
 
 const $ = (id) => document.getElementById(id);
-const T = (k) => (I18N[UI_LANG] && I18N[UI_LANG][k]) || I18N.ru[k] || k;
+const T = (k) => (I18N[UI_LANG] && I18N[UI_LANG][k]) || I18N.en[k] || I18N.ru[k] || k;
+
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", UI_THEME);
+  document.querySelectorAll("[data-theme-set]").forEach((b) => {
+    b.classList.toggle("on", b.getAttribute("data-theme-set") === UI_THEME);
+  });
+}
+
+function applyDensity() {
+  document.documentElement.setAttribute("data-density", UI_DENSITY);
+  document.querySelectorAll("[data-den]").forEach((b) => {
+    b.classList.toggle("on", b.getAttribute("data-den") === UI_DENSITY);
+  });
+}
+
+function tickClocks() {
+  const el = $("clocks");
+  if (!el) return;
+  function fmt(tz) {
+    try {
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      }).format(new Date());
+    } catch (e) { return "--:--:--"; }
+  }
+  el.textContent =
+    "LOC " + new Date().toLocaleTimeString() +
+    " · UTC " + fmt("UTC") +
+    " · NY " + fmt("America/New_York") +
+    " · LON " + fmt("Europe/London");
+}
+
+function refreshScratch() {
+  fetch("/api/scratch")
+    .then((r) => r.json())
+    .then((d) => {
+      const line =
+        "scratch: decks=" + (d.decks || "—") +
+        " · out=" + (d.out || "—") +
+        " · work=" + (d.work || "—") +
+        " · ready=false · ≠ PASS";
+      const a = $("scratchLine");
+      if (a) a.textContent = line;
+      const b = $("scratchHelp");
+      if (b) b.textContent = line;
+    })
+    .catch(() => {});
+}
 
 function applyUiLang() {
   document.documentElement.lang = UI_LANG;
@@ -161,18 +304,53 @@ function applyUiLang() {
     const k = el.dataset.i18n;
     if (T(k)) el.textContent = T(k);
   });
-  $("feedbackInput").placeholder = T("fb_ph");
-  $("ttCaptionInput").placeholder = T("tt_cap_ph");
-  $("uiLangBtn").textContent = UI_LANG === "ru" ? "EN" : "RU";
+  document.querySelectorAll("[data-lang]").forEach((b) => {
+    const on = b.getAttribute("data-lang") === UI_LANG;
+    b.classList.toggle("active", on);
+    b.classList.toggle("on", on);
+  });
+  const fb = $("feedbackInput");
+  if (fb) fb.placeholder = T("fb_ph");
+  const tt = $("ttCaptionInput");
+  if (tt) tt.placeholder = T("tt_cap_ph");
+  const st = $("statusHonesty");
+  if (st) st.textContent = T("status_line");
+  applyTheme();
+  applyDensity();
   renderMergeLists();
 }
 
-$("uiLangBtn").onclick = () => {
-  UI_LANG = UI_LANG === "ru" ? "en" : "ru";
-  localStorage.setItem("dup_presenter_ui_lang", UI_LANG);
+function setUiLang(next) {
+  UI_LANG = LANGS.indexOf(next) >= 0 ? next : "en";
+  try { localStorage.setItem("dup_presenter_ui_lang", UI_LANG); } catch (e) { /* ignore */ }
   applyUiLang();
   if (CURRENT_SLUG) loadDeck(CURRENT_SLUG);
-};
+}
+
+function setUiTheme(next) {
+  UI_THEME = next === "light" || next === "system" ? next : "dark";
+  try { localStorage.setItem("dup_presenter_ui_theme", UI_THEME); } catch (e) { /* ignore */ }
+  applyTheme();
+}
+
+function setUiDensity(next) {
+  UI_DENSITY = next === "compact" ? "compact" : "regular";
+  try { localStorage.setItem("dup_presenter_ui_density", UI_DENSITY); } catch (e) { /* ignore */ }
+  applyDensity();
+}
+
+document.querySelectorAll("[data-lang]").forEach((b) => {
+  b.onclick = () => setUiLang(b.getAttribute("data-lang"));
+});
+document.querySelectorAll("[data-theme-set]").forEach((b) => {
+  b.onclick = () => setUiTheme(b.getAttribute("data-theme-set"));
+});
+document.querySelectorAll("[data-den]").forEach((b) => {
+  b.onclick = () => setUiDensity(b.getAttribute("data-den"));
+});
+tickClocks();
+setInterval(tickClocks, 1000);
+refreshScratch();
 
 function syncVoices(selectEl, lang, preferred) {
   const catalog = (STATE && STATE.provider && STATE.provider.voices) || {};
@@ -210,10 +388,7 @@ document.querySelectorAll(".nav button").forEach((btn) => {
   };
 });
 
-$("themeBtn").onclick = () => {
-  const html = document.documentElement;
-  html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
-};
+/* theme/density controlled by sidebar segs (setUiTheme / setUiDensity) */
 
 $("folderInput").oninput = () => {
   const v = $("folderInput").value.trim().replace(/[\\/]+$/, "");
