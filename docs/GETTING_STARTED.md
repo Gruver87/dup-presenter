@@ -68,7 +68,15 @@ python scripts/console_server.py --open
 
 Docker (port **8787**): `.\scripts\docker_console.ps1` — binds published as `127.0.0.1:8787` only.
 
-In the console: open `windows-quickstart` → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
+| Русский | English |
+|---------|---------|
+| ![пульт RU](console/console-ru.png) | ![console EN](console/console-en.png) |
+
+| 02 · Editor (RU) | 02 · Editor (EN) |
+|------------------|------------------|
+| ![editor RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
+
+`ready=false` · never PASS · [CONSOLE.md](CONSOLE.md). In the console: open `windows-quickstart` → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
 
 ### 3) Render the Windows quickstart (recommended first MP4)
 

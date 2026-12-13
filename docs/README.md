@@ -1,12 +1,12 @@
 ﻿# DUP Presenter — documentation hub
 
-Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.47** · MCP **45** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
+Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.48** · MCP **45** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter).
 
 ## Pick your corridor
 
 | Audience | Start here |
 |----------|------------|
-| **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [ONE_CLICK.md](ONE_CLICK.md) · [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) · console tab **06 · Help** |
+| **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [CONSOLE.md](CONSOLE.md) · [ONE_CLICK.md](ONE_CLICK.md) · [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) · console tab **06 · Help** |
 | **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) · optional [PROOFPACK_BRIDGE.md](PROOFPACK_BRIDGE.md) (sibling MCP — no merge) |
 | **Recruiter** | [FOR_RECRUITERS.md](FOR_RECRUITERS.md) |
 | **Company / procurement** | [FOR_COMPANIES.md](FOR_COMPANIES.md) · [SECURITY.md](../SECURITY.md) |

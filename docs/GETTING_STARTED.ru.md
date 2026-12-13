@@ -63,7 +63,15 @@ Fail-closed: Node/Python → `npm ci` → `pip` → `deck_doctor` на `windows-
 Host (порт **8790**): `python scripts/console_server.py --open`  
 Docker (порт **8787**): `.\scripts\docker_console.ps1`
 
-Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
+| Русский | English |
+|---------|---------|
+| ![пульт RU](console/console-ru.png) | ![console EN](console/console-en.png) |
+
+| 02 · Редактор (RU) | 02 · Editor (EN) |
+|--------------------|------------------|
+| ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
+
+`ready=false` · never PASS · [CONSOLE.md](CONSOLE.md). Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
 
 ### 3) Рендер Windows quickstart (рекомендуемый первый MP4)
 

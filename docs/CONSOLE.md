@@ -8,7 +8,11 @@ Docker: `.\scripts\docker_console.ps1` → http://127.0.0.1:8787/
 |---------|---------|
 | ![пульт RU](console/console-ru.png) | ![console EN](console/console-en.png) |
 
-Screenshots: `docs/console/console-{ru,en}.png` from live `:8790` (0.1.48). UI chrome ≠ PASS.
+| 02 · Редактор (RU) | 02 · Editor (EN) |
+|--------------------|------------------|
+| ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
+
+Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` from live `:8790` (0.1.48). UI chrome ≠ PASS.
 
 ## Order
 

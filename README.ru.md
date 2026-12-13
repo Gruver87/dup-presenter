@@ -220,6 +220,17 @@ python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cin
 
 ## Студия в веб-консоли (`python scripts/console_server.py --open`)
 
+Honesty Console (только localhost). Chrome RU/EN/ES/PT/DE · тема · плотность · часы · Scratch.  
+`ready=false`. Media QA `hard_fails=0` ≠ PASS. Гайд: [`docs/CONSOLE.md`](docs/CONSOLE.md)
+
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
+
+| 02 · Редактор (RU) | 02 · Editor (EN) |
+|--------------------|------------------|
+| ![редактор RU](docs/console/console-editor-ru.png) | ![editor EN](docs/console/console-editor-en.png) |
+
 Все функции опциональны; CLI (`build_deck.py`, `idea_engine.py`, `publish_pack.py`) работает как раньше.
 
 | Вкладка | Что умеет |
