@@ -1,0 +1,68 @@
+{
+  "lang": "ru",
+  "theme": "neon_cyber",
+  "aspect": "16:9",
+  "burn_captions": false,
+  "brand": "DUP LABS",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "slug": "lounge-failclosed-soundtrack-ru",
+  "music": { "enabled": false },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "rate": "95%",
+    "ambient_volume": 0.0,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "type": "stat_burst",
+      "tag": "КРЮЧОК",
+      "title": "Нет саундтрека",
+      "subtitle": "Это не сломанный Windows",
+      "voice_text": "Нет саундтрека — это не сломанный Windows.",
+      "stat_burst": {
+        "headline": "≠ Windows",
+        "kicker": "FAIL-CLOSED",
+        "caption": "Нет саундтрека ≠ сломанный Windows",
+        "chips": ["ассет колоды", "не runtime", "без тихого green"]
+      }
+    },
+    {
+      "id": "s2",
+      "type": "versus_split",
+      "tag": "ПУТИ",
+      "title": "Неверный путь и fail-closed",
+      "subtitle": "Тот же красный · другой диагноз",
+      "voice_text": "Неверный путь: переустановить Windows. Верный: deck doctor, пропуск ассета, затем добавить трек или убрать ссылку.",
+      "versus": {
+        "left": {
+          "label": "Неверный путь",
+          "badge": "ТЕАТР",
+          "accent": "#ff2e63",
+          "points": [
+            "Считаем, что сломан runtime",
+            "Переустанавливаем Windows",
+            "Тот же красный · день потерян"
+          ]
+        },
+        "right": {
+          "label": "Fail-closed",
+          "badge": "ЧЕСТНО",
+          "accent": "#10ff88",
+          "points": [
+            "deck_doctor: нет ассета",
+            "Добавить трек или убрать ссылку",
+            "Путь рендера открывается"
+          ]
+        },
+        "verdict": "Runtime OK не значит Doctor OK — и наоборот."
+      }
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "lang": "en",
+  "theme": "neon_cyber",
+  "aspect": "16:9",
+  "burn_captions": false,
+  "brand": "DUP LABS",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "slug": "lounge-failclosed-soundtrack",
+  "music": { "enabled": false },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "am_michael",
+    "rate": "95%",
+    "ambient_volume": 0.0,
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "type": "stat_burst",
+      "tag": "HOOK",
+      "title": "Missing soundtrack",
+      "subtitle": "Not a broken Windows install",
+      "voice_text": "Missing soundtrack is not a broken Windows install.",
+      "stat_burst": {
+        "headline": "≠ Windows",
+        "kicker": "FAIL-CLOSED",
+        "caption": "Missing soundtrack ≠ broken Windows",
+        "chips": ["deck asset", "not runtime", "no silent green"]
+      }
+    },
+    {
+      "id": "s2",
+      "type": "versus_split",
+      "tag": "PATHS",
+      "title": "Wrong path vs fail-closed",
+      "subtitle": "Same red · different diagnosis",
+      "voice_text": "Wrong path: reinstall Windows. Right path: deck doctor, asset miss, then add the track or drop the reference.",
+      "versus": {
+        "left": {
+          "label": "Wrong path",
+          "badge": "THEATRE",
+          "accent": "#ff2e63",
+          "points": [
+            "Assume runtime is broken",
+            "Reinstall Windows / rewrite stack",
+            "Same red · day lost"
+          ]
+        },
+        "right": {
+          "label": "Fail-closed",
+          "badge": "HONEST",
+          "accent": "#10ff88",
+          "points": [
+            "deck_doctor: asset miss",
+            "Add music file or drop ref",
+            "Render path opens"
+          ]
+        },
+        "verdict": "Runtime OK does not imply Doctor OK — and the reverse."
+      }
+    }
+  ]
+}

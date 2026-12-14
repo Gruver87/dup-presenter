@@ -344,12 +344,22 @@ export interface RadarHeartData {
 }
 
 /** `model_3d` slide data. `model` is a .glb path relative to public/ (validated in build_deck.py). */
+/** Premium GLB material look for raw / Sculta meshes (`raw` = leave authored materials). */
+export type MaterialPreset = "cyber_crystal" | "liquid_chrome" | "neon_glass" | "raw";
+
 export interface Model3DData {
   model: string;
   scale?: number;
   rotate_deg_per_sec?: number;
   headline?: string;
   caption?: string;
+  /** Optional look: `cinema_nexus` = cosmic nebula plate + metallic 3-point + cyan rim. */
+  look?: "studio" | "cinema_nexus";
+  /**
+   * Premium offline materials + RoomEnvironment (+ Bloom for cyber_crystal / neon_glass).
+   * Default `raw` keeps authored / grey materials (backward compatible).
+   */
+  material_preset?: MaterialPreset;
 }
 
 export type CinemaStageSlot = "left" | "center" | "right";
@@ -512,6 +522,11 @@ export interface UniverseInside3DData {
   gallery_frames?: string[];
   /** Lab preview / spatial deck: replace neon floor. */
   deck_floor?: "obsidian_plinth" | "glass_deck" | "techno_circuit" | "reactor_pit" | "cinema_live";
+  /**
+   * Premium materials for Tripo/Sculta emblem GLBs in spatial_3d.
+   * Default `raw` keeps existing polishEmblemMaterials path.
+   */
+  material_preset?: MaterialPreset;
   /** Video plate for `cinema_live` (e.g. cinema/radar3d/radar_3d_06_integer_core.mp4). */
   deck_floor_video?: string;
   /** Loop length for floor video; default 10s. */

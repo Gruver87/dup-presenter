@@ -1035,6 +1035,17 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 val = m3.get(opt_key)
                 if val is not None and (not isinstance(val, str) or not val.strip()):
                     raise DeckValidationError(f"Slide {sid}: model3d.{opt_key} must be a non-empty string")
+            look = m3.get("look")
+            if look is not None and look not in ("studio", "cinema_nexus"):
+                raise DeckValidationError(
+                    f"Slide {sid}: model3d.look must be studio|cinema_nexus when set"
+                )
+            mat_preset = m3.get("material_preset", "raw")
+            if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
+                raise DeckValidationError(
+                    f"Slide {sid}: model3d.material_preset must be "
+                    "cyber_crystal|liquid_chrome|neon_glass|raw"
+                )
 
         if stype == "bento_grid":
             bg_cfg = slide.get("bento")
@@ -1360,6 +1371,12 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                         raise DeckValidationError(
                             f"Slide {sid}: universe3d.deck_floor_clip_sec must be in 1..120"
                         )
+            mat_preset = u3.get("material_preset", "raw")
+            if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
+                raise DeckValidationError(
+                    f"Slide {sid}: universe3d.material_preset must be "
+                    "cyber_crystal|liquid_chrome|neon_glass|raw"
+                )
             if check_assets and not (PUBLIC_DIR / "cinema" / "universe3d_skybox_360.jpg").is_file():
                 raise DeckValidationError(
                     f"Slide {sid}: universe_inside_3d requires public/cinema/universe3d_skybox_360.jpg"

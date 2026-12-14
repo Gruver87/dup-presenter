@@ -124,6 +124,21 @@ class Model3DValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(build_deck.DeckValidationError, "headline"):
             self._validate({"model": "models3d/triangle.glb", "headline": "   "})
 
+    def test_material_preset_default_raw_accepted(self) -> None:
+        self._validate({"model": "models3d/triangle.glb"})
+
+    def test_material_preset_cyber_crystal_accepted(self) -> None:
+        self._validate({"model": "models3d/triangle.glb", "material_preset": "cyber_crystal"})
+
+    def test_material_preset_all_allowed(self) -> None:
+        for preset in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
+            with self.subTest(preset=preset):
+                self._validate({"model": "models3d/triangle.glb", "material_preset": preset})
+
+    def test_material_preset_unknown_refused(self) -> None:
+        with self.assertRaisesRegex(build_deck.DeckValidationError, "material_preset"):
+            self._validate({"model": "models3d/triangle.glb", "material_preset": "gold_foil"})
+
 
 class GlbFixtureTests(unittest.TestCase):
     def test_fixture_has_glb_header_and_declared_length(self) -> None:

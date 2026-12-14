@@ -5,6 +5,8 @@
 #   ASR captions: faster-whisper
 #   Live UI recording: playwright (then `python -m playwright install chromium`)
 #   Vision (Auto-Reframe face tracking, bundled Haar cascade, no model download): opencv-python-headless
+#   Art restyle HF Spaces (scripts/art_restyler.py --provider hf_space): gradio_client
+#     (kept optional — without it hf_space fails closed with an install hint; pollinations/comfyui work)
 numpy==2.2.6
 scipy==1.17.1
 httpx==0.28.1

@@ -141,6 +141,17 @@ class TestUniverseInside3DValidation(unittest.TestCase):
         d["slides"][0]["universe3d"]["deck_floor"] = "glass_deck"
         validate_deck(d, check_assets=False)
 
+    def test_material_preset_cyber_crystal_accepted(self) -> None:
+        d = _minimal_valid_deck()
+        d["slides"][0]["universe3d"]["material_preset"] = "cyber_crystal"
+        validate_deck(d, check_assets=False)
+
+    def test_material_preset_unknown_refused(self) -> None:
+        d = _minimal_valid_deck()
+        d["slides"][0]["universe3d"]["material_preset"] = "soap_bubble"
+        with self.assertRaises(DeckValidationError):
+            validate_deck(d, check_assets=False)
+
     def test_cinema_live_clip_sec_bounds(self) -> None:
         d = _minimal_valid_deck()
         d["slides"][0]["universe3d"]["deck_floor"] = "cinema_live"

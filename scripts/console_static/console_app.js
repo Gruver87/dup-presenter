@@ -2557,6 +2557,51 @@ window.loadGlbInViewport = async (url, label) => {
 };
 
 wire3dDropZones();
+
+const artRestyleBtn = $("artRestyleBtn");
+if (artRestyleBtn) {
+  artRestyleBtn.onclick = async () => {
+    const msg = $("artRestyleMsg");
+    const style = ($("artStyleSel") && $("artStyleSel").value) || "neon_nexus";
+    const provider = ($("artProviderSel") && $("artProviderSel").value) || "comfyui";
+    const slug = (($("artSlugInput") && $("artSlugInput").value) || "nexus").trim() || "nexus";
+    const input = (($("artInputPath") && $("artInputPath").value) || "").trim();
+    const space = (($("artSpaceInput") && $("artSpaceInput").value) || "").trim();
+    // Fail-closed: checkbox default checked; missing DOM → offline_only true.
+    const offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : true;
+    if (msg) msg.textContent = "Генерация…";
+    artRestyleBtn.disabled = true;
+    try {
+      const body = {
+        mode: "image",
+        provider,
+        style,
+        slug,
+        offline_only,
+      };
+      if (input) body.input = input;
+      if (space) body.space = space;
+      const r = await fetch("/api/art/restyle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (msg) msg.textContent = `Отказ: ${j.error || r.statusText || r.status}`;
+        return;
+      }
+      if (msg) {
+        msg.textContent = `OK → ${j.file} · вставь в broll_cinematic или прогони --mode video`;
+      }
+    } catch (err) {
+      if (msg) msg.textContent = `Ошибка: ${err}`;
+    } finally {
+      artRestyleBtn.disabled = false;
+    }
+  };
+}
+
 document.querySelector('[data-tab="3d"]').addEventListener("click", () => {
   load3dModels();
   loadCinemaStageDecks();

@@ -1,0 +1,104 @@
+{
+  "slug": "cyber-mage-pollinations",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.12,
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.1,
+    "duck_db": -10.0
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "90%",
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "Cyber Mage — accidental Pollinations plate",
+    "Separate from Fail-Closed Nexus GLB track",
+    "Local ffmpeg Ken Burns · offline Remotion draft",
+    "pollinations.ai watermark may remain on source still"
+  ],
+  "slides": [
+    {
+      "id": "m0",
+      "type": "cinema_clip",
+      "tag": "АРТ · CHARACTER",
+      "title": "Случайный максимум",
+      "transition": "light-leak",
+      "cinema": {
+        "badge": "POLLINATIONS · FREE STILL",
+        "grade": "vivid",
+        "allow_still_hero": true,
+        "crossfade_frames": 8,
+        "loop": true,
+        "shots": [
+          {
+            "src": "uploads/art_cyber_mage.png",
+            "duration_sec": 6.0,
+            "zoom": 1.1,
+            "kind": "image"
+          }
+        ]
+      },
+      "voice_text": "Этот кадр выпал бесплатно из Pollinations, когда мы искали эмблему Nexus. Персонаж вышел сильнее задачи — оставляем отдельной веткой.",
+      "voice_ssml": "<speak><prosody rate=\"90%\">Этот кадр выпал бесплатно из Pollinations, когда мы искали эмблему Nexus.<break time=\"220ms\"/> Персонаж вышел сильнее задачи — оставляем отдельной веткой.</prosody></speak>"
+    },
+    {
+      "id": "m1",
+      "type": "cinema_clip",
+      "tag": "АРТ · STILL",
+      "title": "Тот же кадр",
+      "transition": "zoom-blur",
+      "cinema": {
+        "badge": "STILL · VIDEO REMOVED",
+        "grade": "vivid",
+        "allow_still_hero": true,
+        "crossfade_frames": 8,
+        "loop": true,
+        "shots": [
+          {
+            "src": "uploads/art_cyber_mage.png",
+            "duration_sec": 6.0,
+            "zoom": 1.08,
+            "kind": "image"
+          }
+        ]
+      },
+      "voice_text": "Тот же персонаж кадром. Видео Ken Burns сняли с диска, чтобы освободить место.",
+      "voice_ssml": "<speak><prosody rate=\"90%\">Тот же персонаж кадром.<break time=\"220ms\"/> Видео Ken Burns сняли с диска, чтобы освободить место.</prosody></speak>"
+    },
+    {
+      "id": "m2",
+      "type": "quote",
+      "tag": "ГРАНИЦА",
+      "title": "Не Nexus",
+      "quote": {
+        "text": "Fail-Closed Nexus — это GLB и доказательная геометрия. Cyber Mage — отдельный арт-клип.",
+        "attribution": "DUP Presenter · free ceiling note"
+      },
+      "voice_text": "Fail-Closed Nexus — это GLB и доказательная геометрия. Cyber Mage — отдельный арт-клип, без подмены символа.",
+      "voice_ssml": "<speak><prosody rate=\"90%\">Fail-Closed Nexus — это GLB и доказательная геометрия.<break time=\"220ms\"/> Cyber Mage — отдельный арт-клип, без подмены символа.</prosody></speak>"
+    }
+  ]
+}

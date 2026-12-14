@@ -282,6 +282,99 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "model": model})
         return
 
+    # Art restyle (pollinations / hf_space / comfyui) — fail-closed:
+    # path allowlist, offline_only default True, Origin/Host via console_server._guard_local_request.
+    if path == "/api/art/restyle":
+        try:
+            body = h._read_json()
+        except json.JSONDecodeError as exc:
+            h._json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+            return
+        try:
+            from art_restyler import (
+                ArtRestylerError,
+                UPLOADS,
+                clamp_image_dims,
+                resolve_path,
+                run_image,
+                run_video,
+                slugify,
+                validate_hf_space,
+            )
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"art_restyler import failed: {exc}"})
+            return
+        mode = str(body.get("mode") or "image").strip().lower()
+        if mode not in {"image", "video"}:
+            h._json(400, {"ok": False, "error": f"mode must be image|video, got {mode!r}"})
+            return
+        # Default local: comfyui. Cloud providers require offline_only=false explicitly.
+        provider = str(body.get("provider") or "comfyui").strip().lower()
+        if provider not in {"pollinations", "hf_space", "comfyui"}:
+            h._json(400, {"ok": False, "error": f"provider must be pollinations|hf_space|comfyui, got {provider!r}"})
+            return
+        style = body.get("style") or None
+        prompt = body.get("prompt") or None
+        # Fail-closed: offline unless client explicitly sets offline_only=false.
+        if "offline_only" not in body:
+            offline_only = True
+        else:
+            offline_only = bool(body.get("offline_only"))
+        try:
+            slug = slugify(str(body.get("slug") or "nexus"))
+            space = validate_hf_space(str(body["space"]) if body.get("space") is not None else None)
+            width, height = clamp_image_dims(
+                int(body.get("width") or 1920),
+                int(body.get("height") or 1080),
+            )
+            inp = resolve_path(str(body.get("input") or "").strip() or None, purpose="read")
+            out_raw = str(body.get("out") or "").strip() or None
+            if mode == "video":
+                if inp is None:
+                    h._json(400, {"ok": False, "error": "video mode requires input image path"})
+                    return
+                out = resolve_path(out_raw, purpose="write") or (UPLOADS / f"clip_{slug}.mp4")
+                path_out = run_video(
+                    provider=provider,
+                    input_image=inp,
+                    out=out,
+                    space=space,
+                    prompt=str(prompt) if prompt else None,
+                    offline_only=offline_only,
+                )
+            else:
+                out = resolve_path(out_raw, purpose="write") or (UPLOADS / f"art_{slug}.png")
+                seed_val = None
+                if body.get("seed") is not None:
+                    seed_val = int(body["seed"])
+                    if seed_val < 0 or seed_val > 2_147_483_647:
+                        raise ArtRestylerError(f"seed out of range: {seed_val}")
+                path_out = run_image(
+                    provider=provider,
+                    style=str(style) if style else None,
+                    prompt=str(prompt) if prompt else None,
+                    input_image=inp,
+                    out=out,
+                    slug=slug,
+                    space=space,
+                    offline_only=offline_only,
+                    width=width,
+                    height=height,
+                    seed=seed_val,
+                )
+        except ArtRestylerError as exc:
+            h._json(400 if "refused" in str(exc).lower() or "invalid" in str(exc).lower() or "out of range" in str(exc).lower() else 503, {"ok": False, "error": str(exc)})
+            return
+        except (TypeError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": f"invalid field: {exc}"})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"art restyle failed: {exc}"})
+            return
+        rel = path_out.relative_to(ROOT).as_posix() if path_out.is_relative_to(ROOT) else str(path_out)
+        h._json(200, {"ok": True, "file": rel, "mode": mode, "provider": provider, "slug": slug, "offline_only": offline_only})
+        return
+
     # Direct binary .glb import (Mixamo / Sketchfab / Ready Player Me) into public/actors/ or public/stages/.
     if path == "/api/actors/import-glb":
         qs = parse_qs(parsed.query)

@@ -112,6 +112,7 @@ def _resolved_deck(glb_rel: str) -> dict:
                     "scale": 1.0,
                     "rotate_deg_per_sec": 90.0,
                     "headline": "CI model_3d smoke",
+                    "material_preset": "raw",
                 },
             }
         ],

@@ -2,17 +2,23 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AbsoluteFill, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { ResolvedSlide } from "../types";
+import type { MaterialPreset, ResolvedSlide } from "../types";
 import { FONT_SANS } from "../fonts";
+import {
+  CYBER_CRYSTAL_TUNING,
+  addPremiumStudioLights,
+  applyMaterialPreset,
+  attachRoomEnvironment,
+  cosmicBackgroundStyle,
+  createPremiumBloomComposer,
+  wantsBloom,
+  wantsPremiumLook,
+  type BloomBundle,
+} from "./premiumGlbMaterials";
 
 /**
- * `model_3d` slide: shows a local .glb model (public/ relative path from deck `model3d.model`).
- *
- * Loading is wrapped in delayRender/continueRender, so a frame is never captured before the
- * model is parsed. Each frame is drawn synchronously from the frame number, which keeps the
- * rotation deterministic: angle = frame / fps * rotate_deg_per_sec. The draw also runs inside
- * the load callback: continueRender alone does not re-render React, so without that draw the
- * first captured frame would be an empty canvas.
+ * `model_3d` slide: local .glb turntable (deterministic spin from frame index).
+ * Optional `material_preset` upgrades raw/Sculta geometry to chrome / glass / neon + RoomEnvironment + Bloom.
  */
 export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   const frame = useCurrentFrame();
@@ -24,11 +30,14 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   const modelFile = cfg?.model ?? "";
   const scaleFactor = cfg?.scale ?? 1;
   const spinDegPerSec = cfg?.rotate_deg_per_sec ?? 20;
-  // Latest timing values, read by the async load callback (which runs outside React render).
+  const look = cfg?.look ?? "studio";
+  const cinema = look === "cinema_nexus";
+  const materialPreset: MaterialPreset = cfg?.material_preset ?? "raw";
+  const premium = wantsPremiumLook(materialPreset);
+  const bloomOn = wantsBloom(materialPreset);
   const timing = useRef({ frame, fps, spinDegPerSec });
   timing.current = { frame, fps, spinDegPerSec };
 
-  // Load the model once per slide. The handle keeps Remotion from capturing an unloaded scene.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !modelFile) return;
@@ -39,18 +48,74 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    if (cinema || premium) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = premium
+        ? CYBER_CRYSTAL_TUNING.toneMappingExposure
+        : 1.15;
+    }
 
     const scene = new THREE.Scene();
-    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(3, 4, 5);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x66ccff, 0.9);
-    rim.position.set(-4, 2, -3);
-    scene.add(rim);
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-    camera.position.set(0, 0.6, 6);
-    camera.lookAt(0, 0, 0);
+    let pmrem: THREE.PMREMGenerator | null = null;
+    let envTex: THREE.Texture | null = null;
+    let bloom: BloomBundle | null = null;
+
+    if (premium) {
+      const envIntensity =
+        materialPreset === "liquid_chrome"
+          ? 0.85
+          : materialPreset === "neon_glass"
+            ? 0.55
+            : CYBER_CRYSTAL_TUNING.environmentIntensity;
+      const env = attachRoomEnvironment(renderer, scene, envIntensity);
+      pmrem = env.pmrem;
+      envTex = env.envTex;
+      addPremiumStudioLights(scene, { cyber: materialPreset === "cyber_crystal" });
+      if (materialPreset === "liquid_chrome") {
+        const violetCore = new THREE.PointLight(0xa855f7, 1.4, 10, 2);
+        violetCore.position.set(0, -0.15, 0.2);
+        scene.add(violetCore);
+        const whiteCore = new THREE.PointLight(0xffffff, 0.9, 6, 2);
+        whiteCore.position.set(0, 0.05, 0.15);
+        scene.add(whiteCore);
+      }
+      scene.fog = new THREE.FogExp2(0x020617, materialPreset === "liquid_chrome" ? 0.018 : 0.028);
+    } else if (cinema) {
+      scene.fog = new THREE.FogExp2(0x050818, 0.045);
+      scene.add(new THREE.AmbientLight(0x6a7cff, 0.35));
+      const key = new THREE.DirectionalLight(0xfff2e0, 2.1);
+      key.position.set(4.2, 5.5, 3.2);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x38dcff, 1.55);
+      rim.position.set(-5.5, 1.8, -3.5);
+      scene.add(rim);
+      const fill = new THREE.DirectionalLight(0xa78bfa, 0.65);
+      fill.position.set(-1.5, -2.5, 4);
+      scene.add(fill);
+      const core = new THREE.PointLight(0x66e8ff, 3.2, 14, 2);
+      core.position.set(0, 0.1, 0.35);
+      scene.add(core);
+      const spark = new THREE.PointLight(0xffe08a, 1.1, 8, 2);
+      spark.position.set(1.2, 1.4, 1.8);
+      scene.add(spark);
+    } else {
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const key = new THREE.DirectionalLight(0xffffff, 1.6);
+      key.position.set(3, 4, 5);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x66ccff, 0.9);
+      rim.position.set(-4, 2, -3);
+      scene.add(rim);
+    }
+
+    const camera = new THREE.PerspectiveCamera(cinema || premium ? 32 : 35, width / height, 0.1, 100);
+    camera.position.set(0, cinema || premium ? 0.85 : 0.6, cinema || premium ? 5.4 : 6);
+    camera.lookAt(0, cinema || premium ? 0.05 : 0, 0);
+
+    if (bloomOn) {
+      bloom = createPremiumBloomComposer(renderer, scene, camera, width, height);
+    }
 
     const pivot = new THREE.Group();
     scene.add(pivot);
@@ -60,16 +125,32 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       (gltf) => {
         if (disposed) return;
         const root = gltf.scene;
-        // Normalise: centre the model at the origin and fit its largest side to 2.2 units.
+        if (premium) {
+          applyMaterialPreset(root, materialPreset);
+        }
         const box = new THREE.Box3().setFromObject(root);
         const size = box.getSize(new THREE.Vector3());
         const centre = box.getCenter(new THREE.Vector3());
         const longest = Math.max(size.x, size.y, size.z) || 1;
         root.position.sub(centre);
-        const fit = (2.2 / longest) * scaleFactor;
+        const fit = ((cinema || premium ? 2.45 : 2.2) / longest) * scaleFactor;
         pivot.add(root);
         pivot.scale.setScalar(fit);
-        const stage: Stage = { renderer, scene, camera, pivot, dispose: () => renderer.dispose() };
+        const stage: Stage = {
+          renderer,
+          scene,
+          camera,
+          pivot,
+          cinema,
+          premium,
+          bloom,
+          dispose: () => {
+            bloom?.dispose();
+            envTex?.dispose();
+            pmrem?.dispose();
+            renderer.dispose();
+          },
+        };
         stageRef.current = stage;
         const t = timing.current;
         drawStage(stage, t.frame, t.fps, t.spinDegPerSec);
@@ -77,9 +158,10 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       },
       undefined,
       () => {
-        // Fail closed: record the error and rethrow it during render, so the render fails
-        // instead of capturing empty frames.
         renderer.dispose();
+        bloom?.dispose();
+        envTex?.dispose();
+        pmrem?.dispose();
         setLoadError(new Error(`model_3d: failed to load ${modelFile} for slide ${slide.id}`));
         continueRender(handle);
       }
@@ -90,9 +172,8 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       stageRef.current?.dispose();
       stageRef.current = null;
     };
-  }, [modelFile, slide.id, scaleFactor, width, height]);
+  }, [modelFile, slide.id, scaleFactor, width, height, cinema, materialPreset, premium, bloomOn]);
 
-  // Deterministic per-frame draw. Runs after every render so the canvas matches the current frame.
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -101,9 +182,47 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
 
   if (loadError) throw loadError;
 
+  const background =
+    cinema || premium
+      ? cosmicBackgroundStyle()
+      : { background: "linear-gradient(160deg, #05070d 0%, #0b1220 100%)" };
+
   return (
-    <AbsoluteFill style={{ background: "linear-gradient(160deg, #05070d 0%, #0b1220 100%)" }}>
+    <AbsoluteFill style={background}>
+      {cinema || premium ? <StarDust width={width} height={height} frame={frame} fps={fps} /> : null}
       <canvas ref={canvasRef} width={width} height={height} style={{ position: "absolute", inset: 0, width, height }} />
+      {cinema || premium ? (
+        <>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              pointerEvents: "none",
+              background: "radial-gradient(circle at 50% 45%, rgba(56,220,255,0.14) 0%, transparent 42%)",
+              mixBlendMode: "screen",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              pointerEvents: "none",
+              background:
+                "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 48%, rgba(56,220,255,0.1) 50%, rgba(255,255,255,0.05) 52%, transparent 100%)",
+              mixBlendMode: "screen",
+              opacity: 0.5,
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              pointerEvents: "none",
+              boxShadow: "inset 0 0 120px rgba(3,5,14,0.65)",
+            }}
+          />
+        </>
+      ) : null}
       {cfg?.headline ? (
         <div
           style={{
@@ -116,6 +235,8 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
             fontFamily: FONT_SANS,
             fontWeight: 800,
             fontSize: Math.round(height * 0.055),
+            textShadow: cinema || premium ? "0 0 24px rgba(56,220,255,0.35)" : undefined,
+            zIndex: 2,
           }}
         >
           {cfg.headline}
@@ -129,9 +250,10 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
             left: 0,
             right: 0,
             textAlign: "center",
-            color: "#9fb3c8",
+            color: cinema || premium ? "#9ec9e8" : "#9fb3c8",
             fontFamily: FONT_SANS,
             fontSize: Math.round(height * 0.032),
+            zIndex: 2,
           }}
         >
           {cfg.caption}
@@ -141,17 +263,68 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   );
 };
 
+const StarDust: React.FC<{ width: number; height: number; frame: number; fps: number }> = ({
+  width,
+  height,
+  frame,
+  fps,
+}) => {
+  const stars = React.useMemo(() => {
+    const out: { x: number; y: number; s: number; a: number }[] = [];
+    let seed = 87;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    for (let i = 0; i < 90; i++) {
+      out.push({ x: rnd(), y: rnd(), s: 0.8 + rnd() * 2.2, a: 0.25 + rnd() * 0.55 });
+    }
+    return out;
+  }, []);
+  const twinkle = 0.65 + 0.35 * Math.sin((frame / fps) * Math.PI * 2 * 0.35);
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {stars.map((st, i) => (
+        <div
+          key={i}
+          style={{
+            position: "absolute",
+            left: st.x * width,
+            top: st.y * height,
+            width: st.s,
+            height: st.s,
+            borderRadius: "50%",
+            background: i % 7 === 0 ? "#9ae6ff" : "#e8f0ff",
+            opacity: st.a * twinkle,
+            boxShadow: i % 11 === 0 ? "0 0 6px rgba(56,220,255,0.8)" : undefined,
+          }}
+        />
+      ))}
+    </AbsoluteFill>
+  );
+};
+
 type Stage = {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   pivot: THREE.Group;
+  cinema: boolean;
+  premium: boolean;
+  bloom: BloomBundle | null;
   dispose: () => void;
 };
 
-/** Deterministic draw for one frame: rotation depends only on the frame index. */
 function drawStage(stage: Stage, frame: number, fps: number, spinDegPerSec: number): void {
   const angle = THREE.MathUtils.degToRad((frame / fps) * spinDegPerSec);
-  stage.pivot.rotation.set(0, angle, 0);
-  stage.renderer.render(stage.scene, stage.camera);
+  if (stage.cinema || stage.premium) {
+    stage.pivot.rotation.set(0.12, angle, 0.04);
+  } else {
+    stage.pivot.rotation.set(0, angle, 0);
+  }
+  if (stage.bloom) {
+    stage.bloom.composer.render();
+  } else {
+    stage.renderer.render(stage.scene, stage.camera);
+  }
 }

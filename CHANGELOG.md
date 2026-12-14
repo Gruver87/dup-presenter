@@ -4,6 +4,19 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-14
+
+Target release: v0.1.49
+
+- **Nexus free plates + art restyle:** Cycles beauty / CN pilots / KB+parallax
+  pipeline docs; free-ceiling deliberation (no more free CN/Pollinations loop).
+  `scripts/art_restyler.py` + console `POST /api/art/restyle` fail-closed:
+  path allowlist, `offline_only` default true, provider default `comfyui`,
+  Origin/Host guard. Premium `material_preset` + cyber_crystal tuning;
+  Blender Cycles/OIDN + Comfy loopback bridges. Decks: constellation reveal,
+  cyber-mage (JSON only; media gitignored). Tests: art restyle, console
+  restyle, comfy/blender/parallax/nexus pilots. Trailer ≠ PASS / ≠ soak.
+
 ## [0.1.48] - 2026-12-14
 
 Target release: v0.1.48

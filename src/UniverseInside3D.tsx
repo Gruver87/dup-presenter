@@ -38,6 +38,13 @@ import {
 } from "./universe3d/productEmblems";
 import { BuiltChapterScene, build360Chamber, buildChapterScene } from "./universe3d/scenes";
 import { applySpatialDeckFloor } from "./universe3d/spatialDeckFloor";
+import {
+  CYBER_CRYSTAL_TUNING,
+  addPremiumStudioLights,
+  applyMaterialPreset,
+  wantsBloom,
+  wantsPremiumLook,
+} from "./composition/premiumGlbMaterials";
 
 interface StageState {
   mode: "cinema_dominant" | "spatial_3d";
@@ -192,6 +199,9 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
   const sceneId = cfg.scene as Universe3DSceneId;
   const overlayMode: "cinema_dominant" | "spatial_3d" = cfg.overlay_mode ?? "spatial_3d";
   const isCinemaDominant = overlayMode === "cinema_dominant";
+  const materialPreset = cfg.material_preset ?? "raw";
+  const premiumMaterials = wantsPremiumLook(materialPreset);
+  const premiumBloom = wantsBloom(materialPreset);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<StageState | null>(null);
@@ -448,7 +458,11 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // Max punch: vivid cinema panels + readable chrome
-    renderer.toneMappingExposure = isCinemaDominant ? 1.18 : 1.12;
+    renderer.toneMappingExposure = premiumMaterials
+      ? CYBER_CRYSTAL_TUNING.toneMappingExposure
+      : isCinemaDominant
+        ? 1.18
+        : 1.12;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 120);
@@ -463,9 +477,17 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
     const renderPass = new RenderPass(scene, camera);
     renderPass.clearAlpha = 0;
     composer.addPass(renderPass);
-    // spatial_3d: NO bloom pass — chrome facets must stay sharp (metal-first)
+    // cinema_dominant: soft bloom; spatial_3d: bloom only for cyber_crystal / neon_glass presets
     if (isCinemaDominant) {
       const bloomPass = new UnrealBloomPass(new THREE.Vector2(rw, rh), 0.22, 0.35, 0.88);
+      composer.addPass(bloomPass);
+    } else if (premiumBloom) {
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(rw, rh),
+        CYBER_CRYSTAL_TUNING.bloomStrength,
+        CYBER_CRYSTAL_TUNING.bloomRadius,
+        CYBER_CRYSTAL_TUNING.bloomThreshold,
+      );
       composer.addPass(bloomPass);
     }
     composer.addPass(new OutputPass());
@@ -580,12 +602,20 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
           if (!obj.userData?.productEmblemId) return;
           obj.visible = true;
         });
-        // Reflections: prefer film-frame palette when gallery still exists; else studio HDRI
+        if (premiumMaterials) {
+          applyMaterialPreset(chapter.root, materialPreset);
+          addPremiumStudioLights(scene, { cyber: materialPreset === "cyber_crystal" });
+        }
+        // Reflections: premium presets use CPU RoomEnvironment; else film/HDRI path
         const hdriEnv = pmrem.fromEquirectangular(hdrRaw).texture;
         hdrRaw.dispose();
         const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        void roomEnv;
-        if (galA) {
+        if (premiumMaterials) {
+          scene.environment = roomEnv;
+          (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity =
+            CYBER_CRYSTAL_TUNING.environmentIntensity;
+          void hdriEnv;
+        } else if (galA) {
           const filmEq = galA.clone();
           filmEq.mapping = THREE.EquirectangularReflectionMapping;
           filmEq.needsUpdate = true;
@@ -593,6 +623,7 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
           scene.environment = filmEnv;
           (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 3.35;
           void hdriEnv;
+          void roomEnv;
         } else {
           scene.environment = hdriEnv;
           (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 3.05;
@@ -683,7 +714,7 @@ export const UniverseInside3DSlide: React.FC<{ slide: ResolvedSlide; dur: number
       stageRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slide.id, sceneId, width, height, overlayMode, remotionScale]);
+  }, [slide.id, sceneId, width, height, overlayMode, remotionScale, materialPreset, premiumMaterials, premiumBloom]);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;

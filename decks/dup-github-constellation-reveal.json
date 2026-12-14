@@ -1,0 +1,400 @@
+{
+  "slug": "dup-github-constellation-reveal",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "brand_kit": "dup-labs",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 14,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.11,
+    "duck_db": -10.5
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "88%",
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "credits_lines": [
+    "DUP Labs — Fail-Closed Nexus reveal",
+    "Own principle: iris seal · evidence reactor · hash braid · repo crystals",
+    "model_3d cinema_nexus + brain_graph_3d + director-cut plates",
+    "Offline Remotion path · Media QA gate",
+    "github.com/Gruver87"
+  ],
+  "slides": [
+    {
+      "id": "r0",
+      "type": "cinema_clip",
+      "tag": "ПРОЛОГ · СИМВОЛ GITHUB",
+      "title": "Один закон — одна сеть",
+      "transition": "zoom-blur",
+      "cinema": {
+        "badge": "DUP LABS · GITHUB CONSTELLATION · OFFLINE CINEMA",
+        "grade": "vivid",
+        "crossfade_frames": 16,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u_00_genesis_pulse.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.04,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          },
+          {
+            "src": "cinema/dup_00_solar_intro_hd.mp4",
+            "duration_sec": 7.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "Это не набор разрозненных репозиториев. Это единый символ ДАП Лабс на Гитхабе: ядро и орбиты, связанные одним законом Fail-Closed.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Это не набор разрозненных репозиториев.<break time=\"220ms\"/> Это единый символ ДАП Лабс на Гитхабе: ядро и орбиты, связанные одним законом Fail-Closed.</prosody></speak>"
+    },
+    {
+      "id": "r1",
+      "type": "model_3d",
+      "tag": "ОБОЛОЧКА · ЗАКРЫТЫЙ СИМВОЛ",
+      "title": "Созвездие запечатано",
+      "transition": "light-leak",
+      "model3d": {
+        "model": "models3d/dup-github-constellation-closed.glb",
+        "scale": 1.2,
+        "rotate_deg_per_sec": 16,
+        "look": "cinema_nexus",
+        "material_preset": "liquid_chrome",
+        "headline": "FAIL-CLOSED NEXUS",
+        "caption": "Iris seal locked · evidence core hidden"
+      },
+      "voice_text": "Снаружи — iris-печать Fail-Closed: хром и обсидиан смыкаются без щелей. Пока нет доказательства — наружу не выходит ничего: ни реактор, ни кристаллы репозиториев.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Снаружи — iris-печать Fail-Closed: хром и обсидиан смыкаются без щелей.<break time=\"220ms\"/> Пока нет доказательства — наружу не выходит ничего: ни реактор, ни кристаллы репозиториев.</prosody></speak>"
+    },
+    {
+      "id": "r1a",
+      "type": "cinema_clip",
+      "tag": "АРТ · HERO PLATE",
+      "title": "Фиолетовое кольцо · cyan-аура",
+      "transition": "light-leak",
+      "cinema": {
+        "badge": "FREE HERO · FULL-BLEED",
+        "grade": "vivid",
+        "allow_still_hero": true,
+        "crossfade_frames": 8,
+        "loop": true,
+        "shots": [
+          {
+            "src": "uploads/art_nexus_hero.png",
+            "duration_sec": 7.0,
+            "zoom": 1.14,
+            "kind": "image"
+          }
+        ]
+      },
+      "voice_text": "Вот лучшая бесплатная пластина: тёмная сфера, неоновое фиолетовое кольцо и cyan-аура. Полный кадр, без рамки редактора.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Вот лучшая бесплатная пластина: тёмная сфера, неоновое фиолетовое кольцо и cyan-аура.<break time=\"220ms\"/> Полный кадр, без рамки редактора.</prosody></speak>"
+    },
+    {
+      "id": "r1cn",
+      "type": "cinema_clip",
+      "tag": "АРТ · BLENDER BEAUTY",
+      "title": "Cycles · настоящий GLB Nexus",
+      "transition": "light-leak",
+      "cinema": {
+        "badge": "BLENDER CYCLES · 256 · FREE CEILING",
+        "grade": "vivid",
+        "allow_still_hero": true,
+        "crossfade_frames": 8,
+        "loop": true,
+        "shots": [
+          {
+            "src": "uploads/art_nexus_beauty.png",
+            "duration_sec": 7.0,
+            "zoom": 1.12,
+            "kind": "image"
+          }
+        ]
+      },
+      "voice_text": "Максимум локально без GPU: Blender Cycles с реального Fail-Closed Nexus. Клетка, кубы и кольца — геометрия GLB, не фантазия ControlNet.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Максимум локально без GPU: Blender Cycles с реального Fail-Closed Nexus.<break time=\"220ms\"/> Клетка, кубы и кольца — геометрия GLB, не фантазия ControlNet.</prosody></speak>"
+    },
+    {
+      "id": "r2",
+      "type": "brain_graph_3d",
+      "tag": "МЕХАНИЗМ · СВЯЗИ РЕПОЗИТОРИЕВ",
+      "title": "Внутренний граф экосистемы",
+      "transition": "whip-pan",
+      "brain": {
+        "hub_label": "GRUVER87",
+        "hub_sub": "DUP LABS HUB",
+        "desk_title": "GITHUB MESH",
+        "company_count_label": "9 CORE NODES",
+        "focus_id": "hub",
+        "nodes": [
+          {
+            "id": "hub",
+            "label": "DUP LABS HUB",
+            "short": "HUB",
+            "color": "#fbbf24",
+            "x": 0.5,
+            "y": 0.5,
+            "z": 0.62,
+            "role": "hub"
+          },
+          {
+            "id": "protocol",
+            "label": "PROTOCOL",
+            "short": "L1",
+            "color": "#22d3ee",
+            "x": 0.18,
+            "y": 0.28,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "presenter",
+            "label": "PRESENTER",
+            "short": "CIN",
+            "color": "#a78bfa",
+            "x": 0.22,
+            "y": 0.62,
+            "z": 0.28,
+            "role": "cluster"
+          },
+          {
+            "id": "proofpack",
+            "label": "PROOFPACK",
+            "short": "SEAL",
+            "color": "#34d399",
+            "x": 0.34,
+            "y": 0.82,
+            "z": 0.18,
+            "role": "cluster"
+          },
+          {
+            "id": "roomba",
+            "label": "AGENT ROOMBA",
+            "short": "BOT",
+            "color": "#fb7185",
+            "x": 0.68,
+            "y": 0.8,
+            "z": 0.24,
+            "role": "cluster"
+          },
+          {
+            "id": "blackbox",
+            "label": "BLACKBOX",
+            "short": "BOX",
+            "color": "#60a5fa",
+            "x": 0.82,
+            "y": 0.58,
+            "z": 0.2,
+            "role": "cluster"
+          },
+          {
+            "id": "engine",
+            "label": "CONTENT ENGINE",
+            "short": "ENG",
+            "color": "#facc15",
+            "x": 0.84,
+            "y": 0.3,
+            "z": 0.26,
+            "role": "cluster"
+          },
+          {
+            "id": "radar",
+            "label": "MARKET RADAR",
+            "short": "RAD",
+            "color": "#f87171",
+            "x": 0.66,
+            "y": 0.18,
+            "z": 0.22,
+            "role": "cluster"
+          },
+          {
+            "id": "faultline",
+            "label": "FAULTLINE",
+            "short": "FLT",
+            "color": "#2dd4bf",
+            "x": 0.42,
+            "y": 0.16,
+            "z": 0.3,
+            "role": "cluster"
+          }
+        ],
+        "edges": [
+          {
+            "from": "hub",
+            "to": "protocol"
+          },
+          {
+            "from": "hub",
+            "to": "presenter"
+          },
+          {
+            "from": "hub",
+            "to": "proofpack"
+          },
+          {
+            "from": "hub",
+            "to": "roomba"
+          },
+          {
+            "from": "hub",
+            "to": "blackbox"
+          },
+          {
+            "from": "hub",
+            "to": "engine"
+          },
+          {
+            "from": "hub",
+            "to": "radar"
+          },
+          {
+            "from": "hub",
+            "to": "faultline"
+          },
+          {
+            "from": "presenter",
+            "to": "engine"
+          },
+          {
+            "from": "proofpack",
+            "to": "blackbox"
+          },
+          {
+            "from": "roomba",
+            "to": "faultline"
+          },
+          {
+            "from": "protocol",
+            "to": "radar"
+          }
+        ],
+        "ticker_lines": [
+          "GITHUB.COM/GRUVER87 · FAIL-CLOSED MESH",
+          "HUB → PROTOCOL · PRESENTER · PROOFPACK",
+          "ROOMBA · BLACKBOX · CONTENT ENGINE",
+          "MARKET RADAR · FAULTLINE · ONE LAW",
+          "OPEN CODE · CLOSED FAILURE · ONE MECHANISM"
+        ],
+        "particle_count": 3200,
+        "hub_color": "#fbbf24",
+        "beam_palette": [
+          "#22d3ee",
+          "#a78bfa",
+          "#34d399",
+          "#fb7185",
+          "#facc15"
+        ],
+        "camera_orbit_deg_per_sec": 14.0,
+        "aurora_intensity": 1.15,
+        "bloom_hint": 1.4
+      },
+      "voice_text": "Оболочка раскрывается. Внутри — механизм: каждый репозиторий — узел, каждое ребро — живая связь. Презентер питает контент-движок, пруфпак сшивает блэксбокс, румба держит фолтлайн, протокол и радар делят сигнал.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Оболочка раскрывается.<break time=\"220ms\"/> Внутри — механизм: каждый репозиторий — узел, каждое ребро — живая связь.<break time=\"220ms\"/> Презентер питает контент-движок, пруфпак сшивает блэксбокс, румба держит фолтлайн, протокол и радар делят сигнал.</prosody></speak>"
+    },
+    {
+      "id": "r3",
+      "type": "model_3d",
+      "tag": "РАСКРЫТИЕ · ОТКРЫТЫЙ СИМВОЛ",
+      "title": "Ядро и орбиты видны",
+      "transition": "zoom-blur",
+      "model3d": {
+        "model": "models3d/dup-github-constellation-open.glb",
+        "scale": 1.25,
+        "rotate_deg_per_sec": 20,
+        "look": "cinema_nexus",
+        "material_preset": "liquid_chrome",
+        "headline": "NEXUS OPEN · EVIDENCE LOCKED",
+        "caption": "Iris parted · hash braid · eight repo crystals"
+      },
+      "voice_text": "Печать раскрывается только когда механизм уверен. В центре — cyan-реактор доказательств, вокруг — оплетка хеш-цепи и восемь кристаллов продуктов на карданах. Это наш символ Гитхаба: свой принцип, не чужая копия.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Печать раскрывается только когда механизм уверен.<break time=\"220ms\"/> В центре — cyan-реактор доказательств, вокруг — оплетка хеш-цепи и восемь кристаллов продуктов на карданах.<break time=\"220ms\"/> Это наш символ Гитхаба: свой принцип, не чужая копия.</prosody></speak>"
+    },
+    {
+      "id": "r4",
+      "type": "cinema_clip",
+      "tag": "КАРТА · GITHUB.COM/GRUVER87",
+      "title": "Все репозитории на орбите",
+      "transition": "light-leak",
+      "cinema": {
+        "badge": "ECOSYSTEM MAP · 15 OPEN REPOS",
+        "grade": "vivid",
+        "crossfade_frames": 14,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u10_constellation_links.mp4",
+            "duration_sec": 10.0,
+            "playback_rate": 1.0,
+            "zoom": 1.02,
+            "kind": "video",
+            "clip_duration_sec": 12.0
+          },
+          {
+            "src": "cinema/dup_09_finale_hd.mp4",
+            "duration_sec": 6.0,
+            "playback_rate": 1.0,
+            "zoom": 1.03,
+            "kind": "video",
+            "clip_duration_sec": 12.04
+          }
+        ]
+      },
+      "voice_text": "На карте экосистемы — полный круг открытых проектов. Проверяйте код сами: github.com/Gruver87.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">На карте экосистемы — полный круг открытых проектов.<break time=\"220ms\"/> Проверяйте код сами: github.com/Gruver87.</prosody></speak>"
+    },
+    {
+      "id": "r5",
+      "type": "cinema_clip",
+      "tag": "ФИНАЛ · СОЗДАНО В DUP-PRESENTER",
+      "title": "Снято нашим движком",
+      "transition": "fade",
+      "cinema": {
+        "badge": "CREATED WITH DUP-PRESENTER",
+        "grade": "none",
+        "crossfade_frames": 12,
+        "loop": true,
+        "shots": [
+          {
+            "src": "cinema/u11_created_with_presenter.mp4",
+            "duration_sec": 8.0,
+            "playback_rate": 1.0,
+            "zoom": 1.0,
+            "kind": "video",
+            "clip_duration_sec": 9.0
+          }
+        ]
+      },
+      "voice_text": "Этот ролик собран в дап презентер: трёхмерные эмблемы, граф механизма, кинопластины и контроль качества — без подмены результата.",
+      "voice_ssml": "<speak><prosody rate=\"88%\">Этот ролик собран в дап презентер: трёхмерные эмблемы, граф механизма, кинопластины и контроль качества — без подмены результата.</prosody></speak>"
+    }
+  ],
+  "render": {
+    "quality": "high"
+  }
+}

@@ -53,13 +53,38 @@ Every slide requires `id`, `type`, `title`, and `voice_text` (or explicit timing
 | `stat_burst` | High-impact hook slide (giant floating headline + energy ring), for the first 3–5 seconds | `stat_burst: { headline (1..24 chars), kicker?, caption, chips? (<= 3) }` |
 | `broll_cinematic` | Full-bleed cinematic Ken Burns slide with vignette and thesis callouts | `broll: { image? (safe relative path, no ".."), badge?, caption?, callouts? (0..3) }` |
 | `cinema_clip` | Full-screen cinematic scene (single clip or multi-shot sequence of videos & Ken Burns stills, no chrome) | `cinema: { src? \| shots?[1..8], badge?, loop? (default true), crossfade_frames? (0..30, default 12), zoom? (1.0..1.5), start_sec?, end_sec?, playback_rate? (0.25..2.0), audio_volume? (0..1, auto-ducked; clip must have audio stream), letterbox?, grade? ("none" \| "cinema_warm" \| "cinema_cold" \| "noir" \| "vivid"), allow_still_hero? (bool, default false) }`; each shot supports `{ src, kind?, duration_sec?, start_sec?, end_sec?, playback_rate?, zoom?, pan_x?, pan_y?, audio_volume? }`; without `src`/`shots` a `background_query` is required. Under `director_preset: cinema_cosmos`, still-only heroes are **refused** unless `allow_still_hero=true` (see [`PLATE_CONTRACT.md`](PLATE_CONTRACT.md)) |
-| `model_3d` | Full-bleed 3D model turntable from a local `.glb` (Three.js + GLTFLoader, deterministic rotation per frame) | `model3d: { model: "models3d/x.glb" (safe relative path under public/, must start with the GLB `glTF` magic), scale? (0.1..5.0, default 1.0), rotate_deg_per_sec? (-360..360, default 20), headline?, caption? }`. The `.glb` must exist at validation time. |
-| `universe_inside_3d` | Spatial Three.js constellation (Tripo card emblems + orbit camera + TV panels). Asset recipe: [UNIVERSE_INSIDE_3D_ASSETS.md](UNIVERSE_INSIDE_3D_ASSETS.md) | `universe3d: { scene (u0_genesis_universe…u11_presenter_finale), shots[1..n], badge?, gallery_frames?[0..4], deck_floor?: "obsidian_plinth" \| "glass_deck" \| "techno_circuit" \| "reactor_pit" \| "cinema_live", deck_floor_video? (required asset when floor video path set), deck_floor_clip_sec? (1..120) }`. Unknown `deck_floor` = fail-closed. Production pin uses `glass_deck`. |
+| `model_3d` | Full-bleed 3D model turntable from a local `.glb` (Three.js + GLTFLoader, deterministic rotation per frame) | `model3d: { model: "models3d/x.glb" (safe relative path under public/, must start with the GLB `glTF` magic), scale? (0.1..5.0, default 1.0), rotate_deg_per_sec? (-360..360, default 20), headline?, caption?, look?: `"studio"` \| `"cinema_nexus"`, material_preset?: `"cyber_crystal"` \| `"liquid_chrome"` \| `"neon_glass"` \| `"raw"` (default `raw`) }`. The `.glb` must exist at validation time. Rebuild Nexus: `python scripts/build_github_constellation_glb.py`. See cyber_crystal + bridges below. |
+| `universe_inside_3d` | Spatial Three.js constellation (Tripo card emblems + orbit camera + TV panels). Asset recipe: [UNIVERSE_INSIDE_3D_ASSETS.md](UNIVERSE_INSIDE_3D_ASSETS.md) | `universe3d: { scene (u0_genesis_universe…u11_presenter_finale), shots[1..n], badge?, gallery_frames?[0..4], deck_floor?: "obsidian_plinth" \| "glass_deck" \| "techno_circuit" \| "reactor_pit" \| "cinema_live", deck_floor_video? (required asset when floor video path set), deck_floor_clip_sec? (1..120), material_preset?: `"cyber_crystal"` \| `"liquid_chrome"` \| `"neon_glass"` \| `"raw"` (default `raw`) }`. Unknown `deck_floor` = fail-closed. Production pin uses `glass_deck`. |
 | `bento_grid` | Adaptive 2/3-column Apple/Linear-style Bento card grid with spring reveal and active focus sweep | `bento: { columns?: 2 \| 3, cards[2..6]: [{ title, value?, subtitle?, badge?, accent?, span?: 1 \| 2 }], footnote? }` |
 | `device_showcase` | 3D-tilted `laptop`, `phone`, or `browser` mockup frame displaying an image/video from `public/` with optional callouts | `device: { kind: "laptop" \| "phone" \| "browser", media_src (safe path under public/, .png/.jpg/.jpeg/.webp/.mp4/.webm/.mov), url_bar?, caption?, tilt_deg? (-25..25), callouts?[0..4]: [{ label, value?, accent? }] }` |
 | `animated_chart` | Multi-series animated `area` or `grouped_bar` visualization with legend, Y grid, and highlighted inflection point | `animated_chart: { kind: "area" \| "grouped_bar", x_labels[2..10], series[1..4]: [{ name, values[len==x_labels], color? }], unit?, highlight_index?, highlight_label?, source_note?, render_mode? ("2d" \| "3d", default "2d") }` — `3d` renders area / grouped bars in Three.js with a deterministic camera framing and highlight; `2d` is the SVG chart |
 | `cinema_stage` | Full-bleed Three.js 3D Cinema Stage & optional headless Blender Cycles/EEVEE backend with 1–3 `.glb`/`.vrm` (VRM 0.x/1.0, Mixamo, Ready Player Me, starter) actors, multi-voice dialogue turns, deterministic `AnimationMixer.setTime`, 30 fps RU/EN acoustic-phonetic ARKit/VRM viseme lip-sync (`aa`/`ee`/`oh`/`ou`/`pp`), expressive emotions, deterministic eye-gaze (`head`/`leftEye`/`rightEye`) & speech-driven arm gestures, 3-point lighting, and cinematic camera cuts | `cinema_stage: { stage? (catalog stage id or safe .glb path), lighting?: "studio_3point" \| "dramatic" \| "neon_studio", actors[1..3]: [{ id, model?, slot?: "left" \| "center" \| "right", scale? (0.2..3.0), voice?, label? }], turns[1..20]: [{ actor, text, camera?: "wide" \| "closeup" \| "over_shoulder" \| "auto", emotion?: "neutral" \| "happy" \| "serious" \| "surprised", gaze?: "auto" \| "camera" \| "speaker" \| "audience" }], caption? }` (starter assets `nova-host`, `atlas-cohost` with 6 ARKit morphs + humanoid nodes & `neon-studio-stage` materialize deterministically via `scripts/starter_actors.py`; registered in `config/actor_catalog.json`) |
 | `before_after` | Split-screen Before/After visual or metric comparison with animated wipe divider | `before_after: { before_label?, after_label?, before_image?, after_image?, before_points?[1..5], after_points?[1..5], verdict?, wipe_sec? }` (requires either paired safe `public/` images or paired bullet lists) |
+
+### `material_preset: "cyber_crystal"` (SwiftShader-safe)
+
+Tuned in `src/composition/premiumGlbMaterials.ts` (`CYBER_CRYSTAL_TUNING`) so RoomEnvironment + emissive + Bloom do **not** crush into a white blob under headless Chromium:
+
+- Background `#020617` → `#09152b`; `environmentIntensity` / `envMapIntensity` **0.45**
+- Bloom: strength **0.16**, threshold **0.90**, radius **0.35**; ACES exposure **0.95**; `toneMapped: true`
+- Chrome frame `#1e293b` metalness 0.92; sapphire glass `#0284c7` opacity 0.80 + cyan `EdgesGeometry`; core emissive **0.55** (`#00d4ff`)
+
+### Offline cinema bridges (optional)
+
+1. **Blender Crystal Render (Cycles CPU + OIDN)** — true glass/chrome without a discrete GPU:
+   ```powershell
+   python scripts/blender_crystal_render.py --glb public/models3d/dup-github-constellation-open.glb --out public/uploads/nexus_hq.png
+   python scripts/blender_crystal_render.py --glb … --out out/orbit/frame.png --frames 90 --fps 30
+   ```
+   Fail-closed if Blender is missing (install from [blender.org](https://www.blender.org/download/)).
+
+2. **ComfyUI Bridge (local loopback)** — img2img / ControlNet Depth|Canny polish of a Remotion still:
+   ```powershell
+   python scripts/build_deck.py decks/your.json --only-slide s1 --preview-stills
+   python scripts/comfyui_bridge.py --image out/<slug>_stills/s1.png --prompt "…" --slug nexus
+   ```
+   Writes `public/uploads/comfy_<slug>.png` for `broll_cinematic`. Fail-closed if `http://127.0.0.1:8188` is down (CPU/OpenVINO ComfyUI OK for laptops without NVIDIA).
+
 ### Broadcast Lower-Third, Live Voice & Isochronous Auto-Dubbing (any slide)
 
 - `lower_third`: `{ name, role?, badge?, accent?, start_sec?, duration_sec? }` — renders an animated broadcast speaker chyron (`LowerThirdOverlay`) on any slide.
