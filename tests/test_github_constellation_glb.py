@@ -13,6 +13,13 @@ OUT = ROOT / "public" / "models3d"
 
 class TestGithubConstellationGlb(unittest.TestCase):
     def test_builder_writes_gltf_magic(self) -> None:
+        try:
+            import trimesh  # noqa: F401
+        except ImportError as exc:
+            raise unittest.SkipTest(
+                "trimesh not installed — optional Nexus GLB tooling "
+                "(pip install -r requirements-dev.txt)"
+            ) from exc
         proc = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=str(ROOT),

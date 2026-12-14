@@ -12,3 +12,5 @@ jsonschema==4.26.0
 pytest==9.0.2
 ruff==0.17.6
 setuptools==82.0.0
+# Optional Nexus GLB builder smoke (scripts/build_github_constellation_glb.py)
+trimesh==5.2.5
