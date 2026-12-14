@@ -17,6 +17,9 @@ Target release: v0.1.49
   cyber-mage (JSON only; media gitignored). Tests: art restyle, console
   restyle, comfy/blender/parallax/nexus pilots. Trailer ≠ PASS / ≠ soak.
 
+Tagged at `939ba91`, published to PyPI (`dup-presenter==0.1.49`) via OIDC Trusted
+Publishing (run `49279180981`). CI verify `49278515180` green. Not PASS / not soak.
+
 ## [0.1.48] - 2026-12-14
 
 Target release: v0.1.48
