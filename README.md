@@ -98,6 +98,8 @@ deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm �
 - [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) — первые шаги
 - [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) — Docker / one-click
 
+Локальные unit-тесты с UI-recorder: `python -m playwright install --with-deps chromium` (как в CI). Без этого один Playwright-тест может упасть с «Executable doesn't exist» — это окружение, не регрессия движка.
+
 ## Лицензия
 
 - **Код `dup-presenter`:** MIT ([`LICENSE`](LICENSE)).
