@@ -4,7 +4,7 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 
 Трейлер / cinema ≠ PASS / ≠ soak / ≠ authentic. Маркетинговая витрина не заменяет доказательные пакеты в связанных репозиториях.
 
-На главной README — только один hero; полный каталог здесь.
+На главной README — витрина лучших cinema (без Market Radar). Здесь тот же каталог + SaaS-деки.
 
 ---
 
@@ -28,14 +28,7 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 - Деки: [`decks/dup-protocol-cosmos.json`](../decks/dup-protocol-cosmos.json) (RU) и [`decks/dup-protocol-cosmos-en.json`](../decks/dup-protocol-cosmos-en.json) (EN), тема `quantum_ledger`, 10 сцен, флагманский слайд `protocol_cosmos`, `ledger_layers`, `tx_journey`, `mesh_network`.
 - Релиз с MP4, `.srt/.vtt`, `_chapters.txt` и `_qa.json`: [**`media-dup-protocol-cosmos`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos).
 
-## 3. DUP Market Radar Showcase v2 (`142 с`, `−16 LUFS`, Media QA `hard_fails=0`)
-
-[![Смотреть демо: DUP Market Radar](media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
-
-- Дека: [`decks/radar-showcase-v2.json`](../decks/radar-showcase-v2.json) · Релиз: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
-- Пример презентации о продукте **DUP Market Radar** (отдельный репозиторий [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), собранный DUP Presenter.
-
-## 4. DUP ProofPack cinema (EN & RU, 1080p)
+## 3. DUP ProofPack cinema (EN & RU, 1080p)
 
 Fail-closed pitch про content-seal с живыми эмблем-плейтами (Grok Imagine HD + Remotion). Media QA `hard_fails=0`. Трейлер ≠ PASS / ≠ authentic / ≠ soak.
 
@@ -47,7 +40,7 @@ Fail-closed pitch про content-seal с живыми эмблем-плейта�
 - Релиз: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
 - Продукт: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
 
-## 4c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
+## 3c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
 
 Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB. Media QA `hard_fails=0`. Seal ≠ PASS / ≠ soak / ≠ authentic.
 
@@ -60,7 +53,7 @@ English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге то�
 - Релиз: [**`media-dup-blackbox-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
 - Продукт: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
 
-## 5. DUP Agent Roomba cinema (EN & RU, 1080p)
+## 4. DUP Agent Roomba cinema (EN & RU, 1080p)
 
 Pitch локального AI-мусорщика (discover → dry-run → Корзина). Media QA `hard_fails=0`. Уборка ≠ оценка готовности.
 
@@ -72,7 +65,7 @@ Pitch локального AI-мусорщика (discover → dry-run → Ко�
 - Релиз: [**`media-dup-agent-roomba-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema)
 - Продукт: [`Gruver87/dup-agent-roomba`](https://github.com/Gruver87/dup-agent-roomba)
 
-## 6. SaaS / светлый корпоративный коридор (`corporate_blue`)
+## 5. SaaS / светлый корпоративный коридор (`corporate_blue`)
 
 - Деки (без crypto/cosmos-claims):
   - [`decks/saas-product-demo.json`](../decks/saas-product-demo.json) — product walkthrough

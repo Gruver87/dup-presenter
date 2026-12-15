@@ -35,15 +35,37 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
 ---
 
-## Демо
+## Демо (клик по превью → MP4)
 
-Один hero на главной (клик → MP4). Полный каталог: [**docs/SHOWCASE.md**](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
+Трейлер ≠ PASS / ≠ soak. Полный каталог и SaaS-деки: [**docs/SHOWCASE.md**](docs/SHOWCASE.md).
 
-<p align="center">
-  <a href="https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4">
-    <img src="docs/media/dup-labs-universe-ru-thumb.jpg" alt="DUP Labs Universe — Director's Cut (клик = MP4)" width="880" />
-  </a>
-</p>
+### 1. DUP Labs Universe — Director's Cut
+
+| Русская | English |
+|---|---|
+| [![Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4) | [![Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
+
+### 2. DUP Protocol Cosmos
+
+| Русская | English |
+|---|---|
+| [![Protocol Cosmos RU](docs/media/dup-protocol-cosmos-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos.mp4) | [![Protocol Cosmos EN](docs/media/dup-protocol-cosmos-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos-en.mp4) |
+
+### 3. DUP ProofPack cinema
+
+| Русская | English |
+|---|---|
+| [![ProofPack RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-ru.mp4) | [![ProofPack EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-en.mp4) |
+
+### 4. DUP BlackBox cinema
+
+[![BlackBox EN](docs/media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-blackbox-cinema/dup-blackbox-cinema-en.mp4)
+
+### 5. DUP Agent Roomba cinema
+
+| Русская | English |
+|---|---|
+| [![Roomba RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-ru.mp4) | [![Roomba EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-en.mp4) |
 
 ---
 

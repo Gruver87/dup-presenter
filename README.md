@@ -33,26 +33,39 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
 Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · Docker: `ghcr.io/gruver87/dup-presenter` · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
 
-## Демо
+## Демо (клик по превью → MP4)
 
-Один hero на главной (клик → MP4). Полный каталог: [`docs/SHOWCASE.md`](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
+Трейлер ≠ PASS / ≠ soak. Полный каталог и SaaS-деки: [`docs/SHOWCASE.md`](docs/SHOWCASE.md).
 
-<p align="center">
-  <a href="https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4">
-    <img src="docs/media/dup-labs-universe-ru-thumb.jpg" alt="DUP Labs Universe — Director's Cut (click to play MP4)" width="880" />
-  </a>
-</p>
+### DUP Labs Universe — Director's Cut
 
-| Demo | Release |
-|------|---------|
-| Studio universal | [`decks/studio-universal-demo-v2.json`](decks/studio-universal-demo-v2.json) |
-| DUP Labs Universe | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
+| Русская | English |
+|---|---|
+| [![Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4) | [![Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
 
-Только валидация схемы (без рендера):
+### DUP Protocol Cosmos
 
-```powershell
-python scripts/build_deck.py decks/studio-universal-demo-v2.json
-```
+| Русская | English |
+|---|---|
+| [![Protocol Cosmos RU](docs/media/dup-protocol-cosmos-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos.mp4) | [![Protocol Cosmos EN](docs/media/dup-protocol-cosmos-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos-en.mp4) |
+
+### DUP ProofPack cinema
+
+| Русская | English |
+|---|---|
+| [![ProofPack RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-ru.mp4) | [![ProofPack EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-en.mp4) |
+
+### DUP BlackBox cinema
+
+[![BlackBox EN](docs/media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-blackbox-cinema/dup-blackbox-cinema-en.mp4)
+
+### DUP Agent Roomba cinema
+
+| Русская | English |
+|---|---|
+| [![Roomba RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-ru.mp4) | [![Roomba EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-en.mp4) |
+
+Локальный smoke: `python scripts/build_deck.py decks/studio-universal-demo-v2.json` (без `--render` — только схема).
 
 ## Консоль
 
