@@ -2,9 +2,7 @@
 
 MP4-файлы не коммитятся в git (лимит 100 МБ) — готовые рендеры с субтитрами `.srt/.vtt`, главами и отчётами Media QA Gate публикуются в **GitHub Releases**.
 
-Трейлер / cinema ≠ PASS / ≠ soak / ≠ authentic. Маркетинговая витрина не заменяет доказательные пакеты в связанных репозиториях.
-
-На главной README — витрина лучших cinema (без Market Radar). Здесь тот же каталог + SaaS-деки.
+Маркетинговая витрина cinema (без Market Radar). На главной README — лучшие ролики; здесь полный каталог + SaaS-деки.
 
 ---
 
@@ -30,7 +28,7 @@ MP4-файлы не коммитятся в git (лимит 100 МБ) — гот
 
 ## 3. DUP ProofPack cinema (EN & RU, 1080p)
 
-Fail-closed pitch про content-seal с живыми эмблем-плейтами (Grok Imagine HD + Remotion). Media QA `hard_fails=0`. Трейлер ≠ PASS / ≠ authentic / ≠ soak.
+Fail-closed pitch про content-seal с живыми эмблем-плейтами (Grok Imagine HD + Remotion).
 
 | Русский (`77.8 с`, `−16 LUFS`) | English (`100.8 с`, `−16.1 LUFS`) |
 |---|---|
@@ -42,11 +40,11 @@ Fail-closed pitch про content-seal с живыми эмблем-плейта�
 
 ## 3c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
 
-Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB. Media QA `hard_fails=0`. Seal ≠ PASS / ≠ soak / ≠ authentic.
+Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB.
 
 [![BlackBox cinema EN](media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
 
-English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге только EN; RU-дека в репо, MP4 ещё не выложен. Трейлер ≠ PASS.
+English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге только EN; RU-дека в репо, MP4 ещё не выложен.
 
 - Деки: [`decks/dup-blackbox-cinema-en.json`](../decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](../decks/dup-blackbox-cinema-ru.json)
 - Brief: [`docs/guides/factory_briefs/blackbox.md`](guides/factory_briefs/blackbox.md)
@@ -55,7 +53,7 @@ English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге то�
 
 ## 4. DUP Agent Roomba cinema (EN & RU, 1080p)
 
-Pitch локального AI-мусорщика (discover → dry-run → Корзина). Media QA `hard_fails=0`. Уборка ≠ оценка готовности.
+Pitch локального AI-мусорщика (discover → dry-run → Корзина).
 
 | Русский (`79.8 с`, `−16 LUFS`) | English (`105.8 с`, `−16.2 LUFS`) |
 |---|---|

@@ -35,7 +35,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
 ## Демо (клик по превью → MP4)
 
-Трейлер ≠ PASS / ≠ soak. Полный каталог и SaaS-деки: [`docs/SHOWCASE.md`](docs/SHOWCASE.md).
+Полный каталог и SaaS-деки: [`docs/SHOWCASE.md`](docs/SHOWCASE.md).
 
 ### DUP Labs Universe — Director's Cut
 

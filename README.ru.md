@@ -37,7 +37,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
 ## Демо (клик по превью → MP4)
 
-Трейлер ≠ PASS / ≠ soak. Полный каталог и SaaS-деки: [**docs/SHOWCASE.md**](docs/SHOWCASE.md).
+Полный каталог и SaaS-деки: [**docs/SHOWCASE.md**](docs/SHOWCASE.md).
 
 ### 1. DUP Labs Universe — Director's Cut
 
@@ -180,7 +180,7 @@ python scripts/video_pack.py decks/radar-pro.json --translate-to en --preset cin
 ## Студия в веб-консоли (`python scripts/console_server.py --open`)
 
 Honesty Console (только localhost). Chrome RU/EN/ES/PT/DE · тема · плотность · часы · Scratch.  
-`ready=false`. Media QA `hard_fails=0` ≠ PASS. Гайд: [`docs/CONSOLE.md`](docs/CONSOLE.md)
+Гайд: [`docs/CONSOLE.md`](docs/CONSOLE.md)
 
 | Русский | English |
 |---------|---------|
