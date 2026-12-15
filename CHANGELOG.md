@@ -8,6 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.50
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/49563713459
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/49563704134
+
 - **Product README refactor:** clear product language (JSON → TTS → Remotion → −16 LUFS);
   templates/themes → `docs/TEMPLATES.md`; Idea Engine / Thumbnail / Video Pack →
   `docs/EXTRAS.md`; primary MCP render/QA path (10 tools) documented; Remotion license
