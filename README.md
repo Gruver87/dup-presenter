@@ -33,9 +33,20 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 
 Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · Docker: `ghcr.io/gruver87/dup-presenter` · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
 
-| Русский | English |
-|---------|---------|
-| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
+## Демо
+
+Один hero на главной (клик → MP4). Полный каталог: [`docs/SHOWCASE.md`](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
+
+<p align="center">
+  <a href="https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4">
+    <img src="docs/media/dup-labs-universe-ru-thumb.jpg" alt="DUP Labs Universe — Director's Cut (click to play MP4)" width="880" />
+  </a>
+</p>
+
+| Demo | Release |
+|------|---------|
+| Studio universal | [`decks/studio-universal-demo-v2.json`](decks/studio-universal-demo-v2.json) |
+| DUP Labs Universe | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
 
 Только валидация схемы (без рендера):
 
@@ -43,14 +54,11 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 python scripts/build_deck.py decks/studio-universal-demo-v2.json
 ```
 
-## Демо (релизы)
+## Консоль
 
-Один showcase на главной — полный каталог: [`docs/SHOWCASE.md`](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
-
-| Demo | Release |
-|------|---------|
-| Studio universal | [`decks/studio-universal-demo-v2.json`](decks/studio-universal-demo-v2.json) |
-| DUP Labs Universe | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
 
 ## Pipeline
 

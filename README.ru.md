@@ -33,19 +33,25 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 # → out/studio-universal-demo-v2.mp4
 ```
 
-| Русский | English |
-|---------|---------|
-| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
-
 ---
 
 ## Демо
 
-Один hero на главной — полный каталог cinema/MP4: [**docs/SHOWCASE.md**](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
+Один hero на главной (клик → MP4). Полный каталог: [**docs/SHOWCASE.md**](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
 
-| Hero | Release |
-|------|---------|
-| [![DUP Labs Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
+<p align="center">
+  <a href="https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4">
+    <img src="docs/media/dup-labs-universe-ru-thumb.jpg" alt="DUP Labs Universe — Director's Cut (клик = MP4)" width="880" />
+  </a>
+</p>
+
+---
+
+## Консоль
+
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
 
 ---
 
