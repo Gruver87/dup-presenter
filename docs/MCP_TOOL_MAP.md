@@ -4,14 +4,17 @@ Authoritative counts (locked by `tests/test_mcp_profile.py`):
 
 | Profile | Flag | Tools |
 |---------|------|-------|
-| **core** (default) | `--profile core` | **18** — happy path for agents |
+| **core** (default) | `--profile core` | **18** — agent-facing surface |
 | **full** | `--profile full` | **45** — complete catalog |
 
 `len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **45**. `len(CORE_TOOL_NAMES)` must equal **18**. Do not pad counts for Glama metrics. A `tools/call` for a full-only tool under `core` returns **isError** with an explicit «requires --profile full» message (never a silent no-op).
 
-**Core tools:** `list_decks`, `get_slide`, `update_slide`, `import_markdown`, `draft_from_prompt`, `deck_doctor`, `critique_deck`, `audit_deck_claims`, `preview_stills`, `render_deck`, `render_status`, `run_media_qa`, `build_publish_pack`, `make_short_cutdown`, `pronunciation_dictionary`, `render_thumbnail`, `storyboard_status`, `list_assets`.
+**Primary render/QA path (10)** — document these first for agents:  
+`list_decks`, `draft_from_prompt`, `deck_doctor`, `critique_deck`, `preview_stills`, `render_deck`, `render_status`, `run_media_qa`, `build_publish_pack`, `make_short_cutdown`.
 
-**Niche:** local Factory + Media QA + evidence-gated cinema — not CapCut / HeyGen-default / Shotstack clone. Stage hosts offline; photoreal = BYO only (`avatar_lab_status`).
+**Rest of core (8):** `get_slide`, `update_slide`, `import_markdown`, `audit_deck_claims`, `pronunciation_dictionary`, `render_thumbnail`, `storyboard_status`, `list_assets`.
+
+**Full profile:** cinema, batch, OTIO, avatar lab, and other extras — see groups below.
 
 ## Agent order (happy path)
 
