@@ -4,6 +4,16 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-15
+
+Target release: v0.1.50
+
+- **Product README refactor:** clear product language (JSON → TTS → Remotion → −16 LUFS);
+  templates/themes → `docs/TEMPLATES.md`; Idea Engine / Thumbnail / Video Pack →
+  `docs/EXTRAS.md`; primary MCP render/QA path (10 tools) documented; Remotion license
+  called out. Removed `docs/deliberation/` (backup `%USERPROFILE%\presenter-deliberation`).
+  Core MCP still 18 / full 45 (tests unchanged).
+
 ## [0.1.49] - 2026-12-14
 
 Target release: v0.1.49
