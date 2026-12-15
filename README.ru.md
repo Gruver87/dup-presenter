@@ -6,9 +6,6 @@
   </a>
 </p>
 
-[Демо-видео](https://github.com/user-attachments/assets/d678db30-d5b6-45d5-a610-3ee616c30b0b)
-
-
 # DUP Presenter
 
 [![CI](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml)
@@ -27,7 +24,7 @@
 
 ### Первые 10 минут
 
-Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker: `ghcr.io/gruver87/dup-presenter` / [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md)
+Новичок? → **[docs/GETTING_STARTED.ru.md](docs/GETTING_STARTED.ru.md)** · [`first_run.ps1`](scripts/first_run.ps1) · Docker: `ghcr.io/gruver87/dup-presenter` / [`docker_console.ps1`](scripts/docker_console.ps1) → http://127.0.0.1:8787 · [docs hub](docs/README.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md)
 
 ```powershell
 .\scripts\first_run.ps1
@@ -36,85 +33,19 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 # → out/studio-universal-demo-v2.mp4
 ```
 
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
+
 ---
 
-## Демо-видео (GitHub Releases)
+## Демо
 
-MP4-файлы не коммитятся в git (лимит 100 МБ) — готовые рендеры с субтитрами `.srt/.vtt`, главами и отчётами Media QA Gate публикуются в **GitHub Releases**:
+Один hero на главной — полный каталог cinema/MP4: [**docs/SHOWCASE.md**](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
 
-### 1. DUP Labs Universe — Director's Cut (RU и EN, 1080p)
-
-Вся экосистема DUP Labs в формате кинематографического ролика, собранного целиком в DUP Presenter. Каждая языковая версия — отдельный релиз с MP4, субтитрами `.srt/.vtt` и главами.
-
-| Русская версия | Английская версия |
-|---|---|
-| [![DUP Labs Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) | [![DUP Labs Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
-
-- Релизы: [**`media-dup-labs-universe-director-cut`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) (RU) и [**`media-dup-labs-universe-director-cut-en`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) (EN).
-- Это маркетинговая витрина проектов DUP Labs. Её утверждения не заменяют доказательные пакеты в связанных репозиториях.
-
-### 2. DUP Protocol Cosmos (`quantum_ledger` · RU & EN)
-
-| Русская версия (`229.4 с`, `−16.0 LUFS`, Edge Neural `dmitry`) | English version (`245.5 s`, `−16.06 LUFS`, Kokoro `am_michael`) |
-|---|---|
-| [![DUP Protocol Cosmos RU](docs/media/dup-protocol-cosmos-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos) | [![DUP Protocol Cosmos EN](docs/media/dup-protocol-cosmos-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos) |
-
-- Деки: [`decks/dup-protocol-cosmos.json`](decks/dup-protocol-cosmos.json) (RU) и [`decks/dup-protocol-cosmos-en.json`](decks/dup-protocol-cosmos-en.json) (EN), тема `quantum_ledger`, 10 сцен, флагманский слайд `protocol_cosmos`, `ledger_layers`, `tx_journey`, `mesh_network`.
-- Релиз с MP4, `.srt/.vtt`, `_chapters.txt` и `_qa.json`: [**`media-dup-protocol-cosmos`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-protocol-cosmos).
-
-### 3. DUP Market Radar Showcase v2 (`142 с`, `−16 LUFS`, Media QA `hard_fails=0`)
-
-[![Смотреть демо: DUP Market Radar](docs/media/radar-showcase-v2-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-radar-showcase-v2/radar-showcase-v2.mp4)
-
-- Дека: [`decks/radar-showcase-v2.json`](decks/radar-showcase-v2.json) · Релиз: [**`media-radar-showcase-v2`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-radar-showcase-v2).
-- Пример презентации о продукте **DUP Market Radar** (отдельный репозиторий [`Gruver87/dup-market-radar`](https://github.com/Gruver87/dup-market-radar)), собранный DUP Presenter.
-
-### 4. DUP ProofPack cinema (EN & RU, 1080p)
-
-Fail-closed pitch про content-seal с живыми эмблем-плейтами (Grok Imagine HD + Remotion). Media QA `hard_fails=0`. Трейлер ≠ PASS / ≠ authentic / ≠ soak.
-
-| Русский (`77.8 с`, `−16 LUFS`) | English (`100.8 с`, `−16.1 LUFS`) |
-|---|---|
-| [![ProofPack cinema RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) | [![ProofPack cinema EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema) |
-
-- Деки: [`decks/dup-proofpack-cinema-ru.json`](decks/dup-proofpack-cinema-ru.json) · [`decks/dup-proofpack-cinema-en.json`](decks/dup-proofpack-cinema-en.json)
-- Релиз: [**`media-dup-proofpack-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-proofpack-cinema)
-- Продукт: [`Gruver87/dup-proofpack`](https://github.com/Gruver87/dup-proofpack)
-
-### 4c. DUP BlackBox cinema-деки (EN & RU) — JSON готов
-
-Pitch локального MCP-самописца (хеш-цепь · карта дыр · seal). Свои Grok HD-пластины `dup_11_*` + карточка/эмблема + Tripo GLB. Media QA `hard_fails=0`. Seal ≠ PASS / ≠ soak / ≠ authentic.
-
-[![BlackBox cinema EN](docs/media/dup-blackbox-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
-
-English (`95.3 с`, loudnorm ≈ `−16 LUFS`). В этом media-теге только EN; RU-дека в репо, MP4 ещё не выложен. Трейлер ≠ PASS.
-
-- Деки: [`decks/dup-blackbox-cinema-en.json`](decks/dup-blackbox-cinema-en.json) · [`decks/dup-blackbox-cinema-ru.json`](decks/dup-blackbox-cinema-ru.json)
-- Brief: [`docs/guides/factory_briefs/blackbox.md`](docs/guides/factory_briefs/blackbox.md)
-- Релиз: [**`media-dup-blackbox-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-blackbox-cinema)
-- Продукт: [`Gruver87/dup-blackbox`](https://github.com/Gruver87/dup-blackbox)
-
-### 5. DUP Agent Roomba cinema (EN & RU, 1080p)
-
-Pitch локального AI-мусорщика (discover → dry-run → Корзина). Media QA `hard_fails=0`. Уборка ≠ оценка готовности.
-
-| Русский (`79.8 с`, `−16 LUFS`) | English (`105.8 с`, `−16.2 LUFS`) |
-|---|---|
-| [![Roomba cinema RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) | [![Roomba cinema EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema) |
-
-- Деки: [`decks/dup-agent-roomba-cinema-ru.json`](decks/dup-agent-roomba-cinema-ru.json) · [`decks/dup-agent-roomba-cinema-en.json`](decks/dup-agent-roomba-cinema-en.json)
-- Релиз: [**`media-dup-agent-roomba-cinema`**](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-agent-roomba-cinema)
-- Продукт: [`Gruver87/dup-agent-roomba`](https://github.com/Gruver87/dup-agent-roomba)
-
-### 6. SaaS / светлый корпоративный коридор (`corporate_blue`)
-
-- Деки (без crypto/cosmos-claims):
-  - [`decks/saas-product-demo.json`](decks/saas-product-demo.json) — product walkthrough
-  - [`decks/saas-feature-launch.json`](decks/saas-feature-launch.json) — анонс фичи
-  - [`decks/saas-changelog.json`](decks/saas-changelog.json) — weekly notes
-  - [`decks/saas-tutorial.json`](decks/saas-tutorial.json) — how-to оператора
-- Пресет `saas_product` (16:9) · brand kit `saas-clean` · вертикаль: `creator_clean` (9:16, `minimal_light`).
-- Инвесторский светлый путь: `tech_pitch` / brand kit `investor-clean` (`minimal_light`).
+| Hero | Release |
+|------|---------|
+| [![DUP Labs Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
 
 ---
 

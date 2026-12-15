@@ -31,7 +31,11 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 # → out/studio-universal-demo-v2.mp4
 ```
 
-Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · Docker: `ghcr.io/gruver87/dup-presenter`.
+Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · Docker: `ghcr.io/gruver87/dup-presenter` · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
+
+| Русский | English |
+|---------|---------|
+| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
 
 Только валидация схемы (без рендера):
 
@@ -41,14 +45,12 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json
 
 ## Демо (релизы)
 
-Один showcase на первом экране — полный каталог MP4 в GitHub Releases:
+Один showcase на главной — полный каталог: [`docs/SHOWCASE.md`](docs/SHOWCASE.md). Трейлер ≠ PASS / ≠ soak.
 
 | Demo | Release |
 |------|---------|
 | Studio universal | [`decks/studio-universal-demo-v2.json`](decks/studio-universal-demo-v2.json) |
 | DUP Labs Universe | [media-dup-labs-universe-director-cut](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut) |
-
-Остальные cinema/demo-теги — в Releases репозитория (не дублируем длинный список здесь).
 
 ## Pipeline
 
