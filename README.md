@@ -13,7 +13,7 @@
 
 **Декларативный 3D-видеодвижок для разработчиков: JSON/Markdown → озвучка TTS, караоке-субтитры, рендер 3D-слайдов (Remotion 4 + Three.js) и звук −16 LUFS без ручного монтажа.**
 
-English README was product-refactored; Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
+Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
 
 ## Что делает
 
@@ -43,6 +43,9 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 |---|---|
 | [![Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4) | [![Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
 
+<details>
+<summary>More demos (4 videos)</summary>
+
 ### DUP Protocol Cosmos
 
 | Русская | English |
@@ -64,6 +67,8 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
 | Русская | English |
 |---|---|
 | [![Roomba RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-ru.mp4) | [![Roomba EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-en.mp4) |
+
+</details>
 
 Локальный smoke: `python scripts/build_deck.py decks/studio-universal-demo-v2.json` (без `--render` — только схема).
 
