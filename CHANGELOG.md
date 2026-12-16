@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.54] - 2026-12-16
+
+Target release: v0.1.54
+
 - **Console UI:** Competitive APIs → VO trim (plan) fills edited transcript;
   Visual QA lightbox → contact-sheet pin note + pins list under frames.
 
