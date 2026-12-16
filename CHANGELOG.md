@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-16
+
+Target release: v0.1.51
+
 - **Studio DX round-3 (Qwen Max + DeepSeek, competitive max, shippable):**
   real runners → `docs/deliberation/*_round3.md`. Corpus: `lang` on 3 legacy
   decks; 5 theme showcase decks → 13/13 coverage; `corpus_lint --strict`.
