@@ -4,6 +4,14 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.52] - 2026-12-16
+
+Target release: v0.1.52
+
+- **Product tone:** drop ritual PASS/soak disclaimers from docs, console, honesty
+  strings, and agent rules. Media QA and CI gates unchanged. Studio claims stay
+  tied to CI + artifacts on disk.
+
 ## [0.1.51] - 2026-12-16
 
 Target release: v0.1.51
