@@ -1876,6 +1876,29 @@ async function poll() {
     };
   }
 
+  if ($("compVoiceTrimBtn") && !$("compVoiceTrimBtn").dataset.bound) {
+    $("compVoiceTrimBtn").dataset.bound = "1";
+    $("compVoiceTrimBtn").onclick = async () => {
+      const script = ($("compApiScript") && $("compApiScript").value || "").trim();
+      if (!script) { showCompOut("VO trim needs intended script"); return; }
+      const raw = ($("compApiCaptions") && $("compApiCaptions").value || "").trim();
+      if (!raw) { showCompOut("VO trim needs captions JSON (word timings or cue text)"); return; }
+      let captions;
+      try { captions = JSON.parse(raw); } catch (e) { showCompOut("captions JSON invalid: " + e); return; }
+      showCompOut("VO trim plan…");
+      const r = await fetch("/api/voice/trim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ script, captions }),
+      });
+      const d = await r.json();
+      if (d && d.ok && d.edited_text && $("compApiEdited")) {
+        $("compApiEdited").value = d.edited_text;
+      }
+      showCompOut(JSON.stringify(d, null, 2));
+    };
+  }
+
   if ($("compScreenReframeBtn") && !$("compScreenReframeBtn").dataset.bound) {
     $("compScreenReframeBtn").dataset.bound = "1";
     $("compScreenReframeBtn").onclick = async () => {
@@ -3120,6 +3143,51 @@ async function compareQaBeforeAfter() {
   }
 }
 
+async function renderQaPins(slug) {
+  const box = $("qaPinsBox");
+  if (!box) return;
+  if (!slug) {
+    box.textContent = "Выбери видео и сними кадры QA.";
+    return;
+  }
+  try {
+    const r = await fetch(`/api/qa/contact-sheet?slug=${encodeURIComponent(slug)}`);
+    const d = await r.json();
+    if (!d.ok) {
+      box.innerHTML = `<span style="color:var(--err);">${esc(d.error || r.status)}</span>`;
+      return;
+    }
+    const pins = d.pins || [];
+    if (!pins.length) {
+      box.textContent = `Нет pins для ${slug}. Открой кадр → Pin frame.`;
+      return;
+    }
+    box.innerHTML = `<div class="qa-flags-list">${pins.map((p) => (
+      `<div class="qa-flag-row"><span class="pill">${esc(p.severity || "info")}</span>`
+      + `<span>@${Number(p.sec).toFixed(2)}s</span>`
+      + `<span>${esc(p.note || "")}</span>`
+      + (p.frame_file ? `<span style="color:var(--muted);">${esc(p.frame_file)}</span>` : "")
+      + `</div>`
+    )).join("")}</div>`;
+  } catch (err) {
+    box.innerHTML = `<span style="color:var(--err);">Ошибка сети: ${esc(err.message || err)}</span>`;
+  }
+}
+
+async function ensureContactSheet(slug) {
+  if (!slug) return null;
+  try {
+    const r = await fetch("/api/qa/contact-sheet/init", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug, limit: 8 }),
+    });
+    return await r.json();
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
 async function loadQaFrames() {
   const slug = ($("qaVideoSel")?.value || $("deckSelect")?.value || "").trim();
   const meta = $("qaFramesMeta");
@@ -3165,22 +3233,30 @@ async function loadQaFrames() {
         const cls = hit.length ? "qa-frame-box flagged" : "qa-frame-box";
         const badge = hit.length ? `<span class="qa-flag-badge">${esc(hit[0].kind)}</span>` : "";
         const msg = hit.map((x) => x.message).join("; ");
-        return `<div class="${cls}" data-sec="${Number(f.sec)}" data-msg="${esc(msg)}" title="Открыть в полном разрешении"><span class="qa-frame-ts">${Number(f.sec).toFixed(1)}s</span>${badge}<div class="safe-zone-overlay"></div><img src="${esc(f.url)}" alt="QA frame ${f.index}" draggable="false"/></div>`;
+        const file = f.file || "";
+        return `<div class="${cls}" data-sec="${Number(f.sec)}" data-file="${esc(file)}" data-msg="${esc(msg)}" title="Открыть в полном разрешении + pin"><span class="qa-frame-ts">${Number(f.sec).toFixed(1)}s</span>${badge}<div class="safe-zone-overlay"></div><img src="${esc(f.url)}" alt="QA frame ${f.index}" draggable="false"/></div>`;
       }).join("");
       applyQaSafeZoneClass();
     }
+    await ensureContactSheet(d.slug);
+    await renderQaPins(d.slug);
   } catch (err) {
     if (meta) meta.textContent = `Ошибка сети: ${err}`;
   }
 }
 
-async function openQaLightbox(slug, sec, msg) {
+async function openQaLightbox(slug, sec, msg, frameFile) {
   const box = $("qaLightbox");
   const img = $("qaLbImg");
   const title = $("qaLbTitle");
   const flagsEl = $("qaLbFlags");
   if (!box || !img) return;
   box.hidden = false;
+  box.dataset.slug = slug || "";
+  box.dataset.sec = String(sec);
+  box.dataset.frameFile = frameFile || "";
+  if ($("qaLbPinNote")) $("qaLbPinNote").value = "";
+  if ($("qaLbPinMsg")) $("qaLbPinMsg").textContent = "";
   if (title) title.textContent = `${slug} · ${Number(sec).toFixed(2)}s`;
   if (flagsEl) flagsEl.textContent = msg ? `Дефект: ${msg}` : "Дефектов в этом кадре нет.";
   img.removeAttribute("src");
@@ -3195,6 +3271,7 @@ async function openQaLightbox(slug, sec, msg) {
     img.src = `${d.url}?t=${Date.now()}`;
     img.alt = `Кадр ${d.sec}s, ${d.width}x${d.height}`;
     if (title) title.textContent = `${slug} · ${d.sec.toFixed(2)}s · ${d.width}x${d.height}`;
+    box.dataset.sec = String(d.sec);
   } catch (err) {
     if (flagsEl) flagsEl.textContent = `Ошибка сети: ${err}`;
   }
@@ -3210,7 +3287,7 @@ if ($("qaFramesGrid")) {
     const box = ev.target.closest(".qa-frame-box");
     if (!box) return;
     const slug = $("qaFramesGrid").dataset.slug || "";
-    openQaLightbox(slug, Number(box.dataset.sec), box.dataset.msg || "");
+    openQaLightbox(slug, Number(box.dataset.sec), box.dataset.msg || "", box.dataset.file || "");
   });
   $("qaFramesGrid").addEventListener("dragstart", (ev) => ev.preventDefault());
 }
@@ -3221,6 +3298,49 @@ if ($("qaLightbox")) $("qaLightbox").addEventListener("click", (ev) => {
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") closeQaLightbox();
 });
+
+if ($("qaLbPinBtn") && !$("qaLbPinBtn").dataset.bound) {
+  $("qaLbPinBtn").dataset.bound = "1";
+  $("qaLbPinBtn").onclick = async () => {
+    const lb = $("qaLightbox");
+    const msg = $("qaLbPinMsg");
+    const slug = (lb && lb.dataset.slug) || ($("qaFramesGrid") && $("qaFramesGrid").dataset.slug) || "";
+    const sec = Number((lb && lb.dataset.sec) || 0);
+    const note = ($("qaLbPinNote") && $("qaLbPinNote").value || "").trim();
+    const severity = ($("qaLbPinSev") && $("qaLbPinSev").value) || "info";
+    const frame_file = (lb && lb.dataset.frameFile) || undefined;
+    if (!slug) { if (msg) msg.textContent = "нет slug"; return; }
+    if (!note) { if (msg) msg.textContent = "нужна заметка"; return; }
+    if (msg) msg.textContent = "pin…";
+    try {
+      await ensureContactSheet(slug);
+      const r = await fetch("/api/qa/contact-sheet/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, sec, note, severity, frame_file }),
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        if (msg) msg.textContent = d.error || String(r.status);
+        return;
+      }
+      if (msg) msg.textContent = `pinned (${d.pin_count || "?"} total)`;
+      if ($("qaLbPinNote")) $("qaLbPinNote").value = "";
+      await renderQaPins(slug);
+    } catch (err) {
+      if (msg) msg.textContent = String(err.message || err);
+    }
+  };
+}
+
+if ($("qaPinsReloadBtn")) {
+  $("qaPinsReloadBtn").onclick = () => {
+    const slug = ($("qaFramesGrid") && $("qaFramesGrid").dataset.slug)
+      || ($("qaVideoSel") && $("qaVideoSel").value)
+      || "";
+    renderQaPins(slug);
+  };
+}
 
 if ($("qaExtractBtn")) $("qaExtractBtn").onclick = () => loadQaFrames();
 if ($("qaSafeZoneSel")) $("qaSafeZoneSel").onchange = () => applyQaSafeZoneClass();
