@@ -1,13 +1,13 @@
 {
   "schema": "dup-presenter.help_gallery.v1",
-  "generated_utc": "2026-12-16T15:41:11Z",
+  "generated_utc": "2026-12-16T16:22:06Z",
   "version_note": "Index is regenerated from disk catalogs — not PASS/soak",
   "counts": {
     "allowed_types": 30,
     "themes": 13,
     "director_presets": 7,
     "mood_packs": 10,
-    "decks": 103,
+    "decks": 108,
     "mcp_core": 18,
     "mcp_full": 45
   },
@@ -467,22 +467,21 @@
       ],
       "types_missing": [],
       "themes_used": [
+        "aurora_purple",
         "corporate_blue",
         "cosmic_radar",
         "cyber_magenta",
         "deep_ocean",
         "minimal_light",
+        "mono_graphite",
         "neon_cyber",
         "neural_desk",
-        "quantum_ledger"
-      ],
-      "themes_unused": [
-        "aurora_purple",
-        "mono_graphite",
         "paper_warm",
+        "quantum_ledger",
         "sunset_orange",
         "terminal_green"
       ],
+      "themes_unused": [],
       "presets_used": [
         "cinema_cosmos",
         "creator_clean",

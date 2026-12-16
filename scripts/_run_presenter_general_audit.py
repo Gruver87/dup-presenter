@@ -1,6 +1,7 @@
 """General DUP Presenter product audit via real DeepSeek + Qwen Max.
 
-Not nostalgia-video scoped. Writes docs/deliberation/*.md. Never prints keys.
+Round 3: post wiring-wave. Competitive max upgrade, only shippable local+network bets.
+Writes docs/deliberation/*.md. Never prints keys.
 """
 from __future__ import annotations
 
@@ -41,52 +42,100 @@ def _inventory() -> str:
         else []
     )
     decks = len(list((ROOT / "decks").glob("*.json")))
+    reg = ROOT / "config" / "capability_registry.json"
+    reg_note = "missing"
+    if reg.is_file():
+        try:
+            c = json.loads(reg.read_text(encoding="utf-8")).get("counts") or {}
+            reg_note = f"types={c.get('types')} themes={c.get('themes')} moods={c.get('moods')}"
+        except json.JSONDecodeError:
+            reg_note = "invalid"
+    dx = (
+        "DX_R1_2026-12-16: schema/gallery/corpus_lint/qa.reason_codes/render_lock/"
+        "provenance/asset_catalog/mcp_contract/readability/nle_preview/ASR/golden; "
+        "DX_R2_contracts: capability_registry+drift, style_resolve/resolved_deck, "
+        "scene_cache fingerprint (NOT Remotion skip), gallery thumbs, layout_qa, "
+        "audio_qa_v2, deck_diff/migrate, mood_lint, pronunciation_lexicon_ru, "
+        "present_pack, cookbook/deck_stats, apply_brand_kit dry_run; "
+        "DX_WIRING: layout_qa→deck_doctor, lexicon→ru_speech, style_fp→build_deck lock, "
+        "MCP dry_run render_deck+provenance, skeleton budget+estimate_only, "
+        "mcp_contract soft=0; tip NOT necessarily pushed — WIP on disk"
+    )
     return (
         f"version={ver}; ALLOWED_TYPES={n_types}; "
         f"themes={n_themes}; director_presets={n_presets}; "
         f"decks_json={decks}; mood_packs={len(moods)} ({', '.join(sorted(moods))}); "
+        f"registry={reg_note}; "
         f"MCP profiles core≈18 / full=45 (per CHANGELOG 0.1.50); "
         f"PyPI dup-presenter; Remotion-only; Media QA fail-closed; "
+        f"{dx}; "
         f"non-goals: HyperFrames dual renderer, global deck.camera city FPV, "
         f"CapCut clone, unpaid Imagine without ask, invent PASS/soak."
     )
 
 
-BRIEF = """# BRIEF — полный общий аудит DUP Presenter (НЕ про одно nostalgia-видео)
+BRIEF = """# BRIEF — round 3: максимальный апгрейд DUP Presenter (competitive + shippable)
 
 ## Роль
-Вы — старший product/engineering аудитор репозитория dup-presenter (DUP Labs).
-Нужен **общий** разбор: что стоит добавить в продукт дальше. Не зацикливайтесь на одном заказе «двор 90-х».
+Вы — старший product/engineering аудитор dup-presenter (DUP Labs) + competitive analyst.
+Нужен **полный** аудит: что ещё необходимо, сверка с топ-проектами, **максимальный апгрейд**.
+Критический фильтр: предлагать **только то, что реально заработает** и локально (offline/CPU),
+и в сети (MCP/HTTP/console/Docker/CI/agent), без vaporware и без «надо купить вендора».
 
 ## Факты с диска (не выдумывать)
 INVENTORY_PLACEHOLDER
 
-Сильные стороны (из PLATFORM_GAP_AUDIT + CHANGELOG ≤0.1.50):
-- Declarative deck → TTS → Remotion → −16 LUFS → Media QA fail-closed
-- 30 slide types, 7 director presets, brand kits, Agent Video Factory / MCP
-- cinema_oneshot + cinema_router (paid, budget/egress APPROVE)
-- cinema_stage stylized VRM hosts (не HeyGen photoreal по умолчанию)
-- free archives visual sourcing; real-media optional
-- Console / Docker / GHCR / honesty language (ready=false, hard_fails≠PASS)
-- Explicit non-goals: HyperFrames, global deck.camera, CapCut marketplace, multi-agent as default
+### Уже зрело / уже на диске (НЕ предлагать заново как «надо добавить»)
+- Deck → TTS → Remotion → −16 LUFS → Media QA fail-closed (`ready=false`)
+- 30 types / 13 themes / 7 presets / 10 moods / ~103 decks / MCP 18|45
+- cinema_oneshot + router (paid, budget/egress); cinema_stage VRM; Console/Docker/GHCR/PyPI
+- **DX R1:** schema, HELP_GALLERY, corpus_lint, QA reason_codes, render_lock, provenance,
+  asset_catalog, mcp_contract, readability, bounded nle_preview, ASR CLI, golden
+- **DX R2 contracts:** capability_registry+drift, style_resolve/resolved_deck, scene_cache
+  fingerprint plan (инкремент Remotion НЕ заявлен), thumbs, layout/audio QA v2,
+  deck_diff/migrate, mood_lint, RU lexicon file, present_pack, cookbook/stats
+- **Wiring wave:** layout_qa→doctor, lexicon→ru_speech, style_fp+artifacts→build_deck,
+  MCP dry_run (render_deck, provenance, brand_kit), skeleton budget+estimate_only,
+  mcp_contract soft=0
 
-Открытый backlog (PLATFORM_GAP_AUDIT, кратко):
-- P0: vendor schema labs (Kling/Luma/Veo) honesty packs
-- P1: cinema fidelity (mid-keyframes, multi-ref identity lock, FLF preference, cloud upscale on pack)
-- P2: deeper NLE preview, ASR realign productize, help gallery, binary C2PA refuse honesty
-- P3: distribution only if ordered (C2PA embed, Eleven Avatars, SCORM suite, more langs)
+### Сверка с топами (честные peers / rivals — gaps, не клоны)
+Сравните Presenter с кластерами (назовите конкретные gaps, которые Presenter может закрыть
+**своим стеком**, без CapCut/Synthesia clone):
+1. **Motion/code video:** Remotion Studio, HyperFrames (у нас Remotion-only non-goal на 2nd engine), Manim-like narrative
+2. **Agent video / MCP:** Cursor/Claude skills ecosystems, Video-as-Code agents, Glama MCP scores
+3. **Edit-from-transcript:** Descript (ASR cut+polish) — у нас subsequence + lab ASR
+4. **Cloud cinema:** Runway/Kling/Luma/Veo oneshot — paid path exists; vendor packs partial
+5. **Avatar SaaS:** HeyGen/Synthesia — Stage default + HeyGen BYO pack
+6. **Publish/LMS:** YouTube chapters/SCORM light — present_pack/publish_pack partial
+7. **DevEx:** schema drift CI, explain/migrate, cookbook — partially done
 
-## Задача
-1. Полный разбор проекта: что уже зрело, где потолок, где риск расползания.
-2. Что **стоит добавить** в продукт (приоритизация P0/P1/P2) — общее развитие Presenter как студии declarative video + agent MCP.
-3. Что **не стоит** добавлять (ловушки / non-goals / feature debt).
-4. Отделить: код/фичи vs ассеты vs paid/cloud vs docs/DX.
-5. Не клеймить PASS/soak/mainnet. Не предлагать HyperFrames / global camera / второй рендерер без очень сибого обоснования — и пометить как конфликт с non-goals.
-6. Ответ на русском, структура с заголовками, в конце список «стоит добавить» top-10 и «не трогать».
+### Открыто (PLATFORM_GAP tip + residual)
+- Vendor schema labs (Kling mid/native-audio, Luma, Veo) — evidence packs, ≠ soak
+- Paid P1 cinema fidelity only with ask+budget
+- scene_cache → real Remotion dirty-skip / proxy tier — **ещё не сделано**
+- PDF in present_pack; `dup explain`; corpus 5 unused themes; 3 decks without lang
+- Descript-grade polish = неизмерим → только метрики
+- P3: C2PA binary, Eleven Avatars, full SCORM — only if ordered
+
+### Оператор
+Хочет **максимальный апгрейд сейчас**. Платный generative — не запрещён, но ставка должна
+работать end-to-end (local path И network/MCP). Не предлагать то, что требует закрытых
+vendor mid-frame без pack. Не invent PASS/soak.
+
+## Задача (структура ответа)
+1. Зрелость vs потолок после wiring wave.
+2. Competitive gaps vs топы — таблица: peer → gap → **feasible Presenter bet** (local+network).
+3. Top «стоит добавить» P0/P1/P2 — **новые**, shippable, с критерием done (тест/CLI/MCP).
+4. «Не трогать» + non-goals.
+5. Слои: код/фичи · ассеты · paid/cloud · docs/DX · network/MCP/CI.
+6. Для каждой P0 ставки: **как проверить локально** и **как проверить по сети** (MCP/HTTP).
+7. Без PASS/soak/mainnet. HyperFrames / global camera / CapCut — non-goal conflict.
+8. Ответ по-русски; в конце top-10 «добавить» и «не трогать»; затем **ordered implementation list**
+   (что делать первым в коде сегодня).
 """
 
 
-def _chat(url: str, key: str, model: str, system: str, user: str, *, timeout: int = 240) -> tuple[str, str]:
+def _chat(url: str, key: str, model: str, system: str, user: str, *, timeout: int = 300) -> tuple[str, str]:
     body = {
         "model": model,
         "temperature": 0.25,
@@ -126,7 +175,8 @@ def call_deepseek(user: str) -> tuple[str, str, str]:
         base,
         key,
         model,
-        "Senior auditor for DUP Presenter. Fail-closed. No PASS/soak. Russian answer.",
+        "Senior auditor + competitive analyst for DUP Presenter. "
+        "Fail-closed. No PASS/soak. Only shippable local+network bets. Russian answer.",
         user,
     )
     host = base.replace("https://", "").replace("http://", "").split("/")[0]
@@ -147,9 +197,10 @@ def call_qwen_max(user: str) -> tuple[str, str, str]:
         base,
         key,
         model,
-        "Старший аудитор продукта DUP Presenter. Fail-closed. Без PASS/soak. Ответ по-русски.",
+        "Старший аудитор и competitive-аналитик DUP Presenter. Fail-closed. "
+        "Без PASS/soak. Только реализуемые ставки local+network. Ответ по-русски.",
         user,
-        timeout=300,
+        timeout=360,
     )
     host = base.replace("https://", "").replace("http://", "").split("/")[0]
     runner = f"Runner: {model} @ {host}"
@@ -159,25 +210,29 @@ def call_qwen_max(user: str) -> tuple[str, str, str]:
 
 
 def main() -> int:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d") + "_round3"
     inv = _inventory()
     user = BRIEF.replace("INVENTORY_PLACEHOLDER", inv)
 
+    print("calling DeepSeek…", flush=True)
     ds_text, ds_runner, ds_status = call_deepseek(user)
+    print("deepseek:", ds_status, flush=True)
+    print("calling Qwen Max…", flush=True)
     qw_text, qw_runner, qw_status = call_qwen_max(user)
+    print("qwen:", qw_status, flush=True)
 
     ds_path = OUT / f"deepseek_presenter_general_audit_{stamp}.md"
     qw_path = OUT / f"qwen_max_presenter_general_audit_{stamp}.md"
     triple = OUT / f"triple_presenter_general_audit_{stamp}.md"
 
     ds_path.write_text(
-        f"# DeepSeek — general Presenter audit\n\n**{ds_runner}**\n\n"
+        f"# DeepSeek — general Presenter audit round 3\n\n**{ds_runner}**\n\n"
         f"Status: `{ds_status}`\n\nInventory: `{inv}`\n\n---\n\n"
         + (ds_text or f"(empty)\n`{ds_status}`\n"),
         encoding="utf-8",
     )
     qw_path.write_text(
-        f"# Qwen Max — general Presenter audit\n\n**{qw_runner}**\n\n"
+        f"# Qwen Max — general Presenter audit round 3\n\n**{qw_runner}**\n\n"
         f"Status: `{qw_status}`\n\nInventory: `{inv}`\n\n---\n\n"
         + (qw_text or f"(empty)\n`{qw_status}`\n"),
         encoding="utf-8",
@@ -185,26 +240,25 @@ def main() -> int:
 
     both = bool(ds_text) and bool(qw_text)
     lines = [
-        f"# Triple — general Presenter audit ({stamp})\n\n",
+        f"# Triple — general Presenter audit round 3 ({stamp})\n\n",
         f"- DeepSeek: `{ds_status}` · {ds_runner}\n",
         f"- Qwen Max: `{qw_status}` · {qw_runner}\n",
         f"- Inventory: `{inv}`\n",
+        "- Operator: max upgrade; only local+network shippable; competitive peers\n",
         "- Principal: synthesis after real outputs\n\n",
         f"## Full replies\n\n- [`{ds_path.name}`]({ds_path.name})\n- [`{qw_path.name}`]({qw_path.name})\n\n",
     ]
     if both:
         lines.append(
             "## Principal note\n\n"
-            "Свести пересечения в ответе оператору: top adds / do-not-touch / "
-            "отличия от nostalgia-gap deliberation. Honesty: CI≠soak.\n"
+            "Свести пересечения: top adds / competitive gaps / ordered impl list. "
+            "Honesty: CI≠soak. Remotion skip still not claimed.\n"
         )
     else:
         lines.append("## Principal note\n\nBlocked: runner failure — no invented agreement.\n")
     triple.write_text("".join(lines), encoding="utf-8")
 
     print("inventory:", inv)
-    print("deepseek:", ds_status)
-    print("qwen:", qw_status)
     print("wrote", ds_path)
     print("wrote", qw_path)
     print("wrote", triple)

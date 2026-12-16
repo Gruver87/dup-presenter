@@ -1,0 +1,33 @@
+{
+  "slug": "showcase-theme-paper-warm",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "paper_warm",
+  "director_preset": "saas_product",
+  "aspect": "16:9",
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "THEME",
+      "type": "quote",
+      "title": "paper_warm",
+      "voice_text": "Theme showcase: paper warm light corridor for SaaS and narrative decks."
+    },
+    {
+      "id": "s2",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "Theme covered",
+      "voice_text": "Paper warm is now in the corpus theme coverage matrix.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "showcase · ready=false"
+    }
+  ]
+}

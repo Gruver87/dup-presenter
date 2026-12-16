@@ -91,11 +91,14 @@
 1. Deeper multi-clip NLE preview — **bounded DONE** (`nle_preview` inspect/trim/retime/replace + console `/api/nle/*`; CapCut clone remains non-goal).
 2. Phonetic ASR realign — **lab path** (`asr_realign` + faster-whisper) + CLI `scripts/transcript_cut.py`; Descript-grade polish still open.
 3. More light demo decks on `saas_product` / `corporate_blue` — **DONE**.
-4. Help gallery — **DONE** (`docs/HELP_GALLERY.md` + `help_gallery_index.json` + corpus lint + MCP resources). Light vs cosmos thumbs remain optional polish.
+4. Help gallery — **DONE** (`docs/HELP_GALLERY.md` + `help_gallery_index.json` + corpus lint + MCP resources). Light vs cosmos thumbs — **DONE** (`docs/HELP_GALLERY_THUMBS.md` SVG swatches).
 5. Binary C2PA — **refuse honesty DONE** (`embed_c2pa_binary` always refuses; sidecar supported; gallery/honesty docs). HeyGen BYO is live-pack verified; Stage remains offline default.
 6. Deck JSON Schema v1 + QA-report `reason_codes` (`dup-presenter.qa.v1`) + asset catalog reuse-first CLI — **DONE** (free/CPU DX from 2026-12-16 general audit).
-7. Render lock / manifest (`out/<slug>.render_lock.json`) + provenance ledger (`assets_meta` → credits / commercial refuse) — **DONE** (full-file replay verify only; incremental scene re-render **not** claimed). Golden structural corpus + showcase decks for `animated_chart` / `before_after`.
+7. Render lock / manifest (`out/<slug>.render_lock.json`) + provenance ledger (`assets_meta` → credits / commercial refuse) — **DONE** (full-file replay verify only; incremental scene re-render **not** claimed). Golden structural corpus + showcase decks for `animated_chart` / `before_after`. Lock now binds optional `style.style_fp` from style precedence.
 8. MCP contract hardening + readability QA + NLE boundary docs — **DONE** (free/CPU wave 3). Paid cinema fidelity still open when ordered.
+9. Round-2 free/CPU DX — **DONE (contracts, not Remotion skip):** `config/capability_registry.json` + drift `--check`; `style_resolve` → `resolved_deck`; `scene_cache` fingerprint DAG (+ TTS/proxy honesty notes); `layout_qa` / `audio_qa_v2`; `apply_brand_kit` `dry_run`; `deck_diff` / `deck_migrate`; `mood_lint` + `pronunciation_lexicon_ru.json`; `present_pack`; `deck_stats` / `docs/COOKBOOK.md`.
+10. Wiring wave — **DONE (pipeline hooks):** `layout_qa` in `deck_doctor`; lexicon merged in `ru_speech`; `style_fp` + style/cache artifacts from `build_deck`; MCP `dry_run` on `render_deck` / `write_provenance_sidecar`; `skeleton_cinema_direct` `budget`+`estimate_only`. Remotion incremental skip still **not** claimed.
+11. Round-3 competitive shippable — **DONE (local+network without tool-count inflate):** corpus 13/13 themes + lang hygiene + `--strict`; `explain` registry; PDF present_pack; YouTube chapters validator; mcp_score + skill recipes; vendor evidence scan; clip reuse **plan** (unsafe→`cache.incremental_unsafe`). MCP resources for score/explain. Full Remotion dirty-skip / job-cancel SSE / doctor--fix / transcript EDL — still open (next wave).
 
 ### P3 — distribution (only if vertical ordered)
 

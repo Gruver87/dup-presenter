@@ -1,0 +1,33 @@
+{
+  "slug": "showcase-theme-aurora-purple",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "aurora_purple",
+  "director_preset": "creator_clean",
+  "aspect": "16:9",
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "THEME",
+      "type": "quote",
+      "title": "aurora_purple",
+      "voice_text": "Theme showcase: aurora purple corridor. Corpus coverage only — not PASS or soak."
+    },
+    {
+      "id": "s2",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "Theme covered",
+      "voice_text": "Gallery and capability registry now list aurora purple with a real deck.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "showcase · ready=false"
+    }
+  ]
+}

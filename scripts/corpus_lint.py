@@ -103,30 +103,44 @@ def lint_deck(path: Path) -> dict[str, Any]:
     }
 
 
-def lint_corpus(decks_dir: Path = DECKS_DIR) -> dict[str, Any]:
+def lint_corpus(decks_dir: Path = DECKS_DIR, *, strict: bool = False) -> dict[str, Any]:
     files = sorted(decks_dir.glob("*.json"))
     results = [lint_deck(p) for p in files]
     used_types: set[str] = set()
     used_themes: set[str] = set()
     used_presets: set[str] = set()
+    corpus_hard: list[str] = []
     for r in results:
         used_types.update(r.get("types") or [])
         if r.get("theme"):
             used_themes.add(str(r["theme"]))
         if r.get("preset"):
             used_presets.add(str(r["preset"]))
+        if strict:
+            # Promote missing lang/theme soft → hard under --strict
+            for s in list(r.get("soft") or []):
+                if "missing lang" in s or "missing theme" in s:
+                    r["hard"].append(s)
+                    r["soft"].remove(s)
+                    r["ok"] = False
+    themes_unused = sorted(set(THEME_IDS) - used_themes)
+    if strict and themes_unused:
+        corpus_hard.append(f"themes_unused under --strict: {themes_unused}")
     hard_files = [r for r in results if not r["ok"]]
+    ok = len(hard_files) == 0 and len(corpus_hard) == 0
     return {
         "schema": "dup-presenter.corpus_lint.v1",
-        "ok": len(hard_files) == 0,
+        "ok": ok,
+        "strict": strict,
         "decks": len(results),
         "hard_fail_files": len(hard_files),
         "soft_warning_files": sum(1 for r in results if r["soft"]),
+        "corpus_hard": corpus_hard,
         "coverage": {
             "types_used": sorted(used_types),
             "types_missing": sorted(set(ALLOWED_TYPES) - used_types),
             "themes_used": sorted(used_themes),
-            "themes_unused": sorted(set(THEME_IDS) - used_themes),
+            "themes_unused": themes_unused,
             "presets_used": sorted(used_presets),
             "presets_unused": sorted(set(DIRECTOR_PRESETS) - used_presets),
         },
@@ -138,9 +152,10 @@ def lint_corpus(decks_dir: Path = DECKS_DIR) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Lint decks/*.json corpus structurally")
     parser.add_argument("--json", action="store_true", help="Print full JSON report")
+    parser.add_argument("--strict", action="store_true", help="Require lang/theme on all decks + 13/13 theme coverage")
     parser.add_argument("--decks", type=Path, default=DECKS_DIR)
     args = parser.parse_args(argv)
-    report = lint_corpus(args.decks)
+    report = lint_corpus(args.decks, strict=args.strict)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
@@ -151,11 +166,15 @@ def main(argv: list[str] | None = None) -> int:
             f"types_missing={len(cov['types_missing'])} "
             f"themes_unused={len(cov['themes_unused'])}"
         )
+        for h in report.get("corpus_hard") or []:
+            print(f"  HARD {h}")
         for r in report["results"]:
             if not r["ok"]:
                 print(f"  FAIL {r['file']}: {'; '.join(r['hard'])}")
         if cov["types_missing"]:
             print(f"  uncovered types: {', '.join(cov['types_missing'])}")
+        if cov["themes_unused"]:
+            print(f"  unused themes: {', '.join(cov['themes_unused'])}")
     return 0 if report["ok"] else 1
 
 

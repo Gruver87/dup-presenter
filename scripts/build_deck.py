@@ -2629,6 +2629,37 @@ def _synthesize_deck_with(
         print(f"[media] credits -> {cpath}")
     RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[deck] wrote {RESOLVED_JSON} (total={total_sec:.2f}s / {total_frames}f, {w}x{h}, theme={resolved['theme']})")
+    try:
+        from scene_cache import build_plan as build_scene_cache_plan  # noqa: E402
+        from scene_cache import plan_path_for as scene_cache_plan_path  # noqa: E402
+        from style_resolve import resolve_styles  # noqa: E402
+
+        # Best-effort DX artifacts under work/<slug>/ — never fail the build.
+        style_rep = resolve_styles(deck)
+        slug_s = str(style_rep.get("slug") or deck.get("slug") or "deck")
+        work_dir = ROOT / "work" / slug_s
+        work_dir.mkdir(parents=True, exist_ok=True)
+        style_path = work_dir / "resolved_deck.json"
+        style_path.write_text(json.dumps(style_rep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[style] resolved_deck -> {style_path.name}")
+        cache_plan = build_scene_cache_plan(deck)
+        store = {
+            **cache_plan,
+            "slides": {
+                r["id"]: {"hash": r["hash"], "type": r["type"], "index": r["index"]}
+                for r in cache_plan["slides"]
+            },
+            "slides_list": cache_plan["slides"],
+        }
+        cpp = scene_cache_plan_path(slug_s)
+        cpp.parent.mkdir(parents=True, exist_ok=True)
+        cpp.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[cache] scene plan dirty={cache_plan.get('dirty_count')}/"
+            f"{cache_plan.get('total')} (fingerprint only; not Remotion skip)"
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"[style] style/cache artifacts skipped: {exc}")
     write_subtitles(resolved)
     return resolved
 
@@ -3356,7 +3387,14 @@ def main() -> int:
                 print(f"[storyboard] draft bound to deck sha256={raw_deck_sha[:12]} (approve in console before master)")
             try:
                 from render_lock import write_render_lock  # noqa: E402
+                from scene_cache import style_fingerprint  # noqa: E402
+                from style_resolve import resolve_styles  # noqa: E402
 
+                style_fp = None
+                try:
+                    style_fp = style_fingerprint(resolve_styles(deck))
+                except Exception:  # noqa: BLE001
+                    style_fp = None
                 draft_lock = write_render_lock(
                     out_mp4,
                     deck_path=deck_path,
@@ -3365,6 +3403,7 @@ def main() -> int:
                     qa_report=qa_report,
                     resolved=resolved,
                     draft=True,
+                    style_fp=style_fp,
                 )
                 print(f"[lock] draft render lock -> {Path(draft_lock['_lock_path']).name} (not master)")
             except Exception as exc:  # noqa: BLE001 — lock must not kill a successful draft
@@ -3383,7 +3422,14 @@ def main() -> int:
         )
         try:
             from render_lock import write_render_lock  # noqa: E402
+            from scene_cache import style_fingerprint  # noqa: E402
+            from style_resolve import resolve_styles  # noqa: E402
 
+            style_fp = None
+            try:
+                style_fp = style_fingerprint(resolve_styles(deck))
+            except Exception:  # noqa: BLE001
+                style_fp = None
             lock = write_render_lock(
                 out_mp4,
                 deck_path=deck_path,
@@ -3392,6 +3438,7 @@ def main() -> int:
                 qa_report=qa_report,
                 resolved=resolved,
                 draft=False,
+                style_fp=style_fp,
             )
             print(
                 f"[lock] render lock -> {Path(lock['_lock_path']).name} "

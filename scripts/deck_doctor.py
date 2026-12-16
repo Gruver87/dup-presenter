@@ -275,6 +275,24 @@ def diagnose_deck(
     except Exception as exc:  # noqa: BLE001 — never crash doctor on readability helper
         warnings.append(f"readability_qa skipped: {exc}")
 
+    try:
+        from layout_qa import analyze_layout  # noqa: E402
+
+        # Doctor hard: invalid aspect + extreme CPS only. Preset×aspect and soft CPS → warnings.
+        _LQ_BLOCK = frozenset({"LQ_ASPECT", "LQ_CPS"})
+        lq = analyze_layout(deck)
+        for c in lq.get("checks") or []:
+            if c.get("ok"):
+                continue
+            detail = f"layout:{c.get('detail') or c.get('code')}"
+            code = str(c.get("code") or "")
+            if c.get("severity") == "hard" and code in _LQ_BLOCK:
+                errors.append(detail)
+            else:
+                warnings.append(detail)
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(f"layout_qa skipped: {exc}")
+
     total_sec = round(sum(slide_secs), 2)
     fps = int(deck.get("fps") or 30)
     frames = int(round(total_sec * fps))

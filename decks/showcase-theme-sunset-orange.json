@@ -1,0 +1,33 @@
+{
+  "slug": "showcase-theme-sunset-orange",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "sunset_orange",
+  "director_preset": "creator_clean",
+  "aspect": "16:9",
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "THEME",
+      "type": "quote",
+      "title": "sunset_orange",
+      "voice_text": "Theme showcase: sunset orange energy for trailers and launches."
+    },
+    {
+      "id": "s2",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "Theme covered",
+      "voice_text": "Sunset orange is referenced by this showcase deck.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "showcase · ready=false"
+    }
+  ]
+}

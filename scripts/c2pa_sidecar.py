@@ -50,13 +50,14 @@ def write_provenance_sidecar(
     claims: list[str] | None = None,
     extra: dict[str, Any] | None = None,
     overwrite: bool = False,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Write ``<media>.provenance.json`` bound to the file SHA-256."""
     media_p = Path(media)
     if not media_p.is_file():
         raise C2PASidecarError(f"media not found: {media_p}")
     out = Path(str(media_p) + ".provenance.json")
-    if out.is_file() and not overwrite:
+    if out.is_file() and not overwrite and not dry_run:
         raise C2PASidecarError(f"sidecar exists: {out.name}; pass overwrite=true")
     claim_list = list(claims or [])
     if len(claim_list) > MAX_CLAIMS:
@@ -90,8 +91,25 @@ def write_provenance_sidecar(
             if str(k).lower() in banned or "secret" in str(k).lower() or "key" in str(k).lower():
                 raise C2PASidecarError(f"refusing sensitive extra key: {k!r}")
         payload["extra"] = extra
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "written": False,
+            "sidecar": str(out),
+            "sha256": digest,
+            "c2pa_binary_embedded": False,
+            "payload": payload,
+        }
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"ok": True, "sidecar": str(out), "sha256": digest, "c2pa_binary_embedded": False}
+    return {
+        "ok": True,
+        "dry_run": False,
+        "written": True,
+        "sidecar": str(out),
+        "sha256": digest,
+        "c2pa_binary_embedded": False,
+    }
 
 
 def embed_c2pa_binary(

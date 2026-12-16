@@ -126,6 +126,8 @@ RESOURCE_HELP_GALLERY = "dup://docs/help-gallery"
 RESOURCE_HELP_GALLERY_INDEX = "dup://catalog/help-gallery"
 RESOURCE_MCP_PROFILES = "dup://catalog/mcp-profiles"
 RESOURCE_MCP_CONTRACT = "dup://catalog/mcp-contract"
+RESOURCE_MCP_SCORE = "dup://catalog/mcp-score"
+RESOURCE_EXPLAIN = "dup://catalog/reason-codes-explain"
 RESOURCE_NLE_BOUNDARY = "dup://docs/nle-boundary"
 DECK_URI_PREFIX = "dup://decks/"
 NLE_BOUNDARY_DOC = ROOT / "docs" / "NLE_PREVIEW.md"
@@ -409,7 +411,7 @@ TOOLS = [
     },
     {
         "name": "skeleton_cinema_direct",
-        "description": "Skeleton→Cinema director: Ollama/DeepSeek art-direct from Blender L0–L4 plates (+ optional depth/normal/edge control pack for Wan VACE). Writes work/skeleton_cinema_plan.json; optional apply_deck patches silicon deck VO/grade; optional gen via cinema_router (fal/runway/…) needs egress APPROVE. Not a Remotion render (use render_deck) and not full oneshot (use cinema_oneshot).",
+        "description": "Skeleton→Cinema director: Ollama/DeepSeek art-direct from Blender L0–L4 plates (+ optional depth/normal/edge control pack for Wan VACE). Writes work/skeleton_cinema_plan.json; optional apply_deck patches silicon deck VO/grade; optional gen via cinema_router (fal/runway/…) needs egress APPROVE. Prefer estimate_only=true before gen. Not a Remotion render (use render_deck) and not full oneshot (use cinema_oneshot).",
         "annotations": {
             "title": "Skeleton Cinema Director",
             "readOnlyHint": False,
@@ -435,6 +437,16 @@ TOOLS = [
                 },
                 "apply_deck": {"type": "boolean", "default": False, "description": "Patch decks/dup-presenter-silicon-inside.json from plan"},
                 "handoff_comfy": {"type": "boolean", "default": True, "description": "Write work/comfy_vace_handoff.json"},
+                "budget": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional spend ceiling in cinema credits when gen is set; refuse if estimate exceeds budget",
+                },
+                "estimate_only": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Plan + credit estimate only — skip gen/apply_deck writes that spend. Prefer before a real gen run.",
+                },
             },
             "additionalProperties": False,
         },
@@ -485,7 +497,7 @@ TOOLS = [
     },
     {
         "name": "render_deck",
-        "description": "Start a full Remotion MP4 render in the background (TTS+master unless skip_tts reuses WAVs). Refuses if deck_doctor would error, or if out/<slug>.mp4 exists and overwrite=false. Returns {started,pid,log,mp4,...}. Poll every ~2–5s with render_status until finished, then run_media_qa. Not for NLE handoff (export_otio), cover-only (render_thumbnail), or paid cloud oneshot (cinema_oneshot).",
+        "description": "Start a full Remotion MP4 render in the background (TTS+master unless skip_tts reuses WAVs). dry_run=true (default false) runs deck_doctor + returns estimates without spawning the build. Refuses if deck_doctor would error, or if out/<slug>.mp4 exists and overwrite=false. Returns {started,pid,log,mp4,...}. Poll every ~2–5s with render_status until finished, then run_media_qa. Not for NLE handoff (export_otio), cover-only (render_thumbnail), or paid cloud oneshot (cinema_oneshot).",
         "annotations": {
             "title": "Render Deck",
             "readOnlyHint": False,
@@ -499,6 +511,11 @@ TOOLS = [
                 "deck": {"type": "string", "description": "Path to the deck JSON file to render (e.g. decks/radar-pro.json)"},
                 "skip_tts": {"type": "boolean", "default": False, "description": "Reuse existing WAV files instead of regenerating TTS"},
                 "overwrite": {"type": "boolean", "default": False, "description": "Allow overwriting an existing out/<slug>.mp4 file when true"},
+                "dry_run": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "When true, run deck_doctor and return estimates only — do not start the background render",
+                },
             },
             "required": ["deck"],
             "additionalProperties": False,
@@ -835,7 +852,7 @@ TOOLS = [
     },
     {
         "name": "apply_brand_kit",
-        "description": "Apply config/brands/<brand_kit>.json onto a decks/*.json file. write=false dry-run reports planned field diffs; write=true atomic save. override_existing=false only fills missing keys; true overwrites explicit deck fields with kit values. Unknown brand_kit / schema fail → no write. Call list_brands first. When-not: not for creative critique or render.",
+        "description": "Apply config/brands/<brand_kit>.json onto a decks/*.json file. dry_run=true (default) or write=false reports planned field diffs; dry_run=false / write=true atomic save. override_existing=false only fills missing keys; true overwrites explicit deck fields with kit values. Unknown brand_kit / schema fail → no write. Call list_brands first. When-not: not for creative critique or render.",
         "annotations": {
             "title": "Apply Brand Kit to Deck",
             "readOnlyHint": False,
@@ -849,7 +866,8 @@ TOOLS = [
                 "deck": {"type": "string", "description": "Path to the deck JSON file inside decks/ (e.g. decks/radar-pro.json)"},
                 "brand_kit": {"type": "string", "description": "Brand Kit ID from list_brands (e.g. dup-labs, investor-clean, dev-launch)"},
                 "override_existing": {"type": "boolean", "default": False, "description": "When true, overwrite explicit deck fields with kit values; when false (default), only fill missing fields"},
-                "write": {"type": "boolean", "default": False, "description": "When true, atomically save the updated deck; when false (default), dry-run only"},
+                "write": {"type": "boolean", "default": False, "description": "When true, atomically save the updated deck; when false (default), dry-run only. Prefer dry_run for new clients."},
+                "dry_run": {"type": "boolean", "default": True, "description": "When true (default), plan only; when false, write. If both dry_run and write are set, write=true wins only when dry_run=false."},
             },
             "required": ["deck", "brand_kit"],
             "additionalProperties": False,
@@ -1139,7 +1157,7 @@ TOOLS = [
     },
     {
         "name": "write_provenance_sidecar",
-        "description": "Write <media>.provenance.json sidecar bound to SHA-256 of the file (C2PA-style provenance without binary Content Credentials embed). overwrite=false refuses existing sidecar. claims are operator strings only — secrets keys in extra are refused. Honesty: c2pa_binary_embedded=false always. When-not: does not replace Media QA or render_deck; call after a finished out/<slug>.mp4.",
+        "description": "Write <media>.provenance.json sidecar bound to SHA-256 of the file (C2PA-style provenance without binary Content Credentials embed). dry_run=true plans the sidecar payload without writing. overwrite=false refuses existing sidecar. claims are operator strings only — secrets keys in extra are refused. Honesty: c2pa_binary_embedded=false always. When-not: does not replace Media QA or render_deck; call after a finished out/<slug>.mp4.",
         "annotations": {
             "title": "Write Provenance Sidecar",
             "readOnlyHint": False,
@@ -1154,6 +1172,11 @@ TOOLS = [
                 "claims": {"type": "array", "items": {"type": "string"}, "description": "Optional human claims to record"},
                 "action": {"type": "string", "default": "render", "description": "Action label (render|cut|reframe|…)"},
                 "overwrite": {"type": "boolean", "default": False, "description": "Replace existing sidecar"},
+                "dry_run": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "When true, return planned sidecar fields without writing the file",
+                },
             },
             "required": ["media"],
             "additionalProperties": False,
@@ -1426,6 +1449,7 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         "properties": {
             "ok": _BOOL,
             "written": _BOOL,
+            "dry_run": _BOOL,
             "path": _STR,
             "brand_kit": _STR,
             "override_existing": _BOOL,
@@ -1687,6 +1711,7 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             _resolve_path(arguments["deck"]),
             skip_tts=bool(arguments.get("skip_tts", False)),
             overwrite=bool(arguments.get("overwrite", False)),
+            dry_run=bool(arguments.get("dry_run", False)),
         )
 
     if name == "render_status":
@@ -1705,28 +1730,47 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name == "skeleton_cinema_direct":
         scd = _lazy_import("skeleton_cinema_director", feature="skeleton_cinema_direct")
+        mc = _lazy_import("mcp_contract", feature="skeleton_cinema_direct")
+        estimate_only = bool(arguments.get("estimate_only", False))
         llm = str(arguments.get("llm") or "auto")
         plan = scd.art_direct(llm)
         gen = str(arguments.get("gen") or "").strip()
         plan["generation"] = None
-        if gen:
+        # Rough credit estimate: 1 per shot when gen requested (honesty: not vendor invoice)
+        shot_n = len(plan.get("shots") or [])
+        estimate = max(1, shot_n) if gen else 0
+        budget = arguments.get("budget")
+        if gen and budget is not None:
+            mc.paid_preflight("skeleton_cinema_direct", estimate=estimate, budget=int(budget))
+        if gen and not estimate_only:
             plan["generation"] = scd.maybe_generate(plan, gen.lower(), str(arguments.get("tier") or "previs"))
-        if arguments.get("apply_deck"):
+        elif gen and estimate_only:
+            plan["generation"] = {
+                "skipped": True,
+                "estimate_only": True,
+                "estimate_credits": estimate,
+                "provider": gen.lower(),
+            }
+        if arguments.get("apply_deck") and not estimate_only:
             plan["deck_patched_slides"] = scd.apply_plan_to_deck(plan)
-        if arguments.get("handoff_comfy", True) or scd._control_pack().get("ready"):
+        if (arguments.get("handoff_comfy", True) or scd._control_pack().get("ready")) and not estimate_only:
             hp = scd.write_comfy_handoff(plan)
             plan["comfy_handoff"] = str(hp)
-        scd.OUT_PLAN.parent.mkdir(parents=True, exist_ok=True)
-        scd.OUT_PLAN.write_text(
-            __import__("json").dumps(plan, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        if not estimate_only:
+            scd.OUT_PLAN.parent.mkdir(parents=True, exist_ok=True)
+            scd.OUT_PLAN.write_text(
+                __import__("json").dumps(plan, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
         return {
             "ok": True,
+            "estimate_only": estimate_only,
+            "estimate_credits": estimate,
+            "budget": budget,
             "title_ru": plan.get("title_ru"),
-            "shots": len(plan.get("shots") or []),
+            "shots": shot_n,
             "llm_backend": plan.get("llm_backend"),
-            "plan": str(scd.OUT_PLAN),
+            "plan": str(scd.OUT_PLAN) if not estimate_only else None,
             "generation": plan.get("generation"),
             "comfy_handoff": plan.get("comfy_handoff"),
             "control_ready": (plan.get("control") or {}).get("ready"),
@@ -1888,11 +1932,17 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         return _list_brands()
 
     if name == "apply_brand_kit":
+        # Prefer dry_run when present; else legacy write=true. Default: dry (no write).
+        if "dry_run" in arguments:
+            do_write = not bool(arguments.get("dry_run"))
+        else:
+            do_write = bool(arguments.get("write", False))
         return _apply_brand_kit(
             deck_arg=str(arguments.get("deck") or ""),
             brand_kit=str(arguments.get("brand_kit") or "").strip(),
             override_existing=bool(arguments.get("override_existing", False)),
-            write=bool(arguments.get("write", False)),
+            write=do_write,
+            dry_run=not do_write,
         )
 
     if name == "import_office":
@@ -1974,6 +2024,7 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             claims=arguments.get("claims") if isinstance(arguments.get("claims"), list) else [],
             action=str(arguments.get("action") or "render"),
             overwrite=bool(arguments.get("overwrite", False)),
+            dry_run=bool(arguments.get("dry_run", False)),
         )
 
     if name == "avatar_lab_status":
@@ -2183,6 +2234,10 @@ def _list_resources() -> list[dict]:
          "description": "Core (18) vs full (45) tool names for agent discoverability."},
         {"uri": RESOURCE_MCP_CONTRACT, "name": "mcp-contract", "title": "MCP contract audit", "mimeType": "application/json",
          "description": "Paid/dry_run/idempotency contract audit + error taxonomy (mcp_contract.audit_tools)."},
+        {"uri": RESOURCE_MCP_SCORE, "name": "mcp-score", "title": "MCP scorecard", "mimeType": "application/json",
+         "description": "Declared-contract scorecard (mcp_score.build_score) — not Glama/PASS/soak."},
+        {"uri": RESOURCE_EXPLAIN, "name": "reason-codes-explain", "title": "Reason code explain registry", "mimeType": "application/json",
+         "description": "config/reason_codes.explain.json — cause/fix/doc for doctor & QA codes."},
         {"uri": RESOURCE_NLE_BOUNDARY, "name": "nle-boundary", "title": "NLE preview boundary", "mimeType": "text/markdown",
          "description": "docs/NLE_PREVIEW.md — allowed scene ops vs CapCut non-goals."},
     ]
@@ -2253,6 +2308,16 @@ def _read_resource(uri: str) -> dict:
         mc = _lazy_import("mcp_contract", feature=RESOURCE_MCP_CONTRACT)
         text = json.dumps(mc.audit_tools(TOOLS), ensure_ascii=False, indent=2)
         mime = "application/json"
+    elif uri == RESOURCE_MCP_SCORE:
+        ms = _lazy_import("mcp_score", feature=RESOURCE_MCP_SCORE)
+        text = json.dumps(ms.build_score(), ensure_ascii=False, indent=2)
+        mime = "application/json"
+    elif uri == RESOURCE_EXPLAIN:
+        explain_path = ROOT / "config" / "reason_codes.explain.json"
+        if not explain_path.is_file():
+            raise ResourceNotFound(uri)
+        text = explain_path.read_text(encoding="utf-8")
+        mime = "application/json"
     elif uri == RESOURCE_NLE_BOUNDARY:
         if not NLE_BOUNDARY_DOC.is_file():
             raise ResourceNotFound(uri)
@@ -2295,16 +2360,28 @@ def _safe_slug(slug: str) -> str:
     return slug
 
 
-def _start_render(deck_path: Path, *, skip_tts: bool, overwrite: bool) -> dict:
-    _require_render_toolchain()
+def _start_render(deck_path: Path, *, skip_tts: bool, overwrite: bool, dry_run: bool = False) -> dict:
     report = load_and_diagnose(deck_path, overwrite=overwrite)
     if not report["ok"]:
         raise ValueError("deck doctor refused to render: " + "; ".join(report["errors"]))
     slug = _safe_slug(str(json.loads(deck_path.read_text(encoding="utf-8"))["slug"]))
     out_dir = ROOT / "out"
+    mp4_path = out_dir / f"{slug}.mp4"
+    if dry_run:
+        return {
+            "started": False,
+            "dry_run": True,
+            "pid": None,
+            "log": None,
+            "mp4": str(mp4_path),
+            "slug": slug,
+            "warnings": report["warnings"],
+            "estimates": report["estimates"],
+            "note": "dry_run: deck_doctor ok — no background render started",
+        }
+    _require_render_toolchain()
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / f"{slug}_build.log"
-    mp4_path = out_dir / f"{slug}.mp4"
     # Fail closed on concurrent renders: a second build would truncate the log and write the same MP4.
     if log_path.is_file() and "BUILD_EXIT=" not in log_path.read_text(encoding="utf-8", errors="replace"):
         raise ValueError(f"render already running for slug {slug!r}; poll render_status first")
@@ -2326,6 +2403,7 @@ def _start_render(deck_path: Path, *, skip_tts: bool, overwrite: bool) -> dict:
     threading.Thread(target=_finish, daemon=True).start()
     return {
         "started": True,
+        "dry_run": False,
         "pid": proc.pid,
         "log": str(log_path),
         "mp4": str(mp4_path),
@@ -2619,6 +2697,7 @@ def _write_provenance_sidecar(
     claims: list | None = None,
     action: str = "render",
     overwrite: bool = False,
+    dry_run: bool = False,
 ) -> dict:
     cp = _lazy_import("c2pa_sidecar", feature="write_provenance_sidecar")
     return cp.write_provenance_sidecar(
@@ -2626,6 +2705,7 @@ def _write_provenance_sidecar(
         action=action,
         claims=[str(c) for c in (claims or [])],
         overwrite=overwrite,
+        dry_run=dry_run,
     )
 
 
@@ -3010,6 +3090,7 @@ def _apply_brand_kit(
     brand_kit: str,
     override_existing: bool = False,
     write: bool = False,
+    dry_run: bool | None = None,
 ) -> dict:
     """Apply a Brand Kit to a deck inside decks/ (dry-run unless write=True)."""
     se = _lazy_import("slide_edit", feature="apply_brand_kit")
@@ -3025,9 +3106,11 @@ def _apply_brand_kit(
     bd.validate_deck(updated, check_assets=False)
     if write:
         se.write_deck_atomic(deck_path, updated)
+    is_dry = (not write) if dry_run is None else bool(dry_run)
     return {
         "ok": True,
         "written": write,
+        "dry_run": is_dry,
         "path": f"decks/{deck_path.name}",
         "brand_kit": updated["brand_kit"],
         "override_existing": override_existing,

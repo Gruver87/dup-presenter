@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PRONUNCIATION_CONFIG = ROOT / "config" / "pronunciation.json"
+LEXICON_RU = ROOT / "config" / "pronunciation_lexicon_ru.json"
 
 # Known terms from DUP projects. Keys are lowercase; matching is case-insensitive.
 LATIN_RU: dict[str, str] = {
@@ -81,6 +82,28 @@ def load_pronunciation_overrides() -> dict[str, str]:
         return {}
 
 
+def load_pronunciation_lexicon() -> dict[str, str]:
+    """Load curated lexicon from config/pronunciation_lexicon_ru.json (surface → say_as)."""
+    if not LEXICON_RU.is_file():
+        return {}
+    try:
+        data = json.loads(LEXICON_RU.read_text(encoding="utf-8"))
+        entries = data.get("entries") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            return {}
+        out: dict[str, str] = {}
+        for row in entries:
+            if not isinstance(row, dict):
+                continue
+            surface = str(row.get("surface") or "").strip().lower()
+            say = str(row.get("say_as") or "").strip()
+            if surface and say:
+                out[surface] = say
+        return out
+    except Exception:
+        return {}
+
+
 def save_pronunciation_overrides(overrides: dict[str, str]) -> Path:
     """Persist validated user pronunciation overrides to config/pronunciation.json."""
     clean = {
@@ -98,8 +121,9 @@ def save_pronunciation_overrides(overrides: dict[str, str]) -> Path:
 
 
 def get_latin_ru() -> dict[str, str]:
-    """Merged pronunciation dictionary (built-in LATIN_RU + live config/pronunciation.json overrides)."""
+    """Merged dict: built-in LATIN_RU < lexicon_ru < pronunciation.json overrides (highest)."""
     merged = dict(LATIN_RU)
+    merged.update(load_pronunciation_lexicon())
     merged.update(load_pronunciation_overrides())
     return merged
 

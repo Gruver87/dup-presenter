@@ -1,0 +1,521 @@
+{
+  "schema": "dup-presenter.capability_registry.v1",
+  "generated_utc": "2026-12-16T16:22:05Z",
+  "ready": false,
+  "counts": {
+    "types": 30,
+    "themes": 13,
+    "presets": 7,
+    "moods": 10,
+    "aspects": 2
+  },
+  "types": [
+    "animated_chart",
+    "arch_flow",
+    "before_after",
+    "bento_grid",
+    "brain_graph_3d",
+    "broll_cinematic",
+    "chart_story",
+    "cinema_clip",
+    "cinema_stage",
+    "code_split",
+    "device_showcase",
+    "hero_3d",
+    "kpi",
+    "ledger_layers",
+    "mesh_network",
+    "model_3d",
+    "outro_3d",
+    "protocol_cosmos",
+    "quote",
+    "radar_arena",
+    "radar_heart_3d",
+    "screen_split",
+    "silicon_inside_3d",
+    "stat_burst",
+    "terminal",
+    "timeline",
+    "tx_journey",
+    "ui_recording",
+    "universe_inside_3d",
+    "versus_split"
+  ],
+  "themes": [
+    {
+      "id": "neon_cyber",
+      "label": "Neon Cyber (тёмная неон)",
+      "mode": "dark"
+    },
+    {
+      "id": "cosmic_radar",
+      "label": "Cosmic Radar (космос + 3D Земля + монеты)",
+      "mode": "dark"
+    },
+    {
+      "id": "minimal_light",
+      "label": "Minimal Light (светлая)",
+      "mode": "light"
+    },
+    {
+      "id": "terminal_green",
+      "label": "Terminal Green (матрица/код)",
+      "mode": "dark"
+    },
+    {
+      "id": "deep_ocean",
+      "label": "Deep Ocean (глубокий синий)",
+      "mode": "dark"
+    },
+    {
+      "id": "sunset_orange",
+      "label": "Sunset Orange (закат, тёплый)",
+      "mode": "dark"
+    },
+    {
+      "id": "cyber_magenta",
+      "label": "Cyber Magenta (розово-бирюзовый)",
+      "mode": "dark"
+    },
+    {
+      "id": "aurora_purple",
+      "label": "Aurora Purple (северное сияние)",
+      "mode": "dark"
+    },
+    {
+      "id": "mono_graphite",
+      "label": "Mono Graphite (графит, без цвета)",
+      "mode": "dark"
+    },
+    {
+      "id": "paper_warm",
+      "label": "Paper Warm (бумага, светлая)",
+      "mode": "light"
+    },
+    {
+      "id": "corporate_blue",
+      "label": "Corporate Blue (деловая, светлая)",
+      "mode": "light"
+    },
+    {
+      "id": "quantum_ledger",
+      "label": "Quantum Ledger (космическая 3D-воронка + свет транзакций)",
+      "mode": "dark"
+    },
+    {
+      "id": "neural_desk",
+      "label": "Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер)",
+      "mode": "dark"
+    }
+  ],
+  "presets": [
+    "cinema_cosmos",
+    "creator_clean",
+    "documentary",
+    "fast_shorts",
+    "news_flash",
+    "saas_product",
+    "tech_pitch"
+  ],
+  "moods": [
+    "action",
+    "city",
+    "comedy",
+    "dacha",
+    "drama",
+    "fantasy",
+    "horror",
+    "nature",
+    "retro",
+    "space"
+  ],
+  "mood_theme_hints": {
+    "action": [
+      "neon_cyber"
+    ],
+    "city": [
+      "neon_cyber"
+    ],
+    "comedy": [
+      "cyber_magenta"
+    ],
+    "dacha": [
+      "paper_warm"
+    ],
+    "drama": [
+      "deep_ocean"
+    ],
+    "fantasy": [
+      "aurora_purple"
+    ],
+    "horror": [
+      "mono_graphite"
+    ],
+    "nature": [
+      "deep_ocean"
+    ],
+    "retro": [
+      "sunset_orange"
+    ],
+    "space": [
+      "quantum_ledger"
+    ]
+  },
+  "aspects": [
+    "16:9",
+    "9:16"
+  ],
+  "support_matrix": [
+    {
+      "type": "animated_chart",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "animated_chart",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "arch_flow",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "arch_flow",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "before_after",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "before_after",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "bento_grid",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "bento_grid",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "brain_graph_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "brain_graph_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "broll_cinematic",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "broll_cinematic",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "chart_story",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "chart_story",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "cinema_clip",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "cinema_clip",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "cinema_stage",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "cinema_stage",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "code_split",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "code_split",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "device_showcase",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "device_showcase",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "hero_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "hero_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "kpi",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "kpi",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "ledger_layers",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "ledger_layers",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "mesh_network",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "mesh_network",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "model_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "model_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "outro_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "outro_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "protocol_cosmos",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "protocol_cosmos",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "quote",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "quote",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "radar_arena",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "radar_arena",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "radar_heart_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "radar_heart_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "screen_split",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "screen_split",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "silicon_inside_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "silicon_inside_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "stat_burst",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "stat_burst",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "terminal",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "terminal",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "timeline",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "timeline",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "tx_journey",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "tx_journey",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "ui_recording",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "ui_recording",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "universe_inside_3d",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "universe_inside_3d",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "versus_split",
+      "aspect": "16:9",
+      "tier": "supported"
+    },
+    {
+      "type": "versus_split",
+      "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "mood": "action",
+      "theme": "neon_cyber",
+      "tier": "supported"
+    },
+    {
+      "mood": "city",
+      "theme": "neon_cyber",
+      "tier": "supported"
+    },
+    {
+      "mood": "comedy",
+      "theme": "cyber_magenta",
+      "tier": "supported"
+    },
+    {
+      "mood": "dacha",
+      "theme": "paper_warm",
+      "tier": "supported"
+    },
+    {
+      "mood": "drama",
+      "theme": "deep_ocean",
+      "tier": "supported"
+    },
+    {
+      "mood": "fantasy",
+      "theme": "aurora_purple",
+      "tier": "supported"
+    },
+    {
+      "mood": "horror",
+      "theme": "mono_graphite",
+      "tier": "supported"
+    },
+    {
+      "mood": "nature",
+      "theme": "deep_ocean",
+      "tier": "supported"
+    },
+    {
+      "mood": "retro",
+      "theme": "sunset_orange",
+      "tier": "supported"
+    },
+    {
+      "mood": "space",
+      "theme": "quantum_ledger",
+      "tier": "supported"
+    }
+  ],
+  "honesty": "Registry mirrors live catalogs — not PASS/soak; refused mood×theme when STYLE names unknown theme"
+}

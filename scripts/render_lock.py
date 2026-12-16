@@ -103,6 +103,40 @@ def collect_referenced_assets(resolved: dict[str, Any] | None) -> list[dict[str,
     return found
 
 
+def _style_fingerprint(
+    *,
+    deck_path: Path | None,
+    resolved: dict[str, Any] | None,
+    style_fp: str | None,
+) -> dict[str, Any]:
+    """Bind style fingerprint into lock when resolvable (free/CPU)."""
+    if style_fp:
+        return {"style_fp": style_fp, "source": "explicit"}
+    # Prefer style_resolve report written as work/<slug>/resolved_deck.json shape
+    if isinstance(resolved, dict) and resolved.get("style_fp"):
+        return {"style_fp": str(resolved["style_fp"]), "source": "resolved"}
+    if isinstance(resolved, dict) and resolved.get("schema") == "dup-presenter.resolved_deck.v1":
+        try:
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from scene_cache import style_fingerprint  # noqa: WPS433
+
+            return {"style_fp": style_fingerprint(resolved), "source": "resolved_deck"}
+        except Exception:  # noqa: BLE001
+            pass
+    if deck_path is not None and deck_path.is_file():
+        try:
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from scene_cache import style_fingerprint  # noqa: WPS433
+            from style_resolve import resolve_styles  # noqa: WPS433
+
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+            report = resolve_styles(deck)
+            return {"style_fp": style_fingerprint(report), "source": "deck"}
+        except Exception:  # noqa: BLE001
+            return {"style_fp": None, "source": "unavailable"}
+    return {"style_fp": None, "source": "unavailable"}
+
+
 def build_lock(
     *,
     mp4: Path,
@@ -112,6 +146,7 @@ def build_lock(
     qa_report: dict[str, Any] | None = None,
     resolved: dict[str, Any] | None = None,
     draft: bool = False,
+    style_fp: str | None = None,
 ) -> dict[str, Any]:
     if not mp4.is_file():
         raise RenderLockError(f"mp4 not found: {mp4}")
@@ -135,12 +170,15 @@ def build_lock(
             "schema": qa_report.get("schema") or "dup-presenter.qa.v1",
         }
 
+    style_block = _style_fingerprint(deck_path=deck_path, resolved=resolved, style_fp=style_fp)
+
     return {
         "schema": SCHEMA,
         "ready": False,
         "draft": bool(draft),
         "created_unix": int(time.time()),
         "deck": deck_info,
+        "style": style_block,
         "versions": {
             "dup_presenter": _presenter_version(),
             "package_json": _package_version(),
@@ -159,7 +197,10 @@ def build_lock(
                 "Not PASS, not soak, not authenticity / Content Credentials."
             ),
         },
-        "note": "Incremental scene re-render is not claimed; lock enables full-file replay verify only.",
+        "note": (
+            "Incremental scene re-render is not claimed; lock enables full-file replay verify only. "
+            "style.style_fp binds precedence fingerprint when available."
+        ),
     }
 
 
@@ -172,6 +213,7 @@ def write_render_lock(
     qa_report: dict[str, Any] | None = None,
     resolved: dict[str, Any] | None = None,
     draft: bool = False,
+    style_fp: str | None = None,
 ) -> dict[str, Any]:
     mp4_p = Path(mp4)
     deck_p = Path(deck_path) if deck_path else None
@@ -189,6 +231,7 @@ def write_render_lock(
         qa_report=qa_report,
         resolved=resolved if isinstance(resolved, dict) else None,
         draft=draft,
+        style_fp=style_fp,
     )
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     payload["_lock_path"] = str(out)

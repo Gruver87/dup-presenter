@@ -307,5 +307,7 @@
         "НЕТ"
       ]
     }
-  ]
+  ],
+  "lang": "ru",
+  "theme": "quantum_ledger"
 }

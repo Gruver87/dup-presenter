@@ -120,3 +120,43 @@ Before authoring or directing any new video:
 - `rules/deck-schema.md` — 30 slide types (including `cinema_stage`, `before_after`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d`), 12 themes, Brand Kits, Director Presets, and Markdown importer syntax.
 - `rules/visual-qa.md` — Stills, single-slide MP4/GIF clip loop, and `run_media_qa` pass/fail criteria.
 - `rules/nle-otio-workflow.md` — OpenTimelineIO (`.otio`) handoff to DaVinci Resolve / Premiere Pro / Kdenlive and `merge_videos` stitching.
+
+## Auto recipes (skill_export)
+
+_Generated 2026-12-16T16:22:08Z — refresh: `python scripts/skill_export.py --write`_
+
+### `offline-render`
+
+Local Silero/Kokoro path; egress not required
+
+1. `python scripts/deck_doctor.py decks/<deck>.json`
+1. `python scripts/build_deck.py decks/<deck>.json --offline-only --render`
+1. `python scripts/media_qa.py --resolved src/generated/deck_resolved.json`
+
+### `explain-and-fix`
+
+DX loop — not Media QA
+
+1. `python scripts/explain.py --deck decks/<deck>.json`
+1. `python scripts/layout_qa.py decks/<deck>.json`
+1. `python scripts/deck_diff.py decks/<a>.json decks/<b>.json`
+
+### `publish-pack`
+
+After a successful master; ready=false always
+
+1. `python scripts/present_pack.py decks/<deck>.json --write`
+1. `python scripts/present_pack.py decks/<deck>.json --pdf --write`
+1. `python scripts/publish_youtube.py --resolved src/generated/deck_resolved.json`
+
+### `mcp-core-happy-path`
+
+MCP --profile core; poll render_status
+
+1. `list_decks`
+1. `deck_doctor`
+1. `render_deck dry_run=true`
+1. `render_deck`
+1. `render_status`
+1. `run_media_qa`
+1. `build_publish_pack`

@@ -1,0 +1,33 @@
+{
+  "slug": "showcase-theme-mono-graphite",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "mono_graphite",
+  "director_preset": "creator_clean",
+  "aspect": "16:9",
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "THEME",
+      "type": "quote",
+      "title": "mono_graphite",
+      "voice_text": "Theme showcase: mono graphite. Structural coverage for corpus lint — ready equals false."
+    },
+    {
+      "id": "s2",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "Theme covered",
+      "voice_text": "Mono graphite is now referenced by a showcase deck on disk.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "showcase · ready=false"
+    }
+  ]
+}

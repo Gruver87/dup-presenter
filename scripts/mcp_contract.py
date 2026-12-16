@@ -166,16 +166,20 @@ def audit_tools(tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         ann = t.get("annotations") or {}
         props = ((t.get("inputSchema") or {}).get("properties")) or {}
         has_dry = "dry_run" in props
+        # Legacy write=false / estimate_only count as dry-run gates when dry_run absent
+        has_write_gate = "write" in props and not has_dry
         has_budget = "budget" in props
         has_estimate_only = "estimate_only" in props
+        has_estimate_gate = has_estimate_only and not has_dry
         has_idem = "idempotency_key" in props
+        dry_gated = has_dry or has_write_gate or has_estimate_gate
         row = {
             "name": name,
             "readOnlyHint": ann.get("readOnlyHint"),
             "idempotentHint": ann.get("idempotentHint"),
             "destructiveHint": ann.get("destructiveHint"),
             "openWorldHint": ann.get("openWorldHint"),
-            "has_dry_run": has_dry,
+            "has_dry_run": dry_gated,
             "has_budget": has_budget,
             "has_estimate_only": has_estimate_only,
             "has_idempotency_key": has_idem,
@@ -188,7 +192,7 @@ def audit_tools(tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
             soft.append(f"{name}: paid-capable tool missing budget in inputSchema")
         if name in PAID_TOOLS and not has_estimate_only:
             soft.append(f"{name}: paid tool missing estimate_only (prefer estimate before spend)")
-        if name in WRITEISH_HINTS and not has_dry and not ann.get("readOnlyHint"):
+        if name in WRITEISH_HINTS and not dry_gated and not ann.get("readOnlyHint"):
             soft.append(f"{name}: write-ish tool without dry_run property")
         if ann.get("idempotentHint") is None:
             soft.append(f"{name}: missing idempotentHint annotation")

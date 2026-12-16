@@ -1,6 +1,6 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-16T15:41:11Z` from live catalogs. Not PASS / not soak. `ready=false`._
+_Generated `2026-12-16T16:22:06Z` from live catalogs. Not PASS / not soak. `ready=false`._
 
 ## Snapshot
 
@@ -10,7 +10,7 @@ _Generated `2026-12-16T15:41:11Z` from live catalogs. Not PASS / not soak. `read
 | Themes | 13 |
 | Director presets | 7 |
 | Mood packs | 10 |
-| Decks in corpus | 103 |
+| Decks in corpus | 108 |
 | MCP core / full | 18 / 45 |
 
 ## Honesty (do not invent)

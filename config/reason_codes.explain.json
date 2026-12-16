@@ -1,0 +1,97 @@
+{
+  "schema": "dup-presenter.reason_codes.explain.v1",
+  "ready": false,
+  "note": "Human fix hints for doctor/QA/MCP codes. Not PASS/soak.",
+  "codes": {
+    "RD_TITLE_LEN": {
+      "cause": "Title exceeds readability budget for this slide type/aspect",
+      "fix": "Shorten title or split into subtitle; re-run python scripts/deck_doctor.py",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "RD_STAT_HEADLINE_LEN": {
+      "cause": "Stat/KPI headline too long for layout budget",
+      "fix": "Trim headline; keep number short; re-run readability_qa.py",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "RD_GLYPH_COVERAGE": {
+      "cause": "Glyphs in voice/title not covered by default font set",
+      "fix": "Replace exotic glyphs or use covered punctuation; readability_qa.py --strict",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "LQ_ASPECT": {
+      "cause": "Deck aspect not in 16:9|9:16",
+      "fix": "Set aspect to 16:9 or 9:16; python scripts/layout_qa.py decks/<deck>.json",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "LQ_CPS": {
+      "cause": "Voice text characters-per-second vs duration_sec too high",
+      "fix": "Shorten voice_text or raise duration_sec; layout_qa.py",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "LQ_PRESET_ASPECT": {
+      "cause": "director_preset expects a different aspect",
+      "fix": "Align aspect with preset (e.g. fast_shorts→9:16) or change preset",
+      "doc": "docs/TEMPLATES.md"
+    },
+    "LQ_SAFE_AREA_9X16": {
+      "cause": "Long title may clip on 9:16 safe area",
+      "fix": "Shorten title under ~48 chars for Shorts",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "AQ_INTERIOR_SILENCE": {
+      "cause": "Interior silence longer than Media QA tolerance",
+      "fix": "Tighten VO or trim pads; re-run media_qa",
+      "doc": "docs/PLATFORM_GAP_AUDIT.md"
+    },
+    "AQ_TRUE_PEAK": {
+      "cause": "True peak above −1.0 dBTP on final",
+      "fix": "Re-encode with loudnorm/true-peak limiter path in build_deck",
+      "doc": "docs/PLATFORM_GAP_AUDIT.md"
+    },
+    "AQ_TIMELINE_DRIFT": {
+      "cause": "MP4 duration drifted from deck_resolved plan",
+      "fix": "Rebuild without --skip-tts or fix duration_sec; audio_qa_v2.py",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "AQ_DUCK_CONTRACT": {
+      "cause": "music.enabled without duck_db contract",
+      "fix": "Set music.duck_db (e.g. -12) in deck JSON",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "MCP_PAID_ESTIMATE_REQUIRED": {
+      "cause": "Paid tool called without estimate/budget gate",
+      "fix": "Pass budget + prefer estimate_only=true first",
+      "doc": "docs/MCP_TOOL_MAP.md"
+    },
+    "MCP_PROFILE_DENIED": {
+      "cause": "Tool requires --profile full while session is core",
+      "fix": "Restart MCP with --profile full or use a core tool",
+      "doc": "docs/MCP_TOOL_MAP.md"
+    },
+    "MCP_EGRESS_REQUIRED": {
+      "cause": "Outbound call needs interactive egress APPROVE",
+      "fix": "Approve egress or use --offline-only / offline_only=true",
+      "doc": "docs/GETTING_STARTED.md"
+    },
+    "cache.incremental_unsafe": {
+      "cause": "Cross-scene transition or global audio makes clip reuse unsafe",
+      "fix": "Full render; do not claim Remotion skip",
+      "doc": "docs/PLATFORM_GAP_AUDIT.md"
+    },
+    "egress.blocked_offline": {
+      "cause": "Network call refused under offline lock",
+      "fix": "Use local TTS/Silero and offline assets; drop paid providers",
+      "doc": "docs/GETTING_STARTED.md"
+    },
+    "publish.chapters_invalid": {
+      "cause": "YouTube chapter rules failed (need 00:00 first, enough chapters)",
+      "fix": "Ensure first chapter at 0s and ≥3 slides with titles; publish_youtube.py",
+      "doc": "docs/COOKBOOK.md"
+    },
+    "present.pdf_frames_missing": {
+      "cause": "PDF pack needs slide titles; empty slides refused",
+      "fix": "Add titles to slides; present_pack.py --pdf",
+      "doc": "docs/COOKBOOK.md"
+    }
+  }
+}

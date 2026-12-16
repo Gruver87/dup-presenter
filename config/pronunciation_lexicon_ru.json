@@ -1,0 +1,28 @@
+{
+  "schema": "dup-presenter.pronunciation_lexicon.v1",
+  "lang": "ru",
+  "ready": false,
+  "note": "Optional TTS substitutions for Silero/edge. Applied only when explicitly wired; not automatic PASS.",
+  "entries": [
+    {"surface": "DUP", "say_as": "ДЮП", "context": "brand"},
+    {"surface": "ProofPack", "say_as": "пруф-пэк", "context": "product"},
+    {"surface": "BlackBox", "say_as": "блэк-бокс", "context": "product"},
+    {"surface": "ChronoForge", "say_as": "хроно-фордж", "context": "product"},
+    {"surface": "Presenter", "say_as": "презентер", "context": "product"},
+    {"surface": "MCP", "say_as": "эм-си-пи", "context": "tech"},
+    {"surface": "Remotion", "say_as": "римоушн", "context": "tech"},
+    {"surface": "ffmpeg", "say_as": "эф-эф-эм-пэг", "context": "tech"},
+    {"surface": "OIDC", "say_as": "о-ай-ди-си", "context": "tech"},
+    {"surface": "PyPI", "say_as": "пай-пи-ай", "context": "tech"},
+    {"surface": "API", "say_as": "эй-пи-ай", "context": "tech"},
+    {"surface": "CI", "say_as": "си-ай", "context": "tech"},
+    {"surface": "GPU", "say_as": "джи-пи-ю", "context": "tech"},
+    {"surface": "CPU", "say_as": "си-пи-ю", "context": "tech"},
+    {"surface": "TTS", "say_as": "ти-ти-эс", "context": "tech"},
+    {"surface": "ASR", "say_as": "эй-эс-ар", "context": "tech"},
+    {"surface": "JSON", "say_as": "джейсон", "context": "tech"},
+    {"surface": "HTML", "say_as": "эйч-ти-эм-эл", "context": "tech"},
+    {"surface": "CSS", "say_as": "си-эс-эс", "context": "tech"},
+    {"surface": "URL", "say_as": "ю-ар-эл", "context": "tech"}
+  ]
+}

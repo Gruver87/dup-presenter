@@ -336,5 +336,7 @@
         "ПОМНИТЬ"
       ]
     }
-  ]
+  ],
+  "lang": "ru",
+  "theme": "cosmic_radar"
 }

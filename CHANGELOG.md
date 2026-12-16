@@ -4,6 +4,31 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Studio DX round-3 (Qwen Max + DeepSeek, competitive max, shippable):**
+  real runners → `docs/deliberation/*_round3.md`. Corpus: `lang` on 3 legacy
+  decks; 5 theme showcase decks → 13/13 coverage; `corpus_lint --strict`.
+  `explain.py` + `config/reason_codes.explain.json`; `present_pack --pdf`
+  (reportlab); `publish_youtube.py`; `mcp_score.py`; `skill_export.py`;
+  `vendor_pack_verify.py` (offline evidence); `clip_cache_reuse.py` (plan only,
+  fail-closed unsafe transitions — not Remotion skip). MCP resources
+  `dup://catalog/mcp-score`, `dup://catalog/reason-codes-explain` (tools stay
+  18/45). Tests: `tests/test_round3_upgrade.py`. Not PASS / not soak.
+- **Studio DX wiring wave (free/CPU):** `layout_qa` hard CPS/aspect into
+  `deck_doctor`; `pronunciation_lexicon_ru.json` merged in `ru_speech`
+  (built-in < lexicon < overrides); `build_deck` passes `style_fp` into
+  render_lock; MCP `render_deck` / `write_provenance_sidecar` `dry_run`;
+  `skeleton_cinema_direct` gains `budget` + `estimate_only`; mcp_contract
+  treats `estimate_only` as dry-run gate. Not PASS / not soak.
+- **Studio DX round-2 (free/CPU, post Qwen/DeepSeek audit):** unified
+  `config/capability_registry.json` + `--check` drift vs schema/gallery;
+  `style_resolve.py` → `work/<slug>/resolved_deck.json` + `style_fp` in
+  `render_lock`; `scene_cache.py` fingerprint plan (not Remotion skip);
+  `gallery_thumbs.py` → `HELP_GALLERY_THUMBS.md`; `layout_qa` / `audio_qa_v2`;
+  MCP `apply_brand_kit` gains `dry_run`; `deck_diff` / `deck_migrate`;
+  `mood_lint` + `config/pronunciation_lexicon_ru.json`; `present_pack`;
+  `deck_stats` + generated `docs/COOKBOOK.md`. Tests:
+  `tests/test_round2_dx.py`. Not PASS / not soak; scene cache ≠ incremental
+  master claim.
 - **Studio DX wave 3 (free/CPU):** MCP contract hardening
   (`mcp_contract.py` audit + idempotency store + paid preflight;
   `cinema_oneshot` gains `estimate_only` + `idempotency_key`); readability QA

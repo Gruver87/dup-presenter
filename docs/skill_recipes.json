@@ -1,0 +1,55 @@
+{
+  "schema": "dup-presenter.skill_recipes.v1",
+  "ready": false,
+  "generated_utc": "2026-12-16T16:22:08Z",
+  "registry_counts": {
+    "types": 30,
+    "themes": 13,
+    "presets": 7,
+    "moods": 10,
+    "aspects": 2
+  },
+  "recipes": [
+    {
+      "id": "offline-render",
+      "steps": [
+        "python scripts/deck_doctor.py decks/<deck>.json",
+        "python scripts/build_deck.py decks/<deck>.json --offline-only --render",
+        "python scripts/media_qa.py --resolved src/generated/deck_resolved.json"
+      ],
+      "note": "Local Silero/Kokoro path; egress not required"
+    },
+    {
+      "id": "explain-and-fix",
+      "steps": [
+        "python scripts/explain.py --deck decks/<deck>.json",
+        "python scripts/layout_qa.py decks/<deck>.json",
+        "python scripts/deck_diff.py decks/<a>.json decks/<b>.json"
+      ],
+      "note": "DX loop — not Media QA"
+    },
+    {
+      "id": "publish-pack",
+      "steps": [
+        "python scripts/present_pack.py decks/<deck>.json --write",
+        "python scripts/present_pack.py decks/<deck>.json --pdf --write",
+        "python scripts/publish_youtube.py --resolved src/generated/deck_resolved.json"
+      ],
+      "note": "After a successful master; ready=false always"
+    },
+    {
+      "id": "mcp-core-happy-path",
+      "steps": [
+        "list_decks",
+        "deck_doctor",
+        "render_deck dry_run=true",
+        "render_deck",
+        "render_status",
+        "run_media_qa",
+        "build_publish_pack"
+      ],
+      "note": "MCP --profile core; poll render_status"
+    }
+  ],
+  "honesty": "Recipes are operator aids — not PASS/soak"
+}

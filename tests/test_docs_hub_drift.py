@@ -23,6 +23,8 @@ REQUIRED_HUB_DOCS = (
     "docs/GLOSSARY.md",
     "docs/MCP_TOOL_MAP.md",
     "docs/HELP_GALLERY.md",
+    "docs/HELP_GALLERY_THUMBS.md",
+    "docs/COOKBOOK.md",
     "docs/NLE_PREVIEW.md",
     "docs/FOR_RECRUITERS.md",
     "docs/FOR_COMPANIES.md",
