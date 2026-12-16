@@ -22,6 +22,8 @@ REQUIRED_HUB_DOCS = (
     "docs/TROUBLESHOOTING.md",
     "docs/GLOSSARY.md",
     "docs/MCP_TOOL_MAP.md",
+    "docs/HELP_GALLERY.md",
+    "docs/NLE_PREVIEW.md",
     "docs/FOR_RECRUITERS.md",
     "docs/FOR_COMPANIES.md",
     "docs/guides/AGENT_VIDEO_FACTORY.md",

@@ -1,0 +1,63 @@
+{
+  "slug": "showcase-animated-chart",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "corporate_blue",
+  "director_preset": "saas_product",
+  "brand_kit": "saas-clean",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "98%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "HOOK",
+      "type": "stat_burst",
+      "title": "Capability growth",
+      "voice_text": "Presenter ships declarative charts as first-class slides — not screenshots.",
+      "stat_burst": {
+        "headline": "Charts",
+        "kicker": "SHOWCASE",
+        "caption": "animated_chart · area + grouped_bar",
+        "chips": ["JSON", "Remotion", "QA"]
+      }
+    },
+    {
+      "id": "s2",
+      "tag": "AREA",
+      "type": "animated_chart",
+      "title": "MCP surface over releases",
+      "voice_text": "Tool count and coverage grew across point releases while core stayed lean.",
+      "animated_chart": {
+        "kind": "area",
+        "x_labels": ["0.1.40", "0.1.45", "0.1.48", "0.1.50"],
+        "series": [
+          {"name": "MCP tools", "values": [34, 40, 45, 45], "color": "#2563eb"},
+          {"name": "Core tools", "values": [18, 18, 18, 18], "color": "#0ea5e9"}
+        ],
+        "unit": "tools",
+        "highlight_index": 3,
+        "highlight_label": "core 18 / full 45",
+        "source_note": "Counts locked by tests — not Glama padding"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "Deck → MP4",
+      "voice_text": "Same fail-closed path: validate, render, Media QA. Not PASS. Not soak.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "animated_chart showcase · ready=false"
+    }
+  ]
+}

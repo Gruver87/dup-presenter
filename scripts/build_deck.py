@@ -3354,6 +3354,21 @@ def main() -> int:
             if storyboard_target and resolved.get("slug") == deck.get("slug"):
                 record_draft_build(deck["slug"], raw_deck_sha, list(resolved["slides"]))
                 print(f"[storyboard] draft bound to deck sha256={raw_deck_sha[:12]} (approve in console before master)")
+            try:
+                from render_lock import write_render_lock  # noqa: E402
+
+                draft_lock = write_render_lock(
+                    out_mp4,
+                    deck_path=deck_path,
+                    deck_sha256=raw_deck_sha,
+                    slug=str(deck.get("slug") or out_stem),
+                    qa_report=qa_report,
+                    resolved=resolved,
+                    draft=True,
+                )
+                print(f"[lock] draft render lock -> {Path(draft_lock['_lock_path']).name} (not master)")
+            except Exception as exc:  # noqa: BLE001 — lock must not kill a successful draft
+                print(f"[lock] draft lock skipped: {exc}")
             print(
                 f"[OK] Draft rendered ({DRAFT_RENDER_SCALE}x, crf={effective_crf}): "
                 f"{out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) — master MP4 untouched"
@@ -3366,6 +3381,24 @@ def main() -> int:
         print(
             f"[pack] wrote {pack['chapters'].name}, {pack['post_copy'].name}, {pack['metadata'].name}"
         )
+        try:
+            from render_lock import write_render_lock  # noqa: E402
+
+            lock = write_render_lock(
+                out_mp4,
+                deck_path=deck_path,
+                deck_sha256=raw_deck_sha,
+                slug=str(resolved.get("slug") or deck.get("slug") or out_stem),
+                qa_report=qa_report,
+                resolved=resolved,
+                draft=False,
+            )
+            print(
+                f"[lock] render lock -> {Path(lock['_lock_path']).name} "
+                f"sha256={lock['media']['sha256'][:12]}… (replay verify; not PASS/soak)"
+            )
+        except Exception as exc:  # noqa: BLE001 — lock is additive; master already QA-green
+            print(f"[lock] render lock skipped: {exc}")
         final_crf = HQ_FINAL_CRF if is_hq else effective_crf
         print(f"[OK] Rendered (quality={render_quality}, crf={final_crf}): {out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) + {out_thumb.name}")
     return 0

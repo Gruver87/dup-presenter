@@ -2,6 +2,8 @@
 
 Every presentation in DUP Presenter is defined by a declarative JSON deck validated fail-closed by `scripts/build_deck.py` and `scripts/deck_doctor.py`.
 
+**Machine schema (v1):** [`schemas/deck.v1.schema.json`](../schemas/deck.v1.schema.json) — export/check with `python scripts/export_deck_schema.py [--check]`. JSON Schema is for LLM constrained decoding and external authors; **`validate_deck` remains the authority** (unknown fields / asset presence still fail closed at build time).
+
 ## Top-Level Fields
 
 | Field | Type | Required | Description |

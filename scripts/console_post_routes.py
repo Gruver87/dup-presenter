@@ -636,6 +636,69 @@ def dispatch_post(h: Any, srv: Any) -> None:
         )
         return
 
+    if path in {"/api/nle/preview", "/api/nle/op"}:
+        # Bounded scene ops only — CapCut clone is an explicit non-goal.
+        try:
+            from nle_preview import ALLOWED_OPS, NlePreviewError, apply_op, boundary_doc, inspect_deck
+        except ImportError as exc:
+            h._json(500, {"ok": False, "error": f"nle_preview unavailable: {exc}"})
+            return
+        try:
+            slug = _valid_slug(str(body.get("slug") or ""))
+        except ValueError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        deck_path = DECKS_DIR / f"{slug}.json"
+        if not deck_path.is_file():
+            h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+            return
+        try:
+            deck = json.loads(deck_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            h._json(400, {"ok": False, "error": f"deck unreadable: {exc}"})
+            return
+        if path == "/api/nle/preview":
+            h._json(200, {**inspect_deck(deck, slug=slug), "boundary": boundary_doc()})
+            return
+        op = str(body.get("op") or "").strip().lower()
+        if op not in ALLOWED_OPS:
+            h._json(
+                400,
+                {
+                    "ok": False,
+                    "error": f"op must be one of {sorted(ALLOWED_OPS)}",
+                    "boundary": boundary_doc(),
+                },
+            )
+            return
+        write = bool(body.get("write", False))
+        try:
+            result = apply_op(
+                deck,
+                op,
+                slide_id=str(body.get("slide_id") or "").strip() or None,
+                start_sec=float(body["start_sec"]) if body.get("start_sec") is not None else None,
+                end_sec=float(body["end_sec"]) if body.get("end_sec") is not None else None,
+                duration_sec=float(body["duration_sec"]) if body.get("duration_sec") is not None else None,
+                src=str(body.get("src") or "").strip() or None,
+            )
+            if result["changed"]:
+                validate_deck(result["deck"], check_assets=False)
+            if result["changed"] and write:
+                tmp = deck_path.with_suffix(".json.tmp")
+                tmp.write_text(
+                    json.dumps(result["deck"], ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                tmp.replace(deck_path)
+            report = result["report"]
+            report["written"] = bool(result["changed"] and write)
+            report["boundary"] = boundary_doc()
+            h._json(200, report)
+        except (NlePreviewError, DeckValidationError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc), "boundary": boundary_doc()})
+        return
+
     if path == "/api/assets/upload":
         try:
             slug = _valid_slug(str(body.get("slug") or ""))

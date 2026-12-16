@@ -65,6 +65,9 @@ PREVIEW_TIMEOUT_SEC = 900
 DECKS_DIR = ROOT / "decks"
 PUBLIC_DIR = ROOT / "public"
 DECK_SCHEMA_DOC = ROOT / "docs" / "DECK_SCHEMA.md"
+HELP_GALLERY_DOC = ROOT / "docs" / "HELP_GALLERY.md"
+HELP_GALLERY_INDEX = ROOT / "docs" / "help_gallery_index.json"
+DECK_SCHEMA_JSON = ROOT / "schemas" / "deck.v1.schema.json"
 # Stills are inlined as downscaled PNG copies (the originals stay on disk) within these bounds.
 MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
@@ -118,7 +121,14 @@ RESOURCE_THEMES = "dup://catalog/themes"
 RESOURCE_TEMPLATES = "dup://catalog/templates"
 RESOURCE_ACTORS = "dup://catalog/actors"
 RESOURCE_DECK_SCHEMA = "dup://docs/deck-schema"
+RESOURCE_DECK_SCHEMA_JSON = "dup://schemas/deck.v1"
+RESOURCE_HELP_GALLERY = "dup://docs/help-gallery"
+RESOURCE_HELP_GALLERY_INDEX = "dup://catalog/help-gallery"
+RESOURCE_MCP_PROFILES = "dup://catalog/mcp-profiles"
+RESOURCE_MCP_CONTRACT = "dup://catalog/mcp-contract"
+RESOURCE_NLE_BOUNDARY = "dup://docs/nle-boundary"
 DECK_URI_PREFIX = "dup://decks/"
+NLE_BOUNDARY_DOC = ROOT / "docs" / "NLE_PREVIEW.md"
 JSONRPC_INVALID_PARAMS = -32602
 JSONRPC_RESOURCE_NOT_FOUND = -32002
 
@@ -459,6 +469,15 @@ TOOLS = [
                 "plan_script": {"type": "string", "description": "JSON beats string when plan_source=script"},
                 "ref_pack": {"type": "string", "description": "Optional assets/oneshot_refs pack id (identity stills; multi-ref lock not claimed unless claim_identity_lock)"},
                 "claim_identity_lock": {"type": "boolean", "default": False, "description": "Refuse unless multi_ref_identity_lock verified_live; requires ref_pack"},
+                "estimate_only": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Plan + credit estimate + budget gate only — no cloud spend. Prefer before a real oneshot.",
+                },
+                "idempotency_key": {
+                    "type": "string",
+                    "description": "Optional key: identical tool+args replay returns cached result (no re-spend). Different args with same key → refuse.",
+                },
             },
             "required": ["topic", "slug", "budget"],
             "additionalProperties": False,
@@ -1715,9 +1734,20 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
 
     if name == "cinema_oneshot":
         co = _lazy_import("cinema_oneshot", feature="cinema_oneshot")
+        mc = _lazy_import("mcp_contract", feature="cinema_oneshot")
         if arguments.get("budget") is None:
             raise ValueError("cinema_oneshot requires budget (credit limit)")
-        return co.run_oneshot(
+        estimate_only = bool(arguments.get("estimate_only", False))
+        idem_key = str(arguments.get("idempotency_key") or "").strip()
+        args_fp = mc.args_fingerprint("cinema_oneshot", dict(arguments))
+        if idem_key:
+            cached = mc.lookup_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp)
+            if cached is not None:
+                out = dict(cached.get("result") or {})
+                out["idempotency_replay"] = True
+                out["error_code"] = "MCP_IDEMPOTENCY_REPLAY"
+                return out
+        result = co.run_oneshot(
             str(arguments["topic"]),
             slug=str(arguments["slug"]),
             duration_sec=int(arguments.get("duration") or 20),
@@ -1735,7 +1765,12 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
             plan_script=arguments.get("plan_script"),
             ref_pack=str(arguments.get("ref_pack") or "").strip() or None,
             claim_identity_lock=bool(arguments.get("claim_identity_lock", False)),
+            estimate_only=estimate_only,
         )
+        if idem_key and isinstance(result, dict):
+            mc.store_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp, result=result)
+            result = {**result, "idempotency_stored": True}
+        return result
 
     if name == "generate_ideas":
         ie = _lazy_import("idea_engine", feature="generate_ideas")
@@ -2138,6 +2173,18 @@ def _list_resources() -> list[dict]:
          "description": "Registered 3D actors and stages for cinema_stage slides (config/actor_catalog.json) with GLB capabilities."},
         {"uri": RESOURCE_DECK_SCHEMA, "name": "deck-schema", "title": "Deck JSON schema guide", "mimeType": "text/markdown",
          "description": "docs/DECK_SCHEMA.md: the deck file format."},
+        {"uri": RESOURCE_DECK_SCHEMA_JSON, "name": "deck-schema-json", "title": "Deck JSON Schema v1", "mimeType": "application/schema+json",
+         "description": "schemas/deck.v1.schema.json — machine schema for constrained decoding; validate_deck remains authority."},
+        {"uri": RESOURCE_HELP_GALLERY, "name": "help-gallery", "title": "Help Gallery", "mimeType": "text/markdown",
+         "description": "docs/HELP_GALLERY.md — slide types, themes, presets, MCP core/full, honesty."},
+        {"uri": RESOURCE_HELP_GALLERY_INDEX, "name": "help-gallery-index", "title": "Help Gallery index", "mimeType": "application/json",
+         "description": "docs/help_gallery_index.json — machine index for agents."},
+        {"uri": RESOURCE_MCP_PROFILES, "name": "mcp-profiles", "title": "MCP core vs full", "mimeType": "application/json",
+         "description": "Core (18) vs full (45) tool names for agent discoverability."},
+        {"uri": RESOURCE_MCP_CONTRACT, "name": "mcp-contract", "title": "MCP contract audit", "mimeType": "application/json",
+         "description": "Paid/dry_run/idempotency contract audit + error taxonomy (mcp_contract.audit_tools)."},
+        {"uri": RESOURCE_NLE_BOUNDARY, "name": "nle-boundary", "title": "NLE preview boundary", "mimeType": "text/markdown",
+         "description": "docs/NLE_PREVIEW.md — allowed scene ops vs CapCut non-goals."},
     ]
     for p in sorted(DECKS_DIR.glob("*.json")):
         resources.append({
@@ -2169,6 +2216,47 @@ def _read_resource(uri: str) -> dict:
         if not DECK_SCHEMA_DOC.is_file():
             raise ResourceNotFound(uri)
         text = DECK_SCHEMA_DOC.read_text(encoding="utf-8")
+        mime = "text/markdown"
+    elif uri == RESOURCE_DECK_SCHEMA_JSON:
+        if not DECK_SCHEMA_JSON.is_file():
+            raise ResourceNotFound(uri)
+        text = DECK_SCHEMA_JSON.read_text(encoding="utf-8")
+        mime = "application/schema+json"
+    elif uri == RESOURCE_HELP_GALLERY:
+        if not HELP_GALLERY_DOC.is_file():
+            raise ResourceNotFound(uri)
+        text = HELP_GALLERY_DOC.read_text(encoding="utf-8")
+        mime = "text/markdown"
+    elif uri == RESOURCE_HELP_GALLERY_INDEX:
+        if not HELP_GALLERY_INDEX.is_file():
+            raise ResourceNotFound(uri)
+        text = HELP_GALLERY_INDEX.read_text(encoding="utf-8")
+        mime = "application/json"
+    elif uri == RESOURCE_MCP_PROFILES:
+        full_names = sorted(t["name"] for t in TOOLS)
+        core = sorted(CORE_TOOL_NAMES)
+        text = json.dumps(
+            {
+                "schema": "dup-presenter.mcp_profiles.v1",
+                "core": core,
+                "full": full_names,
+                "full_only": sorted(set(full_names) - set(core)),
+                "counts": {"core": len(core), "full": len(full_names)},
+                "hint": "CLI default --profile core; --profile full for cinema/batch/OTIO extras",
+                "ready": False,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        mime = "application/json"
+    elif uri == RESOURCE_MCP_CONTRACT:
+        mc = _lazy_import("mcp_contract", feature=RESOURCE_MCP_CONTRACT)
+        text = json.dumps(mc.audit_tools(TOOLS), ensure_ascii=False, indent=2)
+        mime = "application/json"
+    elif uri == RESOURCE_NLE_BOUNDARY:
+        if not NLE_BOUNDARY_DOC.is_file():
+            raise ResourceNotFound(uri)
+        text = NLE_BOUNDARY_DOC.read_text(encoding="utf-8")
         mime = "text/markdown"
     elif uri.startswith(DECK_URI_PREFIX):
         se = _lazy_import("slide_edit", feature=uri)

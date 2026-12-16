@@ -897,6 +897,7 @@ def run_oneshot(
     plan_script: list[dict[str, Any]] | str | None = None,
     ref_pack: str | None = None,
     claim_identity_lock: bool = False,
+    estimate_only: bool = False,
 ) -> dict[str, Any]:
     """Full oneshot job. skip_generate is test-only (assemble/deck from existing clips).
 
@@ -906,6 +907,7 @@ def run_oneshot(
     ``plan_source``: ``llm`` (default free-form) | ``script`` | ``template`` (opt-in disaster).
     ``ref_pack``: optional id under ``assets/oneshot_refs/`` (identity stills; honesty-labeled).
     ``claim_identity_lock``: refuse unless ``multi_ref_identity_lock`` verified_live.
+    ``estimate_only``: plan + credit estimate + budget gate, then return without cloud spend.
     """
     if offline_only:
         raise CinemaOneshotError("--offline-only forbids Cinema Oneshot cloud generation")
@@ -982,6 +984,24 @@ def run_oneshot(
     est = estimate_oneshot_credits(beats, provider=prov if prov != "runway" else "runway", tier=use_tier)
     budget_limit = enforce_budget_limit(budget, est)
     budget_snap = budget_status()
+    if estimate_only:
+        return {
+            "ok": True,
+            "estimate_only": True,
+            "ready": False,
+            "slug": clean_slug,
+            "provider": prov,
+            "tier": use_tier,
+            "mode": use_mode,
+            "beats": len(beats),
+            "estimated_credits": est,
+            "credits_are_estimates": True,
+            "budget": budget_limit,
+            "budget_remaining_today": budget_snap.get("remaining_credits"),
+            "plan_source": plan_meta.get("plan_source") if isinstance(plan_meta, dict) else plan_source,
+            "spent": False,
+            "honesty": "estimate_only — no cloud generation, not PASS/soak",
+        }
 
     work = WORK_DIR / clean_slug
     work.mkdir(parents=True, exist_ok=True)

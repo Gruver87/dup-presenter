@@ -546,7 +546,12 @@ def run_media_qa(
         add("frame_rate_30", abs(fps_val - 30.0) < 0.01, f"r_frame_rate={fr} (expected 30 fps)")
 
     hard_fails = [c for c in checks if not c["ok"] and c["severity"] == "hard"]
+    soft_fails = [c for c in checks if not c["ok"] and c["severity"] == "soft"]
+    # Stable reason codes for QA-report v1 (machine consumers / honesty packs).
+    reason_codes = [f"QA_{str(c['name']).upper()}" for c in hard_fails]
+    warning_codes = [f"QA_{str(c['name']).upper()}" for c in soft_fails]
     report = {
+        "schema": "dup-presenter.qa.v1",
         "ok": len(hard_fails) == 0,
         "draft": bool(draft),
         "render_quality": eff_quality,
@@ -564,6 +569,10 @@ def run_media_qa(
         "video": video_qa,
         "checks": checks,
         "hard_fails": len(hard_fails),
+        "reason_codes": reason_codes,
+        "warning_codes": warning_codes,
+        "waiver_policy": "hard_fails cannot be waived to green; soft warnings need explicit operator ack",
+        "ready": False,
         "note": (
             "hard_fails=0 is Media QA integrity only — not PASS, not soak, not authentic."
         ),

@@ -88,11 +88,14 @@
 
 ### P2 — studio / SaaS surface
 
-1. Deeper multi-clip NLE preview beyond scrub seek — **partial** (scrub + clip trim; CapCut clone non-goal).
-2. Phonetic ASR realign — **lab path** (`asr_realign` + faster-whisper); Descript-grade polish still open.
+1. Deeper multi-clip NLE preview — **bounded DONE** (`nle_preview` inspect/trim/retime/replace + console `/api/nle/*`; CapCut clone remains non-goal).
+2. Phonetic ASR realign — **lab path** (`asr_realign` + faster-whisper) + CLI `scripts/transcript_cut.py`; Descript-grade polish still open.
 3. More light demo decks on `saas_product` / `corporate_blue` — **DONE**.
-4. Help gallery: light vs cosmos thumbs.
-5. Binary C2PA — refuse honesty (`embed_c2pa_binary`); sidecar remains supported. HeyGen BYO is live-pack verified; Stage remains offline default.
+4. Help gallery — **DONE** (`docs/HELP_GALLERY.md` + `help_gallery_index.json` + corpus lint + MCP resources). Light vs cosmos thumbs remain optional polish.
+5. Binary C2PA — **refuse honesty DONE** (`embed_c2pa_binary` always refuses; sidecar supported; gallery/honesty docs). HeyGen BYO is live-pack verified; Stage remains offline default.
+6. Deck JSON Schema v1 + QA-report `reason_codes` (`dup-presenter.qa.v1`) + asset catalog reuse-first CLI — **DONE** (free/CPU DX from 2026-12-16 general audit).
+7. Render lock / manifest (`out/<slug>.render_lock.json`) + provenance ledger (`assets_meta` → credits / commercial refuse) — **DONE** (full-file replay verify only; incremental scene re-render **not** claimed). Golden structural corpus + showcase decks for `animated_chart` / `before_after`.
+8. MCP contract hardening + readability QA + NLE boundary docs — **DONE** (free/CPU wave 3). Paid cinema fidelity still open when ordered.
 
 ### P3 — distribution (only if vertical ordered)
 

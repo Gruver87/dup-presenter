@@ -1,0 +1,44 @@
+{
+  "slug": "showcase-before-after",
+  "lang": "en",
+  "brand": "DUP LABS",
+  "theme": "minimal_light",
+  "director_preset": "creator_clean",
+  "aspect": "9:16",
+  "burn_captions": true,
+  "caption_style": "bold",
+  "transition_style": "wipe",
+  "transition_frames": 10,
+  "voice": {
+    "engine": "kokoro_v1",
+    "lang": "en",
+    "speaker": "bm_george",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "COMPARE",
+      "type": "before_after",
+      "title": "Master encode",
+      "voice_text": "Before and after: single-pass versus broadcast master with loudnorm and Media QA.",
+      "before_after": {
+        "before_label": "Draft",
+        "after_label": "Master",
+        "before_points": ["Half-res draft", "Wider LUFS tol", "No publish pack"],
+        "after_points": ["Full 1080p/4K path", "−16 LUFS ±1.0", "QA reason codes"],
+        "verdict": "hard_fails=0 ≠ PASS"
+      }
+    },
+    {
+      "id": "s2",
+      "tag": "OUTRO",
+      "type": "outro_3d",
+      "title": "before_after",
+      "voice_text": "Point comparison slides stay Remotion-native. CapCut clone remains a non-goal.",
+      "url": "https://github.com/Gruver87/dup-presenter",
+      "tagline": "showcase · ready=false"
+    }
+  ]
+}

@@ -6,12 +6,21 @@ intervals and cut audio or video with ffmpeg.
 
 Honesty: default mode is sequence-match deletion. Optional ``mode=asr_realign``
 re-extracts word timings via faster-whisper when installed (phonetic path).
+
+CLI:
+    python scripts/transcript_cut.py --mode subsequence --src in.wav --dest out.wav \\
+        --edited-text "kept words" --captions captions.json
+    python scripts/transcript_cut.py --mode asr_realign --src in.mp4 --dest out.mp4 \\
+        --edited-text "kept words" --kind video
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -258,3 +267,73 @@ def cut_from_captions(
     res["mode"] = mode_l
     res["honesty"] = honesty
     return res
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Transcript cut: subsequence or ASR realign (lab-grade, not Descript polish claim)"
+    )
+    parser.add_argument("--mode", choices=("subsequence", "asr_realign"), default="subsequence")
+    parser.add_argument("--src", required=True, help="Source media path")
+    parser.add_argument("--dest", required=True, help="Output media path")
+    parser.add_argument("--edited-text", required=True, help="Keep-order edited transcript")
+    parser.add_argument("--kind", choices=("audio", "video"), default="audio")
+    parser.add_argument("--captions", type=Path, help="Captions JSON (required for subsequence)")
+    parser.add_argument("--asr-model", default="base")
+    parser.add_argument("--asr-language", default=None)
+    parser.add_argument("--dry-run", action="store_true", help="Plan keep intervals only; no ffmpeg write")
+    args = parser.parse_args(argv)
+
+    captions = None
+    if args.mode == "subsequence":
+        if not args.captions or not args.captions.is_file():
+            print("subsequence mode requires --captions JSON file", file=sys.stderr)
+            return 2
+        captions = json.loads(args.captions.read_text(encoding="utf-8"))
+        if isinstance(captions, dict) and "captions" in captions:
+            captions = captions["captions"]
+
+    if args.dry_run:
+        if args.mode == "asr_realign":
+            words = asr_words_from_media(args.src, model_size=args.asr_model, language=args.asr_language)
+            honesty = "ASR phonetic realign via faster-whisper word timestamps (lab-grade)"
+        else:
+            words = extract_words_from_captions(captions or [])
+            honesty = "subsequence deletion cut; not Descript-grade phonetic realign"
+        intervals = plan_keep_intervals(words, args.edited_text)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "dry_run": True,
+                    "mode": args.mode,
+                    "honesty": honesty,
+                    "keep_intervals": intervals,
+                    "words": len(words),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    try:
+        res = cut_from_captions(
+            captions,
+            args.edited_text,
+            args.src,
+            args.dest,
+            kind=args.kind,
+            mode=args.mode,
+            asr_model=args.asr_model,
+            asr_language=args.asr_language,
+        )
+    except TranscriptCutError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

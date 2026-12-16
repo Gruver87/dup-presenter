@@ -256,6 +256,25 @@ def diagnose_deck(
         warnings.append("cinema shot coverage not checked (check_assets=false): loop=false black tails are not detected")
     warnings.extend(fractional_rate_warnings(slides))
 
+    try:
+        from readability_qa import analyze_deck  # noqa: E402
+
+        # Doctor: only title/slide-structure overflow is hard. Glyph/contrast stay
+        # warnings so typographic decks (≠ → −) do not block CI; use
+        # `readability_qa.py --strict` for full fail-closed glyph gates.
+        _RD_HARD = frozenset({"RD_TITLE_LEN", "RD_STAT_HEADLINE_LEN", "RD_SLIDES_PRESENT", "RD_SLIDE_OBJECT"})
+        rd = analyze_deck(deck)
+        for c in rd.get("checks") or []:
+            if c.get("ok"):
+                continue
+            detail = f"readability:{c.get('detail') or c.get('code')}"
+            if c.get("code") in _RD_HARD and c.get("severity") == "hard":
+                errors.append(detail)
+            else:
+                warnings.append(detail)
+    except Exception as exc:  # noqa: BLE001 — never crash doctor on readability helper
+        warnings.append(f"readability_qa skipped: {exc}")
+
     total_sec = round(sum(slide_secs), 2)
     fps = int(deck.get("fps") or 30)
     frames = int(round(total_sec * fps))

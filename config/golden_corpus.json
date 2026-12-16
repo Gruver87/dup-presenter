@@ -1,0 +1,25 @@
+{
+  "schema": "dup-presenter.golden_corpus.v1",
+  "honesty": "Structural asserts only — not perceptual soak, not PASS",
+  "decks": [
+    {
+      "file": "saas-product-demo.json",
+      "min_slides": 3,
+      "require_types": ["hero_3d"],
+      "require_theme": "corporate_blue",
+      "require_preset": "saas_product"
+    },
+    {
+      "file": "showcase-animated-chart.json",
+      "min_slides": 2,
+      "require_types": ["animated_chart"],
+      "require_theme": "corporate_blue"
+    },
+    {
+      "file": "showcase-before-after.json",
+      "min_slides": 2,
+      "require_types": ["before_after"],
+      "require_aspect": "9:16"
+    }
+  ]
+}

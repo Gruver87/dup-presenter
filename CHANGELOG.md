@@ -4,6 +4,29 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Studio DX wave 3 (free/CPU):** MCP contract hardening
+  (`mcp_contract.py` audit + idempotency store + paid preflight;
+  `cinema_oneshot` gains `estimate_only` + `idempotency_key`); readability QA
+  (`readability_qa.py`, wired into `deck_doctor` errors/warnings); bounded NLE
+  preview (`nle_preview.py`, `docs/NLE_PREVIEW.md`, console
+  `/api/nle/preview` + `/api/nle/op` — CapCut non-goal). MCP resources
+  `dup://catalog/mcp-contract`, `dup://docs/nle-boundary`. Tools still 18/45.
+  Tests: `tests/test_wave3_mcp_readability_nle.py`. Not PASS / not soak.
+- **Studio DX wave 2 (free/CPU):** `render_lock.py` → `out/<slug>.render_lock.json`
+  after master (draft uses `.draft.render_lock.json`); verify = byte replay, not
+  PASS. `provenance_ledger.py` aggregates `assets_meta` + commercial refuse +
+  credits markdown. Showcase decks `showcase-animated-chart` /
+  `showcase-before-after` close corpus coverage gaps. Golden structural set
+  `config/golden_corpus.json`. Tests: `tests/test_render_lock_and_ledger.py`.
+- **Studio DX (free/CPU, general audit):** machine `schemas/deck.v1.schema.json`
+  (`export_deck_schema.py`); `corpus_lint.py`; Help Gallery
+  (`docs/HELP_GALLERY.md` + index); Media QA `dup-presenter.qa.v1` with
+  `reason_codes` / `waiver_policy` / `ready=false`; `asset_catalog.py`
+  reuse-first index; ASR realign CLI on `transcript_cut.py`; MCP resources
+  `dup://docs/help-gallery`, `dup://catalog/mcp-profiles`,
+  `dup://schemas/deck.v1`. Binary C2PA remains refuse-only. Tests:
+  `tests/test_studio_dx_p0.py`. Not PASS / not soak.
+
 ## [0.1.50] - 2026-12-15
 
 Target release: v0.1.50

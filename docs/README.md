@@ -6,8 +6,8 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 
 | Audience | Start here |
 |----------|------------|
-| **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [CONSOLE.md](CONSOLE.md) · [ONE_CLICK.md](ONE_CLICK.md) · [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) · console tab **06 · Help** |
-| **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · [prompts/](prompts/README.md) (mood packs) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) · optional [PROOFPACK_BRIDGE.md](PROOFPACK_BRIDGE.md) (sibling MCP — no merge) |
+| **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [HELP_GALLERY.md](HELP_GALLERY.md) · [CONSOLE.md](CONSOLE.md) · [ONE_CLICK.md](ONE_CLICK.md) · [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) · console tab **06 · Help** |
+| **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · [HELP_GALLERY.md](HELP_GALLERY.md) · [prompts/](prompts/README.md) (mood packs) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) · optional [PROOFPACK_BRIDGE.md](PROOFPACK_BRIDGE.md) (sibling MCP — no merge) |
 | **Recruiter** | [FOR_RECRUITERS.md](FOR_RECRUITERS.md) |
 | **Company / procurement** | [FOR_COMPANIES.md](FOR_COMPANIES.md) · [SECURITY.md](../SECURITY.md) |
 
@@ -27,7 +27,11 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | Doc | Role |
 |-----|------|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Hybrid Python + Remotion layout |
-| [DECK_SCHEMA.md](DECK_SCHEMA.md) | Deck JSON contract |
+| [DECK_SCHEMA.md](DECK_SCHEMA.md) · [`schemas/deck.v1.schema.json`](../schemas/deck.v1.schema.json) | Deck JSON contract + machine schema v1 |
+| [HELP_GALLERY.md](HELP_GALLERY.md) | Auto gallery: types / themes / presets / MCP core·full / honesty |
+| Render lock / provenance | `python scripts/render_lock.py verify --mp4 out/<slug>.mp4` · `python scripts/provenance_ledger.py` |
+| [NLE_PREVIEW.md](NLE_PREVIEW.md) | Bounded scene NLE (not CapCut) |
+| Readability / MCP contract | `python scripts/readability_qa.py decks/x.json` · `python scripts/mcp_contract.py audit` |
 | [VISUAL_CONTRACT.md](VISUAL_CONTRACT.md) | Cinema asset rules |
 | [CINEMA_AZ_PIPELINE.md](CINEMA_AZ_PIPELINE.md) | A→Z plate provenance + offline rebuild (Imagine opt-in) |
 | [PLATE_CONTRACT.md](PLATE_CONTRACT.md) | cinema_cosmos living-MP4 rule + Comfy VACE honesty |

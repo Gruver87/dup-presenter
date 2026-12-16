@@ -67,6 +67,7 @@ Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — n
 
 ## Resources / prompts
 
-- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://docs/deck-schema`, `dup://decks/<file>`
+- Resources: `dup://catalog/themes`, `dup://catalog/templates`, `dup://catalog/actors`, `dup://catalog/mcp-profiles`, `dup://catalog/mcp-contract`, `dup://catalog/help-gallery`, `dup://docs/deck-schema`, `dup://docs/help-gallery`, `dup://docs/nle-boundary`, `dup://schemas/deck.v1`, `dup://decks/<file>`
 - Prompts: `create-product-video`, `audit-and-fix`, `make-short`
 - Skill: [`skills/dup-presenter/SKILL.md`](../skills/dup-presenter/SKILL.md)
+- Human gallery: [`HELP_GALLERY.md`](HELP_GALLERY.md) (regenerate: `python scripts/help_gallery.py`)
