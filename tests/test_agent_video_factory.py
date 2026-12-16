@@ -121,7 +121,7 @@ class TestAgentVideoFactory(unittest.TestCase):
             self.assertTrue(manifest.is_file())
             self.assertTrue(str(res.get("manifest_path") or "").endswith("plan.json"))
             man = json.loads(manifest.read_text(encoding="utf-8"))
-            self.assertIn("Not Media QA PASS", man.get("manifest_note", ""))
+            self.assertIn("Factory planner artifact", man.get("manifest_note", ""))
         finally:
             if deck_file.is_file():
                 deck_file.unlink()
@@ -237,7 +237,7 @@ class TestAgentVideoFactory(unittest.TestCase):
                 res = avf.run_factory_media_qa(slug)
                 self.assertTrue(res["ok"])
                 self.assertEqual(res["hard_fails"], 0)
-                self.assertIn("PASS", res["honesty"])
+                self.assertIn("Media QA passed", res["honesty"])
                 with mock.patch.object(avf, "run_factory_media_qa", return_value=res):
                     code = avf.main(["--media-qa", slug])
                 self.assertEqual(code, 0)

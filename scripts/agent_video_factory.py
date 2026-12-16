@@ -202,7 +202,7 @@ def render_draft_status(slug: str) -> dict[str, Any]:
             "slug": safe,
             "status": "not_started",
             "mp4": f"out/{safe}_draft.mp4",
-            "honesty": "Status only — not Media QA PASS",
+            "honesty": "Status only — Media QA not run yet",
         }
     text = log_path.read_text(encoding="utf-8", errors="replace")
     m = re.search(r"BUILD_EXIT=(\d+)", text)
@@ -220,9 +220,9 @@ def render_draft_status(slug: str) -> dict[str, Any]:
         "log": f"out/{safe}_draft_build.log",
         "tail": lines[-12:],
         "honesty": (
-            "Draft render finished — run Media QA before any ready/PASS claim"
+            "Draft render finished — run Media QA next"
             if finished and exit_code == 0
-            else "Status only — not Media QA PASS"
+            else "Status only — Media QA not run yet"
         ),
     }
 
@@ -675,7 +675,7 @@ def plan_agent_video(
             "status": "after_qa_pass",
             "executor": "agent_mcp",
             "args": {"deck": deck_path} if deck_path else {},
-            "note": "Agent next after QA PASS — not a substitute for Media QA",
+            "note": "Agent next after Media QA hard_fails=0",
         },
     ]
     if pptx_path:
@@ -700,8 +700,7 @@ def plan_agent_video(
         )
     elif written and doctor_ok and render_info:
         stop_reason = (
-            "draft render started — poll --render-status, then run_media_qa "
-            "(started≠PASS)"
+            "draft render started — poll --render-status, then run_media_qa"
         )
     elif written and doctor_ok and preview_info:
         stop_reason = (
@@ -763,7 +762,7 @@ def plan_agent_video(
         "honesty": (
             "Factory executes draft → brand_kit → deck_doctor "
             "(+ optional PPTX / s1 stills / background draft render). "
-            "started≠PASS. Never claims Media QA PASS. Master + QA stay agent/MCP. "
+            "Master + Media QA stay agent/MCP. "
             "Cred Manager untouched. Needs Remotion or Docker full for preview/render."
         ),
         "guide": "docs/guides/AGENT_VIDEO_FACTORY.md",
