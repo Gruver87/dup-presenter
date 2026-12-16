@@ -196,7 +196,7 @@ class TestAgentVideoFactory(unittest.TestCase):
             self.assertIn("render_deck", res["factory_ran"])
             self.assertIn("run_media_qa", res["agent_next"])
             self.assertTrue(res["render_draft"]["started"])
-            self.assertIn("started≠PASS", res["stop_reason"] or "")
+            self.assertIn("run_media_qa", res["stop_reason"] or "")
             start.assert_called_once()
         finally:
             if deck_file.is_file():
