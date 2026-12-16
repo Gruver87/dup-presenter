@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.53
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/49873362934
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/49872346766
+Tagged at `e72f32d`, published to PyPI (`dup-presenter==0.1.53`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.53
+
 - **Peer-steal P0/P1 (shotcraft / talkcraft / remotion-SOP):**
   `config/shot_recipes/` — 5 markdown cards (`stat_burst`, `before_after`,
   `device_showcase`, `versus_split`, `quote`) mapped to existing slide types;
