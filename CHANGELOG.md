@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-16
+
+Target release: v0.1.53
+
 - **Peer-steal P0/P1 (shotcraft / talkcraft / remotion-SOP):**
   `config/shot_recipes/` — 5 markdown cards (`stat_burst`, `before_after`,
   `device_showcase`, `versus_split`, `quote`) mapped to existing slide types;
