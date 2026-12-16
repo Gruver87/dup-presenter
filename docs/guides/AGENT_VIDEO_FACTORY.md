@@ -51,6 +51,8 @@ The JSON result exposes `factory_ran`, `agent_next`, and `agent_cli` (exact loca
 | `short` | `short_60s` | `saas-clean` | [`factory_briefs/short.md`](factory_briefs/short.md) |
 | `lesson` | `tutorial` | `dup-labs` | [`factory_briefs/lesson.md`](factory_briefs/lesson.md) |
 
+Mood / look packs (not Idea Engine genres): [`docs/prompts/CATALOG.md`](../prompts/CATALOG.md) — read `PROMPT.md` then run this factory with the profile listed in that mood’s `STYLE.md`.
+
 ## Honesty
 
 - Factory **does not** Remotion-render and **never** claims soak / Media QA PASS.

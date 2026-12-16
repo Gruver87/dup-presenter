@@ -105,6 +105,8 @@ Binary C2PA embed productize · cloud upscale live · Eleven Avatars · SCORM su
 - Mixing Presenter readiness with DUP Protocol L1 evidence.
 - Making `--multi-agent` a required default.
 - Marketing Stage hosts as Synthesia/HeyGen photoreal.
+- **HyperFrames dual-renderer bridge** (`scenes[]` + per-slide `engine: remotion|hyperframes`, `render_hybrid.py`, ffmpeg concat of per-scene MP4s, fake `kinetic_typography`). Vendor Remotion↔HF interop exists upstream; Presenter stays **Remotion-only** for voice/captions/LUFS/Media QA. Kinetic / motion text → existing `ALLOWED_TYPES` (`stat_burst`, `quote`, `hero_3d`, karaoke captions) + [`docs/prompts/`](prompts/README.md). Revisit only with a real GSAP product order and a single validated opt-in slide type — not a second runtime.
+- **Global deck `camera` rig** (8 modes: spline/FPV/orbit/freezeRotation/collision/DOF + `camera_rig.js` + `decks/camera-*.json`). Camera stays **per-slide / per-shot** (`universe_inside_3d` `cameraMath`, `cinema_stage` turn cameras, `cinema_clip` Ken Burns, `model_3d` orbit). No top-level `deck.camera`, no stateful FPV `lastPosition`, no HyperFrames camera path, no city-scale raycast collision without explicit meshes. Extend existing slide APIs only if a real product order appears.
 
 ## Agent / release policy
 

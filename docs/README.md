@@ -7,7 +7,7 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | Audience | Start here |
 |----------|------------|
 | **Operator (newbie)** | [GETTING_STARTED.md](GETTING_STARTED.md) ([RU](GETTING_STARTED.ru.md)) · [CONSOLE.md](CONSOLE.md) · [ONE_CLICK.md](ONE_CLICK.md) · [CINEMA_STAGE_HOSTS.md](CINEMA_STAGE_HOSTS.md) · [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [GLOSSARY.md](GLOSSARY.md) · console tab **06 · Help** |
-| **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) · optional [PROOFPACK_BRIDGE.md](PROOFPACK_BRIDGE.md) (sibling MCP — no merge) |
+| **Agent (MCP)** | [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md) · [prompts/](prompts/README.md) (mood packs) · root README MCP section · Skill `skills/dup-presenter/SKILL.md` · [`llms.txt`](../llms.txt) · optional [PROOFPACK_BRIDGE.md](PROOFPACK_BRIDGE.md) (sibling MCP — no merge) |
 | **Recruiter** | [FOR_RECRUITERS.md](FOR_RECRUITERS.md) |
 | **Company / procurement** | [FOR_COMPANIES.md](FOR_COMPANIES.md) · [SECURITY.md](../SECURITY.md) |
 
@@ -16,6 +16,7 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | Guide | Topic |
 |-------|-------|
 | [guides/AGENT_VIDEO_FACTORY.md](guides/AGENT_VIDEO_FACTORY.md) | Agent Video Factory — brief → doctor → render → Media QA |
+| [prompts/README.md](prompts/README.md) · [prompts/CATALOG.md](prompts/CATALOG.md) | Mood packs (fantasy/dacha/… → theme + factory; no fake decks) |
 | [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md) | Cinema Oneshot — async, budget, planner |
 | [guides/MEDIA_CATALOG.md](guides/MEDIA_CATALOG.md) | Coverr / B-roll / media catalog |
 | [guides/WARP_AUDIO.md](guides/WARP_AUDIO.md) | Transcript `warp_audio` (ffmpeg atempo) |
