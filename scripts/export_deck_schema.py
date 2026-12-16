@@ -117,7 +117,7 @@ def build_schema() -> dict:
             "allowed_types_count": len(types),
             "themes_count": len(themes),
             "director_presets_count": len(presets),
-            "honesty": "Schema export ≠ PASS / soak; validate_deck remains authority",
+            "honesty": "Schema export; validate_deck remains authority",
         },
     }
 

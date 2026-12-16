@@ -103,7 +103,7 @@ def build_plan(deck: dict[str, Any], *, previous: dict[str, Any] | None = None) 
         },
         "honesty": (
             "Fingerprint plan only — does not skip Remotion scene renders yet. "
-            "Not PASS/soak. render_lock remains full-file replay authority."
+            "render_lock remains full-file replay authority."
         ),
     }
 

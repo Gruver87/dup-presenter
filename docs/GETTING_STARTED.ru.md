@@ -71,7 +71,7 @@ Docker (порт **8787**): `.\scripts\docker_console.ps1`
 |--------------------|------------------|
 | ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
 
-`ready=false` · never PASS · [CONSOLE.md](CONSOLE.md). Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
+[CONSOLE.md](CONSOLE.md). Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
 
 ### 3) Рендер Windows quickstart (рекомендуемый первый MP4)
 

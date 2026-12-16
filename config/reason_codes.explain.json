@@ -1,7 +1,7 @@
 {
   "schema": "dup-presenter.reason_codes.explain.v1",
   "ready": false,
-  "note": "Human fix hints for doctor/QA/MCP codes. Not PASS/soak.",
+  "note": "Human fix hints for doctor/QA/MCP codes.",
   "codes": {
     "RD_TITLE_LEN": {
       "cause": "Title exceeds readability budget for this slide type/aspect",

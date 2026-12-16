@@ -153,7 +153,7 @@ def build_catalog(*, require_license: bool = False) -> dict[str, Any]:
         },
         "assets": assets,
         "duplicates": duplicates,
-        "note": "Index only — not Media QA, not PASS/soak, not authenticity claim",
+        "note": "Index only — not Media QA, not authenticity claim",
     }
 
 

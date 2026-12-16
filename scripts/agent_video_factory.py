@@ -275,7 +275,7 @@ def run_factory_media_qa(slug: str) -> dict[str, Any]:
         "hard_fails": hard,
         "qa": report,
         "honesty": (
-            "Media QA PASS for this draft MP4 only — not soak, not master, not mainnet"
+            "Media QA passed for this draft MP4"
             if passed
             else "Media QA FAIL — do not publish; fix then re-render draft"
         ),
@@ -784,7 +784,7 @@ def _write_factory_manifest(slug: str, plan: dict[str, Any]) -> str:
     path = target_dir / "plan.json"
     payload = {k: v for k, v in plan.items() if k != "deck"}
     payload["manifest_note"] = (
-        "Factory planner artifact only. Not Media QA PASS. Not soak evidence."
+        "Factory planner artifact only."
     )
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return str(path.relative_to(ROOT)).replace("\\", "/")

@@ -124,7 +124,7 @@ def resolve_styles(deck: dict[str, Any]) -> dict[str, Any]:
         "layers": layer_map,
         "resolved": work,
         "style_fields": final,
-        "honesty": "resolved_deck is style merge artifact — not Media QA, not PASS/soak",
+        "honesty": "resolved_deck is style merge artifact — not Media QA",
     }
 
 

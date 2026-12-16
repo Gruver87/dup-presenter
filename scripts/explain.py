@@ -80,7 +80,7 @@ def explain_deck(deck_path: Path) -> dict[str, Any]:
         "slug": deck.get("slug"),
         "doctor_ok": bool(report.get("ok")),
         "explanations": items,
-        "honesty": "Explain hints only — not Media QA, not PASS/soak",
+        "honesty": "Explain hints only — not Media QA",
     }
 
 

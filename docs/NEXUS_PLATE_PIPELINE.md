@@ -1,6 +1,6 @@
 # Nexus plate pipeline — Depth ControlNet + IP-Adapter (main free path)
 
-Not PASS / not soak. ZeroGPU Spaces are **not** the primary path.
+ ZeroGPU Spaces are **not** the primary path.
 
 ## Goal
 
@@ -159,7 +159,7 @@ python scripts\build_deck.py --render --draft --offline-only decks\dup-github-co
 | Wall | ~480 s end-to-end (Remotion ~420 s) |
 | QA | **PASS** · 960×540 · 108.4 s · LUFS≈−16.4 · TP≈−1.37 |
 | New TTS | `r1cn`, `r1cn_kb`, `r1cn_px` (Silero eugene, offline) |
-| Claim | Draft only — not master, not soak, not PASS for release |
+| Claim | Draft only — not master release |
 
 Mid-slide stills (from draft): `out/dup-github-constellation-reveal_cn_stills/{r1cn,r1cn_kb,r1cn_px}.png` — badges/captions OK on visual check.
 

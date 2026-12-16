@@ -61,7 +61,7 @@ def build_score() -> dict[str, Any]:
         "core": core,
         "full": full,
         "resource_uris": [r.get("uri") for r in resources],
-        "honesty": "Scorecard of declared contracts — not Glama score, not PASS/soak, not latency SLA",
+        "honesty": "Scorecard of declared contracts — not Glama score, not latency SLA",
     }
 
 

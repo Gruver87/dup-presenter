@@ -110,7 +110,7 @@ def build_registry() -> dict[str, Any]:
         "mood_theme_hints": mood_themes,
         "aspects": list(ASPECTS),
         "support_matrix": matrix,
-        "honesty": "Registry mirrors live catalogs — not PASS/soak; refused mood×theme when STYLE names unknown theme",
+        "honesty": "Registry mirrors live catalogs; refused mood×theme when STYLE names unknown theme",
     }
 
 

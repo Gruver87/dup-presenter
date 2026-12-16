@@ -229,6 +229,6 @@
     "allowed_types_count": 30,
     "themes_count": 13,
     "director_presets_count": 7,
-    "honesty": "Schema export ≠ PASS / soak; validate_deck remains authority"
+    "honesty": "Schema export; validate_deck remains authority"
   }
 }

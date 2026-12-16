@@ -73,7 +73,7 @@ def build_pack(deck_or_resolved: dict[str, Any]) -> dict[str, Any]:
         "Chapters:",
         *lines,
         "",
-        "Not financial advice. ready=false. Media QA hard_fails=0 ≠ PASS/soak.",
+        "Not financial advice.",
     ]
     return {
         "schema": SCHEMA,
@@ -84,7 +84,7 @@ def build_pack(deck_or_resolved: dict[str, Any]) -> dict[str, Any]:
         "validation": val,
         "chapters_txt": "\n".join(lines) + "\n",
         "description_md": "\n".join(desc) + "\n",
-        "honesty": "YouTube pack aid — not upload, not PASS/soak",
+        "honesty": "YouTube pack aid — not upload",
     }
 
 

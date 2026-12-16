@@ -574,7 +574,7 @@ def run_media_qa(
         "waiver_policy": "hard_fails cannot be waived to green; soft warnings need explicit operator ack",
         "ready": False,
         "note": (
-            "hard_fails=0 is Media QA integrity only — not PASS, not soak, not authentic."
+            "hard_fails=0 is Media QA integrity only — , not authentic."
         ),
     }
     if isinstance(resolved, dict):

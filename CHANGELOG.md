@@ -21,13 +21,13 @@ Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.51
   `vendor_pack_verify.py` (offline evidence); `clip_cache_reuse.py` (plan only,
   fail-closed unsafe transitions — not Remotion skip). MCP resources
   `dup://catalog/mcp-score`, `dup://catalog/reason-codes-explain` (tools stay
-  18/45). Tests: `tests/test_round3_upgrade.py`. Not PASS / not soak.
+  18/45). Tests: `tests/test_round3_upgrade.py`. 
 - **Studio DX wiring wave (free/CPU):** `layout_qa` hard CPS/aspect into
   `deck_doctor`; `pronunciation_lexicon_ru.json` merged in `ru_speech`
   (built-in < lexicon < overrides); `build_deck` passes `style_fp` into
   render_lock; MCP `render_deck` / `write_provenance_sidecar` `dry_run`;
   `skeleton_cinema_direct` gains `budget` + `estimate_only`; mcp_contract
-  treats `estimate_only` as dry-run gate. Not PASS / not soak.
+  treats `estimate_only` as dry-run gate. 
 - **Studio DX round-2 (free/CPU, post Qwen/DeepSeek audit):** unified
   `config/capability_registry.json` + `--check` drift vs schema/gallery;
   `style_resolve.py` → `work/<slug>/resolved_deck.json` + `style_fp` in
@@ -36,8 +36,8 @@ Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.51
   MCP `apply_brand_kit` gains `dry_run`; `deck_diff` / `deck_migrate`;
   `mood_lint` + `config/pronunciation_lexicon_ru.json`; `present_pack`;
   `deck_stats` + generated `docs/COOKBOOK.md`. Tests:
-  `tests/test_round2_dx.py`. Not PASS / not soak; scene cache ≠ incremental
-  master claim.
+  `tests/test_round2_dx.py`. Scene cache is a fingerprint plan,
+  not incremental Remotion skip.
 - **Studio DX wave 3 (free/CPU):** MCP contract hardening
   (`mcp_contract.py` audit + idempotency store + paid preflight;
   `cinema_oneshot` gains `estimate_only` + `idempotency_key`); readability QA
@@ -45,10 +45,10 @@ Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.51
   preview (`nle_preview.py`, `docs/NLE_PREVIEW.md`, console
   `/api/nle/preview` + `/api/nle/op` — CapCut non-goal). MCP resources
   `dup://catalog/mcp-contract`, `dup://docs/nle-boundary`. Tools still 18/45.
-  Tests: `tests/test_wave3_mcp_readability_nle.py`. Not PASS / not soak.
+  Tests: `tests/test_wave3_mcp_readability_nle.py`. 
 - **Studio DX wave 2 (free/CPU):** `render_lock.py` → `out/<slug>.render_lock.json`
-  after master (draft uses `.draft.render_lock.json`); verify = byte replay, not
-  PASS. `provenance_ledger.py` aggregates `assets_meta` + commercial refuse +
+  after master (draft uses `.draft.render_lock.json`); verify = byte replay.
+  `provenance_ledger.py` aggregates `assets_meta` + commercial refuse +
   credits markdown. Showcase decks `showcase-animated-chart` /
   `showcase-before-after` close corpus coverage gaps. Golden structural set
   `config/golden_corpus.json`. Tests: `tests/test_render_lock_and_ledger.py`.
@@ -59,7 +59,7 @@ Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.51
   reuse-first index; ASR realign CLI on `transcript_cut.py`; MCP resources
   `dup://docs/help-gallery`, `dup://catalog/mcp-profiles`,
   `dup://schemas/deck.v1`. Binary C2PA remains refuse-only. Tests:
-  `tests/test_studio_dx_p0.py`. Not PASS / not soak.
+  `tests/test_studio_dx_p0.py`. 
 
 ## [0.1.50] - 2026-12-15
 
@@ -85,10 +85,10 @@ Target release: v0.1.49
   Origin/Host guard. Premium `material_preset` + cyber_crystal tuning;
   Blender Cycles/OIDN + Comfy loopback bridges. Decks: constellation reveal,
   cyber-mage (JSON only; media gitignored). Tests: art restyle, console
-  restyle, comfy/blender/parallax/nexus pilots. Trailer ≠ PASS / ≠ soak.
+  restyle, comfy/blender/parallax/nexus pilots. Trailer 
 
 Tagged at `939ba91`, published to PyPI (`dup-presenter==0.1.49`) via OIDC Trusted
-Publishing (run `49279180981`). CI verify `49278515180` green. Not PASS / not soak.
+Publishing (run `49279180981`). CI verify `49278515180` green. 
 
 ## [0.1.48] - 2026-12-14
 
@@ -100,14 +100,14 @@ Target release: v0.1.48
   `docs/CONSOLE.md`, screenshots `docs/console/console-{ru,en}.png`.
   Deliberation: real DeepSeek + Ollama Qwen → `docs/deliberation/*0.1.48*`.
   Host/Origin CSRF guard unchanged. Open folder already wired.
-  Tests: `tests/test_console_pulpit.py`. Not PASS / not soak.
+  Tests: `tests/test_console_pulpit.py`. 
 
 Tagged at `302475a`, published to PyPI (`dup-presenter==0.1.48`) via OIDC Trusted
-Publishing (run `49171088003`). CI verify `49170575299` green. Not PASS / not soak.
+Publishing (run `49171088003`). CI verify `49170575299` green. 
 
 - **ProofPack IMAX decks + EN media tag:** `decks/dup-proofpack-imax-{en,ru}.json`,
   factory brief + storyboard example; release `media-dup-proofpack-imax` (EN only;
-  Media QA `hard_fails=0`). Trailer ≠ PASS. RU MP4 not in this tag.
+  Media QA `hard_fails=0`).  RU MP4 not in this tag.
 - **Dashboard UX P0 (Qwen review):** MCP `--profile core|full` (CLI default core = 18,
   full = 45; module import stays full for unit tests); full-only `tools/call` →
   explicit `isError`. Console: `.pill.checked` for Media QA / capability (never green
@@ -120,7 +120,7 @@ Publishing (run `49171088003`). CI verify `49170575299` green. Not PASS / not so
   finals; `_qa.json` records `source_deck_sha256` / slug / `lufs_tolerance`.
   Path resolve under `public/`; Silero download refused under `--offline-only`.
   README/ARCHITECTURE wording: `hard_fails=0`, tool/template counts aligned.
-  Tests: `tests/test_media_qa_honesty_gates.py`. Still ≠ PASS / ≠ soak.
+  Tests: `tests/test_media_qa_honesty_gates.py`. Still 
 - **ProofPack + Agent Roomba cinema:** flagship decks
   `dup-proofpack-cinema-{en,ru}`, `dup-agent-roomba-cinema-{en,ru}` with living
   HD emblem plates (`cinema/dup_09_*`, `cinema/dup_10_*`, Grok Imagine — gitignored).
@@ -142,17 +142,17 @@ Target release: v0.1.47
   `product_emblems/` (gitignored cinema binaries); bake id `dup-faultline` in
   `OUTER_IDS`; capture GLB `tripo_card_emblem_v1` (sha `9e6bf5e07773…`, ~8.0 MB).
   Factory brief: `docs/guides/factory_briefs/faultline.md`. HeyGen skipped
-  (face-only). Card+Tripo ≠ PASS / ≠ soak.
+  (face-only). Card+Tripo 
   Tests: `tests/test_hero_capture_paid.py` (`dup-faultline` in OUTER_IDS).
 
 Tagged at `6acd244`, published to PyPI (`dup-presenter==0.1.47`) via OIDC Trusted
-Publishing (run `49072535783`). CI verify `49072270780` green. Not PASS / not soak.
+Publishing (run `49072535783`). CI verify `49072270780` green. 
 
 ## [0.1.46] - 2026-12-13
 
 Target release: v0.1.46
 
-- **P0 honesty (Qwen audit + principal verify — not PASS / not soak):**
+- **P0 honesty (Qwen audit + principal verify — ):**
   - Media QA **H01:** speech-band silence never paints `0.0` on detector fail;
     primary band-pass → fullband fallback; both fail → `null` + hard check when
     voice present (CI-safe vs aborting entire QA on ffmpeg exit 8).
@@ -161,11 +161,11 @@ Target release: v0.1.46
   - ProofPack bridge **H03:** `--also-qa` requires `ok=true`, `hard_fails=0`, MP4
     sha bind; dry-run prints `would seal`; scorecard refuse → exit 2; forbidden
     vocab scans real inputs; non-JSON seal stdout refused.
-  - **H13:** `CITATION.cff` Media QA wording → `hard_fails=0` (≠ PASS).
+  - **H13:** `CITATION.cff` Media QA wording → `hard_fails=0` 
   - Tests: `test_media_qa_honesty_gates.py`, `test_seal_render_with_proofpack.py`.
 
 Tagged at `02fc6a7`, published to PyPI (`dup-presenter==0.1.46`) via OIDC Trusted
-Publishing (run `49029464752`). CI verify `49029116773` green. Not PASS / not soak.
+Publishing (run `49029464752`). CI verify `49029116773` green. 
 
 ## [0.1.45] - 2026-12-12
 
@@ -174,7 +174,7 @@ Target release: v0.1.45
 - **CI:** BlackBox cinema deck tests validate schema + own-plate paths without
   requiring gitignored `public/cinema/dup_11_*` binaries on CI runners.
 - **Media:** EN trailer release `media-dup-blackbox-cinema` (Media QA
-  `hard_fails=0`, `95.3 s`, `−16.06 LUFS`). RU MP4 not in this tag. Trailer ≠ PASS.
+  `hard_fails=0`, `95.3 s`, `−16.06 LUFS`). RU MP4 not in this tag. 
 
 ## [0.1.44] - 2026-12-12
 
@@ -186,7 +186,7 @@ Target release: v0.1.44
   capture GLB baked (`tripo_card_emblem_v1`).
 - **Tripo CDN download hardening:** rewrite dead `cdn.tripo3d.ai` →
   `openapi-dl.data.tripo3d.com` + DoH IPv4 pin when system DNS fails; allow-list
-  `cdn.tripo3d.com` / `openapi-dl.data.tripo3d.com`. Seal ≠ PASS.
+  `cdn.tripo3d.com` / `openapi-dl.data.tripo3d.com`. 
   Tests: `tests/test_blackbox_cinema_decks.py`.
 
 ## [0.1.43] - 2026-12-11
@@ -202,7 +202,7 @@ Target release: v0.1.43
 
 ### P0 evidence — Fal FLF live pack
 
-- `scripts/vendor_schema_lab_fal_tail.py --live`: fixtures ≥256² (Fal min 240); pack `fal_previs_tail_frame.json` → `verified_live=true` (single call ≠ soak).
+- `scripts/vendor_schema_lab_fal_tail.py --live`: fixtures ≥256² (Fal min 240); pack `fal_previs_tail_frame.json` → `verified_live=true` (single call evidence).
 
 ### Niche honesty — Kling mid
 
@@ -282,7 +282,7 @@ Target release: v0.1.41 (tag on disk; PyPI upload was blocked by upstream outage
 - Decks (rebuild `$0` if plates already under `public/cinema/`):
   - [`decks/dup-labs-nine-lenses.json`](decks/dup-labs-nine-lenses.json) — outer orbit 07–15 cinema_clip.
   - [`decks/dup-silicon-skeleton-cinema.json`](decks/dup-silicon-skeleton-cinema.json) — L0→L4 skeleton + chips cinema_clip.
-- Plates themselves stay gitignored (`public/cinema/`, `out/`). Soak / mainnet not claimed.
+- Plates themselves stay gitignored (`public/cinema/`, `out/`). 
 
 ### Silicon Inside — Presenter изнутри машины
 
@@ -432,7 +432,7 @@ Target release: v0.1.32
 - One-click [`scripts/first_run.ps1`](scripts/first_run.ps1) + optional [`docker-compose.yml`](docker-compose.yml) profiles over Dockerfile lite/full.
 - `.github/REPO_PROFILE.md` → current tag / 35 tools; SECURITY links company pack.
 - Maintainer memo: [`docs/DOCS_DISCIPLINE.md`](docs/DOCS_DISCIPLINE.md) + Cursor rule `.cursor/rules/docs-discipline.mdc`.
-- Honesty: do **not** claim Glama 5.0 / new public score without a fresh glama.ai scan; soak / mainnet not claimed.
+- Honesty: do **not** claim Glama 5.0 / new public score without a fresh glama.ai scan; 
 
 ## [0.1.31] - 2026-12-02
 

@@ -35,7 +35,7 @@ Presenter embeds / drives **Remotion**. Remotion’s own [license / commercial t
 ## Evidence honesty
 
 - CI + unit/lab tests and released demo MP4s are real artifacts.  
-- **Do not** accept invented “48h soak”, “mainnet ready”, or Glama “5.0” claims without a current public scan screenshot/number.  
+- **Do not** accept invented Glama “5.0” claims without a current public scan screenshot/number.  
 - Marketing decks about other DUP products are not diligence packs for those products.
 
 ## Install postures

@@ -1,4 +1,4 @@
-"""Console pulpit kit: ready=false, scratch map, frame-deny (never PASS)."""
+"""Console pulpit kit: health, scratch map, frame-deny."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class TestConsolePulpit(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(body.get("ok"))
         self.assertIs(body.get("ready"), False)
-        self.assertIn("never PASS", body.get("honesty", ""))
+        self.assertIn("localhost", body.get("honesty", "").lower())
         self.assertEqual(headers.get("x-frame-options"), "DENY")
 
     def test_scratch_map(self) -> None:

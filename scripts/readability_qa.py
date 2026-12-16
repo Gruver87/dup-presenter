@@ -180,7 +180,7 @@ def analyze_deck(deck: dict[str, Any]) -> dict[str, Any]:
         "soft_fails": len(soft),
         "reason_codes": [c["code"] for c in hard],
         "warning_codes": [c["code"] for c in soft],
-        "note": "Readability QA is layout/text heuristic — not Media QA, not PASS/soak",
+        "note": "Readability QA is layout/text heuristic — not Media QA",
     }
 
 

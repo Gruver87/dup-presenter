@@ -1000,7 +1000,7 @@ def run_oneshot(
             "budget_remaining_today": budget_snap.get("remaining_credits"),
             "plan_source": plan_meta.get("plan_source") if isinstance(plan_meta, dict) else plan_source,
             "spent": False,
-            "honesty": "estimate_only — no cloud generation, not PASS/soak",
+            "honesty": "estimate_only — no cloud generation",
         }
 
     work = WORK_DIR / clean_slug

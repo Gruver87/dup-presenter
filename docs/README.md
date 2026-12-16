@@ -48,4 +48,4 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 
 ## Honesty
 
-No invented 48h soak or mainnet claims. Glama scores: quote only a public scan you can point at. Demo MP4s live in GitHub Releases, not git LFS.
+Glama scores: quote only a public scan you can point at. Demo MP4s live in GitHub Releases, not git LFS.

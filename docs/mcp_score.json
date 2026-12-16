@@ -206,5 +206,5 @@
     "dup://decks/ui-recording-demo.json",
     "dup://decks/windows-quickstart.json"
   ],
-  "honesty": "Scorecard of declared contracts — not Glama score, not PASS/soak, not latency SLA"
+  "honesty": "Scorecard of declared contracts — not Glama score, not latency SLA"
 }

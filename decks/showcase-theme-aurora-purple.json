@@ -18,7 +18,7 @@
       "tag": "THEME",
       "type": "quote",
       "title": "aurora_purple",
-      "voice_text": "Theme showcase: aurora purple corridor. Corpus coverage only — not PASS or soak."
+      "voice_text": "Theme showcase: aurora purple corridor. Corpus coverage. "
     },
     {
       "id": "s2",
@@ -27,7 +27,7 @@
       "title": "Theme covered",
       "voice_text": "Gallery and capability registry now list aurora purple with a real deck.",
       "url": "https://github.com/Gruver87/dup-presenter",
-      "tagline": "showcase · ready=false"
+      "tagline": "showcase"
     }
   ]
 }

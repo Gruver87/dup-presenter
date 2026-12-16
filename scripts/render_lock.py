@@ -194,7 +194,7 @@ def build_lock(
             "verify": "python scripts/render_lock.py verify --mp4 <mp4>",
             "honesty": (
                 "Hash match = byte reproduction of this render artifact. "
-                "Not PASS, not soak, not authenticity / Content Credentials."
+                "Byte reproduction of this render."
             ),
         },
         "note": (
@@ -294,7 +294,7 @@ def verify_render_lock(
         "expected_deck_sha256": expected_deck or None,
         "qa_ok_in_lock": qa_ok,
         "honesty": (data.get("replay") or {}).get("honesty"),
-        "note": "ok=true means byte reproduction vs lock — not PASS/soak",
+        "note": "ok=true means byte reproduction vs lock",
     }
 
 

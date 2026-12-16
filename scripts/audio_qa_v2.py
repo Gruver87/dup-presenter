@@ -87,7 +87,7 @@ def analyze_audio_v2(
         "soft_fails": len(soft),
         "reason_codes": [c["code"] for c in hard],
         "warning_codes": [c["code"] for c in soft],
-        "note": "Complements media_qa LUFS — timeline/silence/duck contract; not PASS/soak",
+        "note": "Complements media_qa LUFS — timeline/silence/duck contract",
     }
 
 

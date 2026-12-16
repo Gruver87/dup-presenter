@@ -70,7 +70,7 @@ def plan_reuse(deck: dict[str, Any]) -> dict[str, Any]:
         },
         "honesty": (
             "Plan only — concatenating reusable clips is optional operator step. "
-            "Not Remotion engine skip. Not PASS/soak. Fail-closed on unsafe transitions."
+            "Not Remotion engine skip. Fail-closed on unsafe transitions."
         ),
     }
 

@@ -55,7 +55,7 @@
       "tag": "OUTRO",
       "type": "outro_3d",
       "title": "Deck → MP4",
-      "voice_text": "Same fail-closed path: validate, render, Media QA. Not PASS. Not soak.",
+      "voice_text": "Same path: validate, render, Media QA.",
       "url": "https://github.com/Gruver87/dup-presenter",
       "tagline": "animated_chart showcase · ready=false"
     }

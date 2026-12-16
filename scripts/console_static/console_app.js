@@ -12,15 +12,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Справка",
     help_h2: "Справка оператора · First 10 minutes",
-    help_intro: "Локальная студия (не HeyGen). localhost · ready=false · never PASS · not soak. Консоль: http://127.0.0.1:8787 (Docker) или host :8790.",
+    help_intro: "Локальная студия (не HeyGen). localhost. Консоль: http://127.0.0.1:8787 (Docker) или host :8790.",
     scratch_h3: "Scratch map",
-    scratch_note: "decks/ · out/ · work/ под корнем репо. Не путать с PASS / soak.",
+    scratch_note: "decks/ · out/ · work/ под корнем репо. ",
     th_dark: "Тёмная",
     th_light: "Светлая",
     th_sys: "Система",
     den_reg: "Обычная",
     den_cmp: "Компакт",
-    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    status_line: "localhost",
     opt_cap_box: "Субтитры: рамка",
     opt_cap_karaoke: "Караоке (подсветка слов)",
     opt_cap_bold: "Крупные (bold)",
@@ -92,15 +92,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Help",
     help_h2: "Operator help · First 10 minutes",
-    help_intro: "Local studio (not HeyGen). localhost · ready=false · never PASS · not soak. Console: http://127.0.0.1:8787 (Docker) or host :8790.",
+    help_intro: "Local studio (not HeyGen). localhost. Console: http://127.0.0.1:8787 (Docker) or host :8790.",
     scratch_h3: "Scratch map",
-    scratch_note: "decks/ · out/ · work/ under the repo root. Not PASS / not soak.",
+    scratch_note: "decks/ · out/ · work/ under the repo root. ",
     th_dark: "Dark",
     th_light: "Light",
     th_sys: "System",
     den_reg: "Regular",
     den_cmp: "Compact",
-    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    status_line: "localhost",
     opt_cap_box: "Subtitles: box",
     opt_cap_karaoke: "Karaoke (word highlight)",
     opt_cap_bold: "Large (bold)",
@@ -172,15 +172,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Ayuda",
     help_h2: "Ayuda · primeros 10 minutos",
-    help_intro: "Estudio local. localhost · ready=false · never PASS · not soak.",
+    help_intro: "Estudio local. localhost.",
     scratch_h3: "Scratch map",
-    scratch_note: "decks/ · out/ · work/ en la raíz del repo. ≠ PASS / ≠ soak.",
+    scratch_note: "decks/ · out/ · work/ en la raíz del repo. ",
     th_dark: "Oscuro",
     th_light: "Claro",
     th_sys: "Sistema",
     den_reg: "Normal",
     den_cmp: "Compacto",
-    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    status_line: "localhost",
     btn_pick: "Elegir carpeta…",
     btn_bootstrap: "Auto-setup / Ollama",
     btn_theme: "Tema",
@@ -194,15 +194,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Ajuda",
     help_h2: "Ajuda · primeiros 10 minutos",
-    help_intro: "Estúdio local. localhost · ready=false · never PASS · not soak.",
+    help_intro: "Estúdio local. localhost.",
     scratch_h3: "Scratch map",
-    scratch_note: "decks/ · out/ · work/ na raiz do repo. ≠ PASS / ≠ soak.",
+    scratch_note: "decks/ · out/ · work/ na raiz do repo. ",
     th_dark: "Escuro",
     th_light: "Claro",
     th_sys: "Sistema",
     den_reg: "Normal",
     den_cmp: "Compacto",
-    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    status_line: "localhost",
     btn_pick: "Escolher pasta…",
     btn_bootstrap: "Auto-setup / Ollama",
     btn_theme: "Tema",
@@ -216,15 +216,15 @@ const I18N = {
     nav_3d: "05 · 3D Studio",
     nav_help: "06 · Hilfe",
     help_h2: "Hilfe · erste 10 Minuten",
-    help_intro: "Lokales Studio. localhost · ready=false · never PASS · not soak.",
+    help_intro: "Lokales Studio. localhost.",
     scratch_h3: "Scratch map",
-    scratch_note: "decks/ · out/ · work/ unter Repo-Root. ≠ PASS / ≠ soak.",
+    scratch_note: "decks/ · out/ · work/ unter Repo-Root. ",
     th_dark: "Dunkel",
     th_light: "Hell",
     th_sys: "System",
     den_reg: "Normal",
     den_cmp: "Kompakt",
-    status_line: "localhost · ready=false · ≠ PASS · not soak",
+    status_line: "localhost",
     btn_pick: "Ordner wählen…",
     btn_bootstrap: "Auto-Setup / Ollama",
     btn_theme: "Thema",
@@ -289,7 +289,7 @@ function refreshScratch() {
         "scratch: decks=" + (d.decks || "—") +
         " · out=" + (d.out || "—") +
         " · work=" + (d.work || "—") +
-        " · ready=false · ≠ PASS";
+        "";
       const a = $("scratchLine");
       if (a) a.textContent = line;
       const b = $("scratchHelp");
@@ -941,7 +941,7 @@ function setMediaQaResultPill(d) {
   if (d.ok && hard === 0) {
     el.className = "pill checked";
     el.textContent = "QA checked · not grade";
-    el.title = (d.honesty || "hard_fails=0 is Media QA integrity only — not PASS, not soak, not authentic.");
+    el.title = (d.honesty || "hard_fails=0 is Media QA integrity only — , not authentic.");
   } else {
     el.className = "pill err";
     el.textContent = `QA fail · hard=${hard}`;
@@ -962,7 +962,7 @@ $("runQaBtn").onclick = async () => {
   setMediaQaResultPill(d);
   const hard = Number(d.hard_fails || 0);
   const status = (d.ok && hard === 0)
-    ? "checked (integrity only — not quality grade / not PASS)"
+    ? "checked (integrity check)"
     : `FAIL (hard_fails=${hard})`;
   const failedChecks = (d.checks || []).filter((c) => c && c.ok === false && c.severity === "hard");
   const fails = failedChecks.length
@@ -2804,7 +2804,7 @@ async function runCsBlenderAction(mode) {
       const m = d.master;
       const lufs = m.loudness ? `${m.loudness.output_lufs} LUFS / ${m.loudness.output_tp_db} dBTP` : "—";
       const qaBadge = m.qa_ok
-        ? `MEDIA QA checked (hard_fails=0 · not grade / not PASS)`
+        ? `MEDIA QA checked (hard_fails=0 ·)`
         : `MEDIA QA FAIL (hard_fails=${m.hard_fails})`;
       if (statusEl) statusEl.textContent = `Мастер готов: ${(m.master_bytes / 1048576).toFixed(2)} МБ · ${lufs} · ${qaBadge}`;
       if (outEl) {
@@ -3008,7 +3008,7 @@ async function loadStudioStatus() {
     if ($("stQaPill") && d.qa_ceilings) {
       $("stQaPill").className = "pill checked";
       $("stQaPill").textContent = `QA ceilings ${d.qa_ceilings.standard_mbps}M / ${d.qa_ceilings.high_mbps}M HQ`;
-      $("stQaPill").title = "Bitrate ceilings for Media QA — not a quality grade / not PASS";
+      $("stQaPill").title = "Bitrate ceilings for Media QA —";
     }
     const reEl = $("stEsrganPill");
     if (reEl && d.realesrgan) {
@@ -3474,7 +3474,7 @@ if ($("helpRenderBtn")) {
     document.querySelector('[data-tab="edit"]').click();
     if ($("sbMasterBtn")) {
       $("sbMasterBtn").click();
-      helpMsg(`Сборка MP4 запущена для ${CURRENT_SLUG} — смотри вкладку Логи. После — Media QA (не PASS-театр).`);
+      helpMsg(`Сборка MP4 запущена для ${CURRENT_SLUG} — смотри вкладку Логи. После — Media QA.`);
     } else {
       helpMsg("Кнопка мастер-сборки недоступна — открой редактор / storyboard.");
     }

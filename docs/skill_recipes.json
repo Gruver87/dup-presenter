@@ -35,7 +35,7 @@
         "python scripts/present_pack.py decks/<deck>.json --pdf --write",
         "python scripts/publish_youtube.py --resolved src/generated/deck_resolved.json"
       ],
-      "note": "After a successful master; ready=false always"
+      "note": "After a successful master"
     },
     {
       "id": "mcp-core-happy-path",
@@ -51,5 +51,5 @@
       "note": "MCP --profile core; poll render_status"
     }
   ],
-  "honesty": "Recipes are operator aids — not PASS/soak"
+  "honesty": "Recipes are operator aids"
 }

@@ -114,7 +114,7 @@ def analyze_layout(deck: dict[str, Any]) -> dict[str, Any]:
         "reason_codes": [c["code"] for c in hard],
         "warning_codes": [c["code"] for c in soft],
         "readability_ok": base.get("ok"),
-        "note": "Heuristic layout QA — not Remotion pixel measure, not PASS/soak",
+        "note": "Heuristic layout QA — not Remotion pixel measure",
     }
 
 

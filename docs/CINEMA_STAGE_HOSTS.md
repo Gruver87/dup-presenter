@@ -44,7 +44,7 @@ python scripts/console_server.py --open
 
 - Starter hosts are **procedural stylized** GLBs (`scripts/starter_actors.py`), not scanned humans.
 - Lip-sync is acoustic-phonetic visemes on the narration WAV — not ML face performance capture.
-- Media QA PASS on a master is **not** a 48h soak claim.
+- Media QA on a master is an integrity check for that encode.
 - MCP listing: [Serverdex — DUP Presenter](https://serverdex.io/server/io-github-gruver87-dup-presenter)
 
 Русский краткий путь: [GETTING_STARTED.ru.md](GETTING_STARTED.ru.md) § Cinema Stage.

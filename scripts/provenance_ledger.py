@@ -116,7 +116,7 @@ def build_ledger(*, slug: str | None = None, commercial_refuse: bool = False) ->
         "c2pa_binary_embedded": False,
         "honesty": (
             "Ledger from assets_meta only; binary C2PA not claimed. "
-            "Not PASS / soak. Pair with write_provenance_sidecar for MP4 binding."
+            "Pair with write_provenance_sidecar for MP4 binding."
         ),
     }
 

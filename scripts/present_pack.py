@@ -51,7 +51,7 @@ def build_script(deck: dict[str, Any]) -> str:
         "",
         f"Lang: {deck.get('lang')} · Theme: {deck.get('theme')} · Aspect: {deck.get('aspect') or '16:9'}",
         "",
-        "_Auto-generated. Not Media QA. ready=false._",
+        "_Auto-generated. Not Media QA._",
         "",
     ]
     for idx, s in enumerate(deck.get("slides") or []):
@@ -210,7 +210,7 @@ def build_present_pack(deck: dict[str, Any], *, resolved: dict[str, Any] | None 
         "script_md": build_script(deck),
         "caption_qa": cap,
         "chapters": chapters,
-        "honesty": "Present pack is docs/export aid — not PASS/soak",
+        "honesty": "Present pack is docs/export aid",
     }
 
 

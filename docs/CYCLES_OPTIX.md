@@ -25,4 +25,4 @@
 
 ## Soak
 
-No 48h soak is claimed for OptiX toggles. Unit/lab evidence is Blender probe + export exit codes only.
+Unit/lab evidence for OptiX toggles is Blender probe + export exit codes only.

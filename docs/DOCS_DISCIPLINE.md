@@ -59,7 +59,7 @@
 
 ## Honesty (fail-closed claims)
 
-- Нет выдуманного **48h soak**, **mainnet ready**, PASS без артефакта на диске.
+- Не выдумывать Glama/статус без артефакта на диске.
 - Presenter ≠ DUP Protocol L1 ≠ Market Radar — не мешать evidence packs.
 - Privacy Lock / egress APPROVE / Remotion commercial license — в company pack, не прятать в README-хвосте.
 - Vendor / OptiX / FLF: только то, что подтверждено кодом или `verified_live` evidence; иначе soft-omit / явный stub.

@@ -60,7 +60,7 @@ def build_index() -> dict[str, Any]:
     return {
         "schema": "dup-presenter.help_gallery.v1",
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "version_note": "Index is regenerated from disk catalogs — not PASS/soak",
+        "version_note": "Index is regenerated from disk catalogs",
         "counts": {
             "allowed_types": len(ALLOWED_TYPES),
             "themes": len(THEME_IDS),
@@ -92,7 +92,7 @@ def build_index() -> dict[str, Any]:
             "ready": False,
             "c2pa_binary_embed": False,
             "c2pa_path": "JSON sidecar via write_provenance_sidecar / scripts/c2pa_sidecar.py; embed_c2pa_binary always refuses",
-            "media_qa": "hard_fails=0 is integrity only — not PASS, not soak",
+            "media_qa": "hard_fails=0 is integrity only — ",
             "non_goals": [
                 "HyperFrames dual renderer",
                 "global deck.camera / city FPV",
@@ -114,8 +114,7 @@ def render_markdown(index: dict[str, Any]) -> str:
     lines: list[str] = [
         "# DUP Presenter — Help Gallery",
         "",
-        f"_Generated `{index['generated_utc']}` from live catalogs. "
-        f"Not PASS / not soak. `ready=false`._",
+        f"_Generated `{index['generated_utc']}` from live catalogs._",
         "",
         "## Snapshot",
         "",
@@ -128,9 +127,8 @@ def render_markdown(index: dict[str, Any]) -> str:
         f"| Decks in corpus | {c['decks']} |",
         f"| MCP core / full | {c['mcp_core']} / {c['mcp_full']} |",
         "",
-        "## Honesty (do not invent)",
+        "## Product notes",
         "",
-        f"- `ready={index['honesty']['ready']}`",
         f"- Binary C2PA embed: **refused** — {index['honesty']['c2pa_path']}",
         f"- Media QA: {index['honesty']['media_qa']}",
         "- Non-goals: " + "; ".join(index["honesty"]["non_goals"]),
@@ -224,7 +222,7 @@ def render_markdown(index: dict[str, Any]) -> str:
             "python scripts/render_lock.py verify --mp4 out/<slug>.mp4",
             "```",
             "",
-            "Hash match = byte reproduction — **not** PASS / soak. Incremental scene re-render is not claimed.",
+            "Hash match = byte reproduction. Incremental scene re-render is not claimed.",
             "",
             "## Golden corpus",
             "",

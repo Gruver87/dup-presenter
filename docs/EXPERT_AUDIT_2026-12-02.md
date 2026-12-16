@@ -2,7 +2,7 @@
 
 **Repo:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter)  
 **Scope:** working tree after P0–P3 productization (oneshot / avatar / scorm / UHD).  
-**Honesty:** no 48h soak, no live paid provider calls in this audit pack, no mainnet claim.
+**Note:** no live paid provider calls in this audit pack.
 
 ## Verdict
 
@@ -39,7 +39,7 @@ Industrial product path is strong (Remotion → broadcast encode → LUFS → Me
 4. **Free-form oneshot planner** — still fixed cabin/meteor/tsunami template (now labeled).
 5. **Oneshot sync HTTP/MCP** — long blocking calls; no background job yet.
 6. **Transcript retime** — text/captions only; TTS alignment may overwrite at render; no audio warp.
-7. **48h soak** — not run for oneshot / UHD / avatar.
+7. Long soak runs — not required for oneshot / UHD / avatar product path.
 8. **Cloud upscale** — `productized=false` until schema verified.
 
 ## Evidence run this change

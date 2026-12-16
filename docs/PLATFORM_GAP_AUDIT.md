@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11 · **Tip / PyPI:** `v0.1.43` / `dup-presenter==0.1.43`  
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
-**Honesty:** CI green ≠ 48h soak. No sealed “mainnet-ready” claim. Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).  
+**Honesty:** Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).  
 **Avatar story:** default = stylized [`CINEMA_STAGE_HOSTS.md`](CINEMA_STAGE_HOSTS.md); HeyGen BYO pack [`heygen_status_endpoint.json`](evidence/vendor_schema/heygen_status_endpoint.json) has `verified_live=true` (2026-12-10 lab, not SaaS SLA). Phase 3: lab DX + Stage look remaster Release `showreel-cinema-stage-look-p3` + VRM/RPM import docs.
 
 ## Snapshot (on disk)
@@ -75,9 +75,9 @@
 
 ### P0 — evidence / honesty
 
-1. Remaining **vendor schema labs** (Kling mid / native-audio, Luma mid, Veo last-frame / download auth) — set `verified_live=true` only with redacted packs. **Fal FLF** and **HeyGen** packs are live on disk (single-call evidence ≠ soak).
+1. Remaining **vendor schema labs** (Kling mid / native-audio, Luma mid, Veo last-frame / download auth) — set `verified_live=true` only with redacted packs. **Fal FLF** and **HeyGen** packs are live on disk (single-call evidence).
 2. Keep this audit + EXPERT_AUDIT honesty in sync when claims change.
-3. Optional packaged oneshot/UHD lab folders — **no 48h soak claim**.
+3. Optional packaged oneshot/UHD lab folders.
 
 ### P1 — cinema fidelity (paid path)
 

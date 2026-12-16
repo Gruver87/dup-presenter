@@ -48,7 +48,7 @@ def build_recipes() -> dict:
                 "python scripts/present_pack.py decks/<deck>.json --pdf --write",
                 "python scripts/publish_youtube.py --resolved src/generated/deck_resolved.json",
             ],
-            "note": "After a successful master; ready=false always",
+            "note": "After a successful master",
         },
         {
             "id": "mcp-core-happy-path",
@@ -70,7 +70,7 @@ def build_recipes() -> dict:
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "registry_counts": reg.get("counts") or {},
         "recipes": recipes,
-        "honesty": "Recipes are operator aids — not PASS/soak",
+        "honesty": "Recipes are operator aids",
     }
 
 

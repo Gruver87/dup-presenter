@@ -72,7 +72,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             "started_ts": getattr(srv, "STARTED_TS", 0),
             "routes_v2": True,
             "ready": False,
-            "honesty": "ready=false · never PASS · not soak · localhost Host + Origin guard",
+            "honesty": "local studio · localhost Host + Origin guard",
         })
         return
 
@@ -84,7 +84,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             "decks": str(DECKS_DIR),
             "out": str(OUT_DIR),
             "work": str(WORK_DIR),
-            "note": "Presenter scratch = repo decks/out/work — not PASS / not soak",
+            "note": "Presenter scratch = repo decks/out/work — ",
         })
         return
 

@@ -81,7 +81,7 @@ Comfy Depth+IP — архив (пилот #2 лучший neural, слабее �
 | Motion | `clip_nexus_beauty_kb.mp4` · `clip_nexus_beauty_parallax.mp4` |
 | Deck | `r1cn` / `r1cn_kb` / `r1cn_px` |
 
-Не PASS / не soak. Выше только GPU / Imagine (opt-in).
+Выше только GPU / Imagine (opt-in).
 
 ### Бесплатный потолок (честно)
 

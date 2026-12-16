@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=(
             "Optional ProofPack seal for Presenter out/ artifacts. "
-            "Sibling tool — not Media QA, not PASS."
+            "Sibling tool — not Media QA."
         )
     )
     p.add_argument("--slug", help="Deck slug → out/<slug>.mp4")
@@ -279,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             "ok": bool(scorecard_ok),
             "dry_run": bool(args.dry_run),
             "results": results,
-            "honesty": "ProofPack seal ≠ Media QA PASS ≠ soak ≠ authentic.",
+            "honesty": "ProofPack seal of this render.",
         }
         print(json.dumps(payload, indent=2))
         return 0 if scorecard_ok else 2

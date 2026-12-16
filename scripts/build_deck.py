@@ -3442,7 +3442,7 @@ def main() -> int:
             )
             print(
                 f"[lock] render lock -> {Path(lock['_lock_path']).name} "
-                f"sha256={lock['media']['sha256'][:12]}… (replay verify; not PASS/soak)"
+                f"sha256={lock['media']['sha256'][:12]}… (replay verify)"
             )
         except Exception as exc:  # noqa: BLE001 — lock is additive; master already QA-green
             print(f"[lock] render lock skipped: {exc}")

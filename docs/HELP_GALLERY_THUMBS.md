@@ -1,6 +1,6 @@
 # Help Gallery thumbs — light vs cosmos
 
-_Generated SVG swatches from `theme_catalog` (not Remotion stills, not Imagine). `ready=false`. Not PASS/soak._
+_Generated SVG swatches from `theme_catalog` (not Remotion stills, not Imagine)._
 
 Regenerate: `python scripts/gallery_thumbs.py`
 

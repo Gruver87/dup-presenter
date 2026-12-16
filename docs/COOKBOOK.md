@@ -1,6 +1,6 @@
 # DUP Presenter Cookbook
 
-_Generated 2026-12-16 UTC. Free/CPU DX. Not PASS/soak._
+_Generated cookbook._
 
 ## Quick paths
 

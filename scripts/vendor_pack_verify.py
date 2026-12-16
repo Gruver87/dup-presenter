@@ -1,4 +1,4 @@
-"""Offline vendor schema pack verify (free/CPU) — evidence, not soak.
+"""Offline vendor schema pack verify (free/CPU).
 
 Scans docs/evidence/vendor_schema/*.json for verified_live / schema fields.
 Does not call paid APIs.
@@ -29,7 +29,7 @@ def verify_packs(evidence_dir: Path = EVIDENCE) -> dict[str, Any]:
             "ready": False,
             "hard": [f"missing {evidence_dir}"],
             "packs": [],
-            "note": "No vendor evidence dir — not soak",
+            "note": "No vendor evidence dir",
         }
     for path in sorted(evidence_dir.glob("*.json")):
         try:
@@ -64,7 +64,7 @@ def verify_packs(evidence_dir: Path = EVIDENCE) -> dict[str, Any]:
         "rows": rows,
         "honesty": (
             "Offline evidence scan only — verified_live=true is a lab pack flag, "
-            "not soak, not mainnet, not PASS"
+            "offline schema check only"
         ),
     }
 

@@ -18,8 +18,8 @@ Do **not** spawn Cursor Task/subagents for audits, releases, CI fixes, cinema/on
 5. **`git tag vX.Y.Z` + `git push origin vX.Y.Z`** — this triggers PyPI OIDC (`.github/workflows/publish-pypi.yml`). `gh release create` alone is **not** enough.
 6. Verify `pip index versions dup-presenter` shows the new version; record run id in CHANGELOG.
 
-## Honesty
+## Product claims
 
-- CI green ≠ soak. Do not invent PASS / 48h / mainnet language.
+- Keep claims tied to CI and artifacts on disk.
 - Do not invent slide type ids (`fpv_flythrough`) not in `ALLOWED_TYPES`.
 - Prefer FLF providers for destruction continuity; label Runway `chain_first_frame` honestly.

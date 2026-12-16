@@ -145,7 +145,7 @@ def lint_corpus(decks_dir: Path = DECKS_DIR, *, strict: bool = False) -> dict[st
             "presets_unused": sorted(set(DIRECTOR_PRESETS) - used_presets),
         },
         "results": results,
-        "note": "Structural lint only — not validate_deck, not Media QA, not PASS/soak",
+        "note": "Structural lint only — not validate_deck, not Media QA",
     }
 
 

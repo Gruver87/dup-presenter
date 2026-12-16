@@ -56,7 +56,7 @@ ERROR_TAXONOMY: dict[str, str] = {
     "MCP_EGRESS_REQUIRED": "Outbound credentials need interactive egress APPROVE",
     "MCP_QA_HARD_FAIL": "Media QA hard_fails > 0",
     "MCP_NOT_FOUND": "Deck/asset/resource missing",
-    "MCP_INTERNAL": "Unexpected failure — see message; not PASS/soak",
+    "MCP_INTERNAL": "Unexpected failure — see message",
 }
 
 
@@ -107,7 +107,7 @@ def store_idempotency(
         "args_fp": args_fp,
         "created_unix": int(time.time()),
         "result": result,
-        "honesty": "Cached tool result for idempotency replay — not PASS/soak",
+        "honesty": "Cached tool result for idempotency replay",
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path

@@ -1,7 +1,7 @@
 {
   "schema": "dup-presenter.help_gallery.v1",
   "generated_utc": "2026-12-16T16:22:06Z",
-  "version_note": "Index is regenerated from disk catalogs — not PASS/soak",
+  "version_note": "Index is regenerated from disk catalogs",
   "counts": {
     "allowed_types": 30,
     "themes": 13,
@@ -499,7 +499,7 @@
     "ready": false,
     "c2pa_binary_embed": false,
     "c2pa_path": "JSON sidecar via write_provenance_sidecar / scripts/c2pa_sidecar.py; embed_c2pa_binary always refuses",
-    "media_qa": "hard_fails=0 is integrity only — not PASS, not soak",
+    "media_qa": "hard_fails=0 is integrity only — ",
     "non_goals": [
       "HyperFrames dual renderer",
       "global deck.camera / city FPV",

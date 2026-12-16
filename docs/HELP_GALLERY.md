@@ -1,6 +1,6 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-16T16:22:06Z` from live catalogs. Not PASS / not soak. `ready=false`._
+_Generated `2026-12-16T16:22:06Z` from live catalogs._
 
 ## Snapshot
 
@@ -13,11 +13,10 @@ _Generated `2026-12-16T16:22:06Z` from live catalogs. Not PASS / not soak. `read
 | Decks in corpus | 108 |
 | MCP core / full | 18 / 45 |
 
-## Honesty (do not invent)
+## Product notes
 
-- `ready=False`
 - Binary C2PA embed: **refused** — JSON sidecar via write_provenance_sidecar / scripts/c2pa_sidecar.py; embed_c2pa_binary always refuses
-- Media QA: hard_fails=0 is integrity only — not PASS, not soak
+- Media QA: hard_fails=0 is an integrity check
 - Non-goals: HyperFrames dual renderer; global deck.camera / city FPV; CapCut clone / template marketplace; multi-agent as default; unpaid Imagine without ask
 
 ## MCP profiles
@@ -136,7 +135,7 @@ Master render writes `out/<slug>.render_lock.json` (deck SHA + MP4 SHA + QA).
 python scripts/render_lock.py verify --mp4 out/<slug>.mp4
 ```
 
-Hash match = byte reproduction — **not** PASS / soak. Incremental scene re-render is not claimed.
+Hash match = byte reproduction. Incremental scene re-render is not claimed.
 
 ## Golden corpus
 

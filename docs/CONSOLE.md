@@ -1,6 +1,6 @@
 # DUP Presenter console — how to use
 
-**Never PASS. Not soak. localhost only.**  
+**Local studio console.**  
 `python scripts/console_server.py --port 8790` → http://127.0.0.1:8790/  
 Docker: `.\scripts\docker_console.ps1` → http://127.0.0.1:8787/
 
@@ -12,7 +12,7 @@ Docker: `.\scripts\docker_console.ps1` → http://127.0.0.1:8787/
 |--------------------|------------------|
 | ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
 
-Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` from live `:8790` (0.1.48). UI chrome ≠ PASS.
+Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` from live `:8790` (0.1.48). UI chrome.
 
 ## Order
 
@@ -25,7 +25,7 @@ Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` f
 6. Chrome: RU/EN/ES/PT/DE, dark/light/system, regular/compact, world clocks.
    Studio field labels stay mostly RU/EN; ES/PT/DE cover shell chrome.
 
-Integrity / Media QA hard_fails=0 ≠ PASS. `ready` is always false.
+Media QA `hard_fails=0` is an integrity check.
 Host must be `127.0.0.1` / `localhost`; POSTs refuse foreign Origin / cross-site.
 Frame embedding denied (`X-Frame-Options: DENY`).
 

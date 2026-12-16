@@ -70,6 +70,6 @@ Session floor A/B/L/P/T preview decks and drafts under `work/floor_preview/` and
 
 ## Honesty
 
-- Do not claim 48h soak / mainnet from stills or a single master encode.
+- Do not over-claim readiness from stills or a single master encode.
 - Tripo egress host in docs/scripts must stay `openapi.tripo3d.ai` (v3).
 - Capture manifest with wrong `quality` / sha is a **FAIL**, not a warning.

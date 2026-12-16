@@ -52,5 +52,5 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 ## Honesty
 
 - Unit tests alone ≠ “production video ready”.  
-- Never invent 48h soak or mainnet claims for Presenter.  
+- Keep claims tied to what shipped on disk.  
 - Company / Privacy Lock: [FOR_COMPANIES.md](FOR_COMPANIES.md) · [SECURITY.md](../SECURITY.md).
