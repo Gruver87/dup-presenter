@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.52
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/49854807517
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/49853804246
+Tagged at `058a817`, published to PyPI (`dup-presenter==0.1.52`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.52
+
 - **Product tone:** drop ritual PASS/soak disclaimers from docs, console, honesty
   strings, and agent rules. Media QA and CI gates unchanged. Studio claims stay
   tied to CI + artifacts on disk.
