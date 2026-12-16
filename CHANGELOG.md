@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.54
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/49877569071
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/49876625818
+Tagged at `3665776`, published to PyPI (`dup-presenter==0.1.54`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.54
+
 - **Console UI:** Competitive APIs → VO trim (plan) fills edited transcript;
   Visual QA lightbox → contact-sheet pin note + pins list under frames.
 
