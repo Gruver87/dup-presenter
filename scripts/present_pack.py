@@ -94,47 +94,88 @@ def _chapters_from_slides(slides: list[Any]) -> list[dict[str, Any]]:
     return chapters
 
 
+def _pdf_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
 def write_pdf(deck: dict[str, Any], dest: Path) -> dict[str, Any]:
-    """Deterministic text PDF via reportlab (titles + voice). Fail-closed if no titles."""
+    """Deterministic text PDF (stdlib only — no reportlab). Fail-closed if no titles."""
     slides = [s for s in (deck.get("slides") or []) if isinstance(s, dict)]
     if not slides:
         return {"ok": False, "reason_codes": ["present.pdf_frames_missing"], "error": "no slides"}
     if any(not str(s.get("title") or "").strip() for s in slides):
         return {"ok": False, "reason_codes": ["present.pdf_frames_missing"], "error": "slide missing title"}
-    try:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas
-    except ImportError:
-        return {"ok": False, "error": "reportlab not installed", "reason_codes": ["present.pdf_frames_missing"]}
     dest.parent.mkdir(parents=True, exist_ok=True)
-    c = canvas.Canvas(str(dest), pagesize=A4)
-    width, height = A4
-    slug = str(deck.get("slug") or "deck")
+    # Minimal PDF 1.4: one page per slide, Helvetica, fixed metadata (no wall-clock).
+    page_w, page_h = 595, 842  # A4 points
+    objects: list[bytes] = []
+
+    def add_obj(payload: bytes) -> int:
+        objects.append(payload)
+        return len(objects)
+
+    # 1: catalog, 2: pages tree filled later, 3: font
+    add_obj(b"<< /Type /Catalog /Pages 2 0 R >>")
+    pages_obj_idx = add_obj(b"")  # placeholder
+    add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    page_ids: list[int] = []
     for idx, s in enumerate(slides):
-        c.setTitle(f"{slug} — present pack")
-        c.setAuthor("DUP Presenter")
-        # Fixed metadata (no wall-clock) for repeatable hashes when content unchanged
-        c.setSubject("dup-presenter present_pack pdf · ready=false")
-        y = height - 72
-        c.setFont("Helvetica-Bold", 18)
-        c.drawString(48, y, str(s.get("title") or s.get("id")))
-        y -= 28
-        c.setFont("Helvetica", 11)
-        c.drawString(48, y, f"slide {s.get('id')} · type {s.get('type')} · {idx + 1}/{len(slides)}")
-        y -= 24
+        title = str(s.get("title") or s.get("id"))
+        meta = f"slide {s.get('id')} · type {s.get('type')} · {idx + 1}/{len(slides)}"
         voice = str(s.get("voice_text") or "").strip()
         if not voice and s.get("type") == "cinema_stage":
             turns = (s.get("cinema_stage") or {}).get("turns") or []
             voice = " | ".join(
                 f"{t.get('actor')}: {t.get('text')}" for t in turns if isinstance(t, dict)
             )
-        for line in _wrap(voice or "(no voice_text)", 90):
-            if y < 72:
+        lines = [title, meta, ""] + _wrap(voice or "(no voice_text)", 80)
+        # Build content stream (y from top)
+        y = page_h - 72
+        cmds = ["BT", "/F1 16 Tf", f"50 {y} Td", f"({_pdf_escape(lines[0][:120])}) Tj"]
+        y_delta = 22
+        cmds += ["0 -22 Td", "/F1 11 Tf"]
+        for line in lines[1:]:
+            cmds.append(f"({_pdf_escape(line[:120])}) Tj")
+            cmds.append("0 -14 Td")
+            y_delta += 14
+            if y_delta > page_h - 120:
                 break
-            c.drawString(48, y, line)
-            y -= 14
-        c.showPage()
-    c.save()
+        cmds.append("ET")
+        stream = "\n".join(cmds).encode("latin-1", errors="replace")
+        content_id = add_obj(
+            f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"\nendstream"
+        )
+        page_id = add_obj(
+            (
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_w} {page_h}] "
+                f"/Contents {content_id} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
+            ).encode("ascii")
+        )
+        page_ids.append(page_id)
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids)
+    objects[pages_obj_idx - 1] = (
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode("ascii")
+    )
+    # Assemble file with xref
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out.extend(f"{i} 0 obj\n".encode("ascii"))
+        out.extend(obj)
+        out.extend(b"\nendobj\n")
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(
+        (
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_pos}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    dest.write_bytes(bytes(out))
     return {"ok": True, "path": str(dest), "pages": len(slides), "bytes": dest.stat().st_size}
 
 

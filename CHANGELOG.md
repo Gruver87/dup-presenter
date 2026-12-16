@@ -8,7 +8,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   real runners → `docs/deliberation/*_round3.md`. Corpus: `lang` on 3 legacy
   decks; 5 theme showcase decks → 13/13 coverage; `corpus_lint --strict`.
   `explain.py` + `config/reason_codes.explain.json`; `present_pack --pdf`
-  (reportlab); `publish_youtube.py`; `mcp_score.py`; `skill_export.py`;
+  (stdlib PDF, no reportlab); `publish_youtube.py`; `mcp_score.py`; `skill_export.py`;
   `vendor_pack_verify.py` (offline evidence); `clip_cache_reuse.py` (plan only,
   fail-closed unsafe transitions — not Remotion skip). MCP resources
   `dup://catalog/mcp-score`, `dup://catalog/reason-codes-explain` (tools stay
