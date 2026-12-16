@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.51
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/49848786131
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/49847773830
+Tagged at `25e4571`, published to PyPI (`dup-presenter==0.1.51`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.51
+
 - **Studio DX round-3 (Qwen Max + DeepSeek, competitive max, shippable):**
   real runners → `docs/deliberation/*_round3.md`. Corpus: `lang` on 3 legacy
   decks; 5 theme showcase decks → 13/13 coverage; `corpus_lint --strict`.
