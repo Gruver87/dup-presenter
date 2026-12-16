@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Gruver87/dup-presenter/schemas/contact_sheet_review.v1.schema.json",
+  "title": "DUP Presenter contact-sheet review v1",
+  "description": "Pin a QA frame + operator note for agent follow-up. Not Media QA PASS. Frames come from visual_qa_frames.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "slug", "ready", "pins"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "dup-presenter.contact_sheet_review.v1"
+    },
+    "slug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "ready": {
+      "type": "boolean",
+      "const": false
+    },
+    "source_mp4": {
+      "type": "string"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "sec"],
+        "properties": {
+          "file": { "type": "string" },
+          "sec": { "type": "number" },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "pins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "sec", "note", "severity", "created_utc"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "sec": { "type": "number", "minimum": 0 },
+          "frame_file": { "type": "string" },
+          "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "severity": { "type": "string", "enum": ["soft", "hard", "info"] },
+          "created_utc": { "type": "string" }
+        }
+      }
+    },
+    "honesty": {
+      "type": "string"
+    }
+  }
+}

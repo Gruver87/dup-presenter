@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+FACTS_SCHEMA = "dup-presenter.facts.v1"
 
 # Common non-factual / formatting / prose numbers we don't flag as unverified metrics
 IGNORE_NUMBERS = {"2025", "2026", "2027", "1080", "1920", "30", "60", "100"}
@@ -91,9 +92,39 @@ def _slide_text(slide: dict) -> str:
     return "\n".join(parts)
 
 
-def audit_deck(deck: dict, repo_root: Path | None = None, facts: dict | None = None) -> dict:
-    """Audit deck claims against repo source and/or facts.json. Returns structured audit report."""
-    corpus, corpus_nums = _build_repo_corpus(repo_root, facts)
+def _validate_facts(facts: dict | None, *, require_schema: bool) -> list[str]:
+    """Return hard errors when facts.json is present but not derive-from-repo shaped."""
+    if facts is None:
+        return ["facts required for derive-from-repo mode"] if require_schema else []
+    if not isinstance(facts, dict):
+        return ["facts must be a JSON object"]
+    errors: list[str] = []
+    schema = str(facts.get("schema") or "")
+    if require_schema or schema:
+        if schema != FACTS_SCHEMA:
+            errors.append(f"facts schema must be {FACTS_SCHEMA!r}, got {schema!r}")
+    if require_schema:
+        if not facts.get("root") and not facts.get("root_name"):
+            errors.append("facts missing root/root_name from analyze_project")
+        if not isinstance(facts.get("docs"), list) and not isinstance(facts.get("code"), list):
+            errors.append("facts missing docs[]/code[] from analyze_project")
+    return errors
+
+
+def audit_deck(
+    deck: dict,
+    repo_root: Path | None = None,
+    facts: dict | None = None,
+    *,
+    derive_from_repo: bool = False,
+) -> dict:
+    """Audit deck claims against repo source and/or facts.json. Returns structured audit report.
+
+    ``derive_from_repo=True`` (CLI ``--derive``) requires ``dup-presenter.facts.v1`` from
+    ``analyze_project.py`` and refuses silently invented facts blobs.
+    """
+    facts_errors = _validate_facts(facts, require_schema=derive_from_repo)
+    corpus, corpus_nums = _build_repo_corpus(repo_root, facts if not facts_errors else None)
     corpus_lower = corpus.lower()
 
     # Detect safety invariants present in repo
@@ -105,18 +136,40 @@ def audit_deck(deck: dict, repo_root: Path | None = None, facts: dict | None = N
     evidence_errors: list[dict] = []
     safety_warnings: list[dict] = []
     verified_hits = 0
+    for err in facts_errors:
+        evidence_errors.append({"slide": "_facts", "ref": "facts.json", "error": err})
+
+    # Prefer explicit source ids from analyze_project (D* / C* / I*) when present
+    facts_ids: set[str] = set()
+    if isinstance(facts, dict) and not facts_errors:
+        for bucket in ("docs", "code", "images"):
+            for row in facts.get(bucket) or []:
+                if isinstance(row, dict) and row.get("id"):
+                    facts_ids.add(str(row["id"]))
 
     for slide in deck.get("slides") or []:
         sid = str(slide.get("id") or "?")
         text = _slide_text(slide)
 
-        # 1. Explicit evidence citations: ["src/foo.py:42"]
+        # 1. Explicit evidence citations: ["src/foo.py:42"] or analyze_project ids ["C3", "D1"]
         for ref in slide.get("evidence") or []:
-            m = EVIDENCE_RE.match(str(ref).strip())
+            ref_s = str(ref).strip()
+            if ref_s in facts_ids:
+                verified_hits += 1
+                continue
+            m = EVIDENCE_RE.match(ref_s)
             if not m:
                 evidence_errors.append({"slide": sid, "ref": ref, "error": "invalid file:line format"})
                 continue
             rel_path, ln_s, ln_e = m.group(1), m.group(2), m.group(3)
+            # Bare D12 / C3 without facts_ids hit already failed above — treat unknown id-like refs
+            if re.fullmatch(r"[DCI]\d+", rel_path) and not ln_s:
+                evidence_errors.append({
+                    "slide": sid,
+                    "ref": ref,
+                    "error": f"unknown facts source id {rel_path!r} (run analyze_project --out facts.json)",
+                })
+                continue
             if repo_root is None:
                 evidence_errors.append({"slide": sid, "ref": ref, "error": "no --repo provided to verify citation"})
                 continue
@@ -196,6 +249,13 @@ def audit_deck(deck: dict, repo_root: Path | None = None, facts: dict | None = N
         "safety_warnings": safety_warnings,
         "unverified_symbols": unverified_symbols,
         "unverified_numbers": unverified_numbers,
+        "derive_from_repo": bool(derive_from_repo),
+        "facts_schema_ok": len(facts_errors) == 0 if (facts is not None or derive_from_repo) else None,
+        "honesty": (
+            "Derive-from-repo: prefer analyze_project facts.json + --repo; "
+            "ok=false means unverified claims, not Media QA"
+        ),
+        "ready": False,
     }
 
 
@@ -203,7 +263,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="DUP Presenter Claim Audit Gate")
     parser.add_argument("deck", help="Path to deck JSON")
     parser.add_argument("--repo", default="", help="Path to target source repository to verify claims against")
-    parser.add_argument("--facts", default="", help="Optional path to facts.json")
+    parser.add_argument("--facts", default="", help="Optional path to facts.json from analyze_project")
+    parser.add_argument(
+        "--derive",
+        action="store_true",
+        help="Derive-from-repo mode: require dup-presenter.facts.v1 from analyze_project",
+    )
     parser.add_argument("--strict", action="store_true", help="Exit non-zero on ANY unverified number or symbol")
     parser.add_argument("--out", default="", help="Optional JSON report output path")
     args = parser.parse_args()
@@ -219,14 +284,24 @@ def main() -> int:
         fp = Path(args.facts)
         if not fp.is_absolute():
             fp = ROOT / fp
-        if fp.is_file():
-            facts = json.loads(fp.read_text(encoding="utf-8"))
+        if not fp.is_file():
+            print(f"[ERROR] facts file not found: {fp}", file=sys.stderr)
+            return 2
+        facts = json.loads(fp.read_text(encoding="utf-8"))
+    elif args.derive:
+        print("[ERROR] --derive requires --facts from analyze_project.py", file=sys.stderr)
+        return 2
 
     if repo_root is None and facts is None:
         print("[ERROR] Provide --repo <path> and/or --facts <facts.json>", file=sys.stderr)
         return 2
 
-    report = audit_deck(deck, repo_root=repo_root, facts=facts)
+    report = audit_deck(
+        deck,
+        repo_root=repo_root,
+        facts=facts,
+        derive_from_repo=bool(args.derive),
+    )
     if args.out:
         op = Path(args.out)
         if not op.is_absolute():

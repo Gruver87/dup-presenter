@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -22,13 +23,19 @@ from audio_fx import SR, _synth_ui_pop, _synth_whoosh, _write_wav_mono
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY_DIR = ROOT / "public" / "sfx" / "library"
 MANIFEST_PATH = LIBRARY_DIR / "manifest.json"
+LOCK_PATH = ROOT / "config" / "sfx_library.lock.json"
 MANIFEST_SCHEMA = "dup-sfx-library/1"
+LOCK_SCHEMA = "dup-presenter.sfx_library.lock.v1"
 LIBRARY_REL_PREFIX = "sfx/library"
 RNG_SEED = 20260401  # fixed: the same library bytes on every machine
 
 
 class SfxLibraryError(ValueError):
     """Unknown library name or malformed cue (fail-closed)."""
+
+
+class SfxLockError(SfxLibraryError):
+    """Whitelist / sha256 lock mismatch (fail-closed)."""
 
 
 def _fade(x: np.ndarray, sr: int, fade_in: float = 0.004, fade_out: float = 0.012) -> np.ndarray:
@@ -204,7 +211,114 @@ def ensure_library(sr: int = SR) -> dict[str, Any]:
     return manifest
 
 
-def resolve_deck_sfx(deck: dict[str, Any]) -> dict[str, Any]:
+def build_lock(sr: int = SR) -> dict[str, Any]:
+    """Build a whitelist + sha256 lock from a fresh ensure_library() run."""
+    manifest = ensure_library(sr=sr)
+    effects = {
+        str(item["name"]): {
+            "sha256": str(item["sha256"]),
+            "duration_sec": item["duration_sec"],
+            "src": str(item["src"]),
+        }
+        for item in manifest.get("items") or []
+        if isinstance(item, dict) and item.get("name") in LIBRARY_NAMES
+    }
+    if set(effects) != set(LIBRARY_NAMES):
+        raise SfxLockError(
+            f"lock incomplete: got {sorted(effects)} expected {sorted(LIBRARY_NAMES)}"
+        )
+    return {
+        "schema": LOCK_SCHEMA,
+        "ready": False,
+        "sample_rate": int(manifest.get("sample_rate") or sr),
+        "whitelist": sorted(LIBRARY_NAMES),
+        "effects": effects,
+        "honesty": "Procedural SFX only — hash match = byte reproduction, not third-party license claim",
+    }
+
+
+def write_lock(path: Path | None = None, *, sr: int = SR) -> dict[str, Any]:
+    """Write ``config/sfx_library.lock.json`` (or ``path``) from current synthesis."""
+    lock = build_lock(sr=sr)
+    out = Path(path) if path is not None else LOCK_PATH
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return lock
+
+
+def load_lock(path: Path | None = None) -> dict[str, Any]:
+    lock_path = Path(path) if path is not None else LOCK_PATH
+    if not lock_path.is_file():
+        raise SfxLockError(f"SFX lock missing: {lock_path}")
+    try:
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SfxLockError(f"unreadable SFX lock: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != LOCK_SCHEMA:
+        raise SfxLockError(f"SFX lock schema mismatch: {lock_path}")
+    return data
+
+
+def verify_library_lock(
+    *,
+    lock_path: Path | None = None,
+    library_dir: Path | None = None,
+    ensure_if_missing: bool = False,
+) -> dict[str, Any]:
+    """Fail-closed: whitelist names only + on-disk WAV sha256 must match the lock."""
+    lib_dir = Path(library_dir) if library_dir is not None else LIBRARY_DIR
+    if ensure_if_missing and not any(lib_dir.glob("*.wav")):
+        ensure_library()
+    lock = load_lock(lock_path)
+    expected = lock.get("effects") or {}
+    if not isinstance(expected, dict) or not expected:
+        raise SfxLockError("SFX lock has no effects")
+    whitelist = set(lock.get("whitelist") or []) or set(expected)
+    if whitelist != set(LIBRARY_NAMES):
+        raise SfxLockError(
+            f"lock whitelist drifted from LIBRARY_NAMES: "
+            f"lock={sorted(whitelist)} code={sorted(LIBRARY_NAMES)}"
+        )
+
+    hard: list[str] = []
+    soft: list[str] = []
+    verified = 0
+    for name in sorted(LIBRARY_NAMES):
+        meta = expected.get(name)
+        if not isinstance(meta, dict) or not meta.get("sha256"):
+            hard.append(f"missing lock entry for {name!r}")
+            continue
+        wav = lib_dir / f"{name}.wav"
+        if not wav.is_file():
+            hard.append(f"missing WAV for locked effect {name!r}")
+            continue
+        digest = hashlib.sha256(wav.read_bytes()).hexdigest()
+        want = str(meta["sha256"])
+        if digest != want:
+            hard.append(f"sha256 mismatch for {name!r}: disk≠lock")
+            continue
+        verified += 1
+
+    # Extra WAVs may be referenced via src= path cues; warn only (name-cue whitelist is hard).
+    for wav in sorted(lib_dir.glob("*.wav")):
+        stem = wav.stem
+        if stem not in LIBRARY_NAMES:
+            soft.append(f"non-whitelist SFX file present (src-path only): {wav.name}")
+
+    ok = len(hard) == 0
+    return {
+        "ok": ok,
+        "ready": False,
+        "schema": LOCK_SCHEMA,
+        "verified": verified,
+        "hard": hard,
+        "soft": soft,
+        "whitelist": sorted(LIBRARY_NAMES),
+        "honesty": "Hash match = byte reproduction of procedural SFX; not a license audit",
+    }
+
+
+def resolve_deck_sfx(deck: dict[str, Any], *, verify_lock: bool = True) -> dict[str, Any]:
     """Resolve every ``name`` cue into a ``src`` path (generates the library once if needed). Mutates ``deck``."""
     names_used: set[str] = set()
     for slide in deck.get("slides") or []:
@@ -213,6 +327,10 @@ def resolve_deck_sfx(deck: dict[str, Any]) -> dict[str, Any]:
                 names_used.add(str(cue["name"]))
     if names_used:
         ensure_library()
+        if verify_lock and LOCK_PATH.is_file():
+            report = verify_library_lock(ensure_if_missing=False)
+            if not report["ok"]:
+                raise SfxLockError("; ".join(report["hard"][:5]) or "SFX lock failed")
     for slide in deck.get("slides") or []:
         for cue in slide.get("sfx") or []:
             if isinstance(cue, dict) and cue.get("name") is not None:
@@ -221,3 +339,47 @@ def resolve_deck_sfx(deck: dict[str, Any]) -> dict[str, Any]:
                 # Replace the name with the resolved path so the validated deck carries one source only.
                 cue["src"] = library_src(cue.pop("name"))
     return deck
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Named SFX library — ensure / lock / verify")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("ensure", help="Regenerate public/sfx/library WAVs + manifest")
+    p_lock = sub.add_parser("lock", help="Write config/sfx_library.lock.json from synthesis")
+    p_lock.add_argument("--out", type=Path, default=None)
+    p_verify = sub.add_parser("verify", help="Verify whitelist + sha256 lock vs disk")
+    p_verify.add_argument("--lock", type=Path, default=None)
+    p_verify.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    if args.cmd == "ensure":
+        man = ensure_library()
+        print(f"sfx ensure items={len(man.get('items') or [])} → {MANIFEST_PATH}")
+        return 0
+    if args.cmd == "lock":
+        lock = write_lock(args.out)
+        print(f"sfx lock wrote {args.out or LOCK_PATH} effects={len(lock['effects'])}")
+        return 0
+    if args.cmd == "verify":
+        try:
+            report = verify_library_lock(lock_path=args.lock, ensure_if_missing=True)
+        except SfxLockError as exc:
+            print(f"FAIL: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(
+                f"sfx_lock ok={report['ok']} verified={report['verified']} "
+                f"hard={len(report['hard'])}"
+            )
+            for h in report["hard"]:
+                print(f"  HARD {h}")
+        return 0 if report["ok"] else 1
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

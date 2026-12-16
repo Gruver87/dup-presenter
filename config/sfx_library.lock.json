@@ -1,0 +1,70 @@
+{
+  "schema": "dup-presenter.sfx_library.lock.v1",
+  "ready": false,
+  "sample_rate": 48000,
+  "whitelist": [
+    "click",
+    "ding",
+    "error",
+    "impact",
+    "pop",
+    "riser",
+    "success",
+    "terminal",
+    "tick",
+    "whoosh"
+  ],
+  "effects": {
+    "click": {
+      "sha256": "8a7d15d03e92766efb9f8de4bc35f04aaf15f5055293cb522941259b3160b883",
+      "duration_sec": 0.04,
+      "src": "sfx/library/click.wav"
+    },
+    "ding": {
+      "sha256": "a58c1ed911a1dae2b77aa2b601ef1915ea1ee1592a4374e1705282ed914dd04b",
+      "duration_sec": 1.4,
+      "src": "sfx/library/ding.wav"
+    },
+    "error": {
+      "sha256": "8f3c2f7f979f32109b1dee699a814066c9bfaa27cfabc23abeebaa9e63d94e9d",
+      "duration_sec": 0.36,
+      "src": "sfx/library/error.wav"
+    },
+    "impact": {
+      "sha256": "a4082a3c0d60da9005923b869adc77ba3a073b854ffc75cd742c1b06aff4bf97",
+      "duration_sec": 0.9,
+      "src": "sfx/library/impact.wav"
+    },
+    "pop": {
+      "sha256": "d4ab25d4ca535873edc84a84a74c6cd6c6949c864e5b0440695a147780b1dbf8",
+      "duration_sec": 0.13,
+      "src": "sfx/library/pop.wav"
+    },
+    "riser": {
+      "sha256": "38242163436f703fcf59e36baa094105b08ee3db5cbc4a19c4e8587bb56ad85b",
+      "duration_sec": 1.6,
+      "src": "sfx/library/riser.wav"
+    },
+    "success": {
+      "sha256": "8b985ad9686c5caee68e796ba735cd94b9a7c2557851cedfd422c2c3054f8d61",
+      "duration_sec": 0.95,
+      "src": "sfx/library/success.wav"
+    },
+    "terminal": {
+      "sha256": "366d0630f14c7c6617d295d79949ddf9a91d7425c3e44ba681c272ab97a567c7",
+      "duration_sec": 0.34,
+      "src": "sfx/library/terminal.wav"
+    },
+    "tick": {
+      "sha256": "25dac755d8cef337480653d6e0f7487d45e21f01cce797b62c6050f46d9cdde0",
+      "duration_sec": 0.03,
+      "src": "sfx/library/tick.wav"
+    },
+    "whoosh": {
+      "sha256": "78e37b72d28bfe5022a6be7c8d7557cbf449d05766c152d8d84274a67eda4252",
+      "duration_sec": 0.38,
+      "src": "sfx/library/whoosh.wav"
+    }
+  },
+  "honesty": "Procedural SFX only — hash match = byte reproduction, not third-party license claim"
+}

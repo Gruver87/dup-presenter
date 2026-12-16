@@ -1,6 +1,6 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-16T16:22:06Z` from live catalogs._
+_Generated `2026-12-16T18:23:41Z` from live catalogs._
 
 ## Snapshot
 
@@ -10,13 +10,14 @@ _Generated `2026-12-16T16:22:06Z` from live catalogs._
 | Themes | 13 |
 | Director presets | 7 |
 | Mood packs | 10 |
+| Shot recipes | 5 |
 | Decks in corpus | 108 |
 | MCP core / full | 18 / 45 |
 
 ## Product notes
 
 - Binary C2PA embed: **refused** — JSON sidecar via write_provenance_sidecar / scripts/c2pa_sidecar.py; embed_c2pa_binary always refuses
-- Media QA: hard_fails=0 is an integrity check
+- Media QA: hard_fails=0 is integrity only — 
 - Non-goals: HyperFrames dual renderer; global deck.camera / city FPV; CapCut clone / template marketplace; multi-agent as default; unpaid Imagine without ask
 
 ## MCP profiles
@@ -32,6 +33,27 @@ Default agent surface is --profile core (18). Full catalog: --profile full (45).
 `apply_brand_kit`, `auto_fix_deck`, `avatar_lab_status`, `cinema_oneshot`, `course_pack`, `export_blender_stage`, `export_otio`, `export_pptx`, `find_semantic_shorts`, `generate_ideas`, `idea_to_deck`, `import_office`, `insert_slide`, `list_actors`, `list_brands`, `list_music_catalog`, `merge_videos`, `move_slide`, `plan_video_pack`, `remove_slide`, `render_slide_clip`, `run_batch_factory`, `screen_reframe`, `skeleton_cinema_direct`, `transcript_cut`, `translate_deck`, `write_provenance_sidecar`
 
 See also [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md).
+
+## Shot recipes
+
+Markdown cards mapped to existing slide types (no new ALLOWED_TYPES):
+
+| Id | Slide type | Demo deck | Energy |
+|----|------------|-----------|--------|
+| `stat_burst` | `stat_burst` | `showcase-animated-chart.json` | high |
+| `before_after` | `before_after` | `showcase-before-after.json` | medium |
+| `device_showcase` | `device_showcase` | `dup-presenter-showreel.json` | medium |
+| `versus_split` | `versus_split` | `studio-universal-demo.json` | high |
+| `quote` | `quote` | `showcase-theme-paper-warm.json` | low |
+
+Path: [`config/shot_recipes/index.json`](../config/shot_recipes/index.json).
+
+## VO trim + contact-sheet review
+
+- VO trim: `python scripts/voice_trim.py --script "..." --captions <caps.json> --json`
+  — Filler/stutter vs script only; never cut fuzzy ASR mistranscribes
+- Contact-sheet: `python scripts/contact_sheet_review.py init --slug <slug>`
+  — schema [`contact_sheet_review.v1.schema.json`](../schemas/contact_sheet_review.v1.schema.json)
 
 ## Slide types → example decks
 

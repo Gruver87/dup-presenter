@@ -29,6 +29,28 @@
       "note": "DX loop — not Media QA"
     },
     {
+      "id": "shot-recipe-and-vo-trim",
+      "steps": [
+        "Read config/shot_recipes/<type>.md (or MCP dup://catalog/shot-recipes)",
+        "python scripts/layout_qa.py decks/<deck>.json --strict",
+        "python scripts/voice_trim.py --script \"...\" --captions <caps.json> --json",
+        "python scripts/transcript_cut.py --mode subsequence --edited-text \"<from voice_trim>\" --captions <caps.json> --src <wav> --dest <out> --dry-run",
+        "python scripts/contact_sheet_review.py init --slug <slug>",
+        "python scripts/contact_sheet_review.py pin --slug <slug> --sec 1.2 --note \"...\""
+      ],
+      "note": "Peer-steal P0/P1 — recipes + layout gates + VO trim + contact-sheet pins"
+    },
+    {
+      "id": "derive-from-repo-and-sfx-lock",
+      "steps": [
+        "python scripts/analyze_project.py <repo> --out work/<slug>/facts.json",
+        "python scripts/claim_audit.py decks/<deck>.json --repo <repo> --facts work/<slug>/facts.json --derive --strict",
+        "python scripts/sfx_library.py verify",
+        "python scripts/sfx_library.py lock   # only after intentional SFX synth change"
+      ],
+      "note": "Peer-steal P2 — facts schema + SFX sha lock"
+    },
+    {
       "id": "publish-pack",
       "steps": [
         "python scripts/present_pack.py decks/<deck>.json --write",

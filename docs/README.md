@@ -20,6 +20,9 @@ Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-prese
 | [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md) | Cinema Oneshot — async, budget, planner |
 | [guides/MEDIA_CATALOG.md](guides/MEDIA_CATALOG.md) | Coverr / B-roll / media catalog |
 | [guides/WARP_AUDIO.md](guides/WARP_AUDIO.md) | Transcript `warp_audio` (ffmpeg atempo) |
+| [`config/shot_recipes/index.json`](../config/shot_recipes/index.json) | Shot recipe cards (existing slide types) |
+| VO trim / contact-sheet | `python scripts/voice_trim.py` · `python scripts/contact_sheet_review.py` |
+| Derive-from-repo / SFX lock | `analyze_project.py` → `claim_audit.py --derive` · `sfx_library.py verify` |
 | [CYCLES_OPTIX.md](CYCLES_OPTIX.md) | Blender Cycles OptiX honesty |
 
 ## Reference

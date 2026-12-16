@@ -1,0 +1,43 @@
+{
+  "schema": "dup-presenter.shot_recipes.v1",
+  "ready": false,
+  "note": "Markdown cards mapped to existing ALLOWED_TYPES — no new slide types.",
+  "recipes": [
+    {
+      "id": "stat_burst",
+      "slide_type": "stat_burst",
+      "path": "config/shot_recipes/stat_burst.md",
+      "demo_deck": "showcase-animated-chart.json",
+      "energy": "high"
+    },
+    {
+      "id": "before_after",
+      "slide_type": "before_after",
+      "path": "config/shot_recipes/before_after.md",
+      "demo_deck": "showcase-before-after.json",
+      "energy": "medium"
+    },
+    {
+      "id": "device_showcase",
+      "slide_type": "device_showcase",
+      "path": "config/shot_recipes/device_showcase.md",
+      "demo_deck": "dup-presenter-showreel.json",
+      "energy": "medium"
+    },
+    {
+      "id": "versus_split",
+      "slide_type": "versus_split",
+      "path": "config/shot_recipes/versus_split.md",
+      "demo_deck": "studio-universal-demo.json",
+      "energy": "high"
+    },
+    {
+      "id": "quote",
+      "slide_type": "quote",
+      "path": "config/shot_recipes/quote.md",
+      "demo_deck": "showcase-theme-paper-warm.json",
+      "energy": "low"
+    }
+  ],
+  "honesty": "Operator aids only — not Media QA PASS and not new Remotion components"
+}

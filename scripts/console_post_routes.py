@@ -2510,6 +2510,72 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
             return
 
+    if path == "/api/qa/contact-sheet/init":
+        try:
+            from contact_sheet_review import ContactSheetReviewError, init_from_frames
+
+            slug = _valid_slug(str(body.get("slug") or ""))
+            limit = int(body.get("limit") or 8)
+            res = init_from_frames(slug, out_dir=OUT_DIR, work_dir=WORK_DIR, max_frames=limit)
+            h._json(200, {k: v for k, v in res.items() if k != "review"})
+            return
+        except (ContactSheetReviewError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/qa/contact-sheet/pin":
+        try:
+            from contact_sheet_review import ContactSheetReviewError, add_pin
+
+            slug = _valid_slug(str(body.get("slug") or ""))
+            res = add_pin(
+                slug,
+                sec=float(body.get("sec")),
+                note=str(body.get("note") or ""),
+                severity=str(body.get("severity") or "info"),
+                frame_file=str(body.get("frame_file") or "").strip() or None,
+                work_dir=WORK_DIR,
+            )
+            h._json(200, res)
+            return
+        except (ContactSheetReviewError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
+    if path == "/api/voice/trim":
+        try:
+            from voice_trim import VoiceTrimError, plan_voice_trim
+
+            script = str(body.get("script") or "")
+            words = body.get("words")
+            captions = body.get("captions")
+            if isinstance(words, list):
+                raw_words = words
+            elif isinstance(captions, list):
+                from transcript_cut import extract_words_from_captions
+
+                raw_words = extract_words_from_captions(captions)
+            else:
+                h._json(400, {"ok": False, "error": "provide words[] or captions[]"})
+                return
+            extra = body.get("extra_fillers")
+            extras = [str(x) for x in extra] if isinstance(extra, list) else []
+            res = plan_voice_trim(script, raw_words, extra_fillers=extras)
+            h._json(200, res)
+            return
+        except VoiceTrimError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+            return
+
     if path == "/api/reframe/screen":
         try:
             from screen_reframe import ScreenReframeError, plan_screen_focus, reframe_screen_demo

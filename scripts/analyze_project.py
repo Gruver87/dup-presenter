@@ -303,6 +303,7 @@ def analyze(root: Path) -> dict:
     urls = collect_urls([d["text"] for d in docs])
     return {
         "schema": "dup-presenter.facts.v1",
+        "ready": False,
         "root": str(root.resolve()),
         "root_name": root.name,
         "project": {"name": name, "description": description},
@@ -311,6 +312,13 @@ def analyze(root: Path) -> dict:
         "code": code,
         "images": images,
         "stats": stats,
+        "claim_audit": {
+            "cli": (
+                "python scripts/claim_audit.py decks/<deck>.json "
+                f"--repo {root.resolve()} --facts <this-file> --derive --strict"
+            ),
+            "honesty": "Cite evidence as file:line or facts ids (D*/C*/I*); inventing numbers is refused",
+        },
     }
 
 

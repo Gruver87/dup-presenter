@@ -134,6 +134,78 @@ class SfxLibraryTests(unittest.TestCase):
         for name in sorted(sfx.LIBRARY_NAMES):
             validate_deck(_deck([{"name": name, "at_sec": 0.1}]), check_assets=False)
 
+    def test_lock_verify_and_tamper(self) -> None:
+        lock = sfx.write_lock(self.tmp / "sfx.lock.json")
+        self.assertEqual(lock["schema"], sfx.LOCK_SCHEMA)
+        self.assertFalse(lock["ready"])
+        report = sfx.verify_library_lock(lock_path=self.tmp / "sfx.lock.json")
+        self.assertTrue(report["ok"], report["hard"])
+        # Tamper one WAV → hard fail
+        victim = self.lib_dir / "impact.wav"
+        victim.write_bytes(victim.read_bytes() + b"\x00\x01")
+        bad = sfx.verify_library_lock(lock_path=self.tmp / "sfx.lock.json")
+        self.assertFalse(bad["ok"])
+        self.assertTrue(any("impact" in h for h in bad["hard"]))
+
+
+class TestMusicCatalogSha(unittest.TestCase):
+    def test_verify_catalog_sha256(self) -> None:
+        import music_library as ml
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Minimal silent-ish wav header + tiny pcm via sfx write helper
+            from audio_fx import _write_wav_mono
+            import numpy as np
+
+            track = root / "loop.wav"
+            _write_wav_mono(track, np.zeros(4800, dtype=np.float64), 48000)
+            digest = hashlib.sha256(track.read_bytes()).hexdigest()
+            catalog = {
+                "schema": "dup-music-catalog/1",
+                "tracks": [{"file": "loop.wav", "sha256": digest, "id": "loop"}],
+            }
+            ok = ml.verify_catalog_sha256(catalog, music_dir=root)
+            self.assertTrue(ok["ok"], ok["hard"])
+            catalog["tracks"][0]["sha256"] = "0" * 64
+            bad = ml.verify_catalog_sha256(catalog, music_dir=root)
+            self.assertFalse(bad["ok"])
+
+
+class TestClaimDerive(unittest.TestCase):
+    def test_derive_requires_facts_schema(self) -> None:
+        import claim_audit as ca
+
+        deck = {"slug": "x", "slides": [{"id": "s1", "title": "T", "voice_text": "hi"}]}
+        bad = ca.audit_deck(deck, facts={"schema": "wrong"}, derive_from_repo=True)
+        self.assertFalse(bad["hard_ok"])
+        self.assertTrue(any("facts schema" in e["error"] for e in bad["evidence_errors"]))
+
+        facts = {
+            "schema": ca.FACTS_SCHEMA,
+            "root": "/tmp/demo",
+            "root_name": "demo",
+            "docs": [{"id": "D1", "text": "PRICE_SCALE 100000000"}],
+            "code": [{"id": "C1", "path": "a.py", "summary": "x", "symbols": []}],
+        }
+        good = ca.audit_deck(
+            {
+                "slug": "y",
+                "slides": [
+                    {
+                        "id": "s1",
+                        "title": "T",
+                        "voice_text": "See evidence.",
+                        "evidence": ["D1"],
+                    }
+                ],
+            },
+            facts=facts,
+            derive_from_repo=True,
+        )
+        self.assertTrue(good["hard_ok"], good)
+        self.assertTrue(good["derive_from_repo"])
+
 
 if __name__ == "__main__":
     unittest.main()

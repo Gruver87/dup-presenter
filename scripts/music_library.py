@@ -388,6 +388,43 @@ def load_music_catalog(
     return data
 
 
+def verify_catalog_sha256(
+    catalog: dict[str, Any],
+    music_dir: Path = MUSIC_DIR,
+) -> dict[str, Any]:
+    """Fail-closed check: each catalog track sha256 must match the file on disk."""
+    hard: list[str] = []
+    verified = 0
+    for entry in catalog.get("tracks") or []:
+        if not isinstance(entry, dict):
+            hard.append("non-object track entry")
+            continue
+        fname = str(entry.get("file") or "").strip()
+        if not fname or "/" in fname or "\\" in fname or ".." in fname:
+            hard.append(f"unsafe track file ref: {fname!r}")
+            continue
+        path = music_dir / fname
+        if not path.is_file():
+            hard.append(f"missing track file: {fname}")
+            continue
+        want = str(entry.get("sha256") or "").strip().lower()
+        if not want:
+            hard.append(f"track {fname} has no sha256 in catalog")
+            continue
+        got = _sha256_file(path).lower()
+        if got != want:
+            hard.append(f"sha256 mismatch for {fname}")
+            continue
+        verified += 1
+    return {
+        "ok": len(hard) == 0,
+        "ready": False,
+        "verified": verified,
+        "hard": hard,
+        "honesty": "Catalog sha256 match = byte reproduction of local music files",
+    }
+
+
 def scan_music_library(
     music_dir: Path = MUSIC_DIR,
     *,

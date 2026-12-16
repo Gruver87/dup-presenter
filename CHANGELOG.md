@@ -4,6 +4,21 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Peer-steal P0/P1 (shotcraft / talkcraft / remotion-SOP):**
+  `config/shot_recipes/` — 5 markdown cards (`stat_burst`, `before_after`,
+  `device_showcase`, `versus_split`, `quote`) mapped to existing slide types;
+  Help Gallery + MCP resource `dup://catalog/shot-recipes` (tools stay 18/45).
+  `layout_qa` pre-layout gates: `LQ_HOLD_SHORT`, `LQ_SPARSE_HOLD`, `LQ_TITLE_MIN`,
+  `LQ_POINT_DENSITY` + reason_codes.explain. `scripts/voice_trim.py` — filler/stutter
+  vs script, never cuts fuzzy ASR mistranscribes; console `POST /api/voice/trim`.
+  Contact-sheet review: `schemas/contact_sheet_review.v1.schema.json`,
+  `scripts/contact_sheet_review.py`, console GET/POST `/api/qa/contact-sheet*`,
+  MCP schema resource. Tests: `tests/test_peer_steal_p0_p1.py`.
+- **Peer-steal P2:** `config/sfx_library.lock.json` + `sfx_library.py lock|verify`
+  (whitelist + sha256); resolve refuses tampered named SFX. Music catalog
+  `verify_catalog_sha256`. Claim audit `--derive` requires `analyze_project`
+  facts schema `dup-presenter.facts.v1`; evidence may cite `D*`/`C*`/`I*` ids.
+
 ## [0.1.52] - 2026-12-16
 
 Target release: v0.1.52

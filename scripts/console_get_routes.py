@@ -212,6 +212,19 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return
 
+    if path == "/api/qa/contact-sheet":
+        slug = (qs.get("slug") or [""])[0]
+        try:
+            from contact_sheet_review import ContactSheetReviewError, load_review
+
+            review = load_review(slug, work_dir=WORK_DIR)
+            h._json(200, {"ok": True, **review})
+        except ContactSheetReviewError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     qa_frame = re.match(r"^/qa-frame/([A-Za-z0-9_-]{1,80})/((?:frame_\d{2}|full_\d{8})\.jpg)$", path)
     if qa_frame:
         fpath = WORK_DIR / qa_frame.group(1) / "qa_frames" / qa_frame.group(2)

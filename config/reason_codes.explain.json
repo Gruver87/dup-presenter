@@ -38,6 +38,26 @@
       "fix": "Shorten title under ~48 chars for Shorts",
       "doc": "docs/COOKBOOK.md"
     },
+    "LQ_HOLD_SHORT": {
+      "cause": "Slide duration_sec below minimum hold (~1.5s)",
+      "fix": "Raise duration_sec or merge flash beats; layout_qa.py",
+      "doc": "config/shot_recipes/"
+    },
+    "LQ_SPARSE_HOLD": {
+      "cause": "Long duration with very thin voice (dead-space / empty margin proxy)",
+      "fix": "Shorten duration_sec or add purposeful VO; see shot recipes",
+      "doc": "config/shot_recipes/"
+    },
+    "LQ_TITLE_MIN": {
+      "cause": "Display title/headline shorter than video min-size proxy",
+      "fix": "Use a readable 3+ char headline; layout_qa.py",
+      "doc": "config/shot_recipes/"
+    },
+    "LQ_POINT_DENSITY": {
+      "cause": "Too many compare points on versus/before_after",
+      "fix": "Keep ≤5 points per side; split into another slide",
+      "doc": "config/shot_recipes/versus_split.md"
+    },
     "AQ_INTERIOR_SILENCE": {
       "cause": "Interior silence longer than Media QA tolerance",
       "fix": "Tighten VO or trim pads; re-run media_qa",

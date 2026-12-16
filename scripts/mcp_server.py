@@ -129,8 +129,12 @@ RESOURCE_MCP_CONTRACT = "dup://catalog/mcp-contract"
 RESOURCE_MCP_SCORE = "dup://catalog/mcp-score"
 RESOURCE_EXPLAIN = "dup://catalog/reason-codes-explain"
 RESOURCE_NLE_BOUNDARY = "dup://docs/nle-boundary"
+RESOURCE_SHOT_RECIPES = "dup://catalog/shot-recipes"
+RESOURCE_CONTACT_SHEET_SCHEMA = "dup://schemas/contact-sheet-review.v1"
 DECK_URI_PREFIX = "dup://decks/"
 NLE_BOUNDARY_DOC = ROOT / "docs" / "NLE_PREVIEW.md"
+SHOT_RECIPES_INDEX = ROOT / "config" / "shot_recipes" / "index.json"
+CONTACT_SHEET_SCHEMA = ROOT / "schemas" / "contact_sheet_review.v1.schema.json"
 JSONRPC_INVALID_PARAMS = -32602
 JSONRPC_RESOURCE_NOT_FOUND = -32002
 
@@ -2240,6 +2244,10 @@ def _list_resources() -> list[dict]:
          "description": "config/reason_codes.explain.json — cause/fix/doc for doctor & QA codes."},
         {"uri": RESOURCE_NLE_BOUNDARY, "name": "nle-boundary", "title": "NLE preview boundary", "mimeType": "text/markdown",
          "description": "docs/NLE_PREVIEW.md — allowed scene ops vs CapCut non-goals."},
+        {"uri": RESOURCE_SHOT_RECIPES, "name": "shot-recipes", "title": "Shot recipe cards", "mimeType": "application/json",
+         "description": "config/shot_recipes/index.json — markdown recipe cards mapped to existing slide types (no new ALLOWED_TYPES)."},
+        {"uri": RESOURCE_CONTACT_SHEET_SCHEMA, "name": "contact-sheet-review-schema", "title": "Contact-sheet review schema", "mimeType": "application/schema+json",
+         "description": "schemas/contact_sheet_review.v1.schema.json — pin frame + note pack for Visual QA stills."},
     ]
     for p in sorted(DECKS_DIR.glob("*.json")):
         resources.append({
@@ -2323,6 +2331,16 @@ def _read_resource(uri: str) -> dict:
             raise ResourceNotFound(uri)
         text = NLE_BOUNDARY_DOC.read_text(encoding="utf-8")
         mime = "text/markdown"
+    elif uri == RESOURCE_SHOT_RECIPES:
+        if not SHOT_RECIPES_INDEX.is_file():
+            raise ResourceNotFound(uri)
+        text = SHOT_RECIPES_INDEX.read_text(encoding="utf-8")
+        mime = "application/json"
+    elif uri == RESOURCE_CONTACT_SHEET_SCHEMA:
+        if not CONTACT_SHEET_SCHEMA.is_file():
+            raise ResourceNotFound(uri)
+        text = CONTACT_SHEET_SCHEMA.read_text(encoding="utf-8")
+        mime = "application/schema+json"
     elif uri.startswith(DECK_URI_PREFIX):
         se = _lazy_import("slide_edit", feature=uri)
         try:

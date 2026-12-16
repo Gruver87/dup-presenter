@@ -1,12 +1,13 @@
 {
   "schema": "dup-presenter.help_gallery.v1",
-  "generated_utc": "2026-12-16T16:22:06Z",
+  "generated_utc": "2026-12-16T18:23:41Z",
   "version_note": "Index is regenerated from disk catalogs",
   "counts": {
     "allowed_types": 30,
     "themes": 13,
     "director_presets": 7,
     "mood_packs": 10,
+    "shot_recipes": 5,
     "decks": 108,
     "mcp_core": 18,
     "mcp_full": 45
@@ -330,6 +331,49 @@
     "retro",
     "space"
   ],
+  "shot_recipes": {
+    "schema": "dup-presenter.shot_recipes.v1",
+    "ready": false,
+    "note": "Markdown cards mapped to existing ALLOWED_TYPES — no new slide types.",
+    "recipes": [
+      {
+        "id": "stat_burst",
+        "slide_type": "stat_burst",
+        "path": "config/shot_recipes/stat_burst.md",
+        "demo_deck": "showcase-animated-chart.json",
+        "energy": "high"
+      },
+      {
+        "id": "before_after",
+        "slide_type": "before_after",
+        "path": "config/shot_recipes/before_after.md",
+        "demo_deck": "showcase-before-after.json",
+        "energy": "medium"
+      },
+      {
+        "id": "device_showcase",
+        "slide_type": "device_showcase",
+        "path": "config/shot_recipes/device_showcase.md",
+        "demo_deck": "dup-presenter-showreel.json",
+        "energy": "medium"
+      },
+      {
+        "id": "versus_split",
+        "slide_type": "versus_split",
+        "path": "config/shot_recipes/versus_split.md",
+        "demo_deck": "studio-universal-demo.json",
+        "energy": "high"
+      },
+      {
+        "id": "quote",
+        "slide_type": "quote",
+        "path": "config/shot_recipes/quote.md",
+        "demo_deck": "showcase-theme-paper-warm.json",
+        "energy": "low"
+      }
+    ],
+    "honesty": "Operator aids only — not Media QA PASS and not new Remotion components"
+  },
   "mcp": {
     "core": [
       "audit_deck_claims",
@@ -512,5 +556,15 @@
     "mcp": "transcript_cut mode=asr_realign (faster-whisper)",
     "cli": "python scripts/transcript_cut.py --mode asr_realign --src <media> --dest <out> --edited-text \"...\"",
     "honesty": "lab-grade phonetic path — not Descript-grade polish claim"
+  },
+  "voice_trim": {
+    "cli": "python scripts/voice_trim.py --script \"...\" --captions <caps.json> --json",
+    "next": "Feed edited_text to transcript_cut (subsequence|asr_realign)",
+    "honesty": "Filler/stutter vs script only; never cut fuzzy ASR mistranscribes"
+  },
+  "contact_sheet_review": {
+    "cli": "python scripts/contact_sheet_review.py init --slug <slug>",
+    "schema": "schemas/contact_sheet_review.v1.schema.json",
+    "honesty": "Operator pins on Visual QA stills — not Media QA PASS"
   }
 }

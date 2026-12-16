@@ -29,12 +29,27 @@ from theme_catalog import THEME_CATALOG, THEME_IDS  # noqa: E402
 OUT_MD = ROOT / "docs" / "HELP_GALLERY.md"
 OUT_JSON = ROOT / "docs" / "help_gallery_index.json"
 PROMPTS = ROOT / "docs" / "prompts"
+SHOT_RECIPES_DIR = ROOT / "config" / "shot_recipes"
+SHOT_RECIPES_INDEX = SHOT_RECIPES_DIR / "index.json"
 
 
 def _mood_packs() -> list[str]:
     if not PROMPTS.is_dir():
         return []
     return sorted(p.name for p in PROMPTS.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+
+def _shot_recipes() -> dict[str, Any]:
+    if not SHOT_RECIPES_INDEX.is_file():
+        return {"schema": "dup-presenter.shot_recipes.v1", "ready": False, "recipes": []}
+    try:
+        data = json.loads(SHOT_RECIPES_INDEX.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"schema": "dup-presenter.shot_recipes.v1", "ready": False, "recipes": []}
+    if not isinstance(data, dict):
+        return {"schema": "dup-presenter.shot_recipes.v1", "ready": False, "recipes": []}
+    data["ready"] = False
+    return data
 
 
 def _example_decks_by_type(corpus: dict[str, Any]) -> dict[str, list[str]]:
@@ -57,6 +72,8 @@ def build_index() -> dict[str, Any]:
     full = sorted(t["name"] for t in TOOLS)
     full_only = sorted(set(full) - set(core))
     moods = _mood_packs()
+    shot_recipes = _shot_recipes()
+    shot_n = len(shot_recipes.get("recipes") or [])
     return {
         "schema": "dup-presenter.help_gallery.v1",
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -66,6 +83,7 @@ def build_index() -> dict[str, Any]:
             "themes": len(THEME_IDS),
             "director_presets": len(DIRECTOR_PRESETS),
             "mood_packs": len(moods),
+            "shot_recipes": shot_n,
             "decks": corpus["decks"],
             "mcp_core": len(core),
             "mcp_full": len(full),
@@ -77,6 +95,7 @@ def build_index() -> dict[str, Any]:
         "themes": THEME_CATALOG,
         "director_presets": sorted(DIRECTOR_PRESETS.keys()),
         "mood_packs": moods,
+        "shot_recipes": shot_recipes,
         "mcp": {
             "core": core,
             "full_only": full_only,
@@ -106,6 +125,16 @@ def build_index() -> dict[str, Any]:
             "cli": "python scripts/transcript_cut.py --mode asr_realign --src <media> --dest <out> --edited-text \"...\"",
             "honesty": "lab-grade phonetic path — not Descript-grade polish claim",
         },
+        "voice_trim": {
+            "cli": "python scripts/voice_trim.py --script \"...\" --captions <caps.json> --json",
+            "next": "Feed edited_text to transcript_cut (subsequence|asr_realign)",
+            "honesty": "Filler/stutter vs script only; never cut fuzzy ASR mistranscribes",
+        },
+        "contact_sheet_review": {
+            "cli": "python scripts/contact_sheet_review.py init --slug <slug>",
+            "schema": "schemas/contact_sheet_review.v1.schema.json",
+            "honesty": "Operator pins on Visual QA stills — not Media QA PASS",
+        },
     }
 
 
@@ -124,6 +153,7 @@ def render_markdown(index: dict[str, Any]) -> str:
         f"| Themes | {c['themes']} |",
         f"| Director presets | {c['director_presets']} |",
         f"| Mood packs | {c['mood_packs']} |",
+        f"| Shot recipes | {c.get('shot_recipes', 0)} |",
         f"| Decks in corpus | {c['decks']} |",
         f"| MCP core / full | {c['mcp_core']} / {c['mcp_full']} |",
         "",
@@ -147,11 +177,36 @@ def render_markdown(index: dict[str, Any]) -> str:
         "",
         "See also [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md).",
         "",
-        "## Slide types → example decks",
+        "## Shot recipes",
         "",
-        "| Type | Example decks |",
-        "|------|---------------|",
+        "Markdown cards mapped to existing slide types (no new ALLOWED_TYPES):",
+        "",
+        "| Id | Slide type | Demo deck | Energy |",
+        "|----|------------|-----------|--------|",
     ]
+    for r in (index.get("shot_recipes") or {}).get("recipes") or []:
+        lines.append(
+            f"| `{r.get('id')}` | `{r.get('slide_type')}` | "
+            f"`{r.get('demo_deck')}` | {r.get('energy')} |"
+        )
+    lines.extend(
+        [
+            "",
+            "Path: [`config/shot_recipes/index.json`](../config/shot_recipes/index.json).",
+            "",
+            "## VO trim + contact-sheet review",
+            "",
+            f"- VO trim: `{index.get('voice_trim', {}).get('cli', '')}`",
+            f"  — {index.get('voice_trim', {}).get('honesty', '')}",
+            f"- Contact-sheet: `{index.get('contact_sheet_review', {}).get('cli', '')}`",
+            "  — schema [`contact_sheet_review.v1.schema.json`](../schemas/contact_sheet_review.v1.schema.json)",
+            "",
+            "## Slide types → example decks",
+            "",
+            "| Type | Example decks |",
+            "|------|---------------|",
+        ]
+    )
     for row in index["slide_types"]:
         ex = ", ".join(f"`{d}`" for d in row["example_decks"]) or "_(none in corpus)_"
         lines.append(f"| `{row['type']}` | {ex} |")
