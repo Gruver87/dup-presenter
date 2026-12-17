@@ -1402,6 +1402,161 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    # Image Studio: instruction edit of the CURRENT image — free-first chain, not T2I from scratch.
+    if path == "/api/art/edit":
+        try:
+            from art_restyler import resolve_path, slugify
+            from art_studio import ArtStudioError, edit_image_auto
+
+            _load_user_env_into_os()
+            input_raw = str(body.get("input") or "").strip()
+            instruction = str(body.get("instruction") or body.get("prompt") or "").strip()
+            provider = str(body.get("provider") or "auto").strip().lower() or "auto"
+            if "allow_paid" in body:
+                allow_paid = bool(body.get("allow_paid"))
+            else:
+                allow_paid = True
+            if not input_raw:
+                h._json(400, {"ok": False, "error": "нужен исходник (input) — та картинка, которую правим"})
+                return
+            if len(instruction) < 3:
+                h._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "напиши что изменить: например «меч в руках, тёмный космический фон»",
+                    },
+                )
+                return
+            if "offline_only" not in body:
+                offline_only = True
+            else:
+                offline_only = bool(body.get("offline_only"))
+            if offline_only:
+                h._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "offline_only refuses edit — включи Интернет ON",
+                    },
+                )
+                return
+            try:
+                srv._sync_internet_approvals(True)
+            except Exception:
+                pass
+            src = resolve_path(input_raw, purpose="read")
+            if src is None or not src.is_file():
+                h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
+                return
+            slug = slugify(str(body.get("slug") or "edit"))
+            res = edit_image_auto(
+                src,
+                instruction,
+                slug=slug,
+                provider=provider,
+                offline_only=False,
+                allow_paid=allow_paid,
+            )
+        except (ArtStudioError, ValueError, TypeError, SecretLeakError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"edit failed: {type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/art/save":
+        try:
+            from art_studio import ArtStudioError, save_art_named
+
+            rel = str(body.get("file") or body.get("input") or "").strip()
+            name = str(body.get("name") or "").strip()
+            res = save_art_named(rel, name=name)
+        except (ArtStudioError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/art/delete":
+        try:
+            from art_studio import ArtStudioError, delete_art_file
+
+            rel = str(body.get("file") or "").strip()
+            res = delete_art_file(rel)
+        except (ArtStudioError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    # Image Studio: multi-ref compose (character + props → one coherent still). Fal Kontext /multi.
+    if path == "/api/art/compose":
+        try:
+            from art_restyler import resolve_path, slugify
+            from art_studio import ArtStudioError, compose_images_fal
+
+            _load_user_env_into_os()
+            raw_files = body.get("files") or body.get("images") or []
+            if isinstance(raw_files, str):
+                raw_files = [x.strip() for x in raw_files.split(",") if x.strip()]
+            if not isinstance(raw_files, list):
+                h._json(400, {"ok": False, "error": "files: нужен список путей (персонаж + референсы)"})
+                return
+            instruction = str(body.get("instruction") or body.get("prompt") or "").strip()
+            labels_raw = body.get("labels") or []
+            if isinstance(labels_raw, str):
+                labels = [x.strip() for x in labels_raw.split(",") if x.strip()]
+            elif isinstance(labels_raw, list):
+                labels = [str(x).strip() for x in labels_raw if str(x).strip()]
+            else:
+                labels = []
+            if "offline_only" not in body:
+                offline_only = True
+            else:
+                offline_only = bool(body.get("offline_only"))
+            if offline_only:
+                h._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "offline_only refuses compose — включи Интернет ON (нужен FAL_KEY)",
+                    },
+                )
+                return
+            try:
+                srv._sync_internet_approvals(True)
+            except Exception:
+                pass
+            paths = []
+            for item in raw_files:
+                rel = str(item or "").strip()
+                if not rel:
+                    continue
+                src = resolve_path(rel, purpose="read")
+                if src is None or not src.is_file():
+                    h._json(400, {"ok": False, "error": f"file not found: {rel}"})
+                    return
+                paths.append(src)
+            slug = slugify(str(body.get("slug") or "compose"))
+            res = compose_images_fal(
+                paths,
+                instruction,
+                labels=labels,
+                slug=slug,
+                offline_only=False,
+            )
+        except (ArtStudioError, ValueError, TypeError, SecretLeakError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"compose failed: {type(exc).__name__}: {exc}"})
+            return
+        h._json(200, res)
+        return
+
     # Image Studio: Real-ESRGAN / Lanczos sharpen+upscale (no HF Space).
     if path == "/api/art/upscale":
         try:

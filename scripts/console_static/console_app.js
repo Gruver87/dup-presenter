@@ -2690,6 +2690,8 @@ wire3dDropZones();
 // ==================== IMAGE STUDIO ====================
 let IMG_SRC_FILE = "";
 let IMG_OUT_FILE = "";
+/** @type {string[]} Extra refs for multi-compose (character = IMG_SRC_FILE / imgInputPath). */
+let IMG_COMPOSE_REFS = [];
 
 function imgNetOffline() {
   const s = INTERNET_STATE || {};
@@ -2758,22 +2760,96 @@ async function loadImgGallery() {
     if (msg) msg.textContent = `${items.length} файлов в public/uploads/ · ready=false`;
     grid.innerHTML = items.map((it) => {
       const u = it.url || ("/" + it.file);
-      return `<button type="button" class="btn sm" data-img-gal="${it.file}" style="padding:4px;height:auto;display:block;">
-        <img src="${u}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;"/>
-        <div style="font-size:0.65rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.name}</div>
-      </button>`;
+      const f = it.file || "";
+      return `<div style="display:flex;flex-direction:column;gap:2px;">
+        <button type="button" class="btn sm" data-img-gal="${f}" style="padding:4px;height:auto;display:block;">
+          <img src="${u}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block;"/>
+          <div style="font-size:0.65rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.name}</div>
+        </button>
+        <button type="button" class="btn sm" data-img-compose="${f}" style="font-size:0.65rem;padding:2px 4px;">+ в сборку</button>
+      </div>`;
     }).join("") || `<span style="font-size:0.78rem;color:var(--muted);">пусто</span>`;
     grid.querySelectorAll("[data-img-gal]").forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = (ev) => {
         const f = btn.getAttribute("data-img-gal") || "";
+        if (ev.shiftKey) {
+          addComposeRef(f);
+          return;
+        }
         IMG_SRC_FILE = f;
+        IMG_OUT_FILE = "";
         if ($("imgInputPath")) $("imgInputPath").value = f;
         setImgPreview("imgBeforeBox", "/" + f, "нет файла");
+        if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !f;
+        if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !f;
+        if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !f;
+        renderComposeChips();
+      };
+    });
+    grid.querySelectorAll("[data-img-compose]").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        addComposeRef(btn.getAttribute("data-img-compose") || "");
       };
     });
   } catch (err) {
     if (msg) msg.textContent = `Галерея ошибка: ${err}`;
   }
+}
+
+function addComposeRef(file) {
+  const f = (file || "").trim();
+  const msg = $("artComposeMsg");
+  if (!f) return;
+  const base = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
+  if (f === base) {
+    if (msg) msg.textContent = "Это уже база (персонаж). Shift+клик по другой картинке — меч/шляпа/кольцо.";
+    return;
+  }
+  if (IMG_COMPOSE_REFS.includes(f)) {
+    if (msg) msg.textContent = `Уже в сборке: ${f.split("/").pop()}`;
+    return;
+  }
+  if (IMG_COMPOSE_REFS.length >= 3) {
+    if (msg) msg.textContent = "Макс. 3 референса (+ база = 4). Убери лишнее.";
+    return;
+  }
+  IMG_COMPOSE_REFS.push(f);
+  renderComposeChips();
+  if (msg) msg.textContent = `Реф +${f.split("/").pop()} · всего рефов ${IMG_COMPOSE_REFS.length}`;
+}
+
+function renderComposeChips() {
+  const box = $("artComposeChips");
+  if (!box) return;
+  const base = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
+  const parts = [];
+  if (base) {
+    parts.push(
+      `<span class="pill" style="font-size:0.72rem;">база: ${base.split("/").pop()}</span>`
+    );
+  } else {
+    parts.push(`<span style="font-size:0.74rem;color:var(--muted);">база: выбери персонажа в галерее</span>`);
+  }
+  IMG_COMPOSE_REFS.forEach((f, i) => {
+    parts.push(
+      `<button type="button" class="btn sm" data-compose-rm="${i}" style="font-size:0.72rem;padding:2px 8px;">реф: ${f.split("/").pop()} ×</button>`
+    );
+  });
+  if (!IMG_COMPOSE_REFS.length) {
+    parts.push(`<span style="font-size:0.74rem;color:var(--muted);">Shift+клик в галерее → реф</span>`);
+  }
+  box.innerHTML = parts.join("");
+  box.querySelectorAll("[data-compose-rm]").forEach((btn) => {
+    btn.onclick = () => {
+      const idx = parseInt(btn.getAttribute("data-compose-rm") || "-1", 10);
+      if (idx >= 0 && idx < IMG_COMPOSE_REFS.length) {
+        IMG_COMPOSE_REFS.splice(idx, 1);
+        renderComposeChips();
+      }
+    };
+  });
 }
 
 async function loadArtStyles() {
@@ -2803,6 +2879,12 @@ async function loadArtStudioStatus() {
     const bits = [];
     bits.push(keys.PIXABAY_API_KEY ? "Pixabay:OK" : "Pixabay:нет");
     bits.push(keys.PEXELS_API_KEY ? "Pexels:OK" : "Pexels:нет");
+    bits.push(keys.FAL_KEY ? "Fal:OK" : "Fal:нет");
+    bits.push(keys.OPENAI_API_KEY ? "OpenAI:OK" : "OpenAI:нет");
+    bits.push(keys.POLLINATIONS_API_KEY ? "PolyKey:OK" : "PolyKey:нет");
+    bits.push(keys.HF_TOKEN ? "HF:OK" : "HF:нет");
+    const feat = j.features || {};
+    if (feat.compose_multi) bits.push("compose:multi");
     if (msg && !msg.dataset.locked) {
       msg.textContent = `Ключи: ${bits.join(" · ")} · default=${j.default_stock_provider || "?"}`;
     }
@@ -2838,6 +2920,70 @@ function wireImageStudio() {
     };
   }
   if ($("imgRefreshGalleryBtn")) $("imgRefreshGalleryBtn").onclick = () => loadImgGallery();
+  function syncImgCrudButtons() {
+    const path = IMG_OUT_FILE || IMG_SRC_FILE;
+    if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !path;
+    if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !path;
+    if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !path;
+  }
+  if ($("imgSaveBtn")) {
+    $("imgSaveBtn").onclick = async () => {
+      const path = IMG_OUT_FILE || IMG_SRC_FILE;
+      const msg = $("imgGalleryMsg");
+      if (!path) return;
+      const name = (($("imgSaveName") && $("imgSaveName").value) || "").trim();
+      try {
+        const r = await fetch("/api/art/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file: path, name }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          if (msg) msg.textContent = `Save отказ: ${j.error || r.status}`;
+          return;
+        }
+        IMG_SRC_FILE = j.file || path;
+        IMG_OUT_FILE = IMG_SRC_FILE;
+        if ($("imgInputPath")) $("imgInputPath").value = IMG_SRC_FILE;
+        if (msg) msg.textContent = `Сохранено → ${j.file}`;
+        await loadImgGallery();
+        syncImgCrudButtons();
+      } catch (err) {
+        if (msg) msg.textContent = `Save ошибка: ${err}`;
+      }
+    };
+  }
+  if ($("imgDeleteBtn")) {
+    $("imgDeleteBtn").onclick = async () => {
+      const path = IMG_OUT_FILE || IMG_SRC_FILE;
+      const msg = $("imgGalleryMsg");
+      if (!path) return;
+      if (!confirm(`Удалить файл?\n${path}`)) return;
+      try {
+        const r = await fetch("/api/art/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file: path }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          if (msg) msg.textContent = `Delete отказ: ${j.error || r.status}`;
+          return;
+        }
+        if (msg) msg.textContent = `Удалено → ${j.deleted}`;
+        IMG_SRC_FILE = "";
+        IMG_OUT_FILE = "";
+        if ($("imgInputPath")) $("imgInputPath").value = "";
+        setImgPreview("imgBeforeBox", "", "нет файла");
+        setImgPreview("imgAfterBox", "", "ждёт");
+        syncImgCrudButtons();
+        await loadImgGallery();
+      } catch (err) {
+        if (msg) msg.textContent = `Delete ошибка: ${err}`;
+      }
+    };
+  }
   if ($("imgUseInDeckBtn")) {
     $("imgUseInDeckBtn").onclick = async () => {
       const path = IMG_OUT_FILE || IMG_SRC_FILE;
@@ -2846,7 +2992,10 @@ function wireImageStudio() {
         await navigator.clipboard.writeText(path);
         if ($("imgGalleryMsg")) $("imgGalleryMsg").textContent = `Скопировано: ${path}`;
       } catch (_) {
-        if ($("imgGalleryMsg")) $("imgGalleryMsg").textContent = path;
+        if ($("imgInputPath")) $("imgInputPath").value = path;
+        if ($("imgGalleryMsg")) {
+          $("imgGalleryMsg").textContent = `Буфер недоступен — путь в поле исходника (выдели и Ctrl+C): ${path}`;
+        }
       }
     };
   }
@@ -2933,13 +3082,215 @@ function syncArtSpaceVisibility() {
   const prov = ($("artProviderSel") && $("artProviderSel").value) || "pollinations";
   if (wrap) wrap.style.display = prov === "hf_space" ? "block" : "none";
 }
+
+async function warnIfComfyOffline() {
+  const msg = $("artRestyleMsg");
+  const prov = ($("artProviderSel") && $("artProviderSel").value) || "";
+  if (prov !== "comfyui") return true;
+  try {
+    const r = await fetch("/api/studio/status");
+    const j = await r.json().catch(() => ({}));
+    const ok = !!(j && j.comfyui && j.comfyui.available);
+    if (!ok) {
+      if (msg) {
+        msg.textContent =
+          "ComfyUI: OFF (нет процесса на :8188). На этом ПК без CUDA бери pollinations — или запусти ComfyUI и обнови страницу.";
+      }
+      return false;
+    }
+  } catch (_) {
+    if (msg) msg.textContent = "Не удалось проверить ComfyUI — если Пересобрать упадёт, смени на pollinations.";
+    return false;
+  }
+  return true;
+}
+
 if ($("artProviderSel")) {
-  $("artProviderSel").onchange = syncArtSpaceVisibility;
+  $("artProviderSel").onchange = async () => {
+    syncArtSpaceVisibility();
+    await warnIfComfyOffline();
+  };
   syncArtSpaceVisibility();
 }
 
 function looksLikeHfSpace(text) {
   return /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test((text || "").trim());
+}
+
+if ($("artComposeClearBtn")) {
+  $("artComposeClearBtn").onclick = () => {
+    IMG_COMPOSE_REFS = [];
+    renderComposeChips();
+    if ($("artComposeMsg")) $("artComposeMsg").textContent = "Рефы очищены.";
+  };
+}
+const artComposeBtn = $("artComposeBtn");
+if (artComposeBtn) {
+  artComposeBtn.onclick = async () => {
+    const msg = $("artComposeMsg");
+    const base = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
+    const instruction = (($("artComposePrompt") && $("artComposePrompt").value) || "").trim();
+    const labelsRaw = (($("artComposeLabels") && $("artComposeLabels").value) || "").trim();
+    const slug = (($("artSlugInput") && $("artSlugInput").value) || "compose").trim() || "compose";
+    if (!base) {
+      if (msg) msg.textContent = "Сначала выбери базу (персонажа) в галерее.";
+      return;
+    }
+    if (!IMG_COMPOSE_REFS.length) {
+      if (msg) msg.textContent = "Добавь референсы: Shift+клик по мечу / шляпе / кольцу в галерее.";
+      return;
+    }
+    if (instruction.length < 3) {
+      if (msg) msg.textContent = "Опиши сборку: «девушка в шляпе, меч в руке, кольцо на пальце».";
+      return;
+    }
+    let offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : false;
+    if (imgNetOffline()) offline_only = true;
+    if (offline_only) {
+      if (msg) msg.textContent = "Для сборки нужен Интернет ON + FAL_KEY.";
+      return;
+    }
+    const labels = labelsRaw
+      ? labelsRaw.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
+    const files = [base, ...IMG_COMPOSE_REFS];
+    if (msg) msg.textContent = `Собираю ${files.length} картинки в одну сцену (Fal Multi)… 30–90 сек`;
+    artComposeBtn.disabled = true;
+    try {
+      const r = await fetch("/api/art/compose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          files,
+          instruction,
+          labels,
+          slug,
+          offline_only: false,
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (msg) msg.textContent = `Сборка отказ: ${j.error || r.status}`;
+        return;
+      }
+      IMG_OUT_FILE = j.file || "";
+      IMG_SRC_FILE = IMG_OUT_FILE || IMG_SRC_FILE;
+      if ($("imgInputPath") && IMG_OUT_FILE) $("imgInputPath").value = IMG_OUT_FILE;
+      setImgPreview("imgAfterBox", j.url || ("/" + IMG_OUT_FILE), "ждёт");
+      setImgPreview("imgBeforeBox", j.url || ("/" + IMG_OUT_FILE), "нет файла");
+      if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !IMG_OUT_FILE;
+      if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !(IMG_OUT_FILE || IMG_SRC_FILE);
+      if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !IMG_OUT_FILE;
+      if (msg) msg.textContent = `Собрано → ${j.file} · можно править дальше / Сохранить`;
+      await loadImgGallery();
+      renderComposeChips();
+    } catch (err) {
+      if (msg) msg.textContent = `Сборка ошибка: ${err}`;
+    } finally {
+      artComposeBtn.disabled = false;
+    }
+  };
+}
+renderComposeChips();
+
+const artEditBtn = $("artEditBtn");
+if (artEditBtn) {
+  artEditBtn.onclick = async () => {
+    const msg = $("artRestyleMsg");
+    const input = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
+    const instruction = (($("artPromptExtra") && $("artPromptExtra").value) || "").trim();
+    const slug = (($("artSlugInput") && $("artSlugInput").value) || "edit").trim() || "edit";
+    const provider = (($("artEditProvider") && $("artEditProvider").value) || "auto").trim() || "auto";
+    const allow_paid = $("artAllowPaid") ? !!$("artAllowPaid").checked : true;
+    if (!input) {
+      if (msg) msg.textContent = "Сначала выбери исходник слева (галерея / drag-drop).";
+      return;
+    }
+    if (instruction.length < 3) {
+      if (msg) msg.textContent = "Напиши что изменить: «меч в руках, тёмный фон»…";
+      return;
+    }
+    let offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : false;
+    if (imgNetOffline()) offline_only = true;
+    if (offline_only) {
+      if (msg) msg.textContent = "Для правки нужен Интернет ON (pollinations / openai / fal).";
+      return;
+    }
+    if (msg) {
+      msg.textContent = `Правлю ЭТУ картинку (${provider}${allow_paid ? "+paidOK" : ", free-only"})… до 2 мин`;
+    }
+    artEditBtn.disabled = true;
+    try {
+      const r = await fetch("/api/art/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input, instruction, slug, provider, allow_paid, offline_only: false }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (msg) msg.textContent = `Отказ правки: ${j.error || r.status}`;
+        return;
+      }
+      IMG_OUT_FILE = j.file || "";
+      IMG_SRC_FILE = IMG_OUT_FILE || IMG_SRC_FILE;
+      if ($("imgInputPath") && IMG_OUT_FILE) $("imgInputPath").value = IMG_OUT_FILE;
+      setImgPreview("imgAfterBox", j.url || ("/" + IMG_OUT_FILE), "ждёт");
+      setImgPreview("imgBeforeBox", j.url || ("/" + IMG_OUT_FILE), "нет файла");
+      if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !IMG_OUT_FILE;
+      if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !IMG_OUT_FILE;
+      if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !(IMG_OUT_FILE || IMG_SRC_FILE);
+      const via = j.provider || provider;
+      const paid = j.is_paid ? " · ⚠ платный" : " · free";
+      if (msg) msg.textContent = `Изменено через ${via}${paid} → ${j.file} · можно снова править / Сохранить`;
+      await loadImgGallery();
+    } catch (err) {
+      if (msg) msg.textContent = `Ошибка правки: ${err}`;
+    } finally {
+      artEditBtn.disabled = false;
+    }
+  };
+}
+
+if ($("artImportUrlBtn")) {
+  $("artImportUrlBtn").onclick = async () => {
+    const msg = $("artRestyleMsg");
+    const url = (($("artImportUrl") && $("artImportUrl").value) || "").trim();
+    if (!url.startsWith("https://")) {
+      if (msg) msg.textContent = "Нужен https:// URL (Pixabay/Pexels/… allowlist).";
+      return;
+    }
+    let offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : false;
+    if (imgNetOffline()) offline_only = true;
+    if (offline_only) {
+      if (msg) msg.textContent = "Импорт URL нужен Интернет ON.";
+      return;
+    }
+    const slug = (($("artSlugInput") && $("artSlugInput").value) || "web").trim() || "web";
+    if (msg) msg.textContent = "Импорт URL…";
+    try {
+      const r = await fetch("/api/art/import-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, slug, offline_only: false }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (msg) msg.textContent = `Импорт отказ: ${j.error || r.status}`;
+        return;
+      }
+      IMG_SRC_FILE = j.file || "";
+      IMG_OUT_FILE = "";
+      if ($("imgInputPath")) $("imgInputPath").value = IMG_SRC_FILE;
+      setImgPreview("imgBeforeBox", j.url || ("/" + IMG_SRC_FILE), "нет файла");
+      if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !IMG_SRC_FILE;
+      if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !IMG_SRC_FILE;
+      if (msg) msg.textContent = `Импорт OK → ${j.file}`;
+      await loadImgGallery();
+      renderComposeChips();
+    } catch (err) {
+      if (msg) msg.textContent = `Импорт ошибка: ${err}`;
+    }
+  };
 }
 
 const artRestyleBtn = $("artRestyleBtn");
@@ -2964,13 +3315,28 @@ if (artRestyleBtn) {
       syncArtSpaceVisibility();
       if (msg) msg.textContent = "hf_space без OWNER/SPACE → переключил на pollinations…";
     }
+    // ComfyUI OFF on this PC → same path as pollinations (previous successful restyle).
+    if (provider === "comfyui") {
+      const comfyOk = await warnIfComfyOffline();
+      if (!comfyOk) {
+        provider = "pollinations";
+        if ($("artProviderSel")) $("artProviderSel").value = "pollinations";
+        syncArtSpaceVisibility();
+        if (msg) msg.textContent = "ComfyUI недоступен → Пересобираю через pollinations (как прошлый кадр)…";
+      }
+    }
     let offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : false;
     if (imgNetOffline()) offline_only = true;
     if (!input) {
       if (msg) msg.textContent = "Сначала укажи исходник (drag-drop или путь).";
       return;
     }
-    if (msg) msg.textContent = "Пересобираю…";
+    // «четче» alone → prefer Upscale, not restyle
+    const lowPrompt = (promptExtra || "").toLowerCase();
+    if (/четч|чётч|резк|ясн|sharper|clearer|upscale/.test(lowPrompt) && !/neon|cinematic|glass|cyber|lotus|saas/.test(lowPrompt)) {
+      if (msg) msg.textContent = "Для «четче» лучше кнопка «Сделать чётче (Upscale)». Restyle всё равно запущу…";
+    }
+    if (msg && !String(msg.textContent || "").includes("pollinations")) msg.textContent = "Пересобираю…";
     artRestyleBtn.disabled = true;
     try {
       const body = {
@@ -2990,7 +3356,29 @@ if (artRestyleBtn) {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) {
-        if (msg) msg.textContent = `Отказ: ${j.error || r.statusText || r.status}`;
+        const err = String(j.error || r.statusText || r.status);
+        if (/comfyui unreachable|ComfyUI unreachable/i.test(err) && provider === "comfyui") {
+          if (msg) msg.textContent = "ComfyUI offline → повтор через pollinations…";
+          const body2 = { ...body, provider: "pollinations" };
+          delete body2.space;
+          const r2 = await fetch("/api/art/restyle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body2),
+          });
+          const j2 = await r2.json().catch(() => ({}));
+          if (!r2.ok || !j2.ok) {
+            if (msg) msg.textContent = `Отказ: ${j2.error || r2.status}`;
+            return;
+          }
+          IMG_OUT_FILE = j2.file || "";
+          setImgPreview("imgAfterBox", "/" + IMG_OUT_FILE, "ждёт restyle");
+          if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !IMG_OUT_FILE;
+          if (msg) msg.textContent = `Готово через pollinations → ${j2.file}`;
+          await loadImgGallery();
+          return;
+        }
+        if (msg) msg.textContent = `Отказ: ${err}`;
         return;
       }
       IMG_OUT_FILE = j.file || "";

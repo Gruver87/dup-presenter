@@ -71,15 +71,28 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "SERPER_API_KEY": frozenset({"google.serper.dev"}),
     "BRAVE_API_KEY": frozenset({"api.search.brave.com"}),
     "OPENAI_API_KEY": frozenset({"api.openai.com"}),
+    "DASHSCOPE_API_KEY": frozenset(
+        {"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"}
+    ),
     "ELEVENLABS_API_KEY": frozenset({"api.elevenlabs.io"}),
     "DEEPSEEK_API_KEY": frozenset({"api.deepseek.com"}),
+    "DUP_LLM_API_KEY": frozenset({"api.deepseek.com"}),
     "GITHUB_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
     "GH_TOKEN": frozenset({"api.github.com", "uploads.github.com"}),
     "PEXELS_API_KEY": frozenset({"api.pexels.com"}),
     "PIXABAY_API_KEY": frozenset({"pixabay.com"}),
     "COVERR_API_KEY": frozenset({"api.coverr.co", "storage.coverr.co"}),
     "TRIPO_API_KEY": frozenset({"api.tripo3d.ai", "openapi.tripo3d.ai"}),
-    "FAL_KEY": frozenset({"queue.fal.run"}),
+    "FAL_KEY": frozenset({"queue.fal.run", "fal.run"}),
+    "HF_TOKEN": frozenset({"api-inference.huggingface.co", "huggingface.co"}),
+    "HUGGINGFACE_HUB_TOKEN": frozenset({"api-inference.huggingface.co", "huggingface.co"}),
+    "HUGGINGFACE_TOKEN": frozenset({"api-inference.huggingface.co", "huggingface.co"}),
+    "POLLINATIONS_API_KEY": frozenset(
+        {"image.pollinations.ai", "gen.pollinations.ai", "enter.pollinations.ai", "pollinations.ai"}
+    ),
+    "POLLINATIONS_KEY": frozenset(
+        {"image.pollinations.ai", "gen.pollinations.ai", "enter.pollinations.ai", "pollinations.ai"}
+    ),
     "KLING_API_KEY": frozenset({"api.klingai.com"}),
     "LUMA_API_KEY": frozenset({"api.lumalabs.ai"}),
     "VEO_API_KEY": frozenset({"generativelanguage.googleapis.com"}),
@@ -111,6 +124,8 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "api.search.brave.com",
         "api.openai.com",
         "api.deepseek.com",
+        "dashscope.aliyuncs.com",
+        "dashscope-intl.aliyuncs.com",
         "api.anthropic.com",
         "api.pexels.com",
         "images.pexels.com",
@@ -130,6 +145,15 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "cdn.tripo3d.com",
         "openapi-dl.data.tripo3d.com",
         "queue.fal.run",
+        "fal.run",
+        "fal.media",
+        "v3.fal.media",
+        "image.pollinations.ai",
+        "gen.pollinations.ai",
+        "enter.pollinations.ai",
+        "pollinations.ai",
+        "api-inference.huggingface.co",
+        "huggingface.co",
         "api.klingai.com",
         "api.lumalabs.ai",
         "generativelanguage.googleapis.com",
@@ -148,6 +172,11 @@ ALLOWED_OUTBOUND_SUFFIXES: tuple[str, ...] = (
     ".pexels.com",
     ".pixabay.com",
     ".coverr.co",
+    ".fal.media",
+    ".fal.run",
+    ".pollinations.ai",
+    ".huggingface.co",
+    ".hf.co",
 )
 
 # Always-blocked threat indicators (even before allow-list check).
@@ -660,19 +689,26 @@ def inspect_outbound_request(url_or_req: Any, data: bytes | None = None) -> None
             if hit:
                 raise SecretLeakError(f"Blocked secret ({hit}) in non-auth header {h_name!r} to {host!r}")
             continue
-        # Auth header: EVERY secret value present must be bound to this exact host. Unknown names are refused.
-        for env_name, secret_val in env_secrets.items():
-            if secret_val in h_str:
-                allowed_hosts = bindings.get(env_name)
-                if not allowed_hosts:
-                    raise SecretLeakError(
-                        f"Blocked {env_name}: this key is not bound to any host and can never be transmitted"
-                    )
-                if host not in allowed_hosts:
-                    raise SecretLeakError(
-                        f"Blocked {env_name} from being sent to unauthorized host {host!r} "
-                        f"(allowed: {sorted(allowed_hosts)})"
-                    )
+        # Auth header: a secret VALUE is OK if ANY env alias holding that same value is bound to this host.
+        # (Users sometimes paste the same string into OPENAI_API_KEY and DASHSCOPE_API_KEY.)
+        seen_vals: set[str] = set()
+        for _env_name, secret_val in env_secrets.items():
+            if secret_val not in h_str or secret_val in seen_vals:
+                continue
+            seen_vals.add(secret_val)
+            aliases = [n for n, v in env_secrets.items() if v == secret_val]
+            alias_hosts: set[str] = set()
+            for n in aliases:
+                alias_hosts |= set(bindings.get(n) or ())
+            if not alias_hosts:
+                raise SecretLeakError(
+                    f"Blocked {aliases[0]}: this key is not bound to any host and can never be transmitted"
+                )
+            if host not in alias_hosts:
+                raise SecretLeakError(
+                    f"Blocked {aliases[0]} from being sent to unauthorized host {host!r} "
+                    f"(allowed: {sorted(alias_hosts)})"
+                )
 
     # Manual gate: credentials, request bodies, or non-GET writes need a human-granted, host-bound approval.
     sends_credentials = has_auth

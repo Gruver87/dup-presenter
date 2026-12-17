@@ -129,6 +129,18 @@ def _internet_managed_hosts() -> list[str]:
         hosts.append("cdn.tripo3d.ai")
     if os.environ.get("FAL_KEY", "").strip():
         hosts.append("queue.fal.run")
+        hosts.append("fal.run")
+        hosts.append("v3.fal.media")
+        hosts.append("fal.media")
+    if os.environ.get("OPENAI_API_KEY", "").strip():
+        hosts.append("api.openai.com")
+    # Free image edit / T2I (always useful when Internet ON)
+    hosts.append("image.pollinations.ai")
+    hosts.append("gen.pollinations.ai")
+    hosts.append("api-inference.huggingface.co")
+    hosts.append("huggingface.co")
+    if os.environ.get("HF_TOKEN", "").strip() or os.environ.get("HUGGINGFACE_HUB_TOKEN", "").strip():
+        hosts.append("api-inference.huggingface.co")
     if os.environ.get("HEYGEN_API_KEY", "").strip():
         hosts.append("api.heygen.com")
     if os.environ.get("ELEVENLABS_API_KEY", "").strip():

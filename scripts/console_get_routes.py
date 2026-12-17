@@ -601,6 +601,7 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         try:
             from stock_media import load_media_keys
 
+            _load_user_env_into_os()
             keys = load_media_keys()
             pexels = bool(keys.get("PEXELS_API_KEY"))
             pixabay = bool(keys.get("PIXABAY_API_KEY"))
@@ -614,9 +615,34 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
                         "PEXELS_API_KEY": pexels,
                         "PIXABAY_API_KEY": pixabay,
                         "COVERR_API_KEY": bool(keys.get("COVERR_API_KEY")),
+                        "FAL_KEY": bool((os.environ.get("FAL_KEY") or "").strip()),
+                        "OPENAI_API_KEY": bool((os.environ.get("OPENAI_API_KEY") or "").strip()),
+                        "POLLINATIONS_API_KEY": bool(
+                            (
+                                os.environ.get("POLLINATIONS_API_KEY")
+                                or os.environ.get("POLLINATIONS_KEY")
+                                or ""
+                            ).strip()
+                        ),
+                        "HF_TOKEN": bool(
+                            (
+                                os.environ.get("HF_TOKEN")
+                                or os.environ.get("HUGGINGFACE_HUB_TOKEN")
+                                or ""
+                            ).strip()
+                        ),
+                    },
+                    "features": {
+                        "edit": True,
+                        "compose_multi": True,
+                        "compose_backend": "fal-ai/flux-pro/kontext/multi",
+                        "upscale": True,
+                        "restyle": True,
+                        "save_delete": True,
+                        "max_compose_images": 4,
                     },
                     "default_stock_provider": default_provider,
-                    "honesty": "Key presence only — not PASS / soak.",
+                    "honesty": "Key presence only — not PASS / soak. Compose needs FAL_KEY + Internet ON.",
                 },
             )
         except Exception as exc:  # noqa: BLE001

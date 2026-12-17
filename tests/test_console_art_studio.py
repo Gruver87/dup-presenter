@@ -64,6 +64,10 @@ class TestConsoleArtStudio(unittest.TestCase):
         self.assertIn("keys", data)
         self.assertIn("PEXELS_API_KEY", data["keys"])
         self.assertIn("PIXABAY_API_KEY", data["keys"])
+        self.assertIn("FAL_KEY", data["keys"])
+        self.assertIn("OPENAI_API_KEY", data["keys"])
+        self.assertIn("features", data)
+        self.assertTrue((data.get("features") or {}).get("compose_multi"))
         self.assertIn("default_stock_provider", data)
         self.assertFalse(data.get("ready", True))
 
@@ -110,6 +114,59 @@ class TestConsoleArtStudio(unittest.TestCase):
         rel = data.get("file") or ""
         p = ROOT / rel
         if p.is_file() and "art_src_" in p.name:
+            p.unlink(missing_ok=True)
+
+    def test_edit_offline_default_refuses(self) -> None:
+        code, data = self._json(
+            "POST",
+            "/api/art/edit",
+            {
+                "input": "public/uploads/art_cyber_mage.png",
+                "instruction": "меч в руках",
+                "provider": "auto",
+            },
+        )
+        self.assertEqual(code, 400)
+        self.assertFalse(data.get("ok", True))
+        self.assertIn("offline", str(data.get("error", "")).lower())
+
+    def test_compose_offline_default_refuses(self) -> None:
+        code, data = self._json(
+            "POST",
+            "/api/art/compose",
+            {
+                "files": [
+                    "public/uploads/art_cyber_mage.png",
+                    "public/uploads/art_shot.png",
+                ],
+                "instruction": "девушка с мечом в руке",
+            },
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("offline", str(data.get("error", "")).lower())
+
+    def test_save_and_delete_roundtrip(self) -> None:
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 120
+        req = urllib.request.Request(
+            f"{self.base}/api/art/upload?filename=crud.png&slug=crud",
+            data=png,
+            method="POST",
+            headers={"Content-Type": "application/octet-stream", "Content-Length": str(len(png))},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            up = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(up.get("ok"))
+        src = up["file"]
+        code, saved = self._json("POST", "/api/art/save", {"file": src, "name": "keep"})
+        self.assertEqual(code, 200)
+        self.assertTrue(saved.get("ok"))
+        self.assertIn("art_saved_keep_", saved.get("file", ""))
+        code2, deleted = self._json("POST", "/api/art/delete", {"file": saved["file"]})
+        self.assertEqual(code2, 200)
+        self.assertTrue(deleted.get("ok"))
+        # cleanup upload
+        p = ROOT / src
+        if p.is_file():
             p.unlink(missing_ok=True)
 
 

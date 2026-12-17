@@ -4,6 +4,24 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.56] - 2026-12-17
+
+Target release: v0.1.56
+
+- **Image Studio edit stack:** free-first instruction edit (`/api/art/edit`) via
+  pollinations → HF → OpenAI → Fal Kontext; explicit provider picker; **платный
+  fallback** checkbox (`allow_paid`) + `is_paid` in response (no silent surprise).
+- **Multi-ref compose:** `/api/art/compose` → Fal `flux-pro/kontext/multi`
+  (character + sword/hat/ring → one coherent still). Gallery **+ в сборку**
+  (touch-friendly) + Shift+click.
+- **Save / Delete:** `/api/art/save` (`art_saved_*`), `/api/art/delete`
+  (art_/comfy_/brand_ only).
+- **Import URL** UI wired; `/api/art/status` key flags for Fal/OpenAI/Poly/HF +
+  `features.compose_multi`.
+- Secret-guard: shared OPENAI/DASHSCOPE value alias-aware; HF/Pollinations hosts.
+- Deliberation: `docs/deliberation/image-edit-free-*`,
+  `image-studio-workability-*` (DeepSeek + Ollama Qwen). Not PASS / soak.
+
 ## [0.1.55] - 2026-12-17
 
 Target release: v0.1.55

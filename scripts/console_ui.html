@@ -1348,41 +1348,78 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           </div>
 
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
-            <label style="margin-top:0;">2. Что сделать с картинкой</label>
+            <label style="margin-top:0;">2. Изменить ЭТУ картинку (фон, меч, одежда…)</label>
             <p style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;line-height:1.4;">
-              <b>Пересобрать</b> = кино-стиль (Pollinations / ComfyUI).<br/>
-              <b>Сделать чётче</b> = Real-ESRGAN / Lanczos upscale (без HF Space).<br/>
-              Поле «что сделать» — обычный текст по-русски. HF Space — только если выбран <code>hf_space</code>.
+              Пиши обычным языком, что поменять на исходнике слева.
+              <b>Изменить по описанию</b> правит <u>именно её</u>: free (Pollinations±ключ / HF) → OpenAI → Fal.
+              Pollinations без <code>POLLINATIONS_API_KEY</code> часто 401 — тогда auto уйдёт на ключи.
+              «Пересобрать стиль» — другое: новый кадр и <b>может игнорировать</b> мага.
             </p>
-            <input type="text" id="artPromptExtra" placeholder="что сделать: сделай чётче / neon glass / cinematic…" style="width:100%;margin-bottom:8px;"/>
-            <div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-              <select id="artStyleSel" style="min-width:160px;">
-                <option value="neon_nexus">neon_nexus</option>
-                <option value="cyber_clockwork">cyber_clockwork</option>
-                <option value="crystal_lotus">crystal_lotus</option>
-                <option value="dashboard_neon">dashboard_neon</option>
-                <option value="product_card_wow">product_card_wow</option>
-                <option value="ui_glass">ui_glass</option>
-                <option value="dark_saas">dark_saas</option>
+            <input type="text" id="artPromptExtra" placeholder="пример: меч в руках, тёмный космический фон, оставь ту же девушку" style="width:100%;margin-bottom:8px;"/>
+            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+              <select id="artEditProvider" style="min-width:190px;" title="Цепочка правок">
+                <option value="auto" selected>auto: free→hf→openai→fal</option>
+                <option value="free">только бесплатно</option>
+                <option value="pollinations">pollinations (бесплатно)</option>
+                <option value="hf">huggingface (бесплатно)</option>
+                <option value="openai">openai (ключ)</option>
+                <option value="fal">fal kontext (платно)</option>
               </select>
-              <select id="artProviderSel" style="min-width:140px;">
-                <option value="pollinations" selected>pollinations (cloud)</option>
-                <option value="comfyui">comfyui (local)</option>
-                <option value="hf_space">hf_space (cloud)</option>
-              </select>
+              <button class="btn primary" id="artEditBtn" type="button">Изменить по описанию</button>
+              <button class="btn sm" id="artUpscaleBtn" type="button">Сделать чётче</button>
               <input type="text" id="artSlugInput" placeholder="slug" style="width:100px;" value="shot"/>
-            </div>
-            <div id="artSpaceWrap" style="display:none;margin-bottom:6px;">
-              <input type="text" id="artSpaceInput" placeholder="только для hf_space: OWNER/SPACE например nishanth-saka/stable-diffusion-img2img" style="width:100%;"/>
-            </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;">
-              <button class="btn primary" id="artRestyleBtn" type="button">Пересобрать → PNG</button>
-              <button class="btn sm" id="artUpscaleBtn" type="button">Сделать чётче (Upscale)</button>
+              <label class="row" style="gap:4px;font-size:0.78rem;color:var(--muted);" title="Если free отказал — OpenAI/Fal">
+                <input type="checkbox" id="artAllowPaid" checked/> платный fallback
+              </label>
               <label class="row" style="gap:4px;font-size:0.78rem;color:var(--muted);">
                 <input type="checkbox" id="artOfflineOnly"/> offline-only
               </label>
             </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <input type="text" id="artImportUrl" placeholder="https://… импорт картинки по URL (Pixabay/Pexels/…)" style="flex:1;min-width:180px;"/>
+              <button class="btn sm" type="button" id="artImportUrlBtn">Импорт URL</button>
+            </div>
+            <details style="margin-bottom:8px;">
+              <summary style="cursor:pointer;font-size:0.8rem;color:var(--muted);">Дополнительно: новый стиль с нуля (Pollinations / ComfyUI)</summary>
+              <div class="row" style="gap:6px;margin:8px 0 6px;flex-wrap:wrap;">
+                <select id="artStyleSel" style="min-width:160px;">
+                  <option value="neon_nexus">neon_nexus</option>
+                  <option value="cyber_clockwork">cyber_clockwork</option>
+                  <option value="crystal_lotus">crystal_lotus</option>
+                  <option value="dashboard_neon">dashboard_neon</option>
+                  <option value="product_card_wow">product_card_wow</option>
+                  <option value="ui_glass">ui_glass</option>
+                  <option value="dark_saas">dark_saas</option>
+                </select>
+                <select id="artProviderSel" style="min-width:140px;">
+                  <option value="pollinations" selected>pollinations (новый кадр)</option>
+                  <option value="comfyui">comfyui (local :8188)</option>
+                  <option value="hf_space">hf_space OWNER/SPACE</option>
+                </select>
+              </div>
+              <div id="artSpaceWrap" style="display:none;margin-bottom:6px;">
+                <input type="text" id="artSpaceInput" placeholder="hf_space: OWNER/SPACE" style="width:100%;"/>
+              </div>
+              <button class="btn sm" id="artRestyleBtn" type="button">Пересобрать стиль → PNG</button>
+            </details>
             <div id="artRestyleMsg" style="font-size:0.8rem;color:var(--muted);margin-top:8px;"></div>
+          </div>
+
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+            <label style="margin-top:0;">2b. Собрать из нескольких (персонаж + вещи → одна сцена)</label>
+            <p style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;line-height:1.4;">
+              Исходник слева = <b>персонаж</b>. В галерее клик = база; кнопка <b>+ в сборку</b> (или Shift+клик) =
+              референс (меч / шляпа / кольцо). Fal Kontext Multi — осмысленный рендер, не коллаж-размазня.
+              Нужны Интернет ON + <code>FAL_KEY</code>. Макс. 4 картинки.
+            </p>
+            <div id="artComposeChips" class="row" style="gap:6px;flex-wrap:wrap;min-height:28px;margin-bottom:8px;"></div>
+            <input type="text" id="artComposePrompt" placeholder="пример: девушка в шляпе, меч в руке, кольцо на пальце — одна сцена" style="width:100%;margin-bottom:8px;"/>
+            <input type="text" id="artComposeLabels" placeholder="подписи референсов через запятую: меч, шляпа, кольцо" style="width:100%;margin-bottom:8px;"/>
+            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;">
+              <button class="btn primary" id="artComposeBtn" type="button">Собрать в одну картинку</button>
+              <button class="btn sm" id="artComposeClearBtn" type="button">Очистить рефы</button>
+            </div>
+            <div id="artComposeMsg" style="font-size:0.78rem;color:var(--muted);margin-top:8px;"></div>
           </div>
 
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
@@ -1421,7 +1458,10 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           </div>
           <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap;">
             <button class="btn sm" type="button" id="imgRefreshGalleryBtn">Обновить галерею</button>
+            <button class="btn sm primary" type="button" id="imgSaveBtn" disabled>Сохранить</button>
+            <button class="btn sm" type="button" id="imgDeleteBtn" disabled>Удалить</button>
             <button class="btn sm" type="button" id="imgUseInDeckBtn" disabled>Путь → буфер</button>
+            <input type="text" id="imgSaveName" placeholder="имя сохранения" style="width:140px;"/>
           </div>
           <div id="imgGalleryMsg" style="font-size:0.78rem;color:var(--muted);margin:8px 0;"></div>
           <div id="imgGalleryGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;max-height:320px;overflow:auto;"></div>
@@ -1535,18 +1575,24 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </p>
         <ol style="margin:0;padding-left:1.2rem;font-size:0.86rem;line-height:1.65;color:var(--muted);">
           <li><b>Исходник</b> — drag-drop PNG/JPG/WebP или путь <code>public/uploads/…</code>.</li>
-          <li>Поле <b>«что сделать»</b> — обычный текст (можно по-русски).</li>
-          <li><b>Сделать чётче (Upscale)</b> — Real-ESRGAN / Lanczos. Провайдер restyle не нужен.</li>
-          <li><b>Пересобрать → PNG</b> — кино-стиль:
+          <li><b>Изменить по описанию</b> — правит ЭТУ картинку (не T2I с нуля). Цепочка:
+            <code>pollinations</code> → <code>hf</code> → <code>openai</code> → <code>fal</code>.
+            Нужен Интернет ON. Платные ключи только как fallback / явный выбор.</li>
+          <li><b>Собрать из нескольких</b> — персонаж + референсы (меч/шляпа/кольцо) → одна сцена
+            через Fal Kontext Multi. Shift+клик в галерее добавляет реф. Не коллаж-размазня.</li>
+          <li><b>Сохранить / Удалить</b> — копия <code>art_saved_*</code> или удаление только
+            <code>art_/comfy_/brand_*</code> в <code>public/uploads/</code>.</li>
+          <li><b>Сделать чётче</b> — Real-ESRGAN / Lanczos (без смены сюжета).</li>
+          <li><b>Пересобрать стиль</b> — новый кадр по пресету (Pollinations), это НЕ правка мага:
             <ul style="margin:6px 0 0;padding-left:1.1rem;">
               <li><code>pollinations</code> — cloud бесплатно, без ключа (рекомендуется).</li>
-              <li><code>comfyui</code> — локально, нужен ComfyUI ON + input.</li>
-              <li><code>hf_space</code> — только с Space вида <code>owner/name</code> (напр. <code>nishanth-saka/stable-diffusion-img2img</code>). Фраза «сделай чётче» сюда не пишется.</li>
+              <li><code>comfyui</code> — локально, нужен процесс на <code>:8188</code>. На этом ПК без CUDA обычно OFF → UI сам уйдёт на pollinations.</li>
+              <li><code>hf_space</code> — только с Space вида <code>owner/name</code>. Фраза «сделай чётче» сюда не пишется.</li>
             </ul>
           </li>
           <li>Пресеты стиля: <code>neon_nexus</code>, <code>crystal_lotus</code>, <code>dashboard_neon</code>, <code>ui_glass</code>, …</li>
           <li><b>Stock</b> — Pixabay/Pexels при Интернет ON; русский запрос переводится в EN. Клик по карточке → импорт в исходник.</li>
-          <li>Справа Before/After и галерея <code>public/uploads/</code>. «Путь → буфер» — вставить в деку как broll/screenshot.</li>
+          <li>Справа Before/After и галерея. «Путь → буфер» — вставить в деку как broll/screenshot.</li>
         </ol>
       </div>
 
