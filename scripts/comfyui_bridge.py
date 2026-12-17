@@ -103,6 +103,55 @@ def upload_image(url: str, image_path: Path, timeout: float = 30.0) -> str:
     return name
 
 
+def build_txt2img_workflow(
+    *,
+    prompt: str,
+    negative: str,
+    seed: int,
+    ckpt_name: str,
+    width: int = 1280,
+    height: int = 768,
+    steps: int = 28,
+    cfg: float = 6.0,
+) -> dict[str, Any]:
+    """Minimal API-format txt2img workflow for WOW brand stills (no reference image)."""
+    clean = " ".join(str(prompt or "").split()).strip()
+    if not clean:
+        raise ComfyUIError("Prompt must be non-empty")
+    # Latent sizes must be multiples of 8
+    width = max(64, int(width) // 8 * 8)
+    height = max(64, int(height) // 8 * 8)
+    return {
+        "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt_name}},
+        "5": {
+            "class_type": "EmptyLatentImage",
+            "inputs": {"width": width, "height": height, "batch_size": 1},
+        },
+        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": clean, "clip": ["4", 1]}},
+        "7": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["4", 1]}},
+        "3": {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": int(seed),
+                "steps": int(steps),
+                "cfg": float(cfg),
+                "sampler_name": "euler",
+                "scheduler": "normal",
+                "denoise": 1.0,
+                "model": ["4", 0],
+                "positive": ["6", 0],
+                "negative": ["7", 0],
+                "latent_image": ["5", 0],
+            },
+        },
+        "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+        "9": {
+            "class_type": "SaveImage",
+            "inputs": {"filename_prefix": "dup_brand_wow", "images": ["8", 0]},
+        },
+    }
+
+
 def build_img2img_workflow(
     *,
     image_name: str,

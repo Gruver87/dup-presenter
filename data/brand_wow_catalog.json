@@ -1,0 +1,98 @@
+{
+  "schema": "dup.presenter.brand_wow_catalog/1",
+  "honesty": "Catalog for local ComfyUI / layout pipeline. Not PASS. ComfyUI+ckpt required for free local gen; Cursor GenerateImage is a different paid path.",
+  "card_size": [1280, 720],
+  "products": [
+    {
+      "id": "dup-chronoforge",
+      "title": "CHRONOFORGE",
+      "tagline": "Deterministic agent simulator — replay, shrink, verify",
+      "accent": [45, 255, 220],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for later text overlay, right side: vast obsidian forge-cathedral, giant brass-iron anvil forging a molten amber timeline into a glowing ring, cyan holographic threads, sparks, volumetric light, ultra sharp, no text, no watermark, no logo"
+    },
+    {
+      "id": "dup-presenter",
+      "title": "PRESENTER",
+      "tagline": "Offline-first presentation & cinema studio",
+      "accent": [255, 170, 60],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, ornate vintage cinema projector casting golden beam through dust, floating film reels, velvet crimson seats, luminous screen, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-agent-roomba",
+      "title": "AGENT ROOMBA",
+      "tagline": "Universal local cleaner for AI disk junk",
+      "accent": [150, 255, 50],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, sleek hovering janitor drone sweeping a cavern of glowing digital junk, neon lime trail, toxic green light shafts, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-proofpack",
+      "title": "PROOFPACK",
+      "tagline": "Cryptographic seal & integrity verification",
+      "accent": [210, 140, 255],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, colossal gunmetal vault door with blazing golden-violet cryptographic seal runes, light shards, chains of wards, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-blackbox",
+      "title": "BLACKBOX",
+      "tagline": "Local MCP flight recorder — holes stay loud",
+      "accent": [255, 190, 40],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, rugged matte-black flight recorder in debris, orange pulse seams, holographic log smoke rising, embers, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-faultline",
+      "title": "FAULTLINE",
+      "tagline": "Fault injection & chaos testing — break on purpose",
+      "accent": [255, 100, 80],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, basalt machine monolith split by magma-red fault with electric arcs, fragments mid-collapse, storm clouds, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-market-radar",
+      "title": "MARKET RADAR",
+      "tagline": "Spot watchlist, Telegram & PWA — no futures auto",
+      "accent": [40, 255, 170],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, huge radar dish sweeping green pulses over neon skyline of candlestick towers, magenta gold neon, fog, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-forkcast",
+      "title": "FORKCAST",
+      "tagline": "Competing design futures ranked by morphometry",
+      "accent": [160, 150, 255],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, towering tree of light with crystalline cities on branches ranked by radiance, violet teal gold particles, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-policy-gate",
+      "title": "POLICY GATE",
+      "tagline": "Fail-closed intent policy — deny by default",
+      "accent": [90, 170, 255],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, monumental iron fortress gate sealed by red and cold-blue policy runes, request beam dissolving into sparks, fog, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-skill-security-scan",
+      "title": "SECURITY SCAN",
+      "tagline": "Pre-install heuristics & allowlist for skills",
+      "accent": [255, 190, 50],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, forensic cyan scan beam dissecting a floating translucent skill chip with amber hazard circuitry, shield runes, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-agent-skills",
+      "title": "AGENT SKILLS",
+      "tagline": "Skills pack & radar-ops MCP for Cursor agents",
+      "accent": [255, 110, 180],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, blazing core orbited by crystalline skill sigils tools blades lenses, prismatic gold cyan trails, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-radar-news-mcp",
+      "title": "RADAR NEWS MCP",
+      "tagline": "Read-only market digest over MCP",
+      "accent": [60, 200, 255],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, mountain listening dish absorbing streams of luminous news sheets cyan and amber, starry sky, radar rings, ultra sharp, no text, no watermark"
+    },
+    {
+      "id": "dup-protocol",
+      "title": "PROTOCOL",
+      "tagline": "Hybrid Rust+Python L1 R&D — research archive",
+      "accent": [130, 140, 255],
+      "hero_prompt": "Cinematic 16:9 concept art, dark left third empty for text, ancient bronze archive hall, iron gears and emerald serpent light weaving around floating research tablets, violet arcs, god ray, ultra sharp, no text, no watermark"
+    }
+  ]
+}
