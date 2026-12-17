@@ -26,6 +26,12 @@ from secret_guard import redact_secrets
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_EXTRA_ROOT = Path.home() / "Desktop" / "DUP_Radar_Keyframes"
+# Project-source browser (console «Выбрать папку») — separate from workspace edit jail.
+_DEFAULT_PROJECT_BROWSE = (
+    Path(r"D:\DUP_Projects"),
+    Path.home() / "Desktop" / "DUP_Projects",
+    ROOT,
+)
 
 _FORBIDDEN_FILE_RE = re.compile(
     r"(^|/|\.)(env|pem|key|p12|pfx|jks|kdbx|id_rsa|id_ed25519|credentials|secrets?)$",
@@ -54,26 +60,110 @@ def allowed_roots() -> list[Path]:
     return roots
 
 
-def _resolve_in_jail(raw_path: str | Path) -> Path:
-    """Resolve `raw_path` and verify it stays strictly inside `allowed_roots()`."""
+def project_browse_roots() -> list[Path]:
+    """Roots for in-dashboard project folder browsing (read-only listing).
+
+    Broader than ``allowed_roots()`` so the console can pick ``D:\\DUP_Projects\\*``
+    without spawning a WinForms dialog that steals focus to the desktop.
+    Override with ``DUP_PROJECT_BROWSE_ROOTS`` (os.pathsep-separated).
+    """
+    roots: list[Path] = []
+    extra = os.environ.get("DUP_PROJECT_BROWSE_ROOTS", "").strip()
+    candidates: list[Path] = []
+    if extra:
+        for item in extra.split(os.pathsep):
+            p = item.strip()
+            if p:
+                candidates.append(Path(p).expanduser())
+    else:
+        candidates.extend(_DEFAULT_PROJECT_BROWSE)
+    for c in candidates:
+        try:
+            rp = c.resolve()
+        except OSError:
+            continue
+        if rp.is_dir() and rp not in roots:
+            roots.append(rp)
+    if not roots:
+        roots.append(ROOT.resolve())
+    return roots
+
+
+def _resolve_in_roots(raw_path: str | Path, roots: list[Path], *, empty_default: Path) -> Path:
     text = str(raw_path or "").strip()
     if not text:
-        return ROOT.resolve()
+        return empty_default.resolve()
     p = Path(text)
     if not p.is_absolute():
-        p = ROOT / p
+        p = empty_default / p
     try:
         resolved = p.resolve()
     except OSError as exc:
         raise WorkspaceGuardError(f"Некорректный путь: {exc}") from exc
-
-    roots = allowed_roots()
     for r in roots:
         if resolved == r or r in resolved.parents:
             return resolved
     raise WorkspaceGuardError(
         f"СТОП: путь {str(resolved)!r} выходит за пределы разрешённых рабочих папок."
     )
+
+
+def _resolve_in_jail(raw_path: str | Path) -> Path:
+    """Resolve `raw_path` and verify it stays strictly inside `allowed_roots()`."""
+    return _resolve_in_roots(raw_path, allowed_roots(), empty_default=ROOT)
+
+
+def _resolve_in_project_browse(raw_path: str | Path) -> Path:
+    roots = project_browse_roots()
+    return _resolve_in_roots(raw_path, roots, empty_default=roots[0])
+
+
+def list_project_dirs(raw_path: str | Path = "", *, limit: int = 300) -> dict[str, Any]:
+    """List directories (and files) under project-browse roots for the in-console picker."""
+    roots = project_browse_roots()
+    target = _resolve_in_project_browse(raw_path)
+    _assert_not_secret_path(target)
+    if not target.exists():
+        raise WorkspaceGuardError(f"Папка не найдена: {target}")
+    if not target.is_dir():
+        raise WorkspaceGuardError(f"Это файл, а не папка: {target}")
+
+    entries: list[dict[str, Any]] = []
+    for child in sorted(target.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
+        if child.name.lower() in _FORBIDDEN_DIR_NAMES or child.name.lower().startswith(".env"):
+            continue
+        try:
+            is_dir = child.is_dir()
+        except OSError:
+            continue
+        entries.append(
+            {
+                "name": child.name,
+                "kind": "dir" if is_dir else "file",
+                "path": str(child),
+            }
+        )
+        if len(entries) >= max(1, min(int(limit), 500)):
+            break
+
+    parent = str(target.parent) if target.parent != target else ""
+    # Parent only if still inside a browse root
+    parent_ok = ""
+    if parent:
+        try:
+            parent_ok = str(_resolve_in_project_browse(parent))
+        except WorkspaceGuardError:
+            parent_ok = ""
+
+    return {
+        "ok": True,
+        "path": str(target),
+        "parent": parent_ok,
+        "roots": [str(r) for r in roots],
+        "count": len(entries),
+        "entries": entries,
+        "honesty": "In-dashboard browse only — not PASS.",
+    }
 
 
 def _assert_not_secret_path(path: Path) -> None:

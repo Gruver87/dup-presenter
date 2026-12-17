@@ -24,7 +24,12 @@ out/preview/r1.png
 python scripts/art_restyler.py --mode image --style neon_nexus --provider pollinations --out public/uploads/nexus_art.png
 ```
 
-Пресеты: `cyber_clockwork` | `crystal_lotus` | `neon_nexus` (или свой `--prompt`).
+Пресеты: `cyber_clockwork` | `crystal_lotus` | `neon_nexus` | `dashboard_neon` |
+`product_card_wow` | `ui_glass` | `dark_saas` (или свой `--prompt`).
+
+Консоль: вкладка **06 · Image Studio** — drag-drop upload (`/api/art/upload`),
+before/after, stock search (`/api/art/stock-search`) при **Интернет: ON**,
+allowlisted URL import (`/api/art/import-url`). Offline по умолчанию fail-closed.
 
 Если egress-guard блокирует хост:
 

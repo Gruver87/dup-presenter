@@ -566,6 +566,63 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h._json(200, {"ok": True, "provider": studio_3d_provider(), "models": studio_3d_list()})
         return
 
+    if path == "/api/art/gallery":
+        try:
+            from art_studio import list_art_gallery
+
+            lim = 40
+            try:
+                lim = int((qs.get("limit") or ["40"])[0])
+            except (TypeError, ValueError):
+                lim = 40
+            h._json(200, list_art_gallery(limit=lim))
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/art/styles":
+        try:
+            from art_restyler import STYLE_PRESETS
+
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "styles": sorted(STYLE_PRESETS.keys()),
+                    "count": len(STYLE_PRESETS),
+                    "ready": False,
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/art/status":
+        try:
+            from stock_media import load_media_keys
+
+            keys = load_media_keys()
+            pexels = bool(keys.get("PEXELS_API_KEY"))
+            pixabay = bool(keys.get("PIXABAY_API_KEY"))
+            default_provider = "pexels" if pexels else ("pixabay" if pixabay else "pexels")
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "ready": False,
+                    "keys": {
+                        "PEXELS_API_KEY": pexels,
+                        "PIXABAY_API_KEY": pixabay,
+                        "COVERR_API_KEY": bool(keys.get("COVERR_API_KEY")),
+                    },
+                    "default_stock_provider": default_provider,
+                    "honesty": "Key presence only — not PASS / soak.",
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/actors/catalog":
         try:
             cat = actors_catalog_list(ensure_starters=True)

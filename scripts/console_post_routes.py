@@ -91,7 +91,16 @@ from thumbnail_studio import ThumbnailError, build_thumbnail_props, render_thumb
 from tiktok_uploader import refresh_access_token as tiktok_refresh, tiktok_status  # noqa: E402
 from tts_engines import KOKORO_DEFAULT  # noqa: E402
 from video_pack import VideoPackError, pack_cli_args, plan_video_pack  # noqa: E402
-from workspace_tools import WorkspaceGuardError, allowed_roots, create_dir, find_files, list_dir, read_text_file  # noqa: E402
+from workspace_tools import (  # noqa: E402
+    WorkspaceGuardError,
+    allowed_roots,
+    create_dir,
+    find_files,
+    list_dir,
+    list_project_dirs,
+    project_browse_roots,
+    read_text_file,
+)
 
 
 def dispatch_post(h: Any, srv: Any) -> None:
@@ -373,6 +382,35 @@ def dispatch_post(h: Any, srv: Any) -> None:
             return
         rel = path_out.relative_to(ROOT).as_posix() if path_out.is_relative_to(ROOT) else str(path_out)
         h._json(200, {"ok": True, "file": rel, "mode": mode, "provider": provider, "slug": slug, "offline_only": offline_only})
+        return
+
+    # Image Studio: binary drag-drop upload → public/uploads/art_src_*.
+    if path == "/api/art/upload":
+        qs = parse_qs(parsed.query)
+        filename = (qs.get("filename") or ["shot.png"])[0].strip() or "shot.png"
+        slug = (qs.get("slug") or ["shot"])[0].strip() or "shot"
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "empty image upload"})
+            return
+        try:
+            from art_studio import MAX_ART_BYTES, ArtStudioError, save_art_upload
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"art_studio import failed: {exc}"})
+            return
+        if length > MAX_ART_BYTES:
+            h._json(413, {"ok": False, "error": f"image exceeds {MAX_ART_BYTES // (1024 * 1024)} MB"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            res = save_art_upload(raw, filename=filename, slug=slug)
+        except ArtStudioError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
         return
 
     # Direct binary .glb import (Mixamo / Sketchfab / Ready Player Me) into public/actors/ or public/stages/.
@@ -743,14 +781,58 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "asset": updated})
         return
 
+    if path == "/api/browse-projects":
+        # In-dashboard folder browser (no WinForms focus steal).
+        try:
+            res = list_project_dirs(str(body.get("path") or ""))
+        except WorkspaceGuardError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
     if path == "/api/pick-folder":
+        # Legacy native dialog — optional fallback only (steals focus to WinForms).
+        # Prefer /api/browse-projects + in-page modal.
+        mode = str(body.get("mode") or "native").strip().lower()
+        if mode == "roots":
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "roots": [str(p) for p in project_browse_roots()],
+                    "prefer": "browse-projects",
+                    "honesty": "Native FolderBrowserDialog steals focus — use in-dashboard browse.",
+                },
+            )
+            return
         picker = SCRIPTS / "pick_folder.ps1"
         res = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(picker)],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            [
+                "powershell",
+                "-NoProfile",
+                "-STA",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(picker),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
-        chosen = (res.stdout or "").strip()
-        h._json(200, {"ok": bool(chosen), "path": chosen})
+        chosen = (res.stdout or "").strip().splitlines()
+        path_out = next((ln.strip() for ln in chosen if ln.strip()), "")
+        h._json(
+            200,
+            {
+                "ok": bool(path_out),
+                "path": path_out,
+                "native": True,
+                "honesty": "Native dialog — focus may leave the browser; prefer in-dashboard picker.",
+            },
+        )
         return
 
     if path == "/api/generate":
@@ -1171,6 +1253,200 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         h._json(200, {"ok": True, "provider": provider, "query": query, "items": items})
+        return
+
+    # Image Studio: stock still search (Pexels/Pixabay) — refuse when offline_only.
+    if path == "/api/art/stock-search":
+        try:
+            from stock_media import StockMediaError, load_media_keys, search_stock_items
+
+            query = str(body.get("query") or "").strip()
+            if len(query) < 2:
+                h._json(400, {"ok": False, "error": "query too short"})
+                return
+            if "offline_only" not in body:
+                offline_only = True
+            else:
+                offline_only = bool(body.get("offline_only"))
+            if offline_only:
+                h._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "offline_only refuses stock search — turn Internet ON in sidebar",
+                    },
+                )
+                return
+            keys = load_media_keys()
+            provider = str(body.get("provider") or "").strip().lower()
+            if not provider:
+                # Prefer whichever key is actually present on this PC.
+                if keys.get("PEXELS_API_KEY"):
+                    provider = "pexels"
+                elif keys.get("PIXABAY_API_KEY"):
+                    provider = "pixabay"
+                else:
+                    provider = "pexels"
+            elif provider == "pexels" and not keys.get("PEXELS_API_KEY") and keys.get("PIXABAY_API_KEY"):
+                provider = "pixabay"
+            limit = int(body.get("limit") or 8)
+            search_q = query
+            translated_q = None
+            # Cyrillic → short English keywords (Pixabay/Pexels expect latin).
+            if re.search(r"[а-яА-ЯёЁ]", query):
+                _load_user_env_into_os()
+                from cloud_llm import cloud_llm_config
+
+                cloud = cloud_llm_config()
+                if cloud:
+                    api_key, base_url, cloud_model = cloud
+                    try:
+                        import urllib.request as _ur
+
+                        req_body = json.dumps(
+                            {
+                                "model": cloud_model,
+                                "temperature": 0.0,
+                                "max_tokens": 40,
+                                "messages": [
+                                    {
+                                        "role": "system",
+                                        "content": (
+                                            "Translate the user's Russian stock-photo request into "
+                                            "2-5 concise English keywords for Pexels/Pixabay. "
+                                            "Output ONLY the English keywords, no quotes."
+                                        ),
+                                    },
+                                    {"role": "user", "content": query},
+                                ],
+                            }
+                        ).encode("utf-8")
+                        req = _ur.Request(
+                            f"{base_url.rstrip('/')}/chat/completions",
+                            data=req_body,
+                            headers={
+                                "Authorization": f"Bearer {api_key}",
+                                "Content-Type": "application/json",
+                            },
+                            method="POST",
+                        )
+                        with _ur.urlopen(req, timeout=15.0) as resp:
+                            raw = json.loads(resp.read().decode("utf-8", errors="replace"))
+                        cand = str(
+                            (((raw.get("choices") or [{}])[0].get("message") or {}).get("content")) or ""
+                        ).strip().strip("\"'.,")
+                        # Keep only latin words for validate_query.
+                        cand_clean = re.sub(r"[^A-Za-z \-]+", " ", cand).strip()
+                        cand_clean = re.sub(r"\s+", " ", cand_clean)
+                        if len(cand_clean) >= 2:
+                            search_q = cand_clean[:60]
+                            translated_q = search_q
+                    except Exception:  # noqa: BLE001
+                        # Fail-closed fallback for common RU intents (no silent wrong cloud).
+                        low = query.lower()
+                        if "четч" in low or "резк" in low or "ясн" in low:
+                            search_q = "sharp clear detailed"
+                            translated_q = search_q
+                        elif "сервер" in low:
+                            search_q = "server room"
+                            translated_q = search_q
+                        elif "дашборд" in low or "интерфейс" in low:
+                            search_q = "dashboard ui neon"
+                            translated_q = search_q
+                        else:
+                            search_q = "cinematic abstract neon"
+                            translated_q = search_q
+                else:
+                    low = query.lower()
+                    if "четч" in low or "резк" in low:
+                        search_q = "sharp clear detailed"
+                    else:
+                        search_q = "cinematic neon abstract"
+                    translated_q = search_q
+            items = search_stock_items(provider, search_q, kind="image", limit=limit)
+        except (StockMediaError, ValueError, TypeError, SecretLeakError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        payload = {
+            "ok": True,
+            "provider": provider,
+            "query": query,
+            "items": items,
+            "ready": False,
+            "honesty": "Stock search is not PASS / soak.",
+            "keys": {
+                "PEXELS_API_KEY": bool(keys.get("PEXELS_API_KEY")),
+                "PIXABAY_API_KEY": bool(keys.get("PIXABAY_API_KEY")),
+            },
+        }
+        if translated_q:
+            payload["translated_query"] = translated_q
+        h._json(200, payload)
+        return
+
+    # Image Studio: allowlisted CDN URL → local upload (fail-closed offline).
+    if path == "/api/art/import-url":
+        try:
+            from art_studio import ArtStudioError, import_image_url
+
+            url = str(body.get("url") or "").strip()
+            slug = str(body.get("slug") or "web").strip() or "web"
+            if "offline_only" not in body:
+                offline_only = True
+            else:
+                offline_only = bool(body.get("offline_only"))
+            res = import_image_url(url, slug=slug, offline_only=offline_only)
+        except (ArtStudioError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    # Image Studio: Real-ESRGAN / Lanczos sharpen+upscale (no HF Space).
+    if path == "/api/art/upscale":
+        try:
+            from art_restyler import ArtRestylerError, resolve_path, slugify
+            from upscale_images import ImageUpscaleError, upscale_image
+            import shutil
+
+            input_raw = str(body.get("input") or "").strip()
+            if not input_raw:
+                h._json(400, {"ok": False, "error": "upscale requires input path (public/uploads/...)"})
+                return
+            src = resolve_path(input_raw, purpose="read")
+            if src is None or not src.is_file():
+                h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
+                return
+            slug = slugify(str(body.get("slug") or "upscale"))
+            width = int(body.get("width") or 1920)
+            height = int(body.get("height") or 1080)
+            width = max(640, min(width, 3840))
+            height = max(360, min(height, 2160))
+            result = upscale_image(src, target_w=width, target_h=height)
+            uploads = ROOT / "public" / "uploads"
+            uploads.mkdir(parents=True, exist_ok=True)
+            out = uploads / f"art_up_{slug}_{width}x{height}.png"
+            shutil.copy2(result.path, out)
+            rel = out.relative_to(ROOT).as_posix()
+        except (ArtRestylerError, ImageUpscaleError, ValueError, TypeError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"upscale failed: {type(exc).__name__}: {exc}"})
+            return
+        h._json(
+            200,
+            {
+                "ok": True,
+                "file": rel,
+                "url": "/" + rel,
+                "method": result.method,
+                "cached": result.cached,
+                "fallback_reason": result.fallback_reason,
+                "ready": False,
+                "honesty": "Upscale is not PASS / soak.",
+            },
+        )
         return
 
     if path == "/api/scorm/pack":

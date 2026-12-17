@@ -63,6 +63,22 @@ class TestWorkspaceTools(unittest.TestCase):
             workspace_tools.delete_path(target, confirmed_by_user=True, confirm_phrase="yes")
         self.assertTrue(target.is_file())
 
+    def test_project_browse_lists_under_browse_roots(self) -> None:
+        (self.base / "proj_a").mkdir()
+        with mock.patch.dict(os.environ, {"DUP_PROJECT_BROWSE_ROOTS": str(self.base)}, clear=False):
+            res = workspace_tools.list_project_dirs(self.base)
+        self.assertTrue(res["ok"])
+        names = [e["name"] for e in res["entries"]]
+        self.assertIn("proj_a", names)
+        self.assertIn("notes.txt", names)
+        self.assertNotIn(".env", names)
+        self.assertEqual(res["roots"], [str(self.base)])
+
+    def test_project_browse_refuses_outside(self) -> None:
+        with mock.patch.dict(os.environ, {"DUP_PROJECT_BROWSE_ROOTS": str(self.base)}, clear=False):
+            with self.assertRaises(workspace_tools.WorkspaceGuardError):
+                workspace_tools.list_project_dirs("C:\\Windows")
+
 
 if __name__ == "__main__":
     unittest.main()

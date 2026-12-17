@@ -67,6 +67,26 @@ STYLE_PRESETS: dict[str, str] = {
         "glass shards, dark cosmic void with thin orbital arcs and cyan bokeh, 8k octane "
         "cinema VFX, dramatic rim lighting, no UI text, no watermark"
     ),
+    "dashboard_neon": (
+        "Cinematic restyle of a product dashboard UI screenshot: keep layout readable, "
+        "premium dark neon teal and cyan HUD, glass panels, subtle glow charts, "
+        "sharp typography preserved as silhouettes, 8k UI mock cinema plate, no watermark"
+    ),
+    "product_card_wow": (
+        "Movie-poster product brand card plate, dark cinematic left third for title space, "
+        "spectacular hero object on the right, volumetric light, ultra sharp, "
+        "no watermark, no brand logos of other companies"
+    ),
+    "ui_glass": (
+        "Frosted glass SaaS interface restyle, soft depth, muted indigo-teal accents, "
+        "clean cards and charts, photoreal materials, keep composition of source UI, "
+        "8k product marketing still"
+    ),
+    "dark_saas": (
+        "Dark modern SaaS marketing screenshot restyle, charcoal panels, crisp white text "
+        "blocks as shapes, emerald accent highlights, soft shadows, professional "
+        "landing-page aesthetic, ultra sharp"
+    ),
 }
 
 VIDEO_MOTION_PROMPT = (

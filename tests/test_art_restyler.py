@@ -38,10 +38,15 @@ class ArtRestylerPresetTests(unittest.TestCase):
         self.assertIn("cyber_clockwork", presets)
         self.assertIn("crystal_lotus", presets)
         self.assertIn("neon_nexus", presets)
+        self.assertIn("dashboard_neon", presets)
+        self.assertIn("product_card_wow", presets)
+        self.assertIn("ui_glass", presets)
+        self.assertIn("dark_saas", presets)
         self.assertIn("clockwork", presets["cyber_clockwork"].lower())
         self.assertIn("lotus", presets["crystal_lotus"].lower())
         self.assertIn("chrome", presets["neon_nexus"].lower())
         self.assertIn("cage", presets["neon_nexus"].lower())
+        self.assertIn("dashboard", presets["dashboard_neon"].lower())
 
     def test_resolve_prompt_preset_and_custom(self) -> None:
         m = self.mod
