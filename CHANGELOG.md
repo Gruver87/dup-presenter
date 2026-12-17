@@ -4,6 +4,20 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.55] - 2026-12-17
+
+Target release: v0.1.55
+
+- **Image Studio (console tab 06):** drag-drop upload (`/api/art/upload`), gallery,
+  before/after, stock search Pixabay/Pexels when Internet ON (RU→EN), allowlisted
+  HTTPS import, Real-ESRGAN/Lanczos **Сделать чётче** (`/api/art/upscale`), restyle
+  via pollinations/comfyui/hf_space with clearer UX, extra style presets
+  (`dashboard_neon`, `ui_glass`, …). Verify: `scripts/verify_image_studio.ps1`.
+- **Help (tab 07):** full operator guide for tabs 01–06 + sidebar Privacy Lock.
+- **Folder pick:** in-dashboard browse modal (WinForms focus-steal avoided).
+- Deliberation audits (DeepSeek / Qwen) under `docs/deliberation/image-studio-*`
+  and `console-dashboard-*`. Not PASS / soak.
+
 ## [0.1.54] - 2026-12-16
 
 Target release: v0.1.54
