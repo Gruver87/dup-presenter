@@ -737,6 +737,19 @@ def edit_image_auto(
     raise ArtStudioError("Все провайдеры правки отказали: " + " | ".join(errors[:4]))
 
 
+def _posix_under_root(path: Path, root: Path | None = None) -> str:
+    """Relative posix path; tolerates Windows short (RUNNER~1) vs long path forms."""
+    base = (root or ROOT).resolve()
+    full = path.resolve()
+    try:
+        return full.relative_to(base).as_posix()
+    except ValueError:
+        rel = os.path.relpath(str(full), str(base))
+        if rel.startswith(".."):
+            raise ArtStudioError(f"path escapes root: {path}") from None
+        return Path(rel).as_posix().replace("\\", "/")
+
+
 def _safe_uploads_path(rel: str) -> Path:
     raw = (rel or "").strip().replace("\\", "/").lstrip("/")
     if not raw or ".." in raw.split("/") or raw.startswith(("http:", "https:")):
@@ -749,8 +762,13 @@ def _safe_uploads_path(rel: str) -> Path:
         raw = f"public/uploads/{raw}"
     path = (ROOT / raw).resolve()
     uploads = UPLOADS.resolve()
-    if uploads not in path.parents and path != uploads:
-        raise ArtStudioError("path escapes public/uploads/")
+    try:
+        path.relative_to(uploads)
+    except ValueError:
+        up = os.path.normcase(str(uploads)).rstrip("\\/")
+        full = os.path.normcase(str(path))
+        if not (full == up or full.startswith(up + os.sep) or full.startswith(up + "/")):
+            raise ArtStudioError("path escapes public/uploads/") from None
     return path
 
 
@@ -763,7 +781,7 @@ def save_art_named(rel: str, *, name: str = "") -> dict[str, Any]:
     ts = time.strftime("%Y%m%dT%H%M%S")
     out = UPLOADS / f"art_saved_{stem}_{ts}{src.suffix.lower() or '.png'}"
     out.write_bytes(src.read_bytes())
-    r = out.relative_to(ROOT).as_posix()
+    r = _posix_under_root(out)
     return {"ok": True, "file": r, "url": "/" + r, "bytes": out.stat().st_size, "ready": False}
 
 
@@ -779,5 +797,6 @@ def delete_art_file(rel: str) -> dict[str, Any]:
         or name.startswith("brand_")
     ):
         raise ArtStudioError("delete only art_/comfy_/brand_ uploads (safety)")
+    deleted = _posix_under_root(path)
     path.unlink()
-    return {"ok": True, "deleted": path.relative_to(ROOT).as_posix(), "ready": False}
+    return {"ok": True, "deleted": deleted, "ready": False}
