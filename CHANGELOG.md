@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.56
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50128943924
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50127629095
+Tagged at `31aad50`, published to PyPI (`dup-presenter==0.1.56`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.56
+
 - **Image Studio edit stack:** free-first instruction edit (`/api/art/edit`) via
   pollinations → HF → OpenAI → Fal Kontext; explicit provider picker; **платный
   fallback** checkbox (`allow_paid`) + `is_paid` in response (no silent surprise).
