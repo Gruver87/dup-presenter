@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.55
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50117948670
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50116758699
+Tagged at `32520c0`, published to PyPI (`dup-presenter==0.1.55`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.55
+
 - **Image Studio (console tab 06):** drag-drop upload (`/api/art/upload`), gallery,
   before/after, stock search Pixabay/Pexels when Internet ON (RU→EN), allowlisted
   HTTPS import, Real-ESRGAN/Lanczos **Сделать чётче** (`/api/art/upscale`), restyle
