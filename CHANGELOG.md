@@ -8,10 +8,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.57
 
-PyPI OIDC run: *(pending tag)*
-CI verify: *(pending push)*
-Tagged at `*(pending)*`, published to PyPI (`dup-presenter==0.1.57`) via OIDC Trusted Publishing.
-Release: *(pending)*
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50138015302
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50136539121
+Tagged at `eaeaa68`, published to PyPI (`dup-presenter==0.1.57`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.57
 
 - **Windows portable:** `scripts/portable_launcher.py` + `scripts/build_exe.ps1` /
   `build_zip.ps1` — one-click EXE/ZIP without shipping Chromium/Node in the
