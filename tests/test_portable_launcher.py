@@ -40,9 +40,15 @@ class PortableLauncherTests(unittest.TestCase):
         self.assertIn("honesty", rep)
 
     def test_mcp_selftest(self) -> None:
-        # Uses real mcp_server --selftest
+        # In-process mcp_server.main(--selftest); mcp_server restores _PROFILE after selftest.
         code = self.mod.main(["mcp", "--selftest"])
         self.assertEqual(code, 0)
+        scripts = str(ROOT / "scripts")
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import mcp_server
+
+        self.assertEqual(mcp_server._PROFILE, "full")
 
 
 if __name__ == "__main__":

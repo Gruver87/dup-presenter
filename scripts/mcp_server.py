@@ -73,7 +73,7 @@ MAX_PREVIEW_IMAGES = 8
 PREVIEW_MAX_SIDE = 1280
 MAX_PREVIEW_IMAGE_BYTES = 1_500_000
 
-SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.56"}  # must equal package.json version (tests/test_version_alignment.py)
+SERVER_INFO = {"name": "dup-presenter-mcp", "version": "0.1.57"}  # must equal package.json version (tests/test_version_alignment.py)
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2024-11-05")
 # Negotiated per session on `initialize`. outputSchema / structuredContent / tasks exist only in 2025-11-25.
@@ -3347,6 +3347,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Load tool catalog for the selected profile and exit 0 (no stdio loop). Not PASS / soak.",
     )
     parsed = ap.parse_args(args)
+    prev_profile = _PROFILE
     _PROFILE = parsed.profile
     sys.stderr.write(
         f"[dup-presenter-mcp] profile={_PROFILE} tools={len(_active_tool_names())}/{len(TOOLS)}\n"
@@ -3369,6 +3370,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             + "\n"
         )
+        # Programmatic --selftest must not leave import-time default poisoned for other tests/callers.
+        _PROFILE = prev_profile
         return 0
 
     if parsed.http:

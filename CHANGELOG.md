@@ -4,6 +4,20 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-17
+
+Target release: v0.1.57
+
+PyPI OIDC run: *(pending tag)*
+CI verify: *(pending push)*
+Tagged at `*(pending)*`, published to PyPI (`dup-presenter==0.1.57`) via OIDC Trusted Publishing.
+Release: *(pending)*
+
+- **Windows portable:** `scripts/portable_launcher.py` + `scripts/build_exe.ps1` /
+  `build_zip.ps1` — one-click EXE/ZIP without shipping Chromium/Node in the
+  bundle; isolated PyInstaller venv; ASCII-safe `--help`.
+- Quick start / ONE_CLICK docs for portable install path.
+
 ## [0.1.56] - 2026-12-17
 
 Target release: v0.1.56
