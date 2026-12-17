@@ -27,11 +27,47 @@ Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
 ```powershell
 .\scripts\first_run.ps1
 python scripts/console_server.py --open
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
+# http://127.0.0.1:8790
+```
+
+### Быстрый цикл: бриф → кадры → draft → master
+
+Команды сверены с `scripts/draft_from_prompt.py` и `scripts/build_deck.py`:
+
+```powershell
+# 1) Черновик колоды из промпта (offline template, без LLM)
+python scripts/draft_from_prompt.py "SaaS launch in 90 seconds" --lang en --mode template --write --overwrite
+# → decks/<slug>.json + deck_doctor estimates
+
+# 2) Быстрый предпросмотр кадров (нужен Node / Remotion)
+python scripts/build_deck.py decks/<slug>.json --preview-stills --offline-only
+# → out/<slug>_stills/
+
+# 3) Быстрый draft MP4 (0.5×, не трогает master)
+python scripts/build_deck.py decks/<slug>.json --render --draft --offline-only
+# → out/<slug>_draft.mp4
+
+# 4) Финальный 1080p master
+python scripts/build_deck.py decks/<slug>.json --render --offline-only --overwrite
+# → out/<slug>.mp4
+```
+
+Готовый демо-путь (после `first_run`):
+
+```powershell
+python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offline-only --overwrite
 # → out/studio-universal-demo-v2.mp4
 ```
 
-Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · Docker: `ghcr.io/gruver87/dup-presenter` · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
+Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
+
+### Установка
+
+| Способ | Команда / артефакт |
+|--------|-------------------|
+| PyPI / uv | `pip install dup-presenter` · `uvx dup-presenter` (MCP) · `dup-presenter-console` |
+| Docker | `ghcr.io/gruver87/dup-presenter` (`lite` / `full`) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) |
+| Windows portable | `.\scripts\build_zip.ps1` → `dist/dup-presenter-*-win-portable.zip` (лёгкий `.exe`, **без** Chromium внутри) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E |
 
 ## Демо (клик по превью → MP4)
 

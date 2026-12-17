@@ -29,9 +29,19 @@
 ```powershell
 .\scripts\first_run.ps1
 python scripts/console_server.py --open
-python scripts/build_deck.py decks/studio-universal-demo-v2.json --render
-# → out/studio-universal-demo-v2.mp4
+# http://127.0.0.1:8790
 ```
+
+**Быстрый цикл** (бриф → кадры → draft → master; флаги сверены с CLI):
+
+```powershell
+python scripts/draft_from_prompt.py "Запуск SaaS за 90 секунд" --lang ru --mode template --write --overwrite
+python scripts/build_deck.py decks/<slug>.json --preview-stills --offline-only
+python scripts/build_deck.py decks/<slug>.json --render --draft --offline-only
+python scripts/build_deck.py decks/<slug>.json --render --offline-only --overwrite
+```
+
+**Установка:** `pip install dup-presenter` / `uvx dup-presenter` · Docker `ghcr.io/gruver87/dup-presenter` · Windows portable (`.\scripts\build_zip.ps1`, без Chromium в `.exe`) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md).
 
 ---
 

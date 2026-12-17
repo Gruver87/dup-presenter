@@ -3341,11 +3341,35 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8795, help="Bind port (default 8795)")
     ap.add_argument("--bearer-token", default="", help="Optional Bearer token (or set DUP_MCP_HTTP_TOKEN)")
     ap.add_argument("--allow-origin", action="append", default=[], help="Additional explicit CORS Origin to allow")
+    ap.add_argument(
+        "--selftest",
+        action="store_true",
+        help="Load tool catalog for the selected profile and exit 0 (no stdio loop). Not PASS / soak.",
+    )
     parsed = ap.parse_args(args)
     _PROFILE = parsed.profile
     sys.stderr.write(
         f"[dup-presenter-mcp] profile={_PROFILE} tools={len(_active_tool_names())}/{len(TOOLS)}\n"
     )
+
+    if parsed.selftest:
+        names = sorted(_active_tool_names())
+        sys.stdout.write(
+            json.dumps(
+                {
+                    "ok": True,
+                    "ready": False,
+                    "profile": _PROFILE,
+                    "tools": len(names),
+                    "tools_total": len(TOOLS),
+                    "sample": names[:8],
+                    "honesty": "MCP selftest - catalog load only; not PASS/soak.",
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        return 0
 
     if parsed.http:
         try:

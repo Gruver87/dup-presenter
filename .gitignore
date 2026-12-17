@@ -46,6 +46,7 @@ scripts/console_static/player.css
 # Python build artifacts (pyproject.toml -> python -m build)
 dist/
 *.egg-info/
+*.spec
 
 # Hypothesis test cache
 .hypothesis/
@@ -53,6 +54,10 @@ dist/
 # Runtime bundle copied into the wheel by setup.py (never committed)
 dup_presenter/_bundle/
 build/
+# PyInstaller work / portable staging (also under dist/)
+build/pyi/
+build/pyi-venv/
+build/*.spec
 
 # Pinned VRM sample downloads (scripts/fetch_vrm_samples.py) - never commit binaries
 .cache/

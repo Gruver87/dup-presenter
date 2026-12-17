@@ -108,9 +108,46 @@ docker compose --profile console up --build
 
 ```bash
 uvx dup-presenter
+# or
+pip install dup-presenter
+dup-presenter          # MCP stdio
+dup-presenter-console  # local studio UI
 ```
 
 Render tools still need a git checkout + Remotion or the `full` / console image.
+
+## E) Windows portable (.zip / .exe) — no Chromium inside
+
+Build on a machine that already has Python 3.12+:
+
+```powershell
+.\scripts\build_exe.ps1          # → dist/dup-presenter.exe
+.\scripts\build_zip.ps1          # → dist/dup-presenter-<ver>-win-portable.zip
+```
+
+What the `.exe` **is**: lightweight PyInstaller launcher (console + CLI orchestrator).  
+What it **is not**: Remotion, Node.js, or Chromium — those stay on the host (or use Docker `full`).
+
+| Command | Effect |
+|---------|--------|
+| Double-click / `Start-Presenter-Console.bat` | Console at http://127.0.0.1:8790 |
+| `dup-presenter.exe doctor` | Host Node/FFmpeg/`node_modules` probe + optional deck |
+| `dup-presenter.exe mcp --selftest` | Load MCP tool catalog, exit (no stdio hang) |
+| `dup-presenter.exe draft "…" --write` | `draft_from_prompt` |
+| `dup-presenter.exe build decks\….json --preview-stills` | Still frames (needs Node) |
+| `dup-presenter.exe build decks\….json --render --draft` | Fast draft MP4 (needs Node) |
+
+### Windows SmartScreen (unsigned)
+
+`dup-presenter.exe` is **not** Authenticode-signed. Windows may show
+«Windows protected your PC» → **More info** → **Run anyway**. That is expected for
+unsigned PyInstaller builds. Prefer verifying `SHA256SUMS` inside the zip before
+the first run. Do not disable SmartScreen as a habit.
+
+Release zips (when attached to a GitHub Release) follow the same layout as
+`build_zip.ps1` (`PORTABLE_README.txt`, demo decks, bats).
+
+Honesty: `ready=false` always. Portable smoke ≠ PASS / soak.
 
 ## Local console (non-Docker)
 
