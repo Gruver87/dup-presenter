@@ -30,6 +30,14 @@ def find_bin(name: str) -> str:
     on_path = shutil.which(name)
     if on_path:
         return on_path
+    if name == "ffmpeg":
+        # Remotion's compositor ffmpeg is stripped (no pad/fps/zoompan/fade); prefer the full imageio-ffmpeg build.
+        try:
+            import imageio_ffmpeg
+
+            return imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, RuntimeError):
+            pass
     exe = f"{name}.exe" if sys.platform == "win32" else name
     hits = sorted((ROOT / "node_modules" / "@remotion").glob(f"*/{exe}"))
     if hits:
