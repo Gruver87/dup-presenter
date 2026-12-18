@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.58
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50393821186
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50392915729
+Tagged at `4da2b41`, published to PyPI (`dup-presenter==0.1.58`) via OIDC Trusted Publishing.
+Release: https://github.com/Gruver87/dup-presenter/releases/tag/v0.1.58
+
 - **Console tab 07 — montage studio:** timeline editor with task queue, takes/tags,
   LUT/mixer/ducking, 3D viewport + model catalog, retouch (remove object, outpaint,
   upscale, smooth motion), storyboard; export with optional Intel QuickSync
