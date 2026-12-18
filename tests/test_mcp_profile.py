@@ -23,7 +23,7 @@ class TestMcpProfile(unittest.TestCase):
         mcp_server._PROFILE = self._prev
 
     def test_counts_locked(self) -> None:
-        self.assertEqual(len(mcp_server.TOOLS), 45)
+        self.assertEqual(len(mcp_server.TOOLS), 48)
         self.assertEqual(len(mcp_server.CORE_TOOL_NAMES), 18)
         names = {t["name"] for t in mcp_server.TOOLS}
         self.assertTrue(mcp_server.CORE_TOOL_NAMES.issubset(names))
@@ -38,7 +38,7 @@ class TestMcpProfile(unittest.TestCase):
     def test_tools_list_full_all(self) -> None:
         mcp_server._PROFILE = "full"
         listed = mcp_server._tools_for_session()
-        self.assertEqual(len(listed), 45)
+        self.assertEqual(len(listed), 48)
 
     def test_call_full_only_tool_is_error_not_silent(self) -> None:
         mcp_server._PROFILE = "core"

@@ -92,11 +92,15 @@ from console_system import (  # noqa: E402, F401
     system_status,
 )
 from edge_engine import EDGE_HOST  # noqa: E402
+import power_mode  # noqa: E402
+import worker_mesh  # noqa: E402
 from secret_guard import (  # noqa: E402
+    EgressApprovalRequired,
     SecretLeakError,
     active_approval,
     grant_egress_approval,
     install_egress_guard,
+    list_egress_approvals,
     redact_secrets,
     reset_egress_approvals,
     revoke_egress_approval,
@@ -105,8 +109,9 @@ from secret_guard import (  # noqa: E402
 
 install_egress_guard()
 
-# Internet toggle (default ON: uses online LLM when internet is available, auto-falls back to local Ollama if offline).
-INTERNET_ENABLED: bool = True
+# Internet follows the power mode: «local» = OFF; «free_cloud» / «paid_confirm» = ON (online LLM when reachable,
+# auto-fallback to local Ollama). Paid media hosts are never in the managed list — see power_mode.
+INTERNET_ENABLED: bool = power_mode.internet_allowed()
 _INTERNET_PROBE_CACHE: dict[str, Any] = {"ts": 0.0, "online": False}
 
 
@@ -146,7 +151,52 @@ def _internet_managed_hosts() -> list[str]:
     if os.environ.get("ELEVENLABS_API_KEY", "").strip():
         hosts.append("api.elevenlabs.io")
     hosts.append(EDGE_HOST)  # Edge TTS needs no key, but the voice text leaves the computer
-    return hosts
+    worker = worker_mesh.worker_host()
+    if worker and worker not in {"127.0.0.1", "localhost"}:
+        hosts.append(worker)
+    return [h for h in hosts if not power_mode.is_paid_host(h)]
+
+
+def revoke_paid_approvals() -> int:
+    """Drop every live grant for a paid media host (left over from the CLI or an earlier confirmed run)."""
+    n = 0
+    for rec in list_egress_approvals():
+        if power_mode.is_paid_host(str(rec.get("host") or "")) and revoke_egress_approval(str(rec.get("id") or "")):
+            n += 1
+    return n
+
+
+def open_paid_window(confirmed: dict[str, Any]) -> list[str]:
+    """Grant the hosts of one confirmed paid quote for its short window. Returns grant ids."""
+    ids: list[str] = []
+    for host in confirmed.get("hosts") or []:
+        try:
+            rec = grant_egress_approval(
+                host, ttl_min=int(confirmed.get("window_min") or 15), uses=200, confirm_text=f"APPROVE {host}",
+            )
+        except (EgressApprovalRequired, SecretLeakError):
+            continue
+        ids.append(str(rec.get("id") or ""))
+    return ids
+
+
+def close_paid_window(token_info: dict[str, Any] | None) -> None:
+    for gid in (token_info or {}).get("approval_ids") or []:
+        revoke_egress_approval(str(gid))
+
+
+def apply_power_mode(mode: str) -> dict[str, Any]:
+    """Persist the mode, flip internet accordingly and re-lock paid hosts."""
+    global INTERNET_ENABLED
+    mode = power_mode.set_mode(mode)
+    INTERNET_ENABLED = power_mode.internet_allowed(mode)
+    errors = _sync_internet_approvals(INTERNET_ENABLED)
+    revoke_paid_approvals()
+    payload = power_mode.status()
+    payload["internet_state"] = _internet_status_payload(force_probe=True)
+    if errors:
+        payload["sync_errors"] = errors
+    return payload
 
 
 def _sync_internet_approvals(enabled: bool, *, min_remaining_sec: int = 0) -> list[str]:
@@ -177,6 +227,8 @@ def _sync_internet_approvals(enabled: bool, *, min_remaining_sec: int = 0) -> li
 def _renew_internet_approval(host: str) -> bool:
     """On-demand grant used by the egress guard: only while the toggle is ON and only for managed hosts."""
     if not INTERNET_ENABLED:
+        return False
+    if power_mode.is_paid_host(host):
         return False
     if host not in _internet_managed_hosts():
         return False
@@ -511,6 +563,8 @@ def main() -> int:
     set_approval_renewer(_renew_internet_approval)
     for err in _sync_internet_approvals(INTERNET_ENABLED):
         print(f"[console] internet approval: {err}")
+    dropped = revoke_paid_approvals()
+    print(f"[console] power mode: {power_mode.get_mode()} | paid hosts locked (revoked {dropped} leftover grant(s))")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

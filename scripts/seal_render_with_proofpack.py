@@ -192,6 +192,80 @@ def seal_one(exe: str, path: Path, *, dry_run: bool) -> dict:
     return {"path": str(path), "seal": payload, "dry_run": bool(dry_run)}
 
 
+MONTAGE_HONESTY = (
+    "Печать ProofPack = SHA-256 отпечаток этого MP4 на момент сборки. Совпадение при проверке значит только, "
+    "что файл побайтно тот же. Это не «подлинник», не авторство, не проверка качества и не PASS."
+)
+
+
+def _verify_pack(exe: str, pack: Path, content: Path) -> dict:
+    proc = _run_proofpack(exe, ["verify", str(pack), "--content", str(content), "--json"])
+    try:
+        data = json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError as exc:
+        raise SealRenderError(f"proofpack verify returned non-JSON: {(proc.stdout or proc.stderr or '')[:300]}") from exc
+    rep = data.get("offline_report") or {}
+    return {"bytes_match": rep.get("bytes_verdict") == "ok", "local_ok": bool(data.get("local_ok")),
+            "bytes_verdict": str(rep.get("bytes_verdict") or "")}
+
+
+def seal_montage(mp4: Path) -> dict:
+    """Seal one 07 montage export. One pack per content hash (anti-rewrite), chained with --prev."""
+    exe = _find_proofpack()
+    if not mp4.is_file():
+        raise SealRenderError(f"refuse: missing render {mp4}")
+    sha = _sha256_file(mp4)
+    packs = mp4.parent / "proofpacks"
+    packs.mkdir(parents=True, exist_ok=True)
+    pack = packs / f"{mp4.stem}-{sha[:12]}.proofpack"
+    rel = lambda p: p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p)  # noqa: E731
+    if pack.is_dir():
+        ver = _verify_pack(exe, pack, mp4)
+        return {"ok": ver["bytes_match"], "already": True, "pack": rel(pack), "sha256": sha, "prev": None,
+                "verify": ver, "honesty": MONTAGE_HONESTY}
+    earlier = sorted((p for p in packs.glob(f"{mp4.stem}-*.proofpack") if p.is_dir()), key=lambda p: p.stat().st_mtime)
+    prev = earlier[-1] if earlier else None
+    claims = ["kind=presenter-montage-render", "claim_type=self-assertion", "evidence=local-seal-only", "sibling=dup-presenter"]
+    gaps = ["MEDIA_QA_SEPARATE=Media QA is a separate gate — seal is not a quality check",
+            "SOURCES_NOT_SEALED=project media inputs are not sealed, only the exported MP4"]
+    cmd = ["seal", str(mp4), "-o", str(pack), "--close", "--json"]
+    for c in claims:
+        _assert_no_forbidden("claim", c)
+        cmd += ["--claim", c]
+    for g in gaps:
+        _assert_no_forbidden("gap", g)
+        cmd += ["--gap", g]
+    if prev is not None:
+        cmd += ["--prev", str(prev)]
+    proc = _run_proofpack(exe, cmd)
+    if proc.returncode != 0:
+        raise SealRenderError(f"proofpack seal failed rc={proc.returncode}: {(proc.stderr or proc.stdout or '').strip()[:400]}")
+    try:
+        manifest = (json.loads(proc.stdout or "{}").get("manifest") or {})
+    except json.JSONDecodeError:
+        manifest = {}
+    if not pack.is_dir():
+        raise SealRenderError(f"refuse: expected pack dir missing after seal: {pack}")
+    ver = _verify_pack(exe, pack, mp4)
+    return {"ok": ver["bytes_match"], "already": False, "pack": rel(pack), "sha256": sha,
+            "manifest_sha256": str(manifest.get("manifest_sha256") or ""), "prev": rel(prev) if prev else None,
+            "verify": ver, "honesty": MONTAGE_HONESTY}
+
+
+def verify_montage(mp4: Path) -> dict:
+    """Check the current MP4 against its pack (same hash → same bytes)."""
+    exe = _find_proofpack()
+    if not mp4.is_file():
+        raise SealRenderError(f"refuse: missing render {mp4}")
+    sha = _sha256_file(mp4)
+    pack = mp4.parent / "proofpacks" / f"{mp4.stem}-{sha[:12]}.proofpack"
+    if not pack.is_dir():
+        return {"ok": False, "sealed": False, "sha256": sha, "honesty": "Для этой версии файла печати нет (файл изменён или ещё не запечатан)."}
+    ver = _verify_pack(exe, pack, mp4)
+    return {"ok": ver["bytes_match"], "sealed": True, "sha256": sha, "pack": pack.relative_to(ROOT).as_posix()
+            if pack.is_relative_to(ROOT) else str(pack), "verify": ver, "honesty": MONTAGE_HONESTY}
+
+
 def scorecard(exe: str, pack_dir: Path) -> tuple[str, bool]:
     """Return (text, ok). ok=False when scorecard process refuses."""
     proc = _run_proofpack(exe, ["scorecard", str(pack_dir)])

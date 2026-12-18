@@ -1202,6 +1202,66 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "studio_health",
+        "description": "Read-only status of the 07 montage studio compute: power mode (local/free_cloud/paid_confirm), this PC (CPU/RAM, Intel QuickSync, rembg), the optional GPU worker (/health/ready → READY / BUSY / NOT_READY / UNAUTHORIZED / UNREACHABLE / DISCONNECTED; never probed in local mode), paid lock, result-cache size and recipe ids. Never prints the worker token. Call before studio_image_to_3d or studio_run_recipe. When-not: not a render/QA gate (use run_media_qa).",
+        "annotations": {
+            "title": "Studio Health",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "studio_image_to_3d",
+        "description": "Turn one picture of a 07 project into a GLB 3D model (TripoSR) on the connected GPU worker and add it to the project media bin. GPU-only: no local fallback — refuses (isError) when the worker is not READY or power mode is local. Same picture again → result cache hit (no worker call) unless fresh=true. Give media (id from the bin) or image (repo-relative path; it is imported first). Next step: studio_run_recipe photo_3d_orbit or the 07 UI 3D tab. When-not: not for text-to-3D or deck slides (export_blender_stage).",
+        "annotations": {
+            "title": "Studio Image → 3D",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string", "description": "07 project slug (lowercase letters, digits, hyphens), e.g. cmp-test"},
+                "media": {"type": "string", "description": "Image media id already in the project bin, e.g. m_100bd895f0"},
+                "image": {"type": "string", "description": "Alternative to media: repo-relative image path to import first, e.g. public/cinema/frame.png"},
+                "fresh": {"type": "boolean", "default": False, "description": "Skip the result cache and recompute on the worker"},
+            },
+            "required": ["slug"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "studio_run_recipe",
+        "description": "Run a one-click 07 studio recipe and write the result into the project: photo_3d_orbit (picture → 3D on GPU worker → Blender orbit → Silero voice + subtitle), cutout_over_bg (remove background, lay object over a second picture), vertical_short (outpaint pictures to 9:16, one text line per scene → storyboard cards). A step that cannot run refuses before any work (no fake output). apply=false returns the plan only. Long recipes: prefer MCP Tasks. When-not: deck slides (render_deck) or final MP4 export (07 UI Export).",
+        "annotations": {
+            "title": "Studio Run Recipe",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string", "description": "07 project slug, e.g. cmp-test"},
+                "recipe": {"type": "string", "enum": ["photo_3d_orbit", "cutout_over_bg", "vertical_short"], "description": "Recipe id (see studio_health.recipes)"},
+                "media": {"type": "array", "items": {"type": "string"}, "description": "Image media ids from the project bin, in order (object first for cutout_over_bg)"},
+                "text": {"type": "string", "default": "", "description": "Voice-over/subtitle text; for vertical_short one line per scene"},
+                "voice": {"type": "string", "default": "xenia", "description": "Silero voice id (xenia, baya, kseniya, aidar, eugene)"},
+                "route": {"type": "string", "enum": ["auto", "local", "worker"], "default": "auto", "description": "Where to compute background removal: auto, this PC, or GPU worker"},
+                "apply": {"type": "boolean", "default": True, "description": "Write clips/storyboard into the project (false = plan only)"},
+                "at": {"type": "number", "description": "Timeline second to place clips at (default: end of the edit)"},
+            },
+            "required": ["slug", "recipe", "media"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1627,6 +1687,21 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         },
         "required": ["ok", "verified_live", "default", "honesty"],
     },
+    "studio_health": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "mode": _STR, "local": _OBJ, "worker": _OBJ, "paid": _OBJ, "cache": _OBJ, "recipes": _STR_LIST},
+        "required": ["ok", "mode", "local", "worker", "paid"],
+    },
+    "studio_image_to_3d": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "media": _STR, "file": _STR, "method": _STR, "cache": _STR},
+        "required": ["ok", "media", "file"],
+    },
+    "studio_run_recipe": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "recipe": _STR, "media": {"type": "array"}, "applied": {"type": ["object", "null"]}},
+        "required": ["ok", "recipe", "media"],
+    },
 }
 for _tool in TOOLS:
     if _tool["name"] in OUTPUT_SCHEMAS:
@@ -2035,6 +2110,40 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         lab = _lazy_import("avatar_lab", feature="avatar_lab_status")
         return lab.avatar_lab_status()
 
+    if name == "studio_health":
+        tl = _lazy_import("timeline_studio", feature="studio_health")
+        recipes = _lazy_import("studio_recipes", feature="studio_health")
+        return {"ok": True, **tl.workers_status(), "cache": tl.result_cache.stats(), "recipes": list(recipes.RECIPES)}
+
+    if name == "studio_image_to_3d":
+        tl = _lazy_import("timeline_studio", feature="studio_image_to_3d")
+        slug = tl.valid_slug(str(arguments.get("slug") or ""))
+        mid = str(arguments.get("media") or "")
+        if not mid:
+            image = str(arguments.get("image") or "")
+            if not image:
+                raise ValueError("Give media (bin id) or image (repo-relative path)")
+            tl.load_project(slug, create=True)
+            mid = tl.import_media_path(slug, image)["id"]
+        out = tl.fx_gpu(slug, mid, "image-to-3d", route="worker", fresh=bool(arguments.get("fresh", False)))
+        return {"ok": True, "media": out["id"], "file": out["file"], "method": out.get("fx_method", ""),
+                "cache": out.get("cache", ""), "project_dir": str(tl.TL_ROOT / slug)}
+
+    if name == "studio_run_recipe":
+        tl = _lazy_import("timeline_studio", feature="studio_run_recipe")
+        recipes = _lazy_import("studio_recipes", feature="studio_run_recipe")
+        slug = tl.valid_slug(str(arguments.get("slug") or ""))
+        ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
+        res = recipes.run_recipe(slug, str(arguments.get("recipe") or ""), ids, text=str(arguments.get("text") or "")[:4000],
+                                 voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
+        applied = None
+        if arguments.get("apply", True):
+            at = arguments.get("at")
+            applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
+        return {"ok": True, "recipe": res["recipe"],
+                "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
+                "place": res.get("place"), "storyboard": res.get("storyboard"), "applied": applied}
+
     if name == "list_actors":
         return _list_actors()
 
@@ -2235,7 +2344,7 @@ def _list_resources() -> list[dict]:
         {"uri": RESOURCE_HELP_GALLERY_INDEX, "name": "help-gallery-index", "title": "Help Gallery index", "mimeType": "application/json",
          "description": "docs/help_gallery_index.json — machine index for agents."},
         {"uri": RESOURCE_MCP_PROFILES, "name": "mcp-profiles", "title": "MCP core vs full", "mimeType": "application/json",
-         "description": "Core (18) vs full (45) tool names for agent discoverability."},
+         "description": "Core (18) vs full (48) tool names for agent discoverability."},
         {"uri": RESOURCE_MCP_CONTRACT, "name": "mcp-contract", "title": "MCP contract audit", "mimeType": "application/json",
          "description": "Paid/dry_run/idempotency contract audit + error taxonomy (mcp_contract.audit_tools)."},
         {"uri": RESOURCE_MCP_SCORE, "name": "mcp-score", "title": "MCP scorecard", "mimeType": "application/json",
@@ -3334,7 +3443,7 @@ def main(argv: list[str] | None = None) -> int:
         "--profile",
         choices=("core", "full"),
         default="core",
-        help="Tool surface: core (~18 happy-path tools, default) or full (all 45). Hidden tools refuse with isError.",
+        help="Tool surface: core (~18 happy-path tools, default) or full (all 48). Hidden tools refuse with isError.",
     )
     ap.add_argument("--http", action="store_true", help="Serve MCP 2025-11-25 Streamable HTTP transport")
     ap.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; non-loopback requires --bearer-token)")

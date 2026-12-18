@@ -1,0 +1,33 @@
+{
+  "intent": "сделай современный тёмный SaaS-дашборд с графиками и сайдбаром",
+  "runners": {
+    "deepseek": {
+      "ok": false,
+      "error": "LLM response does not contain a JSON object"
+    },
+    "qwen_ollama": {
+      "ok": true,
+      "runner": "Ollama qwen2.5:14b",
+      "json": {
+        "root_cause": "Misinterpretation of UI request",
+        "why_kontext_fails": "Kontext is designed for editing existing images, not generating new ones based on text descriptions.",
+        "correct_path": "T2I",
+        "t2i_prompt_en": "Create a modern dark SaaS dashboard with charts and a sidebar",
+        "residual_risks": "[\"Potential lack of specificity in the prompt leading to varied outputs\", \"User might need iterative refinement of the design\"]"
+      }
+    }
+  },
+  "refine": {
+    "mode": "rebuild",
+    "keep_identity": false,
+    "source": "llm:deepseek",
+    "t2i_prompt_len": 945,
+    "edit_prompt_len": 81
+  },
+  "t2i_smoke": {
+    "ok": true,
+    "file": "public/uploads/art_rebuild_diag_20261217T235535_df1ecdadbb.png",
+    "provider": "pollinations_t2i",
+    "path": "t2i"
+  }
+}

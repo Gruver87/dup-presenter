@@ -265,6 +265,7 @@ def _build_scene_manifest(
             "label": str(a.get("label") or a.get("id") or f"Actor {i + 1}"),
             "slot": str(a.get("slot") or default_slots[i]),
             "scale": float(a.get("scale") or 1.0),
+            "yaw_deg": float(a.get("yaw_deg") or 0.0),
             "glb_path": str(p),
             "vrm_version": a.get("vrm_version"),
             "humanoid_bones": dict(a.get("humanoid_bones") or {}),
@@ -316,6 +317,21 @@ def _build_scene_manifest(
             )
         norm_range = [r0, min(r1, total_frames - 1)]
 
+    props_manifest: list[dict[str, Any]] = []
+    for pr in cs.get("props") or []:
+        pp = (PUBLIC_DIR / str(pr.get("model") or "")).resolve()
+        if not pp.is_file():
+            raise BlenderExportError(f"Prop GLB not found: {pp}")
+        props_manifest.append({
+            "id": str(pr.get("id") or pp.stem),
+            "glb_path": str(pp),
+            "x": float(pr.get("x") or 0.0),
+            "y": float(pr.get("y") or 0.0),
+            "z": float(pr.get("z") or 0.0),
+            "height": float(pr.get("height") or 1.0),
+            "yaw_deg": float(pr.get("yaw_deg") or 0.0),
+        })
+
     voice_abs: str | None = None
     v_rel = slide.get("voice_file") or slide.get("audio_file")
     if v_rel:
@@ -342,6 +358,7 @@ def _build_scene_manifest(
         "stage_glb": stage_abs,
         "voice_wav": voice_abs,
         "actors": actors_manifest,
+        "props": props_manifest,
         "turns": turns_manifest,
         "word_captions": list(slide.get("word_captions") or []),
         "lip_envelope": list(cs.get("lip_envelope") or []),
@@ -960,6 +977,12 @@ def main():
                 _cur_q = o.rotation_quaternion.copy() if o.rotation_mode == "QUATERNION" else o.rotation_euler.to_quaternion()
                 o.rotation_mode = "QUATERNION"
                 o.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), math.pi) @ _cur_q
+            _yaw_deg = float(spec.get("yaw_deg") or 0.0)
+            if abs(_yaw_deg) > 0.001:
+                # Per-actor facing correction from the deck (e.g. Tripo GLBs facing +X need -90 here).
+                _cur_q = o.rotation_quaternion.copy() if o.rotation_mode == "QUATERNION" else o.rotation_euler.to_quaternion()
+                o.rotation_mode = "QUATERNION"
+                o.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), math.radians(_yaw_deg)) @ _cur_q
 
         slot = spec.get("slot") or "center"
         bx = SLOT_X.get(slot, 0.0)
@@ -978,6 +1001,23 @@ def main():
             "pose_bones": collect_humanoid_pose_bones(objs, spec.get("humanoid_bones")),
             "spring": build_spring_rig(objs, spec.get("spring_track"), spec.get("id")),
         })
+
+    # Static props (any GLB): fit to `height` metres, bottom at `y`, placed at Three.js (x, z), turned by yaw_deg.
+    for pspec in m.get("props") or []:
+        pobjs = import_glb(pspec["glb_path"])
+        bpy.context.view_layer.update()
+        pmins, pmaxs = world_bbox(pobjs)
+        pfit = float(pspec.get("height") or 1.0) / max(pmaxs.z - pmins.z, 0.01)
+        pcx = 0.5 * (pmins.x + pmaxs.x)
+        pcy = 0.5 * (pmins.y + pmaxs.y)
+        ppivot = bpy.data.objects.new(f"PropPivot_{pspec['id']}", None)
+        scene.collection.objects.link(ppivot)
+        for o in [o for o in pobjs if o.parent not in pobjs]:
+            o.parent = ppivot
+            o.scale = (o.scale.x * pfit, o.scale.y * pfit, o.scale.z * pfit)
+            o.location = ((o.location.x - pcx) * pfit, (o.location.y - pcy) * pfit, (o.location.z - pmins.z) * pfit)
+        ppivot.location = three_to_bl(float(pspec.get("x") or 0.0), float(pspec.get("y") or 0.0), float(pspec.get("z") or 0.0))
+        ppivot.rotation_euler = (0.0, 0.0, math.radians(float(pspec.get("yaw_deg") or 0.0)))
 
     # Setup tracked studio camera (animate `lens` in mm, since `angle` is non-animatable in Blender)
     cam_data = bpy.data.cameras.new("CinemaStageCam")

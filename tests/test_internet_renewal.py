@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import console_server  # noqa: E402
 import secret_guard  # noqa: E402
 
-MANAGED = "api.dev.runwayml.com"
+MANAGED = "google.serper.dev"
+PAID = "api.dev.runwayml.com"
 _KEY_PATCH = mock.patch.object(secret_guard, "_approval_mac_key", lambda create: b"\x22" * 32)
 
 
@@ -59,6 +60,12 @@ class InternetRenewalTests(unittest.TestCase):
         self.assertTrue(console_server._renew_internet_approval(MANAGED))
         hosts = [r["host"] for r in secret_guard.list_egress_approvals()]
         self.assertEqual(hosts, [MANAGED])
+
+    def test_paid_host_is_never_renewed_on_demand(self) -> None:
+        console_server.INTERNET_ENABLED = True
+        with mock.patch.object(console_server, "_internet_managed_hosts", return_value=[MANAGED, PAID]):
+            self.assertFalse(console_server._renew_internet_approval(PAID))
+        self.assertEqual(secret_guard.list_egress_approvals(), [])
 
     def _expire_in(self, seconds: int) -> None:
         data = secret_guard._load_approvals_locked()

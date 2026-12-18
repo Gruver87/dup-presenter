@@ -1,0 +1,24 @@
+.power-box { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.power-title { font-size: 11px; color: var(--muted, #8a94a6); text-transform: uppercase; letter-spacing: .06em; }
+.power-seg { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr 1fr; }
+.power-seg button { font-size: 11px; padding: 4px 2px; line-height: 1.15; }
+.power-seg button[data-pm="paid_confirm"].on { background: rgba(251, 191, 36, .18); color: #fbbf24; border-color: rgba(251, 191, 36, .6); }
+.power-seg button[data-pm="local"].on { background: rgba(96, 165, 250, .16); color: #93c5fd; }
+.power-line { font-size: 11px; color: var(--muted, #8a94a6); }
+.power-line.paid_confirm { color: #fbbf24; }
+.power-line.local { color: #93c5fd; }
+.power-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong, #334); white-space: nowrap; }
+.power-badge.local { color: #93c5fd; border-color: rgba(96, 165, 250, .5); }
+.power-badge.free_cloud { color: #5eead4; border-color: rgba(94, 234, 212, .45); }
+.power-badge.paid_confirm { color: #fbbf24; border-color: rgba(251, 191, 36, .55); }
+.power-modal { position: fixed; inset: 0; background: rgba(2, 6, 18, .62); display: flex; align-items: center; justify-content: center; z-index: 9000; }
+.power-modal[hidden] { display: none; }
+.power-card { background: var(--bg1, #0f1626); border: 1px solid var(--line-strong, #334); border-radius: 14px; padding: 18px 20px; width: min(460px, 92vw); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.power-card h3 { margin: 0 0 10px; font-size: 17px; }
+.power-body p { margin: 0 0 8px; line-height: 1.45; }
+.power-body a { color: var(--accent, #00d4b8); word-break: break-all; }
+.power-price { font-size: 30px; font-weight: 700; color: #fbbf24; margin: 6px 0 2px !important; }
+.power-sub { font-size: 12px; color: var(--muted, #8a94a6); }
+.power-warn { color: #fbbf24; }
+.power-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.power-pay { background: #b45309 !important; border-color: #f59e0b !important; color: #fff !important; font-weight: 700; }

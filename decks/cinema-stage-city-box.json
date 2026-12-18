@@ -1,0 +1,111 @@
+{
+  "slug": "cinema-stage-city-box",
+  "title": "DUP Cinema Stage — Город и бокс",
+  "brand": "DUP LABS",
+  "lang": "ru",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition": {
+    "style": "fade",
+    "frames": 12
+  },
+  "sfx": {
+    "enabled": true,
+    "volume": 0.18,
+    "profile": "standard"
+  },
+  "audio": {
+    "loudnorm": true,
+    "loudness_profile": "broadcast"
+  },
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "voice": {
+    "lang": "ru",
+    "speaker": "xenia",
+    "speaker_b": "eugene",
+    "rate": "100%"
+  },
+  "slides": [
+    {
+      "id": "cs1",
+      "type": "cinema_stage",
+      "tag": "CINEMA STAGE",
+      "title": "Город и бокс",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "Наш город и чёрный ящик",
+        "caption": "Город слева, BlackBox справа, маг по центру",
+        "actors": [
+          {
+            "id": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "label": "Mage",
+            "slot": "center",
+            "voice": "xenia",
+            "scale": 1.0,
+            "yaw_deg": -90
+          }
+        ],
+        "props": [
+          {
+            "id": "city",
+            "label": "Макет города",
+            "model": "models3d/lab_city_maket.glb",
+            "x": -1.35,
+            "z": 0.15,
+            "y": 0,
+            "height": 0.5,
+            "yaw_deg": 20
+          },
+          {
+            "id": "blackbox",
+            "label": "Чёрный ящик",
+            "model": "models3d/card-dup-blackbox_223f4d2367.glb",
+            "x": 0.9,
+            "z": 0.55,
+            "y": 0,
+            "height": 0.8,
+            "yaw_deg": -20
+          }
+        ],
+        "turns": [
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "wide",
+            "emotion": "happy",
+            "gaze": "camera",
+            "text": "Привет! Это наш город, собранный в одну 3D-модель."
+          },
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "wide",
+            "emotion": "neutral",
+            "gaze": "camera",
+            "text": "Слева макет города: улицы, дома и парки можно разглядеть вблизи."
+          },
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "wide",
+            "emotion": "serious",
+            "gaze": "camera",
+            "text": "Справа чёрный ящик, BlackBox: он хранит записи и показывает пропуски."
+          },
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "wide",
+            "emotion": "happy",
+            "gaze": "camera",
+            "text": "Город и бокс на одной сцене. Заходи в студию и собери свой ролик!"
+          }
+        ]
+      }
+    }
+  ]
+}

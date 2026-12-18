@@ -407,3 +407,217 @@ def generate_glb(image_bytes: bytes, *, name: str = "model", provider: str = "au
         raise Studio3DError(str(exc)) from exc
 
     return save_glb_bytes(glb_bytes, name=name, source=chosen)
+
+
+# ---------- Auto-rig (Tripo OpenAPI v3 /animations/rig + /animations/retarget) ----------
+TRIPO_RIG_MODEL = "v3.0-20260909"
+RIG_POLL_TIMEOUT_SEC = 600.0
+ALLOWED_RIG_SPECS: frozenset[str] = frozenset({"mixamo", "vrm", "tripo"})
+
+
+def _tripo_json(url: str, api_key: str, payload: dict[str, Any] | None = None, *, what: str) -> dict[str, Any]:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Authorization": f"Bearer {api_key}"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:400]
+        raise Studio3DError(f"Tripo3D {what} HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise Studio3DError(f"Tripo3D {what} failed: {exc}") from exc
+
+
+def _tripo_upload_model(glb_bytes: bytes, api_key: str) -> str:
+    boundary = f"----DupPresenter{hashlib.md5(glb_bytes[:64]).hexdigest()[:12]}"
+    part_head = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="model.glb"\r\n'
+        "Content-Type: model/gltf-binary\r\n\r\n"
+    ).encode("utf-8")
+    body = part_head + glb_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    req = urllib.request.Request(
+        f"{TRIPO_BASE}/files",
+        data=body,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            up = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:400]
+        raise Studio3DError(f"Tripo3D upload HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise Studio3DError(f"Tripo3D upload failed: {exc}") from exc
+    token = ((up.get("data") or {}).get("file_token")) or ""
+    if not token:
+        raise Studio3DError(f"Tripo3D upload returned no file_token: {up}")
+    return str(token)
+
+
+def _tripo_wait_model_url(task_id: str, api_key: str, *, what: str) -> str:
+    deadline = time.monotonic() + RIG_POLL_TIMEOUT_SEC
+    while time.monotonic() < deadline:
+        st = _tripo_json(f"{TRIPO_BASE}/tasks/{task_id}", api_key, None, what=f"{what} poll")
+        info = st.get("data") or {}
+        status = str(info.get("status") or "").lower()
+        if status == "success":
+            out = info.get("output") or {}
+            url = out.get("model_url") or out.get("model") or ""
+            if not url:
+                raise Studio3DError(f"Tripo3D {what} finished without model URL: {info}")
+            return str(url)
+        if status in {"failed", "cancelled", "canceled", "unknown", "banned", "expired"}:
+            raise Studio3DError(f"Tripo3D {what} failed (status={status}): {info}")
+        time.sleep(POLL_INTERVAL_SEC)
+    raise Studio3DError(f"Tripo3D {what} timed out after {int(RIG_POLL_TIMEOUT_SEC)}s")
+
+
+def rig_glb_via_tripo(
+    model_rel: str,
+    *,
+    spec: str = "mixamo",
+    with_idle: bool = True,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Auto-rig a humanoid `models3d/*.glb` via Tripo v3 and save the rigged (optionally idle-animated) GLB.
+
+    Costs Tripo credits (rig ≈25, idle retarget ≈10). Humanoid (biped) only. Fail-closed without TRIPO_API_KEY.
+    """
+    sp = str(spec or "mixamo").strip().lower()
+    if sp not in ALLOWED_RIG_SPECS:
+        raise Studio3DError(f"spec должен быть одним из {sorted(ALLOWED_RIG_SPECS)}, получено {spec!r}")
+    rel = str(model_rel or "").strip().replace("\\", "/")
+    if not rel.startswith("models3d/") or not rel.lower().endswith(".glb") or ".." in rel.split("/"):
+        raise Studio3DError(f"Ожидается путь models3d/<имя>.glb, получено {model_rel!r}")
+    src = (PUBLIC_DIR / rel).resolve()
+    if MODELS_DIR.resolve() not in src.parents or not src.is_file():
+        raise Studio3DError(f"Модель не найдена: {rel}")
+    key = os.environ.get("TRIPO_API_KEY", "").strip()
+    if not key:
+        raise Studio3DError("Авто-риг не настроен: задай TRIPO_API_KEY (Tripo3D) в переменных окружения (fail-closed).")
+    raw = src.read_bytes()
+    validate_glb_bytes(raw)
+
+    try:
+        token = _tripo_upload_model(raw, key)
+        rig_resp = _tripo_json(
+            f"{TRIPO_BASE}/animations/rig",
+            key,
+            {"input": token, "model": TRIPO_RIG_MODEL, "rig_type": "biped", "spec": sp, "out_format": "glb"},
+            what="rig",
+        )
+        rig_task = str(((rig_resp.get("data") or {}).get("task_id")) or "")
+        if not rig_task:
+            raise Studio3DError(f"Tripo3D rig returned no task_id: {rig_resp}")
+        rig_url = _tripo_wait_model_url(rig_task, key, what="rig")
+        out_bytes = _download_glb(rig_url)
+        animated = False
+        if with_idle:
+            rt_resp = _tripo_json(
+                f"{TRIPO_BASE}/animations/retarget",
+                key,
+                {"input": rig_task, "animation": "preset:idle", "out_format": "glb", "animate_in_place": True},
+                what="retarget",
+            )
+            rt_task = str(((rt_resp.get("data") or {}).get("task_id")) or "")
+            if not rt_task:
+                raise Studio3DError(f"Tripo3D retarget returned no task_id: {rt_resp}")
+            out_bytes = _download_glb(_tripo_wait_model_url(rt_task, key, what="retarget"))
+            animated = True
+    except Studio3DError:
+        raise
+    except Exception as exc:
+        raise Studio3DError(str(exc)) from exc
+
+    stem = name or f"{src.stem.rsplit('_', 1)[0]}_rig-{sp}"
+    saved = save_glb_bytes(out_bytes, name=stem, source=f"tripo3d-rig:{sp}")
+    saved["rig_spec"] = sp
+    saved["animated_idle"] = animated
+    saved["source_model"] = rel
+    return saved
+
+
+# ---------- Mixamo / any DCC FBX -> GLB (local headless Blender, free) ----------
+MAX_FBX_BYTES = 150 * 1024 * 1024
+_FBX_TO_GLB_SCRIPT = r"""
+import bpy, sys
+argv = sys.argv[sys.argv.index("--") + 1:]
+src, dst = argv[0], argv[1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=src, automatic_bone_orientation=True)
+if not any(o.type in {"MESH", "ARMATURE"} for o in bpy.context.scene.objects):
+    raise SystemExit("FBX has no mesh or armature")
+bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", export_animations=True, export_skins=True, export_morph=True)
+print("[fbx2glb] ok", dst)
+"""
+
+
+_GLB_TO_FBX_SCRIPT = r"""
+import bpy, sys
+argv = sys.argv[sys.argv.index("--") + 1:]
+src, dst = argv[0], argv[1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=src)
+bpy.ops.export_scene.fbx(filepath=dst, path_mode="COPY", embed_textures=True, add_leaf_bones=False)
+print("[glb2fbx] ok", dst)
+"""
+
+
+def _run_blender_convert(script_src: str, src_bytes: bytes, in_name: str, out_name: str, what: str) -> bytes:
+    import subprocess
+    import tempfile
+
+    from blender_stage_export import find_blender_executable
+
+    exe = find_blender_executable()
+    if exe is None:
+        raise Studio3DError(f"Blender не найден — {what} невозможна (задай DUP_BLENDER_BIN или установи Blender)")
+    with tempfile.TemporaryDirectory(prefix="dup_conv_") as td:
+        tdp = Path(td)
+        src = tdp / in_name
+        dst = tdp / out_name
+        script = tdp / "convert.py"
+        src.write_bytes(src_bytes)
+        script.write_text(script_src, encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [str(exe), "-b", "--factory-startup", "--python", str(script), "--", str(src), str(dst)],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise Studio3DError(f"Blender {what}: таймаут 300 с") from exc
+        if proc.returncode != 0 or not dst.is_file():
+            tail = (proc.stderr or proc.stdout or "")[-600:]
+            raise Studio3DError(f"Blender {what} не удалась (code={proc.returncode}): {tail}")
+        return dst.read_bytes()
+
+
+def export_glb_as_fbx(model_rel: str) -> tuple[bytes, str]:
+    """Convert `models3d/*.glb` to an FBX with embedded textures (Mixamo upload accepts FBX, not GLB)."""
+    rel = str(model_rel or "").strip().replace("\\", "/")
+    if not rel.startswith("models3d/") or not rel.lower().endswith(".glb") or ".." in rel.split("/"):
+        raise Studio3DError(f"Ожидается путь models3d/<имя>.glb, получено {model_rel!r}")
+    src = (PUBLIC_DIR / rel).resolve()
+    if MODELS_DIR.resolve() not in src.parents or not src.is_file():
+        raise Studio3DError(f"Модель не найдена: {rel}")
+    fbx = _run_blender_convert(_GLB_TO_FBX_SCRIPT, src.read_bytes(), "in.glb", "out.fbx", "конвертация GLB→FBX")
+    return fbx, f"{src.stem}.fbx"
+
+
+def convert_fbx_to_glb(fbx_bytes: bytes, *, name: str = "model") -> dict[str, Any]:
+    """Convert an FBX (e.g. downloaded from mixamo.com with skin) into a GLB under models3d/ via headless Blender."""
+    if not fbx_bytes or len(fbx_bytes) < 32:
+        raise Studio3DError("Пустой или слишком маленький .fbx")
+    if len(fbx_bytes) > MAX_FBX_BYTES:
+        raise Studio3DError(f".fbx превышает лимит {MAX_FBX_BYTES // (1024 * 1024)} МБ")
+    if not (fbx_bytes.startswith(b"Kaydara FBX Binary") or b"FBXHeaderExtension" in fbx_bytes[:4096]):
+        raise Studio3DError("Файл не похож на .fbx (нет заголовка Kaydara FBX)")
+    glb = _run_blender_convert(_FBX_TO_GLB_SCRIPT, fbx_bytes, "in.fbx", "out.glb", "конвертация FBX→GLB")
+    return save_glb_bytes(glb, name=name, source="fbx-import")

@@ -39,6 +39,64 @@ from storyboard_gate import StoryboardGateError, storyboard_view  # noqa: E402
 from studio_3d import configured_provider as studio_3d_provider, list_models as studio_3d_list  # noqa: E402
 from actor_catalog import ActorCatalogError, list_catalog_with_status as actors_catalog_list  # noqa: E402
 from blender_stage_export import probe_blender as blender_probe_host  # noqa: E402
+from sequence_studio import SequenceError, get_sequence, list_sequences  # noqa: E402
+import timeline_studio as tl  # noqa: E402
+
+_TL_CTYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+    ".gif": "image/gif", ".bmp": "image/bmp",
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+    ".mkv": "video/x-matroska", ".avi": "video/x-msvideo",
+    ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
+    ".opus": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac",
+    ".glb": "model/gltf-binary", ".vrm": "model/gltf-binary",
+}
+
+
+def _serve_file_range(h, fpath, ctype: str) -> None:
+    """Serve a file with HTTP Range support (needed for <video>/<audio> seeking in the editor)."""
+    size = fpath.stat().st_size
+    rng = h.headers.get("Range")
+    start, end, status = 0, size - 1, 200
+    if rng and rng.startswith("bytes=") and size > 0:
+        part = rng[6:].split(",")[0].strip()
+        s_str, _, e_str = part.partition("-")
+        try:
+            if s_str:
+                start = int(s_str)
+                if e_str:
+                    end = min(int(e_str), size - 1)
+            elif e_str:
+                start = max(0, size - int(e_str))
+        except ValueError:
+            start, end = 0, size - 1
+        if start > end or start >= size:
+            h.send_response(416)
+            h.send_header("Content-Range", f"bytes */{size}")
+            h.end_headers()
+            return
+        status = 206
+    length = end - start + 1 if size > 0 else 0
+    h.send_response(status)
+    h.send_header("Content-Type", ctype)
+    h.send_header("Accept-Ranges", "bytes")
+    h.send_header("Content-Length", str(length))
+    h.send_header("Cache-Control", "no-store")
+    if status == 206:
+        h.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    h.end_headers()
+    try:
+        with fpath.open("rb") as fh:
+            fh.seek(start)
+            left = length
+            while left > 0:
+                chunk = fh.read(min(262_144, left))
+                if not chunk:
+                    break
+                h.wfile.write(chunk)
+                left -= len(chunk)
+    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+        return
 
 
 def _safe_router_status() -> dict[str, Any]:
@@ -566,6 +624,113 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         h._json(200, {"ok": True, "provider": studio_3d_provider(), "models": studio_3d_list()})
         return
 
+    if path == "/api/sequence":
+        slug = (qs.get("slug") or [""])[0].strip()
+        try:
+            seq = get_sequence(slug) if slug else None
+        except SequenceError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "sequences": list_sequences(), "sequence": seq})
+        return
+
+    if path == "/api/tl/projects":
+        h._json(200, {"ok": True, "projects": tl.list_projects()})
+        return
+
+    if path == "/api/tl/project":
+        slug = (qs.get("slug") or [""])[0].strip()
+        try:
+            proj = tl.load_project(slug, create=True)
+        except tl.TimelineError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "project": proj, "projects": tl.list_projects()})
+        return
+
+    if path == "/api/tl/job":
+        try:
+            job = tl.get_job((qs.get("id") or [""])[0])
+        except tl.TimelineError as exc:
+            h._json(404, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "job": job})
+        return
+
+    if path == "/api/tl/recipes":
+        import studio_recipes
+
+        h._json(200, {"ok": True, "recipes": studio_recipes.list_recipes()})
+        return
+
+    if path == "/api/tl/workers":
+        h._json(200, {"ok": True, **tl.workers_status()})
+        return
+
+    if path == "/api/tl/jobs":
+        h._json(200, {"ok": True, "jobs": tl.list_jobs(), "system": tl.system_stats(), "cache": tl.result_cache.stats()})
+        return
+
+    if path == "/api/tl/models":
+        h._json(200, {"ok": True, "models": tl.list_models3d(), "voices": list(tl.RU_VOICES), "luts": tl.list_luts()})
+        return
+
+    if path.startswith("/work/timeline/"):
+        rel = path[len("/work/timeline/"):]
+        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_-]{0,63})/(media/[A-Za-z0-9_.-]{1,140})$", rel)
+        if not m:
+            h._json(400, {"ok": False, "error": "Invalid timeline media path"})
+            return
+        try:
+            fpath = tl.media_file_path(m.group(1), m.group(2))
+        except tl.TimelineError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        if not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Media file not found"})
+            return
+        _serve_file_range(h, fpath, _TL_CTYPES.get(fpath.suffix.lower(), "application/octet-stream"))
+        return
+
+    if path.startswith("/work/sequence/"):
+        rel = path[len("/work/sequence/"):]
+        if not re.match(r"^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9_.-]{1,120}\.(?:png|jpg|jpeg|webp|mp4|json)$", rel, re.IGNORECASE) or ".." in rel.split("/"):
+            h._json(400, {"ok": False, "error": "Invalid sequence path"})
+            return
+        seq_root = (WORK_DIR / "sequence").resolve()
+        fpath = (seq_root / rel).resolve()
+        if seq_root not in fpath.parents or not fpath.is_file():
+            h._json(404, {"ok": False, "error": "Sequence file not found"})
+            return
+        ext = fpath.suffix.lower()
+        ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".json": "application/json; charset=utf-8"}.get(ext, "application/octet-stream")
+        data = fpath.read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", ctype)
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
+    if path == "/api/3d/export-fbx":
+        from studio_3d import Studio3DError, export_glb_as_fbx
+
+        try:
+            data, fname = export_glb_as_fbx((qs.get("file") or [""])[0])
+        except Studio3DError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", fname)
+        h.send_response(200)
+        h.send_header("Content-Type", "application/octet-stream")
+        h.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
+        h.send_header("Content-Length", str(len(data)))
+        h.send_header("Cache-Control", "no-store")
+        h.end_headers()
+        h.wfile.write(data)
+        return
+
     if path == "/api/art/gallery":
         try:
             from art_studio import list_art_gallery
@@ -597,15 +762,38 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
             h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
         return
 
+    if path == "/api/art/ui-presets":
+        try:
+            from art_studio import list_ui_design_presets
+
+            h._json(200, list_ui_design_presets())
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
+    if path == "/api/art/studio":
+        try:
+            from image_studio_ops import list_studio_catalog
+            from task_router import probe_capabilities
+
+            _load_user_env_into_os()
+            caps = probe_capabilities()
+            h._json(200, list_studio_catalog(caps=caps))
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        return
+
     if path == "/api/art/status":
         try:
             from stock_media import load_media_keys
+            from task_router import probe_capabilities
 
             _load_user_env_into_os()
             keys = load_media_keys()
             pexels = bool(keys.get("PEXELS_API_KEY"))
             pixabay = bool(keys.get("PIXABAY_API_KEY"))
             default_provider = "pexels" if pexels else ("pixabay" if pixabay else "pexels")
+            caps = probe_capabilities()
             h._json(
                 200,
                 {
@@ -631,9 +819,11 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
                                 or ""
                             ).strip()
                         ),
+                        "TRIPO_API_KEY": bool((os.environ.get("TRIPO_API_KEY") or "").strip()),
                     },
                     "features": {
                         "edit": True,
+                        "smart_router": True,
                         "compose_multi": True,
                         "compose_backend": "fal-ai/flux-pro/kontext/multi",
                         "upscale": True,
@@ -641,8 +831,12 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
                         "save_delete": True,
                         "max_compose_images": 4,
                     },
+                    "capabilities": caps,
                     "default_stock_provider": default_provider,
-                    "honesty": "Key presence only — not PASS / soak. Compose needs FAL_KEY + Internet ON.",
+                    "honesty": (
+                        "Key + capability probe only — not PASS / soak. "
+                        "Smart router picks one path; Imagine never auto-runs."
+                    ),
                 },
             )
         except Exception as exc:  # noqa: BLE001
@@ -660,6 +854,12 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
 
     if path == "/api/internet":
         h._json(200, srv._internet_status_payload(force_probe=("force" in parsed.query)))
+        return
+
+    if path == "/api/power":
+        payload = srv.power_mode.status()
+        payload["internet_state"] = srv._internet_status_payload(force_probe=("force" in parsed.query))
+        h._json(200, payload)
         return
 
     if path.startswith("/voice/") and path.endswith(".wav"):

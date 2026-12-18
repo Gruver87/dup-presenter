@@ -1,0 +1,59 @@
+{
+  "slug": "cinema-stage-mage",
+  "title": "DUP Cinema Stage — Mage",
+  "brand": "DUP LABS",
+  "lang": "en",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition": { "style": "fade", "frames": 12 },
+  "sfx": { "enabled": true, "volume": 0.18, "profile": "standard" },
+  "audio": { "loudnorm": true, "loudness_profile": "broadcast" },
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.0 },
+  "voice": {
+    "lang": "en",
+    "speaker": "af_bella",
+    "speaker_b": "am_michael",
+    "rate": "100%"
+  },
+  "slides": [
+    {
+      "id": "cs1",
+      "type": "cinema_stage",
+      "tag": "CINEMA STAGE",
+      "title": "Mage on stage",
+      "cinema_stage": {
+        "stage": "neon-studio-stage",
+        "lighting": "neon_studio",
+        "headline": "DUP Cinema Stage · Mage host",
+        "caption": "Local Three.js · tighter framing",
+        "actors": [
+          {
+            "id": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "label": "Mage",
+            "slot": "center",
+            "voice": "af_bella",
+            "scale": 1.0,
+            "yaw_deg": -90
+          }
+        ],
+        "turns": [
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "wide",
+            "emotion": "happy",
+            "text": "Welcome to DUP Cinema Stage! A stylized 3D host, studio lighting, and local voice synthesis on one declarative slide."
+          },
+          {
+            "actor": "art_compose_mage-compose_20261217t211444_5aa0b98",
+            "camera": "closeup",
+            "emotion": "serious",
+            "text": "These are Cinema Stage hosts — not photoreal SaaS talking-heads. Every frame is deterministic: AnimationMixer setTime, mouth morphs on the WAV envelope, clean cuts to the speaker."
+          }
+        ]
+      }
+    }
+  ]
+}

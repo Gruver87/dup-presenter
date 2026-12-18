@@ -888,7 +888,8 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
     id: slide.id,
     stageFile: cfg?.stage_file ?? null,
     lighting: cfg?.lighting ?? "studio_3point",
-    actors: (cfg?.actors ?? []).map((a) => ({ id: a.id, model: a.model, slot: a.slot, scale: a.scale })),
+    actors: (cfg?.actors ?? []).map((a) => ({ id: a.id, model: a.model, slot: a.slot, scale: a.scale, yaw: a.yaw_deg ?? 0 })),
+    props: cfg?.props ?? [],
     width,
     height,
   });
@@ -948,6 +949,22 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
         scene.add(floor);
       }
 
+      for (const prop of cfg.props ?? []) {
+        const propRoot = await loadGlbAsync(loader, prop.model);
+        if (disposed) return;
+        const pBox = new THREE.Box3().setFromObject(propRoot);
+        const pSize = pBox.getSize(new THREE.Vector3());
+        const pCenter = pBox.getCenter(new THREE.Vector3());
+        const pFit = (prop.height ?? 1) / Math.max(pSize.y, 0.01);
+        propRoot.scale.setScalar(pFit);
+        propRoot.position.set(-pCenter.x * pFit, -pBox.min.y * pFit, -pCenter.z * pFit);
+        const propPivot = new THREE.Group();
+        propPivot.position.set(prop.x ?? 0, prop.y ?? 0, prop.z ?? 0);
+        propPivot.rotation.y = THREE.MathUtils.degToRad(prop.yaw_deg ?? 0);
+        propPivot.add(propRoot);
+        scene.add(propPivot);
+      }
+
       const actorRigs: ActorRig[] = [];
       for (let i = 0; i < actorsSpec.length; i++) {
         const spec = actorsSpec[i];
@@ -968,6 +985,8 @@ export const CinemaStageSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
         if (spec.vrm_version === "0.x") {
           root.rotation.y = Math.PI;
         }
+        // Per-actor facing correction from the deck (Tripo GLBs often face sideways → yaw_deg -90).
+        root.rotation.y += THREE.MathUtils.degToRad(spec.yaw_deg ?? 0);
 
         const slot: CinemaStageSlot = spec.slot ?? defaultSlotFor(i, actorsSpec.length);
         const pivot = new THREE.Group();

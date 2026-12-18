@@ -1,0 +1,300 @@
+"""DUP Presenter GPU worker: a small FastAPI server for a free Colab/Kaggle T4 (or any CUDA box).
+
+Contract used by the montage studio (scripts/worker_mesh.py):
+  GET  /health/live            -> 200 while the process is up (no auth)
+  GET  /health/ready           -> 200 {"status": "READY", ...} only when a GPU is usable and idle-capable,
+                                  503 {"status": "NOT_READY" | "BUSY", "reason": ...} otherwise
+  POST /task/remove-bg         raw image bytes -> PNG with alpha (rembg, isnet-general-use)
+  POST /task/upscale?scale=2|4 raw image bytes -> PNG (Real-ESRGAN x4plus via spandrel)
+  POST /task/image-to-3d       raw image bytes -> GLB (TripoSR)
+  POST /task/gen-video?frames=14&fps=7  raw image bytes -> MP4 (Stable Video Diffusion XT, needs HF_TOKEN + license)
+Every route except /health/live requires "Authorization: Bearer <WORKER_TOKEN>".
+One GPU task at a time: a second request gets 503 BUSY instead of queueing on a 15 GB card.
+
+Run: WORKER_TOKEN=... uvicorn gpu_worker_server:app --host 127.0.0.1 --port 8000
+WORKER_ALLOW_CPU=1 lets /health/ready report READY without CUDA (local tests only — tasks will be slow).
+"""
+
+from __future__ import annotations
+
+import hmac
+import io
+import os
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
+
+MAX_BODY = 30 * 1024 * 1024
+TOKEN = os.environ.get("WORKER_TOKEN", "")
+ALLOW_CPU = os.environ.get("WORKER_ALLOW_CPU", "") == "1"
+TRIPOSR_DIR = Path(os.environ.get("TRIPOSR_DIR", "/content/TripoSR"))
+WEIGHTS_DIR = Path(os.environ.get("WORKER_WEIGHTS", str(Path(tempfile.gettempdir()) / "dup_worker_weights")))
+ESRGAN_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+
+app = FastAPI(title="DUP GPU worker", version="1")
+_GPU_LOCK = threading.Lock()
+_MODELS: dict[str, Any] = {}
+_STATE: dict[str, Any] = {"task": "", "since": 0.0, "done": 0, "failed": 0, "started": time.time()}
+
+
+class TaskError(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def _authorized(request: Request) -> bool:
+    if not TOKEN:
+        return False
+    got = request.headers.get("authorization", "")
+    return hmac.compare_digest(got.encode(), f"Bearer {TOKEN}".encode())
+
+
+def _gpu_info() -> dict[str, Any]:
+    try:
+        import torch
+    except ImportError:
+        return {"cuda": False, "reason": "torch не установлен"}
+    if not torch.cuda.is_available():
+        return {"cuda": False, "reason": "CUDA недоступна (в Colab: Среда выполнения → Сменить среду → T4 GPU)"}
+    free, total = torch.cuda.mem_get_info()
+    return {"cuda": True, "gpu": torch.cuda.get_device_name(0), "vram_free_mb": free // 2**20, "vram_total_mb": total // 2**20}
+
+
+def _device() -> str:
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def _tasks_available() -> dict[str, str]:
+    import importlib.util as iu
+
+    out = {
+        "remove-bg": "ok" if iu.find_spec("rembg") else "нет пакета rembg",
+        "upscale": "ok" if iu.find_spec("spandrel") else "нет пакета spandrel",
+        "image-to-3d": "ok" if (TRIPOSR_DIR / "tsr").is_dir() else f"TripoSR не установлен в {TRIPOSR_DIR}",
+        "gen-video": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
+    }
+    if out["gen-video"] == "ok" and not (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")):
+        out["gen-video"] = "нужен HF_TOKEN и принятая лицензия stable-video-diffusion-img2vid-xt"
+    return out
+
+
+@app.get("/health/live")
+def live() -> dict[str, Any]:
+    return {"status": "LIVE"}
+
+
+@app.get("/health/ready")
+def ready(request: Request) -> JSONResponse:
+    if not _authorized(request):
+        return JSONResponse({"status": "UNAUTHORIZED"}, status_code=401)
+    gpu = _gpu_info()
+    body = {**gpu, "tasks": _tasks_available(), "done": _STATE["done"], "failed": _STATE["failed"],
+            "uptime_sec": int(time.time() - _STATE["started"])}
+    if not gpu["cuda"] and not ALLOW_CPU:
+        return JSONResponse({**body, "status": "NOT_READY", "reason": gpu["reason"]}, status_code=503)
+    if _GPU_LOCK.locked():
+        return JSONResponse({**body, "status": "BUSY", "reason": f"занят задачей {_STATE['task']}",
+                             "busy_sec": int(time.time() - _STATE["since"])}, status_code=503)
+    if gpu.get("cuda") and gpu["vram_free_mb"] < 1500:
+        return JSONResponse({**body, "status": "NOT_READY", "reason": "мало свободной видеопамяти"}, status_code=503)
+    return JSONResponse({**body, "status": "READY"})
+
+
+def _open_image(raw: bytes, mode: str = "RGB") -> Any:
+    from PIL import Image
+
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+    except Exception as exc:
+        raise TaskError(400, f"картинка не читается: {exc}") from exc
+    if img.width * img.height > 40_000_000:
+        raise TaskError(400, "картинка больше 40 Мп")
+    return img.convert(mode)
+
+
+def _png(img: Any) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _rembg_session() -> Any:
+    if "rembg" not in _MODELS:
+        from rembg import new_session
+
+        _MODELS["rembg"] = new_session("isnet-general-use")
+    return _MODELS["rembg"]
+
+
+def task_remove_bg(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    from rembg import remove
+
+    img = _open_image(raw, "RGBA")
+    return _png(remove(img, session=_rembg_session())), "image/png"
+
+
+def _esrgan() -> Any:
+    if "esrgan" not in _MODELS:
+        import urllib.request
+
+        from spandrel import ModelLoader
+
+        WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
+        path = WEIGHTS_DIR / "RealESRGAN_x4plus.pth"
+        if not path.is_file():
+            urllib.request.urlretrieve(ESRGAN_URL, path)
+        model = ModelLoader().load_from_file(str(path)).to(_device()).eval()
+        if _device() == "cuda" and model.supports_half:
+            model = model.half()
+        _MODELS["esrgan"] = model
+    return _MODELS["esrgan"]
+
+
+def task_upscale(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    import numpy as np
+    import torch
+    from PIL import Image
+
+    scale = 4 if params.get("scale") == "4" else 2
+    img = _open_image(raw)
+    if max(img.size) * scale > 8192:
+        raise TaskError(400, f"после ×{scale} выйдет больше 8192 px по стороне")
+    model = _esrgan()
+    arr = np.asarray(img, dtype=np.float32) / 255.0
+    x = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).to(_device())
+    if next(model.model.parameters()).dtype == torch.float16:
+        x = x.half()
+    tile, pad = 384, 16
+    _, _, h, w = x.shape
+    out = torch.zeros((1, 3, h * 4, w * 4), dtype=x.dtype, device=x.device)
+    with torch.no_grad():
+        for y0 in range(0, h, tile):
+            for x0 in range(0, w, tile):
+                ya, xa = max(0, y0 - pad), max(0, x0 - pad)
+                yb, xb = min(h, y0 + tile + pad), min(w, x0 + tile + pad)
+                res = model(x[:, :, ya:yb, xa:xb])
+                ty, tx = (y0 - ya) * 4, (x0 - xa) * 4
+                th, tw = (min(h, y0 + tile) - y0) * 4, (min(w, x0 + tile) - x0) * 4
+                out[:, :, y0 * 4:y0 * 4 + th, x0 * 4:x0 * 4 + tw] = res[:, :, ty:ty + th, tx:tx + tw]
+    res_img = Image.fromarray((out[0].float().clamp(0, 1).permute(1, 2, 0).cpu().numpy() * 255.0).round().astype("uint8"))
+    if scale == 2:
+        res_img = res_img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
+    return _png(res_img), "image/png"
+
+
+def _triposr() -> Any:
+    if "triposr" not in _MODELS:
+        import sys
+
+        if not (TRIPOSR_DIR / "tsr").is_dir():
+            raise TaskError(501, f"TripoSR не установлен в {TRIPOSR_DIR} — запусти ячейку установки 3D")
+        sys.path.insert(0, str(TRIPOSR_DIR))
+        from tsr.system import TSR
+
+        model = TSR.from_pretrained("stabilityai/TripoSR", config_name="config.yaml", weight_name="model.ckpt")
+        model.renderer.set_chunk_size(8192)
+        _MODELS["triposr"] = model.to(_device())
+    return _MODELS["triposr"]
+
+
+def task_image_to_3d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    import numpy as np
+    import torch
+    from PIL import Image
+    from rembg import remove
+
+    model = _triposr()
+    from tsr.utils import resize_foreground
+
+    img = remove(_open_image(raw, "RGBA"), session=_rembg_session())
+    img = resize_foreground(img, 0.85)
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    arr = arr[:, :, :3] * arr[:, :, 3:4] + (1 - arr[:, :, 3:4]) * 0.5
+    img = Image.fromarray((arr * 255.0).astype(np.uint8))
+    resolution = int(params.get("resolution") or 256)
+    resolution = 320 if resolution > 320 else max(128, resolution)
+    with torch.no_grad():
+        codes = model([img], device=_device())
+    mesh = model.extract_mesh(codes, True, resolution=resolution)[0]
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "model.glb"
+        mesh.export(str(out))
+        return out.read_bytes(), "model/gltf-binary"
+
+
+def _svd() -> Any:
+    if "svd" not in _MODELS:
+        import torch
+        from diffusers import StableVideoDiffusionPipeline
+
+        pipe = StableVideoDiffusionPipeline.from_pretrained(
+            "stabilityai/stable-video-diffusion-img2vid-xt", torch_dtype=torch.float16, variant="fp16")
+        pipe.enable_model_cpu_offload()
+        _MODELS["svd"] = pipe
+    return _MODELS["svd"]
+
+
+def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    import torch
+    from diffusers.utils import export_to_video
+
+    if _tasks_available()["gen-video"] != "ok":
+        raise TaskError(501, _tasks_available()["gen-video"])
+    frames_n = min(25, max(8, int(params.get("frames") or 14)))
+    fps = min(12, max(4, int(params.get("fps") or 7)))
+    img = _open_image(raw)
+    w, h = (1024, 576) if img.width >= img.height else (576, 1024)
+    img = img.resize((w, h))
+    frames = _svd()(img, decode_chunk_size=2, num_frames=frames_n, motion_bucket_id=int(params.get("motion") or 127),
+                    noise_aug_strength=0.02, generator=torch.manual_seed(int(params.get("seed") or 42))).frames[0]
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "clip.mp4"
+        export_to_video(frames, str(out), fps=fps)
+        return out.read_bytes(), "video/mp4"
+
+
+TASKS = {"remove-bg": task_remove_bg, "upscale": task_upscale, "image-to-3d": task_image_to_3d, "gen-video": task_gen_video}
+
+
+@app.post("/task/{name}")
+async def run_task(name: str, request: Request) -> Response:
+    if not _authorized(request):
+        return JSONResponse({"error": "неверный токен воркера"}, status_code=401)
+    fn = TASKS.get(name)
+    if fn is None:
+        return JSONResponse({"error": f"нет задачи {name}"}, status_code=404)
+    raw = await request.body()
+    if not raw or len(raw) > MAX_BODY:
+        return JSONResponse({"error": "пустой файл или больше 30 МБ"}, status_code=413)
+    if not _GPU_LOCK.acquire(blocking=False):
+        return JSONResponse({"status": "BUSY", "error": f"воркер занят задачей {_STATE['task']}"}, status_code=503)
+    _STATE.update(task=name, since=time.time())
+    try:
+        data, ctype = await run_in_threadpool(fn, raw, dict(request.query_params))
+        _STATE["done"] += 1
+        return Response(content=data, media_type=ctype, headers={"X-Worker-Seconds": f"{time.time() - _STATE['since']:.1f}"})
+    except TaskError as exc:
+        _STATE["failed"] += 1
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    except Exception as exc:
+        _STATE["failed"] += 1
+        return JSONResponse({"error": f"{type(exc).__name__}: {exc}"[:600]}, status_code=500)
+    finally:
+        _STATE["task"] = ""
+        _GPU_LOCK.release()
+        if _device() == "cuda":
+            import torch
+
+            torch.cuda.empty_cache()

@@ -404,6 +404,57 @@ OFFLINE_FALLBACK_BY_LANG = {"ru": "eugene"}
 EDGE_DECK_RETRY_PAUSE_SEC = 20
 
 
+MAX_STAGE_PROPS = 8
+_PROP_DIRS = ("models3d/", "actors/", "stages/")
+
+
+def _resolve_cinema_props(raw_props: object, sid: str, *, check_assets: bool) -> list[dict]:
+    """Validate `cinema_stage.props`: static 3D objects (any GLB) placed on the stage. Fail-closed."""
+    if raw_props is None:
+        return []
+    if not isinstance(raw_props, list) or len(raw_props) > MAX_STAGE_PROPS:
+        raise DeckValidationError(f"Slide {sid}: cinema_stage.props must be a list of 0..{MAX_STAGE_PROPS} objects")
+    out: list[dict] = []
+    seen: set[str] = set()
+    for idx, raw in enumerate(raw_props):
+        where = f"Slide {sid}: cinema_stage.props[{idx}]"
+        if not isinstance(raw, dict):
+            raise DeckValidationError(f"{where} must be an object")
+        model = str(raw.get("model") or "").strip().replace("\\", "/")
+        if (
+            not model.lower().endswith((".glb", ".vrm"))
+            or not model.startswith(_PROP_DIRS)
+            or ".." in model.split("/")
+            or ":" in model
+        ):
+            raise DeckValidationError(f"{where}.model must be models3d/|actors/|stages/<name>.glb, got {model!r}")
+        pid = str(raw.get("id") or f"prop_{idx}").strip()
+        if pid in seen:
+            raise DeckValidationError(f"{where}: duplicate prop id {pid!r}")
+        seen.add(pid)
+        vals: dict[str, float] = {}
+        for key, default, lo, hi in (
+            ("x", 0.0, -8.0, 8.0),
+            ("z", 0.0, -8.0, 8.0),
+            ("y", 0.0, -2.0, 6.0),
+            ("height", 1.0, 0.05, 8.0),
+            ("yaw_deg", 0.0, -360.0, 360.0),
+        ):
+            v = raw.get(key, default)
+            if not _is_number(v) or not (lo <= float(v) <= hi):
+                raise DeckValidationError(f"{where}.{key} must be a number in [{lo}, {hi}]")
+            vals[key] = float(v)
+        if check_assets:
+            p = PUBLIC_DIR / model
+            if not p.is_file():
+                raise DeckValidationError(f"{where}: GLB not found: {p}")
+            with p.open("rb") as fh:
+                if fh.read(4) != b"glTF":
+                    raise DeckValidationError(f"{where}: GLB invalid magic: {p}")
+        out.append({"id": pid, "label": str(raw.get("label") or Path(model).stem)[:64], "model": model, **vals})
+    return out
+
+
 def _resolve_actor_physics(raw_actor: dict, sid: str) -> str:
     """Validate a cinema_stage actor's optional `physics` flag (`auto` | `off`). Fail-closed."""
     try:
@@ -1171,6 +1222,11 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 scale = raw_a.get("scale", entry.get("default_scale", 1.0))
                 if not _is_number(scale) or not (0.3 <= float(scale) <= 3.0):
                     raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}].scale must be in [0.3, 3.0]")
+                yaw_deg = raw_a.get("yaw_deg", 0.0)
+                if not _is_number(yaw_deg) or not (-360.0 <= float(yaw_deg) <= 360.0):
+                    raise DeckValidationError(
+                        f"Slide {sid}: cinema_stage.actors[{a_idx}].yaw_deg must be in [-360, 360]"
+                    )
                 actor_voice = raw_a.get("voice")
                 if actor_voice is not None:
                     av = str(actor_voice).strip()
@@ -1198,6 +1254,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                     "model": model_rel,
                     "slot": slot,
                     "scale": float(scale),
+                    "yaw_deg": float(yaw_deg),
                     "voice": av,
                     "tier": entry.get("tier", "static_actor"),
                     "vrm_version": entry.get("vrm_version"),
@@ -1269,6 +1326,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 val = cs.get(opt_key)
                 if val is not None and (not isinstance(val, str) or not val.strip()):
                     raise DeckValidationError(f"Slide {sid}: cinema_stage.{opt_key} must be a non-empty string")
+            resolved_props = _resolve_cinema_props(cs.get("props"), sid, check_assets=check_assets)
             slide["cinema_stage"] = {
                 **cs,
                 "stage": stage_id_resolved,
@@ -1276,6 +1334,7 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 "lighting": lighting,
                 "actors": resolved_actors,
                 "turns": norm_turns,
+                "props": resolved_props,
             }
 
         # Audio-reactive overlay driven by the slide's own narration WAV (see src/composition/voiceBars.tsx).

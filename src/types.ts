@@ -374,6 +374,8 @@ export interface CinemaStageActor {
   model: string;
   slot?: CinemaStageSlot;
   scale?: number;
+  /** Facing correction in degrees around the vertical axis (e.g. -90 for Tripo GLBs that face sideways). */
+  yaw_deg?: number;
   voice?: string;
   tier?: string;
   vrm_version?: string | null;
@@ -419,12 +421,25 @@ export interface CinemaStageVisemeFrames {
   pp?: number[];
 }
 
+/** Static 3D object on the stage: fitted to `height` metres, bottom at `y`, placed at (x, z). */
+export interface CinemaStageProp {
+  id: string;
+  label?: string;
+  model: string;
+  x: number;
+  y: number;
+  z: number;
+  height: number;
+  yaw_deg: number;
+}
+
 /** `cinema_stage` slide data: 1..3 3D actors on a Three.js studio stage with multi-voice dialogue & lip-sync. */
 export interface CinemaStageData {
   stage?: string | null;
   stage_file?: string | null;
   lighting?: CinemaStageLighting;
   actors: CinemaStageActor[];
+  props?: CinemaStageProp[];
   turns: CinemaStageTurn[];
   resolved_turns?: CinemaStageTurn[];
   /** Deterministic per-frame [0..1] mouth openness envelope computed from WAV at fps. */

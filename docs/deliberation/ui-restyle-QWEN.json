@@ -1,0 +1,20 @@
+{
+  "root_cause": "User requests modernization of a console/dashboard screenshot with minimal changes to layout.",
+  "recommended_pipeline": [
+    "step",
+    "Design-System Restyler",
+    "Layer/WaveSpeed",
+    "ComfyUI img2img denoise"
+  ],
+  "fal_params": {
+    "endpoint_hint": "modern_ui_style",
+    "guidance_scale": 2.5,
+    "steps_count": 4.5
+  },
+  "comfy_params": {
+    "denoise": 0.55,
+    "need_controlnet": true
+  },
+  "prompt_template_en": "Transform the given console/dashboard screenshot into a more modern and sleek design, maintaining the original layout and functionality. Enhance the color scheme and overall aesthetics to align with contemporary UI trends.",
+  "honesty": "not PASS"
+}

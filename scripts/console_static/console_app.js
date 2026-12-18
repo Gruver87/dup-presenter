@@ -11,7 +11,8 @@ const I18N = {
     nav_logs: "04 · Лог и версии",
     nav_3d: "05 · 3D Studio",
     nav_images: "06 · Image Studio",
-    nav_help: "07 · Справка",
+    nav_sequence: "07 · Монтажная студия",
+    nav_help: "08 · Справка",
     help_h2: "Полная инструкция · DUP Presenter Console",
     help_intro: "Локальная студия (не HeyGen). Только localhost — http://127.0.0.1:8790 (host) или :8787 (Docker). ready=false всегда — это не PASS / soak.",
     scratch_h3: "Scratch map · куда пишутся файлы",
@@ -92,7 +93,8 @@ const I18N = {
     nav_logs: "04 · Logs & Versions",
     nav_3d: "05 · 3D Studio",
     nav_images: "06 · Image Studio",
-    nav_help: "07 · Help",
+    nav_sequence: "07 · Video Editor",
+    nav_help: "08 · Help",
     help_h2: "Full operator guide · DUP Presenter Console",
     help_intro: "Local studio (not HeyGen). localhost only — http://127.0.0.1:8790 (host) or :8787 (Docker). ready=false always — not PASS / soak.",
     scratch_h3: "Scratch map · where files land",
@@ -173,7 +175,8 @@ const I18N = {
     nav_logs: "04 · Logs",
     nav_3d: "05 · 3D Studio",
     nav_images: "06 · Image Studio",
-    nav_help: "07 · Ayuda",
+    nav_sequence: "07 · Editor de vídeo",
+    nav_help: "08 · Ayuda",
     help_h2: "Ayuda · primeros 10 minutos",
     help_intro: "Estudio local. localhost.",
     scratch_h3: "Scratch map",
@@ -196,7 +199,8 @@ const I18N = {
     nav_logs: "04 · Logs",
     nav_3d: "05 · 3D Studio",
     nav_images: "06 · Image Studio",
-    nav_help: "07 · Ajuda",
+    nav_sequence: "07 · Editor de vídeo",
+    nav_help: "08 · Ajuda",
     help_h2: "Ajuda · primeiros 10 minutos",
     help_intro: "Estúdio local. localhost.",
     scratch_h3: "Scratch map",
@@ -219,7 +223,8 @@ const I18N = {
     nav_logs: "04 · Logs",
     nav_3d: "05 · 3D Studio",
     nav_images: "06 · Image Studio",
-    nav_help: "07 · Hilfe",
+    nav_sequence: "07 · Videoschnitt",
+    nav_help: "08 · Hilfe",
     help_h2: "Hilfe · erste 10 Minuten",
     help_intro: "Lokales Studio. localhost.",
     scratch_h3: "Scratch map",
@@ -2361,6 +2366,7 @@ if ($("tlScrub")) {
 
 /* ---------- 3D STUDIO (Stage: Iteration 2, Priority 2) ---------- */
 let S3D_PENDING_IMG = null;
+let S3D_MODELS = [];
 let S3D_CTX = null;
 let S3D_AUTO_ROTATE = true;
 let S3D_SHOW_GRID = true;
@@ -2380,16 +2386,19 @@ async function load3dModels() {
     }
     const list = $("s3dModelsList");
     const items = d.models || [];
+    S3D_MODELS = items;
     if (!items.length) {
       list.textContent = "Пока нет .glb моделей. Сгенерируй из фото или перетащи .glb выше.";
       return;
     }
     list.innerHTML = items.map((m) => `
-      <div class="clip-row" style="margin-bottom:6px;padding:7px 10px;">
-        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${esc(m.name)}</b> <span style="color:var(--muted);font-size:0.74rem;">(${(m.bytes / 1048576).toFixed(2)} MB)</span></div>
-        <div class="row" style="gap:4px;">
-          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','actor')" title="Сохранить в public/actors/ и actor_catalog.json">→ Актёр</button>
-          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','stage')" title="Сохранить в public/stages/ и actor_catalog.json">→ Сцена</button>
+      <div class="clip-row" style="margin-bottom:6px;padding:7px 10px;flex-wrap:wrap;gap:6px;">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:160px;"><b>${esc(m.name)}</b> <span style="color:var(--muted);font-size:0.74rem;">(${(m.bytes / 1048576).toFixed(2)} MB)</span></div>
+        <div class="row" style="gap:4px;flex-wrap:wrap;">
+          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','actor')" title="Добавить в актёры как есть (без скелета — стоит статуэткой)">→ Актёр</button>
+          <button class="btn sm" onclick="rig3dModel('${esc(m.file)}')" title="Авто-скелет через Tripo (платно) → сразу в актёры, двигается">Риг</button>
+          <a class="btn sm" href="/api/3d/export-fbx?file=${encodeURIComponent(m.file)}" title="Скачать .fbx для ручного риггинга на mixamo.com (бесплатно)">.fbx для Mixamo</a>
+          <button class="btn sm" onclick="promote3dModel('${esc(m.file)}','stage')" title="Использовать как всю 3D-сцену (фон/комнату)">→ Сцена</button>
           <button class="btn sm primary" onclick="loadGlbInViewport('/public/${encodeURI(m.file)}','${esc(m.name)}')">Открыть</button>
         </div>
       </div>`).join("");
@@ -2454,6 +2463,31 @@ window.promote3dModel = async (file, kind) => {
     }
     if (msg) msg.textContent = `Сохранено в библиотеку (${kind}): ${d.entry.id} [${d.entry.tier || "stage"}]`;
     await loadActorCatalog();
+  } catch (err) {
+    if (msg) msg.textContent = `Ошибка сети: ${err}`;
+  }
+};
+
+window.rig3dModel = async (file, specOverride, idleOverride, msgId) => {
+  const msg = $(msgId || "s3dRigMsg") || $("s3dRigMsg");
+  const spec = specOverride || $("s3dRigSpec")?.value || "mixamo";
+  const idle = idleOverride !== undefined ? !!idleOverride : !!$("s3dRigIdle")?.checked;
+  if (!confirm(`Авто-риг через Tripo спишет кредиты (риг ~25${idle ? " + анимация ~10" : ""}). Продолжить для ${file}?`)) return;
+  if (msg) msg.textContent = `Риггинг ${file} (Tripo, кости ${spec})... обычно 1–5 минут, не закрывай вкладку.`;
+  try {
+    const r = await fetch("/api/3d/rig", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file, spec, idle }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      if (msg) msg.textContent = `Ошибка: ${d.error}`;
+      return;
+    }
+    if (msg) msg.textContent = `Готово: актёр ${d.entry.id} [${d.entry.tier}]${d.model.animated_idle ? " с анимацией" : ""}. Выбери его в Cinema Stage.`;
+    await load3dModels();
+    window.loadGlbInViewport(`/public/${encodeURI(d.entry.file)}`, d.entry.label || d.entry.id);
   } catch (err) {
     if (msg) msg.textContent = `Ошибка сети: ${err}`;
   }
@@ -2554,6 +2588,21 @@ function wire3dDropZones() {
       if (!file) return;
       const kind = $("s3dCatalogKind")?.value || "actor";
       const customId = ($("s3dCatalogId")?.value || "").trim();
+      if (/\.fbx$/i.test(file.name)) {
+        $("s3dActorMsg").textContent = `Конвертирую ${file.name} через Blender (FBX → GLB)...`;
+        const fq = new URLSearchParams({ filename: customId ? `${customId}.fbx` : file.name });
+        const fr = await fetch(`/api/3d/import-fbx?${fq.toString()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        });
+        const fd = await fr.json();
+        if (!fd.ok) { $("s3dActorMsg").textContent = `Ошибка: ${fd.error}`; return; }
+        $("s3dActorMsg").textContent = `Готово: актёр ${fd.entry.id} [${fd.entry.tier}]. Выбери его в Cinema Stage.`;
+        await load3dModels();
+        window.loadGlbInViewport(`/public/${encodeURI(fd.entry.file)}`, fd.entry.label || fd.entry.id);
+        return;
+      }
       $("s3dActorMsg").textContent = `Импортирую ${file.name} как ${kind}...`;
       const q = new URLSearchParams({ kind, filename: file.name });
       if (customId) q.set("id", customId);
@@ -2689,9 +2738,28 @@ wire3dDropZones();
 
 // ==================== IMAGE STUDIO ====================
 let IMG_SRC_FILE = "";
+/** Locked original for Before preview (never overwritten by edit result). */
+let IMG_ORIG_FILE = "";
 let IMG_OUT_FILE = "";
 /** @type {string[]} Extra refs for multi-compose (character = IMG_SRC_FILE / imgInputPath). */
 let IMG_COMPOSE_REFS = [];
+/** auto | generate | edit | ui_redesign | compose | upscale */
+let ART_STUDIO_JOB = "auto";
+/** full | skin — only for ui_redesign */
+let ART_UI_INTENSITY = "full";
+/** kpi_enterprise | cyber_command | … */
+let ART_UI_PRESET = "kpi_enterprise";
+
+function _imgUrl(rel) {
+  const p = String(rel || "").trim();
+  if (!p) return "";
+  return p.startsWith("/") ? p : ("/" + p);
+}
+
+function _setBeforeAfter(beforeRel, afterRel) {
+  if (beforeRel) setImgPreview("imgBeforeBox", _imgUrl(beforeRel), "нет файла");
+  if (afterRel) setImgPreview("imgAfterBox", _imgUrl(afterRel), "ждёт");
+}
 
 function imgNetOffline() {
   const s = INTERNET_STATE || {};
@@ -2738,9 +2806,12 @@ async function uploadArtFile(file) {
     return null;
   }
   IMG_SRC_FILE = j.file || "";
+  IMG_ORIG_FILE = IMG_SRC_FILE;
+  IMG_OUT_FILE = "";
   if ($("imgInputPath")) $("imgInputPath").value = IMG_SRC_FILE;
   if ($("imgDropLabel")) $("imgDropLabel").textContent = file.name;
-  setImgPreview("imgBeforeBox", j.url || ("/" + IMG_SRC_FILE), "нет файла");
+  _setBeforeAfter(IMG_ORIG_FILE, "");
+  setImgPreview("imgAfterBox", "", "ждёт");
   if (msg) msg.textContent = `Загружено → ${IMG_SRC_FILE}`;
   return j;
 }
@@ -2777,9 +2848,11 @@ async function loadImgGallery() {
           return;
         }
         IMG_SRC_FILE = f;
+        IMG_ORIG_FILE = f;
         IMG_OUT_FILE = "";
         if ($("imgInputPath")) $("imgInputPath").value = f;
-        setImgPreview("imgBeforeBox", "/" + f, "нет файла");
+        _setBeforeAfter(f, "");
+        setImgPreview("imgAfterBox", "", "ждёт");
         if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !f;
         if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !f;
         if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !f;
@@ -2864,6 +2937,164 @@ async function loadArtStyles() {
     if (j.styles.includes(cur)) sel.value = cur;
   } catch (_) { /* keep static options */ }
 }
+
+function _artSetStudioJob(job) {
+  const allowed = { auto: 1, generate: 1, edit: 1, ui_redesign: 1, compose: 1, upscale: 1 };
+  ART_STUDIO_JOB = allowed[job] ? job : "auto";
+  document.querySelectorAll("[data-studio-job]").forEach((btn) => {
+    btn.classList.toggle("primary", btn.getAttribute("data-studio-job") === ART_STUDIO_JOB);
+  });
+  const needSrc = ART_STUDIO_JOB !== "generate" && ART_STUDIO_JOB !== "auto";
+  const block = $("artFromImageBlock");
+  if (block) block.style.opacity = (ART_STUDIO_JOB === "generate") ? "0.55" : "1";
+  const inten = $("artUiIntensityRow");
+  if (inten) inten.style.display = ART_STUDIO_JOB === "ui_redesign" ? "flex" : "none";
+  const presetRow = $("artUiPresetRow");
+  if (presetRow) {
+    presetRow.style.display = (ART_STUDIO_JOB === "ui_redesign") ? "flex" : "none";
+  }
+  const hint = $("artModeHint");
+  if (hint) {
+    const hints = {
+      auto: "Авто: без исходника → Создать; с исходником → Править; UI-слова → редизайн; «нарисуй…» → Создать.",
+      generate: "Создать = любая новая картинка по тексту. Исходник игнорируется.",
+      edit: "Править = любое изменение загруженного PNG (img2img / Kontext).",
+      ui_redesign: "UI редизайн = консоль/дашборд → новый дизайн (full) или скин.",
+      compose: "Сборка = персонаж + рефы через Fal Multi (блок 2b).",
+      upscale: "Чётче = upscale загруженного кадра.",
+    };
+    hint.textContent = hints[ART_STUDIO_JOB] || hints.auto;
+  }
+  if ($("artPromptExtra")) {
+    const ph = {
+      auto: "любая задача: открытка / добавь меч / редизайн консоли / собери сцену…",
+      generate: "пример: космический корабль над неоновым городом",
+      edit: "пример: добавь меч в руки, оставь лицо",
+      ui_redesign: "пример: полный новый дизайн консоли",
+      compose: "пример: девушка в шляпе, меч в руке — одна сцена",
+      upscale: "пример: сделай чётче",
+    };
+    $("artPromptExtra").placeholder = ph[ART_STUDIO_JOB] || ph.auto;
+  }
+}
+
+async function loadStudioCatalog() {
+  const box = $("artStudioBridges");
+  try {
+    const r = await fetch("/api/art/studio");
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      if (box) box.textContent = "Мосты: каталог недоступен";
+      return;
+    }
+    const bridges = (j.bridges || []).map((b) => {
+      const mark = b.available ? "ON" : "off";
+      return `${b.title}:${mark}`;
+    }).join(" · ");
+    if (box) box.textContent = `Мосты: ${bridges || "—"} · docs/IMAGE_STUDIO.md`;
+  } catch (_) {
+    if (box) box.textContent = "Мосты: offline";
+  }
+}
+
+function _artSetIntensity(level) {
+  ART_UI_INTENSITY = level === "skin" ? "skin" : "full";
+  const fullBtn = $("artIntFull");
+  const skinBtn = $("artIntSkin");
+  if (fullBtn) fullBtn.classList.toggle("primary", ART_UI_INTENSITY === "full");
+  if (skinBtn) skinBtn.classList.toggle("primary", ART_UI_INTENSITY === "skin");
+}
+
+function _artSetPreset(id) {
+  const next = String(id || "").trim();
+  if (!next) return;
+  ART_UI_PRESET = next;
+  const row = $("artUiPresetRow");
+  if (!row) return;
+  row.querySelectorAll("[data-ui-preset]").forEach((btn) => {
+    const on = btn.getAttribute("data-ui-preset") === ART_UI_PRESET;
+    btn.classList.toggle("primary", on);
+  });
+}
+
+function _artSmartPayload(extra) {
+  const input = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
+  const styleRef = (($("artStyleRefPath") && $("artStyleRefPath").value) || "").trim();
+  const job = ART_STUDIO_JOB || "auto";
+  const provider = (($("artEditProvider") && $("artEditProvider").value) || "auto").trim() || "auto";
+  const allowPaidBox = $("artAllowPaid") ? !!$("artAllowPaid").checked : false;
+  const forceFree = provider === "free" || provider === "comfyui";
+  const payload = Object.assign({
+    instruction: (($("artPromptExtra") && $("artPromptExtra").value) || "").trim(),
+    slug: (($("artSlugInput") && $("artSlugInput").value) || "smart").trim() || "smart",
+    allow_paid: forceFree ? false : allowPaidBox,
+    studio_job: job,
+    refine: true,
+    offline_only: false,
+  }, extra || {});
+  if (provider === "comfyui" || provider === "free") {
+    payload.preferred_provider = provider;
+  }
+  if (job === "ui_redesign") {
+    payload.ui_preset = ART_UI_PRESET;
+    payload.ui_intensity = ART_UI_INTENSITY;
+  }
+  // Generate ignores leftover uploads completely (otherwise Pollinations/edit drifts to old face).
+  if (job === "generate") {
+    // keep path visible for user, but never send it
+  } else if (input) {
+    payload.input = input;
+  }
+  if ((job === "ui_redesign" || job === "edit" || job === "auto") && styleRef) {
+    payload.style_ref = styleRef;
+  }
+  return payload;
+}
+
+async function loadUiDesignPresets() {
+  const row = $("artUiPresetRow");
+  if (!row) return;
+  const fallback = [
+    { id: "kpi_enterprise", title_ru: "Enterprise KPI", hint: "Светлый SaaS" },
+    { id: "cyber_command", title_ru: "Cyber Command", hint: "Тёмный HUD" },
+    { id: "soft_peach", title_ru: "Soft Peach", hint: "Кремовый" },
+    { id: "glass_violet", title_ru: "Glass Violet", hint: "Glass" },
+    { id: "neo_brutal", title_ru: "Neo Brutal", hint: "Brutal" },
+    { id: "nord_minimal", title_ru: "Nord Minimal", hint: "Nord" },
+  ];
+  let presets = fallback;
+  try {
+    const r = await fetch("/api/art/ui-presets");
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok && Array.isArray(j.presets) && j.presets.length) presets = j.presets;
+  } catch (_) { /* static fallback */ }
+  row.innerHTML = presets.map((p) => {
+    const id = p.id || "";
+    const title = p.title_ru || p.title_en || id;
+    const hint = p.hint || "";
+    return `<button type="button" class="btn sm" data-ui-preset="${id}" title="${hint}">${title}</button>`;
+  }).join("");
+  row.querySelectorAll("[data-ui-preset]").forEach((btn) => {
+    btn.onclick = () => _artSetPreset(btn.getAttribute("data-ui-preset") || "");
+  });
+  if (!presets.some((p) => p.id === ART_UI_PRESET) && presets[0]) {
+    ART_UI_PRESET = presets[0].id;
+  }
+  _artSetPreset(ART_UI_PRESET);
+}
+
+(function wireArtStudioModes() {
+  document.querySelectorAll("[data-studio-job]").forEach((btn) => {
+    btn.addEventListener("click", () => _artSetStudioJob(btn.getAttribute("data-studio-job") || "generate"));
+  });
+  document.querySelectorAll("[data-art-intensity]").forEach((btn) => {
+    btn.addEventListener("click", () => _artSetIntensity(btn.getAttribute("data-art-intensity") || "full"));
+  });
+  _artSetStudioJob(ART_STUDIO_JOB);
+  _artSetIntensity(ART_UI_INTENSITY);
+  try { loadUiDesignPresets(); } catch (_) { /* optional */ }
+  try { loadStudioCatalog(); } catch (_) { /* optional */ }
+})();
 
 async function loadArtStudioStatus() {
   const msg = $("imgStockMsg");
@@ -3059,8 +3290,11 @@ function wireImageStudio() {
                 return;
               }
               IMG_SRC_FILE = ij.file || "";
+              IMG_ORIG_FILE = IMG_SRC_FILE;
+              IMG_OUT_FILE = "";
               if ($("imgInputPath")) $("imgInputPath").value = IMG_SRC_FILE;
-              setImgPreview("imgBeforeBox", ij.url || ("/" + IMG_SRC_FILE), "нет файла");
+              _setBeforeAfter(IMG_ORIG_FILE, "");
+              setImgPreview("imgAfterBox", "", "ждёт");
               if (msg) msg.textContent = `Импорт OK → ${IMG_SRC_FILE}`;
               await loadImgGallery();
             } catch (err) {
@@ -3173,11 +3407,13 @@ if (artComposeBtn) {
         if (msg) msg.textContent = `Сборка отказ: ${j.error || r.status}`;
         return;
       }
+      const beforeKeep = IMG_ORIG_FILE || IMG_SRC_FILE;
       IMG_OUT_FILE = j.file || "";
-      IMG_SRC_FILE = IMG_OUT_FILE || IMG_SRC_FILE;
-      if ($("imgInputPath") && IMG_OUT_FILE) $("imgInputPath").value = IMG_OUT_FILE;
-      setImgPreview("imgAfterBox", j.url || ("/" + IMG_OUT_FILE), "ждёт");
-      setImgPreview("imgBeforeBox", j.url || ("/" + IMG_OUT_FILE), "нет файла");
+      if (IMG_OUT_FILE) {
+        IMG_SRC_FILE = IMG_OUT_FILE;
+        if ($("imgInputPath")) $("imgInputPath").value = IMG_OUT_FILE;
+      }
+      _setBeforeAfter(beforeKeep, IMG_OUT_FILE);
       if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !IMG_OUT_FILE;
       if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !(IMG_OUT_FILE || IMG_SRC_FILE);
       if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !IMG_OUT_FILE;
@@ -3193,60 +3429,163 @@ if (artComposeBtn) {
 }
 renderComposeChips();
 
+function _artSmartStatus(j, provider) {
+  const smart = j.smart || {};
+  const chosen = (smart.chosen && smart.chosen.id) || j.provider || provider;
+  const kind = smart.task_kind || j.edit_mode || "";
+  const paid = j.is_paid ? " · ⚠ платный" : " · free";
+  const path = j.path ? ` · path=${j.path}` : "";
+  const pb = smart.paid_better && smart.paid_better.message
+    ? ` · paid_better: ${String(smart.paid_better.message).slice(0, 120)}`
+    : "";
+  return `chosen=${chosen}${kind ? " · " + kind : ""}${paid}${path}${pb} → ${j.file || "(plan)"}`;
+}
+
 const artEditBtn = $("artEditBtn");
 if (artEditBtn) {
   artEditBtn.onclick = async () => {
     const msg = $("artRestyleMsg");
     const input = (($("imgInputPath") && $("imgInputPath").value) || IMG_SRC_FILE || "").trim();
     const instruction = (($("artPromptExtra") && $("artPromptExtra").value) || "").trim();
-    const slug = (($("artSlugInput") && $("artSlugInput").value) || "edit").trim() || "edit";
     const provider = (($("artEditProvider") && $("artEditProvider").value) || "auto").trim() || "auto";
-    const allow_paid = $("artAllowPaid") ? !!$("artAllowPaid").checked : true;
-    if (!input) {
-      if (msg) msg.textContent = "Сначала выбери исходник слева (галерея / drag-drop).";
+    const allow_paid = $("artAllowPaid") ? !!$("artAllowPaid").checked : false;
+    const job = ART_STUDIO_JOB || "auto";
+    if (instruction.length < 3) {
+      if (msg) msg.textContent = "Напиши любую задачу обычным языком…";
       return;
     }
-    if (instruction.length < 3) {
-      if (msg) msg.textContent = "Напиши что изменить: «меч в руках, тёмный фон»…";
+    if (job === "compose") {
+      if (msg) msg.textContent = "Режим Сборка → кнопка «Собрать в одну картинку» в блоке 2b.";
       return;
+    }
+    if (job === "upscale") {
+      // Reuse existing upscale button path.
+      if ($("artUpscaleBtn")) {
+        $("artUpscaleBtn").click();
+        return;
+      }
     }
     let offline_only = $("artOfflineOnly") ? !!$("artOfflineOnly").checked : false;
     if (imgNetOffline()) offline_only = true;
-    if (offline_only) {
-      if (msg) msg.textContent = "Для правки нужен Интернет ON (pollinations / openai / fal).";
+    const localOk = provider === "comfyui" || provider === "free";
+    const useSmart = provider === "auto" || provider === "smart" || localOk;
+    if (job !== "generate" && job !== "auto" && !input) {
+      if (msg) msg.textContent = "Нужен исходник, либо режим «Создать» / «Авто» без файла.";
+      return;
+    }
+    if (!useSmart && !input) {
+      if (msg) msg.textContent = "Сначала выбери исходник или режим «Создать».";
+      return;
+    }
+    if (!useSmart && offline_only && !localOk) {
+      if (msg) msg.textContent = "Для облачной правки нужен Интернет ON (или выбери ComfyUI).";
       return;
     }
     if (msg) {
-      msg.textContent = `Правлю ЭТУ картинку (${provider}${allow_paid ? "+paidOK" : ", free-only"})… до 2 мин`;
+      msg.textContent = useSmart
+        ? `Smart · ${provider} · job=${job}${job === "ui_redesign" ? " · " + ART_UI_INTENSITY + "/" + ART_UI_PRESET : ""}…`
+        : `Правка (${provider})… до 2 мин`;
     }
     artEditBtn.disabled = true;
     try {
-      const r = await fetch("/api/art/edit", {
+      const endpoint = useSmart ? "/api/art/smart" : "/api/art/edit";
+      const payload = useSmart
+        ? _artSmartPayload({ plan_only: false })
+        : {
+            input,
+            instruction,
+            slug: (($("artSlugInput") && $("artSlugInput").value) || "smart").trim() || "smart",
+            provider,
+            allow_paid: localOk ? false : allow_paid,
+            refine: true,
+            offline_only: false,
+          };
+      if (payload.allow_paid && window.dupPower) {
+        const token = await window.dupPower.request("fal_image_edit", 1);
+        if (!token) {
+          if (msg) msg.textContent = "Платный запуск отменён — галочку «платно» можно снять и сделать бесплатно.";
+          return;
+        }
+        payload.paid_token = token;
+      }
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input, instruction, slug, provider, allow_paid, offline_only: false }),
+        body: JSON.stringify(payload),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) {
-        if (msg) msg.textContent = `Отказ правки: ${j.error || r.status}`;
+        if (msg) msg.textContent = `Отказ: ${j.error || r.status}`;
         return;
       }
+      const beforeKeep = job === "generate" ? "" : (IMG_ORIG_FILE || input || IMG_SRC_FILE);
+      if (job !== "generate" && !IMG_ORIG_FILE && input) IMG_ORIG_FILE = input;
       IMG_OUT_FILE = j.file || "";
-      IMG_SRC_FILE = IMG_OUT_FILE || IMG_SRC_FILE;
-      if ($("imgInputPath") && IMG_OUT_FILE) $("imgInputPath").value = IMG_OUT_FILE;
-      setImgPreview("imgAfterBox", j.url || ("/" + IMG_OUT_FILE), "ждёт");
-      setImgPreview("imgBeforeBox", j.url || ("/" + IMG_OUT_FILE), "нет файла");
+      // Keep editing the latest result, but Before always shows the locked original.
+      if (IMG_OUT_FILE) {
+        IMG_SRC_FILE = IMG_OUT_FILE;
+        if ($("imgInputPath")) $("imgInputPath").value = IMG_OUT_FILE;
+      }
+      if (job === "generate") {
+        // Do not chain generate→edit on the new still unless user switches job.
+        IMG_ORIG_FILE = "";
+        setImgPreview("imgBeforeBox", "", "создать");
+        setImgPreview("imgAfterBox", _imgUrl(IMG_OUT_FILE), "ждёт");
+        if ($("imgInputPath") && IMG_OUT_FILE) $("imgInputPath").value = IMG_OUT_FILE;
+      } else {
+        _setBeforeAfter(beforeKeep, IMG_OUT_FILE);
+      }
       if ($("imgUseInDeckBtn")) $("imgUseInDeckBtn").disabled = !IMG_OUT_FILE;
       if ($("imgSaveBtn")) $("imgSaveBtn").disabled = !IMG_OUT_FILE;
       if ($("imgDeleteBtn")) $("imgDeleteBtn").disabled = !(IMG_OUT_FILE || IMG_SRC_FILE);
-      const via = j.provider || provider;
-      const paid = j.is_paid ? " · ⚠ платный" : " · free";
-      if (msg) msg.textContent = `Изменено через ${via}${paid} → ${j.file} · можно снова править / Сохранить`;
+      if (msg) {
+        msg.textContent = `Готово · job=${job} · ${_artSmartStatus(j, provider)}`;
+      }
       await loadImgGallery();
     } catch (err) {
-      if (msg) msg.textContent = `Ошибка правки: ${err}`;
+      if (msg) msg.textContent = `Ошибка: ${err}`;
     } finally {
       artEditBtn.disabled = false;
+    }
+  };
+}
+
+const artSmartPlanBtn = $("artSmartPlanBtn");
+if (artSmartPlanBtn) {
+  artSmartPlanBtn.onclick = async () => {
+    const msg = $("artRestyleMsg");
+    const instruction = (($("artPromptExtra") && $("artPromptExtra").value) || "").trim();
+    if (instruction.length < 3) {
+      if (msg) msg.textContent = "Напиши задачу для плана…";
+      return;
+    }
+    if (msg) msg.textContent = "Считаю smart-план (без генерации)…";
+    artSmartPlanBtn.disabled = true;
+    try {
+      const r = await fetch("/api/art/smart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(_artSmartPayload({ plan_only: true, use_llm: true })),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (msg) msg.textContent = `План отказ: ${j.error || r.status}`;
+        return;
+      }
+      const ch = (j.chosen && j.chosen.id) || "?";
+      const why = (j.chosen && j.chosen.why) || "";
+      const pb = j.paid_better && j.paid_better.message
+        ? ` · ${j.paid_better.message}`
+        : "";
+      const preset = j.ui_preset || ART_UI_PRESET;
+      const inten = j.ui_intensity || ART_UI_INTENSITY;
+      if (msg) {
+        msg.textContent = `План: kind=${j.task_kind} · ${inten}/${preset} · chosen=${ch} (${why})${pb}`;
+      }
+    } catch (err) {
+      if (msg) msg.textContent = `План ошибка: ${err}`;
+    } finally {
+      artSmartPlanBtn.disabled = false;
     }
   };
 }
@@ -3503,12 +3842,49 @@ function renderCsEditor() {
   if ($("csStageSel")) $("csStageSel").value = cs.stage || "";
   if ($("csLightingSel")) $("csLightingSel").value = cs.lighting || "studio_3point";
 
+  const catalogActors = CS_CATALOG.actors || [];
   const actors = cs.actors || [];
-  actorsBox.innerHTML = actors.map((a) =>
-    `<span class="pill" style="margin-right:6px;margin-bottom:4px;display:inline-block;">
-      <b>${esc(a.label || a.id)}</b> · <code>${esc(a.slot || "center")}</code>${a.voice ? ` · ${esc(a.voice)}` : ""}
-    </span>`
-  ).join("") || "—";
+  actorsBox.innerHTML = actors.map((a, idx) => {
+    const curId = a.id || "";
+    const inCatalog = catalogActors.some((ca) => ca.id === curId);
+    const opts = [
+      ...(!inCatalog && curId ? [`<option value="${esc(curId)}" selected>${esc(a.label || curId)}</option>`] : []),
+      ...catalogActors.map((ca) => {
+        const tierTag = ca.tier === "full_rig_morph" ? "риг+рот" : ca.tier === "rigged" ? "риг" : "статика";
+        return `<option value="${esc(ca.id)}"${ca.id === curId ? " selected" : ""}>${esc(ca.label || ca.id)} [${tierTag}]</option>`;
+      }),
+    ].join("");
+    const slots = ["left", "center", "right"].map((s) => `<option value="${s}"${(a.slot || "center") === s ? " selected" : ""}>${s}</option>`).join("");
+    const yawVal = typeof a.yaw_deg === "number" ? a.yaw_deg : 0;
+    return `<div class="cs-actor-row" data-idx="${idx}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:rgba(15,23,42,0.55);border:1px solid var(--line);border-radius:8px;padding:5px 7px;">
+      <select class="cs-a-id" style="flex:1;min-width:150px;" onchange="changeCsActor(${idx}, this.value)">${opts}</select>
+      <select class="cs-a-slot" style="width:82px;" title="Позиция на сцене">${slots}</select>
+      <input type="number" class="cs-a-yaw" value="${yawVal}" step="15" min="-360" max="360" style="width:68px;" title="Поворот актёра (градусы, напр. -90)"/>
+      ${actors.length > 1 ? `<button class="btn sm" onclick="removeCsActor(${idx})" title="Убрать актёра">×</button>` : ""}
+    </div>`;
+  }).join("") || "—";
+
+  const propsBox = $("csPropsBox");
+  if (propsBox) {
+    const props = cs.props || [];
+    propsBox.innerHTML = props.map((p, idx) => {
+      const known = S3D_MODELS.some((m) => m.file === p.model);
+      const mOpts = [
+        ...(!known && p.model ? [`<option value="${esc(p.model)}" selected>${esc(p.model)}</option>`] : []),
+        ...S3D_MODELS.map((m) => `<option value="${esc(m.file)}"${m.file === p.model ? " selected" : ""}>${esc(m.name)}</option>`),
+      ].join("");
+      const num = (cls, val, step, title, w) =>
+        `<input type="number" class="${cls}" value="${val}" step="${step}" style="width:${w}px;" title="${title}"/>`;
+      return `<div class="cs-prop-row" data-idx="${idx}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:rgba(15,23,42,0.55);border:1px solid var(--line);border-radius:8px;padding:5px 7px;">
+        <select class="cs-p-model" style="flex:1;min-width:150px;">${mOpts}</select>
+        ${num("cs-p-x", p.x ?? 0, 0.1, "X: влево(-) / вправо(+), метры", 62)}
+        ${num("cs-p-z", p.z ?? 0, 0.1, "Z: назад(-) / к камере(+), метры", 62)}
+        ${num("cs-p-h", p.height ?? 1, 0.1, "Высота объекта, метры (актёр ≈1.72)", 62)}
+        ${num("cs-p-yaw", p.yaw_deg ?? 0, 15, "Поворот, градусы", 62)}
+        <button class="btn sm" onclick="removeCsProp(${idx})" title="Убрать объект">×</button>
+      </div>`;
+    }).join("") || '<span style="font-size:0.78rem;color:var(--muted);">Нет объектов. «+ Объект» — поставить любую 3D-модель (стол, машину, дерево...).</span>';
+  }
 
   const actorIds = actors.map((a) => a.id);
   const turns = cs.turns || [];
@@ -3529,6 +3905,96 @@ function renderCsEditor() {
     </div>`;
   }).join("");
 }
+
+function collectCsActorsFromDom() {
+  const rows = document.querySelectorAll("#csActorsBox .cs-actor-row");
+  const prevActors = (CS_CURRENT_SLIDE && CS_CURRENT_SLIDE.cinema_stage && CS_CURRENT_SLIDE.cinema_stage.actors) || [];
+  const catalogActors = CS_CATALOG.actors || [];
+  const out = [];
+  rows.forEach((row, idx) => {
+    const aid = row.querySelector(".cs-a-id")?.value || "";
+    const slot = row.querySelector(".cs-a-slot")?.value || "center";
+    const yawRaw = parseFloat(row.querySelector(".cs-a-yaw")?.value || "0");
+    const yaw_deg = Number.isFinite(yawRaw) ? yawRaw : 0;
+    const prev = prevActors[idx] || {};
+    const cat = catalogActors.find((c) => c.id === aid) || {};
+    const entry = {
+      id: aid,
+      label: cat.label || prev.label || aid,
+      slot,
+      scale: typeof prev.scale === "number" ? prev.scale : (cat.default_scale || 1.0),
+    };
+    if (prev.voice) entry.voice = prev.voice;
+    if (yaw_deg !== 0) entry.yaw_deg = yaw_deg;
+    out.push(entry);
+  });
+  return out;
+}
+
+function collectCsPropsFromDom() {
+  const rows = document.querySelectorAll("#csPropsBox .cs-prop-row");
+  const out = [];
+  const numOr = (row, cls, dflt) => {
+    const v = parseFloat(row.querySelector(cls)?.value ?? "");
+    return Number.isFinite(v) ? v : dflt;
+  };
+  rows.forEach((row, idx) => {
+    const model = row.querySelector(".cs-p-model")?.value || "";
+    if (!model) return;
+    out.push({
+      id: `prop_${idx}`,
+      model,
+      x: numOr(row, ".cs-p-x", 0),
+      z: numOr(row, ".cs-p-z", 0),
+      y: 0,
+      height: numOr(row, ".cs-p-h", 1),
+      yaw_deg: numOr(row, ".cs-p-yaw", 0),
+    });
+  });
+  return out;
+}
+
+window.removeCsProp = (idx) => {
+  if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+  const cs = CS_CURRENT_SLIDE.cinema_stage;
+  const props = collectCsPropsFromDom();
+  props.splice(idx, 1);
+  cs.props = props;
+  cs.actors = collectCsActorsFromDom();
+  cs.turns = collectCsTurnsFromDom();
+  renderCsEditor();
+};
+
+window.changeCsActor = (idx, newId) => {
+  if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+  const cs = CS_CURRENT_SLIDE.cinema_stage;
+  const oldId = (cs.actors && cs.actors[idx] && cs.actors[idx].id) || "";
+  const actors = collectCsActorsFromDom();
+  const turns = collectCsTurnsFromDom();
+  if (oldId && newId && oldId !== newId) {
+    turns.forEach((t) => { if (t.actor === oldId) t.actor = newId; });
+  }
+  cs.actors = actors;
+  cs.props = collectCsPropsFromDom();
+  cs.turns = turns;
+  renderCsEditor();
+};
+
+window.removeCsActor = (idx) => {
+  if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+  const cs = CS_CURRENT_SLIDE.cinema_stage;
+  const actors = collectCsActorsFromDom();
+  if (actors.length <= 1) return;
+  const removedId = actors[idx]?.id;
+  actors.splice(idx, 1);
+  const turns = collectCsTurnsFromDom();
+  const fallbackId = actors[0].id;
+  turns.forEach((t) => { if (t.actor === removedId) t.actor = fallbackId; });
+  cs.actors = actors;
+  cs.props = collectCsPropsFromDom();
+  cs.turns = turns;
+  renderCsEditor();
+};
 
 function collectCsTurnsFromDom() {
   const rows = document.querySelectorAll("#csTurnsList .cs-turn-row");
@@ -3551,6 +4017,8 @@ window.removeCsTurn = (idx) => {
   if (turns.length <= 1) return;
   turns.splice(idx, 1);
   CS_CURRENT_SLIDE.cinema_stage.turns = turns;
+  CS_CURRENT_SLIDE.cinema_stage.actors = collectCsActorsFromDom();
+  CS_CURRENT_SLIDE.cinema_stage.props = collectCsPropsFromDom();
   renderCsEditor();
 };
 
@@ -3558,7 +4026,7 @@ async function loadCinemaStageDeckDetail(slug) {
   const slideSel = $("csSlideSel");
   if (!slug || !slideSel) return;
   try {
-    const r = await fetch(`/api/deck/${encodeURIComponent(slug)}`);
+    const r = await fetch(`/api/deck?slug=${encodeURIComponent(slug)}`);
     const d = await r.json();
     if (!d.ok || !d.deck) return;
     CS_CURRENT_DECK = d.deck;
@@ -3575,11 +4043,14 @@ async function loadCinemaStageDecks() {
   const deckSel = $("csDeckSel");
   if (!deckSel) return;
   try {
-    const r = await fetch("/api/decks");
+    const r = await fetch("/api/state");
     const d = await r.json();
     const decks = (d && d.decks) || [];
     const prev = deckSel.value;
-    deckSel.innerHTML = decks.map((dk) => `<option value="${esc(dk.slug)}">${esc(dk.slug)} (${dk.slides} сл.)</option>`).join("");
+    deckSel.innerHTML = decks.map((dk) => {
+      const cnt = dk.slide_count ?? dk.slides ?? "?";
+      return `<option value="${esc(dk.slug)}">${esc(dk.slug)} (${cnt} сл.)</option>`;
+    }).join("");
     const preferred = decks.find((dk) => dk.slug === prev)?.slug
       || decks.find((dk) => dk.slug === "cinema-stage-demo")?.slug
       || (decks[0] && decks[0].slug) || "";
@@ -3685,6 +4156,43 @@ if ($("csSlideSel")) {
 if ($("csReloadBtn")) {
   $("csReloadBtn").onclick = () => { loadActorCatalog(); loadCinemaStageDecks(); };
 }
+if ($("csAddActorBtn")) {
+  $("csAddActorBtn").onclick = () => {
+    if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+    const cs = CS_CURRENT_SLIDE.cinema_stage;
+    const actors = collectCsActorsFromDom();
+    if (actors.length >= 3) return;
+    const usedIds = new Set(actors.map((a) => a.id));
+    const usedSlots = new Set(actors.map((a) => a.slot));
+    const catalogActors = CS_CATALOG.actors || [];
+    const nextCat = catalogActors.find((c) => !usedIds.has(c.id)) || catalogActors[0];
+    if (!nextCat) return;
+    const nextSlot = ["left", "right", "center"].find((s) => !usedSlots.has(s)) || "center";
+    actors.push({ id: nextCat.id, label: nextCat.label || nextCat.id, slot: nextSlot, scale: nextCat.default_scale || 1.0 });
+    cs.actors = actors;
+    cs.props = collectCsPropsFromDom();
+    cs.turns = collectCsTurnsFromDom();
+    renderCsEditor();
+  };
+}
+if ($("csAddPropBtn")) {
+  $("csAddPropBtn").onclick = async () => {
+    if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
+    if (!S3D_MODELS.length) await load3dModels();
+    if (!S3D_MODELS.length) {
+      if ($("csSaveMsg")) $("csSaveMsg").textContent = "Нет моделей в public/models3d/ — сначала сгенерируй или перетащи .glb в 3D Studio.";
+      return;
+    }
+    const cs = CS_CURRENT_SLIDE.cinema_stage;
+    const props = collectCsPropsFromDom();
+    if (props.length >= 8) return;
+    props.push({ id: `prop_${props.length}`, model: S3D_MODELS[0].file, x: 1.6, z: 0.4, y: 0, height: 1.0, yaw_deg: 0 });
+    cs.props = props;
+    cs.actors = collectCsActorsFromDom();
+    cs.turns = collectCsTurnsFromDom();
+    renderCsEditor();
+  };
+}
 if ($("csAddTurnBtn")) {
   $("csAddTurnBtn").onclick = () => {
     if (!CS_CURRENT_SLIDE || !CS_CURRENT_SLIDE.cinema_stage) return;
@@ -3693,6 +4201,8 @@ if ($("csAddTurnBtn")) {
     const firstActor = (cs.actors && cs.actors[0] && cs.actors[0].id) || "nova-host";
     turns.push({ actor: firstActor, camera: "auto", emotion: "neutral", text: "New dialogue line." });
     cs.turns = turns;
+    cs.actors = collectCsActorsFromDom();
+    cs.props = collectCsPropsFromDom();
     renderCsEditor();
   };
 }
@@ -3706,6 +4216,8 @@ if ($("csSaveSlideBtn")) {
       ...CS_CURRENT_SLIDE.cinema_stage,
       stage: $("csStageSel")?.value || undefined,
       lighting: $("csLightingSel")?.value || "studio_3point",
+      actors: collectCsActorsFromDom(),
+      props: collectCsPropsFromDom(),
       turns: collectCsTurnsFromDom(),
     };
     if (!updatedCs.stage) delete updatedCs.stage;

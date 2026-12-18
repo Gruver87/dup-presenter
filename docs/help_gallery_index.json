@@ -1,6 +1,6 @@
 {
   "schema": "dup-presenter.help_gallery.v1",
-  "generated_utc": "2026-12-16T18:23:41Z",
+  "generated_utc": "2026-12-18T20:55:13Z",
   "version_note": "Index is regenerated from disk catalogs",
   "counts": {
     "allowed_types": 30,
@@ -8,9 +8,9 @@
     "director_presets": 7,
     "mood_packs": 10,
     "shot_recipes": 5,
-    "decks": 108,
+    "decks": 110,
     "mcp_core": 18,
-    "mcp_full": 45
+    "mcp_full": 48
   },
   "slide_types": [
     {
@@ -75,9 +75,9 @@
     {
       "type": "cinema_stage",
       "example_decks": [
+        "cinema-stage-city-box.json",
         "cinema-stage-demo.json",
-        "dup-inside-360.json",
-        "dup-presenter-byzantine-legend.json"
+        "cinema-stage-mage.json"
       ]
     },
     {
@@ -420,6 +420,9 @@
       "run_batch_factory",
       "screen_reframe",
       "skeleton_cinema_direct",
+      "studio_health",
+      "studio_image_to_3d",
+      "studio_run_recipe",
       "transcript_cut",
       "translate_deck",
       "write_provenance_sidecar"
@@ -466,12 +469,15 @@
       "screen_reframe",
       "skeleton_cinema_direct",
       "storyboard_status",
+      "studio_health",
+      "studio_image_to_3d",
+      "studio_run_recipe",
       "transcript_cut",
       "translate_deck",
       "update_slide",
       "write_provenance_sidecar"
     ],
-    "profile_hint": "Default agent surface is --profile core (18). Full catalog: --profile full (45)."
+    "profile_hint": "Default agent surface is --profile core (18). Full catalog: --profile full (48)."
   },
   "corpus": {
     "ok": true,

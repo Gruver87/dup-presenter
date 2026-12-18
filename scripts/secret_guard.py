@@ -342,6 +342,9 @@ def _secret_bindings() -> dict[str, frozenset[str]]:
     if llm:
         for name in ("DUP_LLM_API_KEY", "LLM_API_KEY"):
             bindings[name] = frozenset({llm})
+    worker = (urllib.parse.urlparse(os.environ.get("DUP_WORKER_URL", "").strip()).hostname or "").lower().rstrip(".")
+    if worker:
+        bindings["DUP_WORKER_TOKEN"] = frozenset({worker})
     return bindings
 
 

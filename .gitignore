@@ -64,3 +64,6 @@ build/*.spec
 
 # Third-party upscaler binaries and models (per machine; see docs/UPSCALE.md)
 tools/
+
+# Local scratch (drafts, one-off scripts, throwaway venvs)
+TEMP/

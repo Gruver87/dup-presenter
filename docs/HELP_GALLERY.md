@@ -1,6 +1,6 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-16T18:23:41Z` from live catalogs._
+_Generated `2026-12-18T20:55:13Z` from live catalogs._
 
 ## Snapshot
 
@@ -11,8 +11,8 @@ _Generated `2026-12-16T18:23:41Z` from live catalogs._
 | Director presets | 7 |
 | Mood packs | 10 |
 | Shot recipes | 5 |
-| Decks in corpus | 108 |
-| MCP core / full | 18 / 45 |
+| Decks in corpus | 110 |
+| MCP core / full | 18 / 48 |
 
 ## Product notes
 
@@ -22,7 +22,7 @@ _Generated `2026-12-16T18:23:41Z` from live catalogs._
 
 ## MCP profiles
 
-Default agent surface is --profile core (18). Full catalog: --profile full (45).
+Default agent surface is --profile core (18). Full catalog: --profile full (48).
 
 ### Core (default)
 
@@ -30,7 +30,7 @@ Default agent surface is --profile core (18). Full catalog: --profile full (45).
 
 ### Full-only
 
-`apply_brand_kit`, `auto_fix_deck`, `avatar_lab_status`, `cinema_oneshot`, `course_pack`, `export_blender_stage`, `export_otio`, `export_pptx`, `find_semantic_shorts`, `generate_ideas`, `idea_to_deck`, `import_office`, `insert_slide`, `list_actors`, `list_brands`, `list_music_catalog`, `merge_videos`, `move_slide`, `plan_video_pack`, `remove_slide`, `render_slide_clip`, `run_batch_factory`, `screen_reframe`, `skeleton_cinema_direct`, `transcript_cut`, `translate_deck`, `write_provenance_sidecar`
+`apply_brand_kit`, `auto_fix_deck`, `avatar_lab_status`, `cinema_oneshot`, `course_pack`, `export_blender_stage`, `export_otio`, `export_pptx`, `find_semantic_shorts`, `generate_ideas`, `idea_to_deck`, `import_office`, `insert_slide`, `list_actors`, `list_brands`, `list_music_catalog`, `merge_videos`, `move_slide`, `plan_video_pack`, `remove_slide`, `render_slide_clip`, `run_batch_factory`, `screen_reframe`, `skeleton_cinema_direct`, `studio_health`, `studio_image_to_3d`, `studio_run_recipe`, `transcript_cut`, `translate_deck`, `write_provenance_sidecar`
 
 See also [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md).
 
@@ -67,7 +67,7 @@ Path: [`config/shot_recipes/index.json`](../config/shot_recipes/index.json).
 | `broll_cinematic` | `dup-skill-trust-plane.json`, `studio-universal-demo-v2.json`, `studio-universal-demo.json` |
 | `chart_story` | `dup-presenter-byzantine-legend.json`, `dup-presenter-cinema-universe.json`, `dup-presenter-showreel.json` |
 | `cinema_clip` | `big-bang-cinema-real.json`, `cyber-mage-pollinations.json`, `dup-agent-roomba-cinema-en.json` |
-| `cinema_stage` | `cinema-stage-demo.json`, `dup-inside-360.json`, `dup-presenter-byzantine-legend.json` |
+| `cinema_stage` | `cinema-stage-city-box.json`, `cinema-stage-demo.json`, `cinema-stage-mage.json` |
 | `code_split` | `dup-agent-roomba-cinema-en.json`, `dup-agent-roomba-cinema-ru.json`, `dup-blackbox-cinema-en.json` |
 | `device_showcase` | `dup-presenter-showreel.json` |
 | `hero_3d` | `caption-bold-demo.json`, `caption-karaoke-demo.json`, `dup-agent-roomba-cinema-en.json` |

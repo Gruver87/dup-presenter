@@ -139,7 +139,7 @@ deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm �
 | `build_publish_pack` | Текст/метаданные для публикации |
 | `make_short_cutdown` | Short из длинного deck |
 
-Полный каталог — **45 tools** / **45** full (`--profile full`). Матрица: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+Полный каталог — **48 tools** / **48** full (`--profile full`). Матрица: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 
 ```json
 {

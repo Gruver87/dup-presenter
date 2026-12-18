@@ -24,9 +24,18 @@ ROOT = SCRIPTS.parent
 UI_HTML = SCRIPTS / "console_ui.html"
 CONSOLE_STATIC_DIR = SCRIPTS / "console_static"
 CONSOLE_APP_JS = CONSOLE_STATIC_DIR / "console_app.js"
+TIMELINE_APP_JS = CONSOLE_STATIC_DIR / "timeline_app.js"
+TIMELINE_CSS = CONSOLE_STATIC_DIR / "timeline.css"
 PLAYER_BUNDLE = CONSOLE_STATIC_DIR / "player.js"
 PLAYER_CSS = CONSOLE_STATIC_DIR / "player.css"
 THREE_ROOT = ROOT / "node_modules" / "three"
+
+_JS = "application/javascript; charset=utf-8"
+_CSS = "text/css; charset=utf-8"
+EXTRA_STATIC: dict[str, tuple[str, str]] = {
+    "/static/power_ui.js": ("power_ui.js", _JS),
+    "/static/power_ui.css": ("power_ui.css", _CSS),
+}
 
 PLAYER_BUILD_HINT = "run: npm run build:player (creates scripts/console_static/player.js)"
 THREE_HINT = "run: npm ci (creates node_modules/three)"
@@ -75,6 +84,25 @@ def resolve_static_asset(path: str) -> StaticAsset | None:
             CONSOLE_APP_JS,
             "application/javascript; charset=utf-8",
             "console_app.js missing from scripts/console_static",
+            "no-store",
+        )
+    if path == "/static/timeline_app.js":
+        return _file_or_missing(
+            TIMELINE_APP_JS,
+            "application/javascript; charset=utf-8",
+            "timeline_app.js missing from scripts/console_static",
+            "no-store",
+        )
+    if path in EXTRA_STATIC:
+        name, ctype = EXTRA_STATIC[path]
+        return _file_or_missing(
+            CONSOLE_STATIC_DIR / name, ctype, f"{name} missing from scripts/console_static", "no-store",
+        )
+    if path == "/static/timeline.css":
+        return _file_or_missing(
+            TIMELINE_CSS,
+            "text/css; charset=utf-8",
+            "timeline.css missing from scripts/console_static",
             "no-store",
         )
     if path == "/player/player.js":

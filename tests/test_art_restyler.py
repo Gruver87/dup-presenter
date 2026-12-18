@@ -69,6 +69,7 @@ class ArtRestylerPresetTests(unittest.TestCase):
         self.assertIn("height=1080", url)
         self.assertIn("seed=42", url)
         self.assertIn("nologo=true", url)
+        self.assertIn("model=flux", url)
         self.assertIn("chrome", url)
 
 

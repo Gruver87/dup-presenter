@@ -1,0 +1,7 @@
+{
+  "root_cause": "Misinterpretation of UI request",
+  "why_kontext_fails": "Kontext is designed for editing existing images, not generating new ones based on text descriptions.",
+  "correct_path": "T2I",
+  "t2i_prompt_en": "Create a modern dark SaaS dashboard with charts and a sidebar",
+  "residual_risks": "[\"Potential lack of specificity in the prompt leading to varied outputs\", \"User might need iterative refinement of the design\"]"
+}

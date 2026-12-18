@@ -5,9 +5,9 @@ Authoritative counts (locked by `tests/test_mcp_profile.py`):
 | Profile | Flag | Tools |
 |---------|------|-------|
 | **core** (default) | `--profile core` | **18** — agent-facing surface |
-| **full** | `--profile full` | **45** — complete catalog |
+| **full** | `--profile full` | **48** — complete catalog |
 
-`len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **45**. `len(CORE_TOOL_NAMES)` must equal **18**. Do not pad counts for Glama metrics. A `tools/call` for a full-only tool under `core` returns **isError** with an explicit «requires --profile full» message (never a silent no-op).
+`len(TOOLS)` in [`scripts/mcp_server.py`](../scripts/mcp_server.py) must equal **48**. `len(CORE_TOOL_NAMES)` must equal **18**. Do not pad counts for Glama metrics. A `tools/call` for a full-only tool under `core` returns **isError** with an explicit «requires --profile full» message (never a silent no-op).
 
 **Primary render/QA path (10)** — document these first for agents:  
 `list_decks`, `draft_from_prompt`, `deck_doctor`, `critique_deck`, `preview_stills`, `render_deck`, `render_status`, `run_media_qa`, `build_publish_pack`, `make_short_cutdown`.
@@ -56,6 +56,9 @@ Skeleton→Cinema director (plan / optional I2V): `skeleton_cinema_direct` — n
 | Edit media | `transcript_cut`, `screen_reframe` | Word-delete cut / UI saliency 9:16 | `make_short_cutdown` |
 | Provenance | `write_provenance_sidecar` | JSON sidecar SHA-256 (not binary C2PA) | Media QA |
 | Avatar BYO | `avatar_lab_status` | HeyGen readiness + last receipt + budget honesty (no key) | `heygen_phase2_lab.py` generate; cinema_stage hosts |
+| Montage studio 07 status | `studio_health` | Power mode, this PC (QuickSync/rembg), GPU worker `/health/ready`, paid lock, result cache, recipe ids (no token) | `run_media_qa` (not a QA gate) |
+| Montage studio 07 3D | `studio_image_to_3d` | One picture → GLB (TripoSR) on the GPU worker; refuses without READY worker (no local fallback) | `export_blender_stage` (deck slides) |
+| Montage studio 07 recipes | `studio_run_recipe` | `photo_3d_orbit` / `cutout_over_bg` / `vertical_short` → clips or storyboard in the 07 project | `render_deck` (decks); final MP4 = 07 Export |
 
 ## Ambiguous trio (Glama coherence)
 

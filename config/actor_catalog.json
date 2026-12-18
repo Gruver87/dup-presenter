@@ -350,6 +350,48 @@
         "Face_Blendshape.Fcl_HA_ShortUp"
       ],
       "updated_at": "2026-11-29T21:11:40+00:00"
+    },
+    {
+      "id": "dup-github-constellation-open",
+      "label": "dup-github-constellation-open",
+      "file": "actors/dup-github-constellation-open.glb",
+      "origin": "studio-3d:dup-github-constellation-open.glb",
+      "default_voice_en": "af_bella",
+      "default_voice_ru": "dmitry",
+      "default_scale": 1.0,
+      "bytes": 524836,
+      "sha256": "9b0170c384eadb8ae5f519ce6e331de359eca4b74504e97902d1a301a39a50a5",
+      "tier": "static_actor",
+      "vrm_version": null,
+      "humanoid_bones": {},
+      "vrm_expressions": [],
+      "capabilities": [
+        "static_actor"
+      ],
+      "animations": [],
+      "morph_targets": [],
+      "updated_at": "2026-12-18T16:10:24+00:00"
+    },
+    {
+      "id": "art_compose_mage-compose_20261217t211444_5aa0b98",
+      "label": "art_compose_mage-compose_20261217T211444_5aa0b98117",
+      "file": "actors/art_compose_mage-compose_20261217t211444_5aa0b98.glb",
+      "origin": "studio-3d:art_compose_mage-compose_20261217T211444_5aa0b98117.glb",
+      "default_voice_en": "af_bella",
+      "default_voice_ru": "dmitry",
+      "default_scale": 1.0,
+      "bytes": 7759924,
+      "sha256": "5aa0b98117e28a128ead2444cb5c2723005b82f50844901a4b788c0b1fec2120",
+      "tier": "static_actor",
+      "vrm_version": null,
+      "humanoid_bones": {},
+      "vrm_expressions": [],
+      "capabilities": [
+        "static_actor"
+      ],
+      "animations": [],
+      "morph_targets": [],
+      "updated_at": "2026-12-18T16:17:52+00:00"
     }
   ],
   "stages": [
@@ -361,6 +403,16 @@
       "default_lighting": "studio_3point",
       "bytes": 30448,
       "sha256": "f2198f399c29e9bb001316dd6a4664c4c816ff68357d7f5eda8d0ae959edfbea"
+    },
+    {
+      "id": "art_compose_mage-compose_20261217t211444_5aa0b98",
+      "label": "art_compose_mage-compose_20261217T211444_5aa0b98117",
+      "file": "stages/art_compose_mage-compose_20261217t211444_5aa0b98.glb",
+      "origin": "studio-3d:art_compose_mage-compose_20261217T211444_5aa0b98117.glb",
+      "default_lighting": "studio_3point",
+      "bytes": 7759924,
+      "sha256": "5aa0b98117e28a128ead2444cb5c2723005b82f50844901a4b788c0b1fec2120",
+      "updated_at": "2026-12-18T16:23:33+00:00"
     }
   ]
 }

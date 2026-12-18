@@ -35,4 +35,4 @@ Default is dry (no write). Pass `--write` to persist.
 
 ## MCP
 
-Resource: `dup://docs/nle-boundary` (this file). No new MCP tool (count stays 45).
+Resource: `dup://docs/nle-boundary` (this file). No MCP tool for the NLE preview itself.

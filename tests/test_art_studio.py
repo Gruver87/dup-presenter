@@ -77,6 +77,65 @@ class ArtStudioTests(unittest.TestCase):
         with self.assertRaises(self.mod.ArtStudioError):
             self.mod.build_edit_prompt("x")
 
+    def test_refine_rebuild_dashboard_does_not_lock_portrait(self) -> None:
+        r = self.mod.refine_edit_instruction(
+            "переделай на современный стиль дашборд SaaS",
+            use_llm=False,
+        )
+        self.assertEqual(r["mode"], "rebuild")
+        self.assertFalse(r["keep_identity"])
+        p = self.mod.build_edit_prompt(r["user_instruction"], resolved=r)
+        self.assertIn("MAY replace", p)
+        self.assertNotIn("Keep the same character, face, pose, framing and art style", p)
+        self.assertIn("dashboard", p.lower() + r["edit_prompt"].lower())
+
+    def test_refine_local_edit_keeps_face(self) -> None:
+        r = self.mod.refine_edit_instruction("добавь меч в руках", use_llm=False)
+        self.assertEqual(r["mode"], "local_edit")
+        self.assertTrue(r["keep_identity"])
+        p = self.mod.build_edit_prompt("добавь меч в руках", resolved=r)
+        self.assertIn("Keep the same character", p)
+
+    def test_rebuild_auto_uses_t2i_not_kontext(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "face.png"
+            src.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 80)
+            resolved = {
+                "mode": "rebuild",
+                "keep_identity": False,
+                "edit_prompt": "modern dark SaaS dashboard",
+                "t2i_prompt": "modern dark SaaS dashboard with charts and sidebar, no people",
+                "source": "heuristic",
+                "user_instruction": "сделай дашборд",
+            }
+            fake = {
+                "ok": True,
+                "ready": False,
+                "file": "public/uploads/art_rebuild_x.png",
+                "url": "/public/uploads/art_rebuild_x.png",
+                "provider": "pollinations_t2i",
+                "path": "t2i",
+                "is_paid": False,
+                "honesty": "test",
+            }
+            with mock.patch.object(
+                self.mod, "refine_edit_instruction", return_value=resolved
+            ), mock.patch.object(
+                self.mod, "generate_rebuild_t2i", return_value=dict(fake)
+            ) as gen, mock.patch.object(self.mod, "edit_image_pollinations") as poly:
+                res = self.mod.edit_image_auto(
+                    src,
+                    "сделай современный тёмный SaaS-дашборд с графиками",
+                    provider="auto",
+                    refine=True,
+                    offline_only=False,
+                )
+            gen.assert_called_once()
+            poly.assert_not_called()
+            self.assertEqual(res["path"], "t2i")
+            self.assertEqual(res["edit_mode"], "rebuild")
+            self.assertFalse(res["keep_identity"])
+
     def test_compose_prompt_names_objects(self) -> None:
         p = self.mod.build_compose_prompt(
             "девушка в шляпе, меч в руке, кольцо на пальце",
@@ -207,6 +266,46 @@ class ArtStudioTests(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertEqual(res["count"], 0)
         self.assertFalse(res["ready"])
+
+    def test_ui_restyle_theme_full_redesign_not_recolor(self) -> None:
+        m = self.mod
+        self.assertEqual(m.pick_ui_restyle_theme("современный стиль"), "kpi_enterprise")
+        self.assertEqual(m.pick_ui_restyle_theme("cyber command neon"), "cyber_command")
+        self.assertEqual(m.pick_ui_restyle_theme("violet glass"), "glass_violet")
+        self.assertEqual(m.pick_ui_restyle_theme("soft peach creative"), "soft_peach")
+        self.assertEqual(m.pick_ui_restyle_theme("neo brutal"), "neo_brutal")
+        self.assertEqual(m.pick_ui_restyle_theme("x", preset="nord_minimal"), "nord_minimal")
+        steps = m.ui_restyle_steps("современный UI")
+        joined = " ".join(steps).lower()
+        self.assertIn("completely redesign", joined)
+        self.assertIn("kpi", joined)
+        self.assertNotIn("keep every panel position", joined)
+        self.assertNotIn("only the visual skin", joined)
+        skin = " ".join(m.ui_restyle_steps("современный UI", intensity="skin")).lower()
+        self.assertIn("keep exact layout", skin)
+        self.assertNotIn("completely redesign", skin)
+        brief = m.build_prompt_only_ui_brief("дашборд аналитики", preset="cyber_command")
+        self.assertIn("cyber", brief.lower())
+        cat = m.list_ui_design_presets()
+        self.assertTrue(cat["ok"])
+        self.assertGreaterEqual(len(cat["presets"]), 5)
+
+    def test_ui_iterative_prompt_allows_full_redesign(self) -> None:
+        step = self.mod.ui_restyle_steps("modern console")[0]
+        p = self.mod.build_edit_prompt(
+            step,
+            resolved={
+                "mode": "restyle",
+                "keep_identity": True,
+                "edit_prompt": step,
+                "source": "ui_iterative",
+            },
+        )
+        low = p.lower()
+        self.assertIn("full ui redesign", low)
+        self.assertIn("new layout", low)
+        self.assertNotIn("hard layout lock", low)
+        self.assertNotIn("stronger teal/cyan accents", low)
 
 
 if __name__ == "__main__":

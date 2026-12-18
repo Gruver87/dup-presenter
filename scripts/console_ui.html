@@ -262,6 +262,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
     color: var(--muted); font-size: 0.86rem; text-align: center; padding: 20px;
   }
 </style>
+<link rel="stylesheet" href="/static/power_ui.css"/>
 </head>
 <body>
 <div class="app">
@@ -277,12 +278,22 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <button data-tab="logs" data-i18n="nav_logs">04 · Лог и версии</button>
       <button data-tab="3d" data-i18n="nav_3d">05 · 3D Studio</button>
       <button data-tab="images" data-i18n="nav_images">06 · Image Studio</button>
-      <button data-tab="help" data-i18n="nav_help">07 · Справка</button>
+      <button data-tab="sequence" data-i18n="nav_sequence">07 · Монтажная студия</button>
+      <button data-tab="help" data-i18n="nav_help">08 · Справка</button>
     </nav>
     <div class="side-foot">
       <div id="providerBadge">...</div>
       <div id="sysStatus" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
       <div id="jobBadge">...</div>
+      <div class="power-box">
+        <div class="power-title">Где считать</div>
+        <div class="seg power-seg" id="powerSeg" role="group" aria-label="Power mode">
+          <button type="button" data-pm="local">Локально</button>
+          <button type="button" data-pm="free_cloud">Бесплатно</button>
+          <button type="button" data-pm="paid_confirm">Платно&nbsp;🔒</button>
+        </div>
+        <div class="power-line" id="powerLine">…</div>
+      </div>
       <button class="btn sm" id="internetToggleBtn" style="width:100%;justify-content:center;font-weight:600;">Интернет: ON</button>
       <button class="btn sm" id="bootstrapBtn" style="width:100%;justify-content:center;" data-i18n="btn_bootstrap">Авто-настройка / Ollama</button>
       <div class="seg" role="group" aria-label="Language" style="width:100%;">
@@ -1134,6 +1145,19 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
 
           <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);">
             <h3 style="margin:0 0 8px;">Сохранённые 3D-модели (public/models3d/)</h3>
+            <div style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">
+              <b>→ Актёр</b> — модель говорит в диалоге. <b>Риг</b> — добавить скелет, чтобы она двигалась.
+              <b>→ Объект</b> добавляется прямо в Cinema Stage (кнопка «+ Объект»). Любая модель отсюда может быть объектом на сцене.
+            </div>
+            <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center;background:rgba(15,23,42,0.55);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
+              <span style="font-size:0.76rem;font-weight:600;">Авто-риг (Tripo, платно: ~35 кредитов):</span>
+              <select id="s3dRigSpec" style="width:150px;" title="Формат скелета">
+                <option value="mixamo">кости Mixamo</option>
+                <option value="vrm">кости VRM</option>
+              </select>
+              <label style="font-size:0.76rem;"><input type="checkbox" id="s3dRigIdle" checked/> анимация «стоит и дышит»</label>
+              <span id="s3dRigMsg" style="font-size:0.74rem;color:var(--muted);flex-basis:100%;">Только человекоподобные модели (2 ноги, 2 руки). Результат сразу появится в актёрах.</span>
+            </div>
             <div id="s3dModelsList" style="font-size:0.82rem;color:var(--muted);">—</div>
           </div>
 
@@ -1160,10 +1184,22 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             </div>
             <div id="s3dActorDrop" class="drop-zone" style="min-height:52px;">
               <div style="flex:1;">
-                <div style="color:var(--ink);font-weight:600;">Импорт готового .glb / .vrm (VRM 0.x/1.0 · Mixamo · RPM · Sketchfab)</div>
-                <div id="s3dActorMsg" style="font-size:0.74rem;margin-top:2px;">Авто-инспекция VRM/Humanoid костей, анимаций и морф-таргетов → config/actor_catalog.json</div>
+                <div style="color:var(--ink);font-weight:600;">Перетащи .glb / .vrm / .fbx (Mixamo · VRoid · Ready Player Me · Sketchfab)</div>
+                <div id="s3dActorMsg" style="font-size:0.74rem;margin-top:2px;">.fbx конвертируется локально через Blender. Кости, анимации и морфы рта определяются автоматически.</div>
               </div>
             </div>
+            <details style="margin-top:8px;font-size:0.78rem;color:var(--muted);">
+              <summary style="cursor:pointer;color:var(--ink);">Бесплатно: как сделать скелет через Mixamo или VRoid</summary>
+              <ol style="margin:6px 0 0 18px;padding:0;line-height:1.5;">
+                <li>У своей модели в списке выше нажми <b>«.fbx для Mixamo»</b> — скачается файл, который Mixamo принимает (.glb он не берёт).</li>
+                <li>Нажми «Открыть Mixamo», войди (бесплатный аккаунт Adobe), Upload Character → загрузи этот .fbx.</li>
+                <li>Расставь точки (подбородок, запястья, локти, колени, пах) → Next. Выбери анимацию, например «Idle» или «Talking».</li>
+                <li>Download → Format: <b>FBX Binary</b>, Skin: <b>With Skin</b>. Перетащи скачанный .fbx в зону выше — он станет актёром.</li>
+                <li><b>VRoid Studio</b> (аниме-персонажи): экспорт в .vrm и перетащить сюда. У VRM есть рот и мимика — будет липсинк.</li>
+              </ol>
+              <button class="btn sm" type="button" style="margin-top:6px;" onclick="window.open('https://www.mixamo.com/','_blank','noopener')">Открыть Mixamo</button>
+              <button class="btn sm" type="button" style="margin-top:6px;" onclick="window.open('https://vroid.com/en/studio','_blank','noopener')">Открыть VRoid Studio</button>
+            </details>
             <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);font-weight:600;">Актёры (public/actors/)</div>
             <div id="s3dActorsList" style="font-size:0.82rem;color:var(--muted);margin-top:4px;">—</div>
             <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);font-weight:600;">Сцены (public/stages/)</div>
@@ -1217,8 +1253,18 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               </div>
             </div>
 
-            <div style="font-size:0.76rem;color:var(--muted);font-weight:600;margin:8px 0 4px;">Актёры на сцене</div>
-            <div id="csActorsBox" style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">—</div>
+            <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px;">
+              <span style="font-size:0.76rem;color:var(--muted);font-weight:600;">Актёры на сцене (из public/actors/ · 1–3)</span>
+              <button class="btn sm" id="csAddActorBtn">+ Актёр</button>
+            </div>
+            <div id="csActorsBox" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">—</div>
+
+            <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px;">
+              <span style="font-size:0.76rem;color:var(--muted);font-weight:600;" title="X: влево(-)/вправо(+) · Z: назад(-)/вперёд(+) · высота в метрах (актёр ≈1.72)">Объекты на сцене (любые модели из public/models3d/ · до 8)</span>
+              <button class="btn sm" id="csAddPropBtn">+ Объект</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--muted);margin-bottom:4px;">модель · X (влево−/вправо+) · Z (назад−/к камере+) · высота, м · поворот°</div>
+            <div id="csPropsBox" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">—</div>
 
             <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 4px;">
               <span style="font-size:0.76rem;color:var(--muted);font-weight:600;">Реплики диалога (turns: актёр · камера · эмоция)</span>
@@ -1329,47 +1375,72 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <span class="pill" id="imgStudioNetPill">Internet: —</span>
           </div>
           <p style="font-size:0.8rem;color:var(--muted);margin:0 0 12px;line-height:1.45;">
-            Как в Canva / Midjourney / Runway: закинь скриншот или дашборд, выбери стиль, получи кино-пластину в
-            <code>public/uploads/</code>. Stock (Pexels/Pixabay) — только когда сайдбар <b>Интернет: ON</b>.
-            Offline по умолчанию fail-closed. Не PASS / soak.
+            Два сценария как у InstructDesign / Canva / Fal Kontext:
+            <b>с картинкой</b> (редизайн/скин исходника) или <b>только текст</b> (новый UI кадр без upload).
+            Stock — при <b>Интернет: ON</b>. Не PASS / soak.
           </p>
 
-          <label>1. Исходник (drag-drop JPG / PNG / WebP)</label>
-          <div id="imgDropZone" class="drop-zone" style="min-height:96px;">
-            <div style="flex:1;">
-              <div id="imgDropLabel" style="color:var(--ink);font-weight:600;">Перетащи картинку сюда или кликни</div>
-              <div style="font-size:0.74rem;margin-top:2px;">До 25 МБ · сохранится как <code>art_src_*</code></div>
-            </div>
+          <label>0. Работа студии (любая задача · Canva / Ideogram / Invoke)</label>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;" id="artStudioJobRow">
+            <button type="button" class="btn sm primary" data-studio-job="auto" id="artJobAuto">Авто</button>
+            <button type="button" class="btn sm" data-studio-job="generate" id="artJobGenerate">Создать</button>
+            <button type="button" class="btn sm" data-studio-job="edit" id="artJobEdit">Править</button>
+            <button type="button" class="btn sm" data-studio-job="ui_redesign" id="artJobUi">UI редизайн</button>
+            <button type="button" class="btn sm" data-studio-job="compose" id="artJobCompose">Сборка</button>
+            <button type="button" class="btn sm" data-studio-job="upscale" id="artJobUpscale">Чётче</button>
           </div>
-          <input type="file" id="imgFileInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;"/>
-          <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
-            <input type="text" id="imgInputPath" placeholder="или путь: out/.../r1.png · public/uploads/..." style="flex:1;min-width:180px;"/>
-            <button class="btn sm" type="button" id="imgPickFileBtn">Файл…</button>
+          <div id="artModeHint" style="font-size:0.74rem;color:var(--muted);margin:0 0 10px;">
+            Авто сам выберет Create/Edit/UI по тексту. Можно зафиксировать режим вручную.
+          </div>
+          <div id="artStudioBridges" style="font-size:0.72rem;color:var(--muted);margin:0 0 10px;"></div>
+
+          <div id="artFromImageBlock">
+            <label>1. Исходник (для Править / UI / Сборка)</label>
+            <div id="imgDropZone" class="drop-zone" style="min-height:96px;">
+              <div style="flex:1;">
+                <div id="imgDropLabel" style="color:var(--ink);font-weight:600;">Перетащи картинку сюда или кликни</div>
+                <div style="font-size:0.74rem;margin-top:2px;">До 25 МБ · сохранится как <code>art_src_*</code></div>
+              </div>
+            </div>
+            <input type="file" id="imgFileInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;"/>
+            <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
+              <input type="text" id="imgInputPath" placeholder="или путь: out/.../r1.png · public/uploads/..." style="flex:1;min-width:180px;"/>
+              <button class="btn sm" type="button" id="imgPickFileBtn">Файл…</button>
+            </div>
+            <div id="artUiIntensityRow" class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center;display:none;">
+              <span style="font-size:0.74rem;color:var(--muted);">Интенсивность UI:</span>
+              <button type="button" class="btn sm primary" data-art-intensity="full" id="artIntFull">Полный редизайн</button>
+              <button type="button" class="btn sm" data-art-intensity="skin" id="artIntSkin">Только скин</button>
+            </div>
+            <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
+              <input type="text" id="artStyleRefPath" placeholder="опц. moodboard/style ref: public/uploads/…" style="flex:1;min-width:180px;"/>
+            </div>
           </div>
 
           <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
-            <label style="margin-top:0;">2. Изменить ЭТУ картинку (фон, меч, одежда…)</label>
+            <label style="margin-top:0;">2. Дизайн-пресет + задача</label>
             <p style="font-size:0.76rem;color:var(--muted);margin:0 0 8px;line-height:1.4;">
-              Пиши обычным языком, что поменять на исходнике слева.
-              <b>Изменить по описанию</b> правит <u>именно её</u>: free (Pollinations±ключ / HF) → OpenAI → Fal.
-              Pollinations без <code>POLLINATIONS_API_KEY</code> часто 401 — тогда auto уйдёт на ключи.
-              «Пересобрать стиль» — другое: новый кадр и <b>может игнорировать</b> мага.
+              Пресет = система дизайна (как moodboard). Задача — обычным языком.
+              С картинкой + Fal: 3 шага redesign. Без картинки: T2I нового дашборда.
             </p>
-            <input type="text" id="artPromptExtra" placeholder="пример: меч в руках, тёмный космический фон, оставь ту же девушку" style="width:100%;margin-bottom:8px;"/>
+            <div id="artUiPresetRow" class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+            <input type="text" id="artPromptExtra" placeholder="пример: полный новый дизайн консоли / современный SaaS dashboard" style="width:100%;margin-bottom:8px;"/>
             <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
               <select id="artEditProvider" style="min-width:190px;" title="Цепочка правок">
-                <option value="auto" selected>auto: free→hf→openai→fal</option>
-                <option value="free">только бесплатно</option>
-                <option value="pollinations">pollinations (бесплатно)</option>
+                <option value="auto" selected>auto: smart router</option>
+                <option value="comfyui">comfyui (локально · без лого)</option>
+                <option value="free">только бесплатно (Comfy → free cloud)</option>
+                <option value="pollinations">pollinations (бесплатно · может быть лого)</option>
                 <option value="hf">huggingface (бесплатно)</option>
-                <option value="openai">openai (ключ)</option>
-                <option value="fal">fal kontext (платно)</option>
+                <option value="openai" disabled>openai gpt-image-1 (отключён OpenAI 23.10.2026)</option>
+                <option value="fal">fal kontext (платно · $0.04 с подтверждением)</option>
               </select>
-              <button class="btn primary" id="artEditBtn" type="button">Изменить по описанию</button>
+              <button class="btn primary" id="artEditBtn" type="button">Умный путь</button>
+              <button class="btn sm" id="artSmartPlanBtn" type="button" title="Только план, без генерации">План</button>
               <button class="btn sm" id="artUpscaleBtn" type="button">Сделать чётче</button>
               <input type="text" id="artSlugInput" placeholder="slug" style="width:100px;" value="shot"/>
-              <label class="row" style="gap:4px;font-size:0.78rem;color:var(--muted);" title="Если free отказал — OpenAI/Fal">
-                <input type="checkbox" id="artAllowPaid" checked/> платный fallback
+              <label class="row" style="gap:4px;font-size:0.78rem;color:var(--muted);" title="Fal Kontext $0.04 — перед запуском покажет окно с ценой; без «Оплатить» ничего не спишется">
+                <input type="checkbox" id="artAllowPaid"/> платно (с подтверждением цены)
               </label>
               <label class="row" style="gap:4px;font-size:0.78rem;color:var(--muted);">
                 <input type="checkbox" id="artOfflineOnly"/> offline-only
@@ -1469,6 +1540,431 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       </div>
     </section>
 
+    <section id="tab-sequence" class="tab hidden">
+      <link rel="stylesheet" href="/static/timeline.css"/>
+      <div id="tlApp" class="tl-app" tabindex="-1">
+        <div class="tl-topbar">
+          <span class="tl-brand">07 · Монтажная студия</span>
+          <label class="tl-field">Проект
+            <select id="tlProjectSel" title="Открыть другой проект"></select>
+          </label>
+          <button class="tl-btn" id="tlNewProjectBtn" type="button" title="Создать новый проект">+ Новый</button>
+          <input id="tlTitle" class="tl-title" type="text" placeholder="Название ролика" title="Название проекта"/>
+          <label class="tl-field">Формат
+            <select id="tlAspect" title="Соотношение сторон кадра">
+              <option value="16:9">16:9 YouTube</option>
+              <option value="9:16">9:16 Shorts / Reels / TikTok</option>
+              <option value="1:1">1:1 квадрат</option>
+              <option value="4:5">4:5 Instagram</option>
+            </select>
+          </label>
+          <label class="tl-field">Качество
+            <select id="tlRes"><option value="720">720p</option><option value="1080">1080p</option></select>
+          </label>
+          <label class="tl-field">Кадр/с
+            <select id="tlFps"><option>24</option><option>25</option><option selected>30</option><option>60</option></select>
+          </label>
+          <span class="tl-spacer"></span>
+          <button class="tl-btn" id="tlUndoBtn" type="button" title="Отменить (Ctrl+Z)">↶</button>
+          <button class="tl-btn" id="tlRedoBtn" type="button" title="Повторить (Ctrl+Shift+Z)">↷</button>
+          <span data-power-badge class="power-badge" title="Где считаются тяжёлые задачи — меняется слева в панели">…</span>
+          <span id="tlSaveState" class="tl-save">—</span>
+          <span class="tl-q-wrap">
+            <button class="tl-btn" id="tlWorkerBtn" type="button" title="Бесплатная видеокарта в облаке (Google Colab) для тяжёлых задач">☁ GPU <span id="tlWorkerDot" class="tl-w-dot">выкл</span></button>
+            <div id="tlWorkerPanel" class="tl-q-panel" hidden>
+              <div class="tl-q-top"><b>GPU-воркер (Colab)</b><button class="tl-btn" id="tlWorkerClose" type="button" title="Закрыть">✕</button></div>
+              <div id="tlWorkerState" class="tl-q-sys">…</div>
+              <ol class="tl-w-steps">
+                <li>Открой <code>scripts/colab_worker.ipynb</code> в Google Colab (Файл → Загрузить блокнот).</li>
+                <li>Среда выполнения → Сменить среду → <b>T4 GPU</b>, потом «Выполнить всё».</li>
+                <li>Скопируй сюда строки <b>WORKER_URL</b> и <b>WORKER_TOKEN</b> из последней ячейки.</li>
+              </ol>
+              <label class="tl-field">WORKER_URL <input type="text" id="tlWorkerUrl" placeholder="https://….trycloudflare.com" autocomplete="off"/></label>
+              <label class="tl-field">WORKER_TOKEN <input type="password" id="tlWorkerToken" placeholder="токен из Colab" autocomplete="off"/></label>
+              <div class="tl-row">
+                <button class="tl-btn tl-primary" id="tlWorkerSave" type="button">Подключить и проверить</button>
+                <button class="tl-btn" id="tlWorkerCheck" type="button">Проверить связь</button>
+                <button class="tl-btn" id="tlWorkerOff" type="button">Отключить</button>
+              </div>
+              <div id="tlWorkerMsg" class="tl-q-err"></div>
+              <div class="tl-hint">Токен хранится в диспетчере учётных данных Windows и уходит только на адрес воркера. В режиме «Локально» воркер не используется. Бесплатный Colab обрывает сессию при простое — тогда задачи сами посчитаются на компьютере (если это возможно).</div>
+            </div>
+            <button class="tl-btn" id="tlQueueBtn" type="button" title="Очередь задач: экспорт, 3D, озвучка — пауза, отмена, нагрузка CPU/памяти">⏳ Задачи <span id="tlQueueCount" class="tl-q-count" hidden>0</span></button>
+            <div id="tlQueuePanel" class="tl-q-panel" hidden>
+              <div class="tl-q-top"><b>Очередь задач</b><button class="tl-btn" id="tlQueueClose" type="button" title="Закрыть">✕</button></div>
+              <div id="tlQueueSys" class="tl-q-sys">…</div>
+              <div class="tl-q-cache">
+                <span id="tlCacheInfo" title="Готовые результаты ретуши, 3D и озвучки. Те же входы и настройки — ответ мгновенно, без пересчёта.">Кэш: …</span>
+                <label class="tl-check" title="Считать заново, даже если такой результат уже есть"><input type="checkbox" id="tlCacheFresh"/> пересчитывать</label>
+                <button class="tl-btn" id="tlCacheClear" type="button">Очистить кэш</button>
+              </div>
+              <div class="tl-q-hint">Тяжёлые задачи (экспорт, 3D) идут по одной — остальные ждут очереди, чтобы ноутбук не захлебнулся.</div>
+              <div id="tlQueueMsg" class="tl-q-err"></div>
+              <div id="tlQueueList" class="tl-q-list"></div>
+            </div>
+          </span>
+          <button class="tl-btn" id="tlBoardBtn" type="button" title="Раскадровка: сцены карточками → на таймлайн">🎬 Раскадровка</button>
+          <button class="tl-btn" id="tlHelpBtn" type="button" title="Горячие клавиши (?)">⌨ Клавиши</button>
+          <button class="tl-btn tl-primary" id="tlExportBtn" type="button" title="Собрать MP4 (Ctrl+M)">⬇ Экспорт</button>
+        </div>
+
+        <div class="tl-main">
+          <aside class="tl-left">
+            <div class="tl-tabs" id="tlLeftTabs">
+              <button type="button" data-tl-left="media" class="on" title="Твои файлы">Медиа</button>
+              <button type="button" data-tl-left="text" title="Надписи и субтитры">Текст</button>
+              <button type="button" data-tl-left="trans" title="Переходы между клипами">Переходы</button>
+              <button type="button" data-tl-left="fx" title="Цвет и движение камеры">Эффекты</button>
+              <button type="button" data-tl-left="voice" title="Озвучка текста голосом">Озвучка</button>
+              <button type="button" data-tl-left="ai" title="Создать картинку по описанию">ИИ-картинка</button>
+              <button type="button" data-tl-left="model" title="3D-модель в видеоклип">3D</button>
+              <button type="button" data-tl-left="frames" title="Покадровая анимация">Покадрово</button>
+              <button type="button" data-tl-left="mixer" title="Громкость дорожек и авто-приглушение музыки под голос">Микшер</button>
+              <button type="button" data-tl-left="retouch" title="Убрать объект, дорисовать края, увеличить, плавность кадров">Ретушь</button>
+              <button type="button" data-tl-left="recipes" title="Готовые цепочки в один клик">Рецепты</button>
+            </div>
+            <div class="tl-left-body" id="tlLeftBody">
+              <div data-tl-pane="recipes" hidden>
+                <div class="tl-hint">Рецепт — несколько шагов подряд одной кнопкой. Выдели картинки в медиатеке (Ctrl+клик — несколько), выбери рецепт, при желании впиши текст. Результат ляжет на таймлайн с курсора. Если шаг сделать нельзя (например, нет GPU-воркера), рецепт честно откажет до начала работы.</div>
+                <div id="tlRecipes" class="tl-recipes"></div>
+                <div id="tlRcpSel" class="tl-fx-target">Картинки не выделены</div>
+                <label class="tl-field">Текст <textarea id="tlRcpText" rows="3" placeholder="Текст для озвучки и субтитров (для 9:16 — по строке на сцену)"></textarea></label>
+                <div class="tl-row">
+                  <label class="tl-field">Голос <select id="tlRcpVoice"></select></label>
+                  <label class="tl-field">Где считать <select id="tlRcpRoute"><option value="auto">Авто</option><option value="local">Этот компьютер</option><option value="worker">GPU-воркер</option></select></label>
+                </div>
+                <button class="tl-btn tl-primary" id="tlRcpRun" type="button">▶ Запустить рецепт</button>
+                <div id="tlRcpMsg" class="tl-msg"></div>
+              </div>
+              <div data-tl-pane="retouch" hidden>
+                <div class="tl-hint">Выдели файл в медиатеке (или клип на таймлайне). Результат — новый файл в медиатеке; можно сразу положить его версией в выбранный клип. Кнопки без ☁ всегда считаются на этом компьютере, без интернета.</div>
+                <div id="tlFxTarget" class="tl-fx-target">Файл не выбран</div>
+                <label class="tl-check"><input type="checkbox" id="tlFxAsTake" checked/> добавить результат версией в выбранный клип</label>
+                <label class="tl-field">Где считать ☁-задачи
+                  <select id="tlFxRoute">
+                    <option value="auto">Авто: GPU-воркер, если готов, иначе этот компьютер</option>
+                    <option value="local">Только этот компьютер</option>
+                    <option value="worker">Только GPU-воркер</option>
+                  </select></label>
+                <div class="tl-sub">Картинка</div>
+                <button class="tl-btn" id="tlFxBg" type="button" title="Вырезать объект: PNG с прозрачным фоном (rembg — на компьютере или на GPU-воркере)">✂ Убрать фон ☁</button>
+                <button class="tl-btn" id="tlFxRemove" type="button" title="Закрась объект кистью — OpenCV заполнит место фоном">🧽 Убрать объект (кисть)</button>
+                <div class="tl-row">
+                  <button class="tl-btn" id="tlFxOutpaint" type="button" title="Расширить картинку до формата без обрезки">↔ Дорисовать края до</button>
+                  <select id="tlFxAspect"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select>
+                </div>
+                <button class="tl-btn" id="tlFxUpscale" type="button" title="Real-ESRGAN ×2: на GPU-воркере или на компьютере (ncnn), иначе Lanczos">🔍 Увеличить чётче ×2 ☁</button>
+                <div class="tl-sub">Только на GPU-воркере ☁</div>
+                <button class="tl-btn" id="tlFx3d" type="button" title="TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D">🧊 Фото → 3D-модель ☁</button>
+                <button class="tl-btn" id="tlFxAnimate" type="button" title="Stable Video Diffusion: ролик ~2 с из картинки. На T4 — несколько минут">🎬 Оживить фото (ИИ-видео) ☁</button>
+                <div class="tl-sub">Видео</div>
+                <div class="tl-row">
+                  <button class="tl-btn" id="tlFxSmooth" type="button" title="Дорисовать промежуточные кадры (ffmpeg minterpolate)">🎞 Плавность</button>
+                  <select id="tlFxSmoothMode"><option value="fps60">60 кадров/с</option><option value="slow2">замедлить ×2</option><option value="slow4">замедлить ×4</option></select>
+                </div>
+                <div id="tlFxMsg" class="tl-msg"></div>
+                <div class="tl-hint">Честно о качестве: «Убрать объект» хорошо стирает мелочь — провода, надписи, пятна, мелкие предметы; большой объект смажется. «Края» продолжают картинку зеркально с размытием — для фона под титры, не для новых деталей. Настоящая ИИ-дорисовка — во вкладке 06 (ComfyUI или платно с подтверждением цены).</div>
+              </div>
+              <div data-tl-pane="mixer" hidden>
+                <div class="tl-hint">Громкость каждой дорожки целиком. «Голос» — дорожка, под которую приглушается музыка. «Приглушать» — эта дорожка станет тише, пока звучит голос.</div>
+                <div id="tlMixer" class="tl-mixer"></div>
+                <label class="tl-field tl-block">Насколько приглушать
+                  <select id="tlDuckStrength">
+                    <option value="light">слегка</option>
+                    <option value="medium">заметно</option>
+                    <option value="strong">сильно</option>
+                  </select>
+                </label>
+                <div class="tl-hint">В экспорте приглушение делает компрессор по голосу (sidechaincompress), плавно: атака 20 мс, отпускание 0,4 с. В просмотре — упрощённо, по наличию голосового клипа.</div>
+              </div>
+              <div data-tl-pane="media">
+                <div class="tl-row">
+                  <button class="tl-btn tl-primary" id="tlImportBtn" type="button" title="Ctrl+I">+ Импорт файлов</button>
+                  <input type="file" id="tlFileInput" multiple hidden
+                         accept="image/*,video/*,audio/*,.glb,.vrm,.mkv,.mov,.flac,.opus"/>
+                </div>
+                <div class="tl-hint">Или перетащи файлы сюда из папки. Картинки, видео, звук, 3D (.glb/.vrm).
+                  Потом тащи карточку вниз на дорожку, или дважды кликни, и она встанет на курсор.</div>
+                <div class="tl-chips" id="tlMediaFilter">
+                  <button type="button" data-f="all" class="on">Все</button>
+                  <button type="button" data-f="image">Картинки</button>
+                  <button type="button" data-f="video">Видео</button>
+                  <button type="button" data-f="audio">Звук</button>
+                  <button type="button" data-f="model">3D</button>
+                </div>
+                <div class="tl-row tl-tagbar">
+                  <label class="tl-field">Тег <select id="tlTagFilter" title="Показать только файлы с этим тегом"><option value="">все</option></select></label>
+                  <input id="tlMediaSearch" type="search" placeholder="поиск по имени" title="Фильтр по имени файла"/>
+                </div>
+                <div class="tl-row tl-tagedit" id="tlTagEdit" hidden>
+                  <input id="tlTagInput" type="text" placeholder="теги через запятую: город, ночь, дубль" title="Теги выбранных файлов"/>
+                  <button class="tl-btn" id="tlTagSave" type="button" title="Записать теги выбранным файлам">🏷 Сохранить</button>
+                </div>
+                <div id="tlUploads" class="tl-uploads"></div>
+                <div id="tlMediaGrid" class="tl-media-grid"></div>
+              </div>
+
+              <div data-tl-pane="text" hidden>
+                <div class="tl-hint">Клик ставит надпись на курсор (дорожка «Текст»). Текст, размер, цвет и место меняются справа в «Свойствах».</div>
+                <div class="tl-preset-list" id="tlTextPresets"></div>
+              </div>
+
+              <div data-tl-pane="trans" hidden>
+                <div class="tl-hint">Перетащи переход на клип (он сработает в начале клипа) или выдели клипы и кликни.</div>
+                <div class="tl-preset-list" id="tlTransPresets"></div>
+                <div class="tl-row"><label class="tl-field">Длительность, с
+                  <input type="number" id="tlTransDur" value="0.5" min="0.05" max="5" step="0.05"/></label></div>
+                <button class="tl-btn" id="tlTransAllBtn" type="button">Поставить на все стыки дорожки</button>
+              </div>
+
+              <div data-tl-pane="fx" hidden>
+                <div class="tl-hint">Выдели клип(ы) на таймлайне и кликни эффект. Тонкая настройка справа.</div>
+                <div class="tl-sub">Цвет</div>
+                <div class="tl-preset-list" id="tlColorPresets"></div>
+                <div class="tl-sub">Движение и появление</div>
+                <div class="tl-preset-list" id="tlMotionPresets"></div>
+              </div>
+
+              <div data-tl-pane="voice" hidden>
+                <div class="tl-hint">Пишешь текст, локальный голос Silero его читает. Звук встаёт на дорожку «Голос» с курсора. Интернет не нужен.</div>
+                <textarea id="tlVoiceText" rows="5" placeholder="Например: Привет! Это наш город…"></textarea>
+                <div class="tl-row">
+                  <label class="tl-field">Голос <select id="tlVoiceSel"></select></label>
+                  <label class="tl-check"><input type="checkbox" id="tlVoiceSubs" checked/> + субтитр</label>
+                </div>
+                <button class="tl-btn tl-primary" id="tlVoiceBtn" type="button">Озвучить и поставить</button>
+                <div id="tlVoiceMsg" class="tl-msg"></div>
+              </div>
+
+              <div data-tl-pane="ai" hidden>
+                <div class="tl-hint">Опиши картинку по-русски. Готовая картинка попадёт в медиатеку и сразу на курсор.</div>
+                <textarea id="tlAiPrompt" rows="4" placeholder="Например: девушка кормит уток у пруда, утро, кино"></textarea>
+                <div class="tl-hint">Режим: <span data-power-badge class="power-badge">…</span> — генерация с нуля идёт бесплатно (ComfyUI локально или Pollinations в сети).</div>
+                <label class="tl-check"><input type="checkbox" id="tlAiPlace" checked/> сразу на таймлайн</label>
+                <button class="tl-btn tl-primary" id="tlAiBtn" type="button">Создать картинку</button>
+                <div id="tlAiMsg" class="tl-msg"></div>
+              </div>
+
+              <div data-tl-pane="model" hidden>
+                <div class="tl-hint">3D-модель рендерится в Blender в видеоклип: оборот, покачивание или статика. С прозрачным фоном её можно ставить поверх другого видео (дорожка «Видео 2»).</div>
+                <div class="tl-sub">Каталог моделей</div>
+                <div id="tlModelCat" class="tl-model-cat"></div>
+                <label class="tl-field tl-block">Модель <select id="tlModelSel"></select></label>
+                <button class="tl-btn" id="tl3dOpen" type="button" title="Живое 3D-окно в плеере: крути мышкой, свет и камера как в будущем рендере">🧊 Открыть 3D-сцену в плеере</button>
+                <details class="tl-sec" id="tl3dScene" open>
+                  <summary>Сцена: свет, фон, камера</summary>
+                  <label class="tl-prop"><span>Свет: откуда, °</span><input type="range" data-s3="light_az" min="-180" max="180" step="5" value="30"/></label>
+                  <label class="tl-prop"><span>Свет: высота, °</span><input type="range" data-s3="light_el" min="5" max="89" step="1" value="40"/></label>
+                  <label class="tl-prop"><span>Яркость света</span><input type="range" data-s3="light_power" min="0" max="4" step="0.1" value="1"/></label>
+                  <label class="tl-prop wide"><span>Цвет света</span><input type="color" data-s3="light_color" value="#ffffff"/></label>
+                  <label class="tl-prop wide"><span>Фон</span><input type="color" data-s3="bg" value="#21293f"/></label>
+                  <label class="tl-prop wide"><span>Пол</span><span><input type="checkbox" data-s3="floor" checked/> <input type="color" data-s3="floor_color" value="#303855"/></span></label>
+                  <label class="tl-prop"><span>Камера: старт, °</span><input type="range" data-s3="cam_from" min="-180" max="180" step="5" value="0"/></label>
+                  <label class="tl-prop"><span>Камера: финиш, °</span><input type="range" data-s3="cam_to" min="-180" max="180" step="5" value="0"/></label>
+                  <label class="tl-prop"><span>Дистанция</span><input type="range" data-s3="cam_dist" min="0.4" max="3" step="0.05" value="1"/></label>
+                  <label class="tl-prop"><span>Высота камеры</span><input type="range" data-s3="cam_height" min="0.2" max="3" step="0.05" value="1"/></label>
+                  <label class="tl-prop"><span>Наезд к концу</span><input type="range" data-s3="dolly" min="0.4" max="1.6" step="0.05" value="1"/></label>
+                  <div class="tl-row">
+                    <button class="tl-btn" id="tl3dPlay" type="button" title="Проиграть путь камеры и движение модели в 3D-окне">▶ Проиграть путь</button>
+                    <button class="tl-btn" id="tl3dGrab" type="button" title="Взять ракурс, который ты выставил мышкой в 3D-окне, как старт камеры">📷 Ракурс из окна → старт</button>
+                    <button class="tl-btn" id="tl3dReset" type="button">Сброс</button>
+                  </div>
+                  <div class="tl-hint">Камера облетает модель от «старта» до «финиша» (в градусах вокруг неё) за длину клипа. Наезд меньше 1 — камера приближается, больше 1 — отъезжает. Blender рендерит ровно эту сцену.</div>
+                </details>
+                <div class="tl-row">
+                  <label class="tl-field">Движение
+                    <select id="tlModelMode">
+                      <option value="spin">оборот 360°</option>
+                      <option value="sway">покачивание</option>
+                      <option value="still">статично</option>
+                    </select></label>
+                  <label class="tl-field">Секунд <input type="number" id="tlModelSec" value="4" min="1" max="20" step="0.5"/></label>
+                  <label class="tl-field">Поворот° <input type="number" id="tlModelYaw" value="0" min="-360" max="360" step="15"/></label>
+                </div>
+                <label class="tl-check"><input type="checkbox" id="tlModelAlpha"/> прозрачный фон (поверх видео)</label>
+                <button class="tl-btn tl-primary" id="tlModelBtn" type="button">Сделать клип из 3D</button>
+                <div id="tlModelMsg" class="tl-msg"></div>
+                <div class="tl-hint">Скелет и анимация (Mixamo/VRoid/Tripo) делаются во вкладке <a href="#" id="tlGoto3d">05 · 3D Studio</a>, готовые модели появятся здесь в списке.</div>
+              </div>
+
+              <div data-tl-pane="frames" hidden>
+                <div class="tl-hint">Покадровая анимация, как в Stop Motion Studio. Загружаешь кадры по порядку (женщина стоит, шаг, достала телефон… кормит уток), и они встают подряд на «Видео 1». В плеере есть «луковая кожура», то есть полупрозрачный предыдущий кадр.</div>
+                <div class="tl-row">
+                  <label class="tl-field">Кадров в секунду <input type="number" id="tlFramesFps" value="12" min="1" max="60" step="1"/></label>
+                  <label class="tl-field">Держать кадр
+                    <select id="tlFramesHold">
+                      <option value="1">1 (каждый кадр)</option>
+                      <option value="2">2 («на двойках»)</option>
+                      <option value="3">3</option>
+                      <option value="6">6</option>
+                      <option value="12">12</option>
+                    </select></label>
+                </div>
+                <button class="tl-btn tl-primary" id="tlFramesUploadBtn" type="button">Загрузить кадры и разложить</button>
+                <input type="file" id="tlFramesInput" multiple hidden accept="image/*"/>
+                <button class="tl-btn" id="tlFramesFromBinBtn" type="button">Разложить выделенные картинки из медиатеки</button>
+                <button class="tl-btn" id="tlFramesRetimeBtn" type="button">Новый темп для выделенных клипов</button>
+                <div id="tlFramesMsg" class="tl-msg"></div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="tl-center">
+            <div class="tl-viewer" id="tlViewer">
+              <div class="tl-stage" id="tlStage"></div>
+              <div class="tl-3dview" id="tlMaskView" hidden>
+                <div class="tl-3d-frame tl-mask-frame" id="tlMaskFrame"><img id="tlMaskImg" alt=""/><canvas id="tlMaskCanvas"></canvas></div>
+                <div class="tl-cmp-bar">
+                  <span>Закрась объект кистью</span>
+                  <label class="tl-field">Кисть <input type="range" id="tlMaskSize" min="4" max="120" value="28"/></label>
+                  <button class="tl-btn" id="tlMaskClear" type="button">Очистить</button>
+                  <button class="tl-btn tl-primary" id="tlMaskApply" type="button">Убрать</button>
+                  <button class="tl-btn" id="tlMaskClose" type="button">✕</button>
+                </div>
+              </div>
+              <div class="tl-3dview" id="tl3dView" hidden>
+                <div class="tl-3d-frame" id="tl3dFrame"><canvas id="tl3dCanvas"></canvas></div>
+                <div class="tl-cmp-bar">
+                  <span id="tl3dStatus">3D-сцена</span>
+                  <button class="tl-btn" id="tl3dClose" type="button">✕ Закрыть 3D</button>
+                </div>
+              </div>
+              <div class="tl-compare" id="tlCompare" hidden>
+                <div class="tl-cmp-pane" id="tlCmpA"></div>
+                <div class="tl-cmp-pane tl-cmp-b" id="tlCmpB"></div>
+                <div class="tl-cmp-handle" id="tlCmpHandle" title="Тяни шторку"></div>
+                <div class="tl-cmp-bar">
+                  <span id="tlCmpLabel">A / B</span>
+                  <select id="tlCmpMode" title="Как сравнивать"><option value="wipe">Шторка</option><option value="split">Рядом 50/50</option></select>
+                  <select id="tlCmpPick" title="С какой версией сравнить"></select>
+                  <button class="tl-btn" id="tlCmpClose" type="button">✕ Закрыть сравнение</button>
+                </div>
+              </div>
+            </div>
+            <div class="tl-transport">
+              <button class="tl-btn" id="tlGoStart" type="button" title="В начало (Home)">⏮</button>
+              <button class="tl-btn" id="tlPrevFrame" type="button" title="Кадр назад (←)">◀︎|</button>
+              <button class="tl-btn tl-play" id="tlPlayBtn" type="button" title="Пуск/пауза (Пробел)">▶</button>
+              <button class="tl-btn" id="tlNextFrame" type="button" title="Кадр вперёд (→)">|▶︎</button>
+              <button class="tl-btn" id="tlGoEnd" type="button" title="В конец (End)">⏭</button>
+              <span class="tl-time" id="tlTime">00:00:00 / 00:00:00</span>
+              <span class="tl-spacer"></span>
+              <label class="tl-check" title="Повторять по кругу (отрезок I–O, если задан)"><input type="checkbox" id="tlLoop"/> Повтор</label>
+              <label class="tl-check" title="Показывать предыдущий кадр полупрозрачно"><input type="checkbox" id="tlOnion"/> Луковая кожура</label>
+              <button class="tl-btn" id="tlFullBtn" type="button" title="Во весь экран">⛶</button>
+            </div>
+          </div>
+
+          <aside class="tl-right">
+            <div class="tl-right-head" id="tlInspTitle">Свойства</div>
+            <div id="tlInspector" class="tl-inspector"></div>
+          </aside>
+        </div>
+
+        <div class="tl-toolbar">
+          <button class="tl-tool on" type="button" data-tool="select" title="Выбор и перемещение (V)">↖ Выбор</button>
+          <button class="tl-tool" type="button" data-tool="blade" title="Лезвие: клик по клипу режет его (B)">✂ Лезвие</button>
+          <span class="tl-sep"></span>
+          <button class="tl-btn" id="tlSplitBtn" type="button" title="Разрезать по курсору (Ctrl+K)">Разрезать</button>
+          <button class="tl-btn" id="tlDupBtn" type="button" title="Дублировать (Ctrl+D)">Дублировать</button>
+          <button class="tl-btn" id="tlDelBtn" type="button" title="Удалить (Delete)">Удалить</button>
+          <button class="tl-btn" id="tlRippleBtn" type="button" title="Удалить и сдвинуть остальное (Shift+Delete)">Удалить со сдвигом</button>
+          <button class="tl-btn" id="tlDetachBtn" type="button" title="Отделить звук от видео на дорожку звука">Отделить звук</button>
+          <span class="tl-sep"></span>
+          <button class="tl-tool on" type="button" id="tlSnapBtn" title="Привязка к краям клипов и курсору (S)">🧲 Привязка</button>
+          <button class="tl-btn" id="tlMarkerBtn" type="button" title="Маркер на курсоре (M)">⚑ Маркер</button>
+          <button class="tl-btn" id="tlInBtn" type="button" title="Начало отрезка (I)">I</button>
+          <button class="tl-btn" id="tlOutBtn" type="button" title="Конец отрезка (O)">O</button>
+          <span class="tl-sep"></span>
+          <button class="tl-btn" id="tlAddV" type="button" title="Новая видеодорожка">+ Видео</button>
+          <button class="tl-btn" id="tlAddA" type="button" title="Новая звуковая дорожка">+ Звук</button>
+          <button class="tl-btn" id="tlAddT" type="button" title="Новая текстовая дорожка">+ Текст</button>
+          <span class="tl-spacer"></span>
+          <button class="tl-btn" id="tlZoomFit" type="button" title="Весь ролик в экран (Shift+Z)">↔ Весь</button>
+          <label class="tl-field" title="Масштаб таймлайна (+ / -)">Масштаб <input type="range" id="tlZoom" min="8" max="400" value="80"/></label>
+        </div>
+
+        <div class="tl-timeline" id="tlTimeline">
+          <div class="tl-heads" id="tlHeads"><div class="tl-ruler-corner"></div></div>
+          <div class="tl-scroll" id="tlScroll">
+            <div class="tl-content" id="tlContent">
+              <div class="tl-ruler" id="tlRuler"></div>
+              <div class="tl-tracks" id="tlTracks"></div>
+              <div class="tl-playhead" id="tlPlayhead"><div class="tl-playhead-knob"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-modal" id="tlExportModal" hidden>
+        <div class="tl-modal-box">
+          <h3>Экспорт видео</h3>
+          <div class="tl-row">
+            <label class="tl-field">Качество
+              <select id="tlExpQuality">
+                <option value="high">Высокое (медленнее)</option>
+                <option value="draft">Черновик (быстро)</option>
+              </select></label>
+            <label class="tl-field">Что собрать
+              <select id="tlExpRange">
+                <option value="all">Весь ролик</option>
+                <option value="io">Только отрезок I–O</option>
+              </select></label>
+            <label class="tl-check" title="Кодировать видео встроенной графикой Intel: процессор свободнее, ноутбук меньше греется. Если не получится — соберу обычным способом"><input type="checkbox" id="tlExpQsv"/> Intel QuickSync <span id="tlExpQsvState" class="tl-hint" style="margin:0;"></span></label>
+            <label class="tl-check" title="Записать SHA-256 отпечаток готового MP4 (DUP ProofPack). Потом можно проверить, что файл не меняли. Это не «подлинник» и не проверка качества"><input type="checkbox" id="tlExpSeal"/> Печать ProofPack</label>
+          </div>
+          <div id="tlExpSealMsg" class="tl-msg"></div>
+          <div class="tl-progress"><div id="tlExpBar"></div></div>
+          <div id="tlExpMsg" class="tl-msg"></div>
+          <video id="tlExpVideo" controls playsinline hidden></video>
+          <div class="tl-row">
+            <a id="tlExpLink" class="tl-btn" href="#" target="_blank" rel="noopener" hidden>Открыть / скачать MP4</a>
+            <button class="tl-btn" id="tlExpVerify" type="button" title="Сверить текущий MP4 с его печатью ProofPack">Проверить печать</button>
+            <span class="tl-spacer"></span>
+            <button class="tl-btn tl-primary" id="tlExpStart" type="button">Собрать MP4</button>
+            <button class="tl-btn" id="tlExpClose" type="button">Закрыть</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl-modal" id="tlBoardModal" hidden>
+        <div class="tl-modal-box tl-board-box">
+          <div class="tl-row">
+            <h3 style="margin:0;">Раскадровка</h3>
+            <span class="tl-hint" style="margin:0;">Карточки = сцены по порядку. Перетаскивай карточки, чтобы поменять порядок; перетащи файл из медиатеки на карточку, чтобы дать ей кадр.</span>
+            <span class="tl-spacer"></span>
+            <button class="tl-btn" id="tlBoardClose" type="button">✕ Закрыть</button>
+          </div>
+          <div class="tl-row">
+            <button class="tl-btn" id="tlBoardAdd" type="button">+ Карточка</button>
+            <button class="tl-btn" id="tlBoardFromSel" type="button" title="Каждый выделенный в медиатеке файл станет карточкой">+ Из выделенных файлов</button>
+            <button class="tl-btn" id="tlBoardFromTl" type="button" title="Собрать карточки из клипов на «Видео 1»">⟲ Из таймлайна</button>
+            <span class="tl-spacer"></span>
+            <span id="tlBoardTotal" class="tl-hint" style="margin:0;"></span>
+          </div>
+          <div id="tlBoardGrid" class="tl-board"></div>
+          <div class="tl-row tl-board-build">
+            <label class="tl-field">Куда <select id="tlBoardWhere"><option value="end">в конец ролика</option><option value="cursor">с курсора</option><option value="replace">заменить «Видео 1» целиком</option></select></label>
+            <label class="tl-check"><input type="checkbox" id="tlBoardSubs" checked/> текст карточки — субтитром</label>
+            <label class="tl-check"><input type="checkbox" id="tlBoardVoice"/> озвучить реплики (Silero, локально)</label>
+            <label class="tl-field">Голос <select id="tlBoardVoiceSel"></select></label>
+            <span class="tl-spacer"></span>
+            <button class="tl-btn tl-primary" id="tlBoardBuild" type="button">→ На таймлайн</button>
+          </div>
+          <div id="tlBoardMsg" class="tl-msg"></div>
+        </div>
+      </div>
+      <div class="tl-modal" id="tlKeysModal" hidden>
+        <div class="tl-modal-box tl-keys">
+          <h3>Горячие клавиши (как в Premiere / DaVinci)</h3>
+          <div id="tlKeysList"></div>
+          <div class="tl-row"><span class="tl-spacer"></span><button class="tl-btn" id="tlKeysClose" type="button">Закрыть</button></div>
+        </div>
+      </div>
+
+      <div class="tl-menu" id="tlCtxMenu" hidden></div>
+    </section>
+
     <section id="tab-help" class="tab hidden">
       <div class="panel">
         <h2 style="margin-top:0;" data-i18n="help_h2">Полная инструкция · DUP Presenter Console</h2>
@@ -1490,6 +1986,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <button class="btn sm" type="button" data-help-goto="logs">04</button>
           <button class="btn sm" type="button" data-help-goto="3d">05</button>
           <button class="btn sm" type="button" data-help-goto="images">06</button>
+          <button class="btn sm" type="button" data-help-goto="sequence">07</button>
         </div>
         <p style="font-size:0.82rem;color:var(--muted);margin:0 0 10px;">
           Запуск с рабочего стола: <code>33_DUP_Presenter_FULL_Start.bat</code> / <code>10_DUP_Presenter_Console.bat</code>.
@@ -1575,9 +2072,10 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </p>
         <ol style="margin:0;padding-left:1.2rem;font-size:0.86rem;line-height:1.65;color:var(--muted);">
           <li><b>Исходник</b> — drag-drop PNG/JPG/WebP или путь <code>public/uploads/…</code>.</li>
-          <li><b>Изменить по описанию</b> — правит ЭТУ картинку (не T2I с нуля). Цепочка:
-            <code>pollinations</code> → <code>hf</code> → <code>openai</code> → <code>fal</code>.
-            Нужен Интернет ON. Платные ключи только как fallback / явный выбор.</li>
+          <li><b>Умный путь</b> — пиши как в чате; <b>smart router</b> сам выбирает Comfy / T2I / Fal / 3D
+            по задаче и доступности (probe). Показывает <code>paid_better</code>, если free слабее.
+            Imagine не автозапускается. Явный провайдер в списке — без smart.
+            Dashboard/rebuild → T2I (не Kontext-лицо).</li>
           <li><b>Собрать из нескольких</b> — персонаж + референсы (меч/шляпа/кольцо) → одна сцена
             через Fal Kontext Multi. Shift+клик в галерее добавляет реф. Не коллаж-размазня.</li>
           <li><b>Сохранить / Удалить</b> — копия <code>art_saved_*</code> или удаление только
@@ -1671,6 +2169,8 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
   </div>
 </div>
 
+<script src="/static/power_ui.js"></script>
 <script src="/static/console_app.js"></script>
+<script src="/static/timeline_app.js"></script>
 </body>
 </html>

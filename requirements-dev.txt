@@ -12,5 +12,8 @@ jsonschema==4.26.0
 pytest==9.0.2
 ruff==0.17.6
 setuptools==82.0.0
+# GPU worker contract tests (scripts/gpu_worker_server.py served on loopback by tests/test_worker_mesh.py)
+fastapi==0.135.1
+uvicorn==0.41.0
 # Optional Nexus GLB builder smoke (scripts/build_github_constellation_glb.py)
 trimesh==5.2.5

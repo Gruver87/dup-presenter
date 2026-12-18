@@ -171,15 +171,204 @@ def _fal_http_json(method: str, url: str, *, headers: dict[str, str], payload: d
         raise ArtStudioError(f"Fal request failed: {exc}") from exc
 
 
-def build_edit_prompt(instruction: str) -> str:
-    """Keep character; apply user edit. English instruction works best for Kontext."""
+_REBUILD_HINT = re.compile(
+    r"(?i)("
+    r"dashboard|дашборд|интерфейс|\bui\b|\bsaas\b|product\s*card|glassmorphism|"
+    r"пересобр\w*|пересбор\w*|переделай|переделать|rebuild|redesign|from\s+scratch|"
+    r"сделай\s+(из\s+этого\s+)?(дашборд|интерфейс|ui)|"
+    r"transform\s+(this\s+)?(into|to)|turn\s+(this\s+)?into|"
+    r"открытк|postcard|greeting\s*card|новогодн|new\s*year|нарисуй|сгенерируй|"
+    r"создай\s+(красив\w*\s+)?(картин|открыт|постер|иллюстрац)|"
+    r"плакат|постер|иллюстрац|обложк"
+    r")"
+)
+_RESTYLE_HINT = re.compile(
+    r"(?i)("
+    r"современн\w*\s+стил|modern\s+style|restyle|в\s+стиле|cyberpunk|neon|"
+    r"пересобери\s+стил|новый\s+стил|art\s+style"
+    r")"
+)
+_KEEP_HINT = re.compile(
+    r"(?i)("
+    r"оставь\s+(ту\s+же|того\s+же|лицо|девушк)|same\s+(face|person|character|girl)|"
+    r"keep\s+(the\s+)?(same\s+)?(face|person|character)|ту\s+же\s+девушк"
+    r")"
+)
+
+
+def _heuristic_edit_intent(instruction: str) -> dict[str, Any]:
+    """Offline intent guess when Idea Engine LLM is unavailable."""
+    text = " ".join((instruction or "").split())
+    keep = bool(_KEEP_HINT.search(text))
+    rebuild = bool(_REBUILD_HINT.search(text)) and not keep
+    restyle = (not rebuild) and bool(_RESTYLE_HINT.search(text)) and not keep
+    if rebuild:
+        mode = "rebuild"
+        keep_identity = False
+        edit_prompt = text
+        # Generic brief for ANY subject; UI words get a dashboard boost inside the helper.
+        t2i_prompt = build_generate_scene_brief(text)
+    elif restyle:
+        mode = "restyle"
+        keep_identity = True
+        edit_prompt = (
+            f"More modern visual style of THIS same image: {text}. "
+            "Keep layout/structure; do not replace with a different scene."
+        )
+        t2i_prompt = ""
+    else:
+        mode = "local_edit"
+        keep_identity = True
+        edit_prompt = text
+        t2i_prompt = ""
+    return {
+        "mode": mode,
+        "keep_identity": keep_identity,
+        "edit_prompt": edit_prompt,
+        "t2i_prompt": t2i_prompt,
+        "source": "heuristic",
+        "user_instruction": text,
+    }
+
+
+def refine_edit_instruction(instruction: str, *, use_llm: bool = True) -> dict[str, Any]:
+    """Turn natural RU/EN intent into an English edit brief (Idea Engine / heuristic).
+
+    Fail-soft: if LLM is down, returns heuristic — never invents PASS.
+    """
     text = " ".join((instruction or "").split())
     if len(text) < 3:
-        raise ArtStudioError("напиши что изменить (например: меч в руках, тёмный фон)")
+        raise ArtStudioError(
+            "напиши что хочешь обычным языком (например: «сделай современный тёмный дашборд SaaS»)"
+        )
+    fallback = _heuristic_edit_intent(text)
+    if not use_llm:
+        return fallback
+
+    system = (
+        "You are the DUP Presenter Idea Engine for Image Studio. "
+        "User writes naturally (RU/EN). Reply with ONE JSON object only:\n"
+        '{"mode":"local_edit"|"restyle"|"rebuild","keep_identity":true|false,'
+        '"edit_prompt":"English visual brief","t2i_prompt":"English full scene for text-to-image"}\n'
+        "Rules:\n"
+        "- local_edit: small prop/background/clothing; keep same face/pose. "
+        "t2i_prompt may be empty.\n"
+        "- restyle: change art style/mood; keep subject unless asked otherwise.\n"
+        "- rebuild: user wants a DIFFERENT scene (dashboard, SaaS UI, product mock, room). "
+        "keep_identity MUST be false. "
+        "t2i_prompt MUST be a complete text-to-image scene: layout, panels, charts, colors, "
+        "camera — NO portrait of a person, NO 'keep the woman', NO face. "
+        "edit_prompt is a short label of the same goal.\n"
+        "Never invent third-party brand logos. English only in edit_prompt/t2i_prompt."
+    )
+    user = f"User intent:\n{text}\n\nReturn JSON only."
+
+    try:
+        from idea_engine import IdeaEngineError, call_llm_json  # local scripts/
+    except ImportError:
+        return fallback
+
+    # DeepSeek first (cloud Idea Engine), then local Qwen via Ollama, then OpenAI.
+    modes_try: list[str] = []
+    if os.environ.get("DUP_LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY"):
+        modes_try.append("deepseek")
+    modes_try.append("ollama")
+    if os.environ.get("OPENAI_API_KEY"):
+        modes_try.append("openai")
+
+    last_err = ""
+    for mode in modes_try:
+        try:
+            raw = call_llm_json(mode, system, user, max_tokens=400)
+        except IdeaEngineError as exc:
+            last_err = str(exc)
+            continue
+        except Exception as exc:  # noqa: BLE001 — fail-soft to heuristic
+            last_err = f"{type(exc).__name__}: {exc}"
+            continue
+        if not isinstance(raw, dict):
+            continue
+        edit_prompt = " ".join(str(raw.get("edit_prompt") or "").split())
+        out_mode = str(raw.get("mode") or "").strip().lower()
+        if out_mode not in {"local_edit", "restyle", "rebuild"}:
+            continue
+        if len(edit_prompt) < 8:
+            continue
+        keep_identity = bool(raw.get("keep_identity"))
+        t2i_prompt = " ".join(str(raw.get("t2i_prompt") or "").split())
+        if out_mode == "rebuild":
+            keep_identity = False
+            if len(t2i_prompt) < 24:
+                t2i_prompt = (
+                    f"{edit_prompt}. Modern dark SaaS product dashboard UI screenshot, "
+                    "left sidebar navigation, top bar, KPI cards, line and bar charts, "
+                    "glass panels, teal accents, sharp typography, 16:9, no people, no portrait, "
+                    "no watermark"
+                )
+        if _KEEP_HINT.search(text):
+            keep_identity = True
+            if out_mode == "rebuild":
+                out_mode = "restyle"
+        return {
+            "mode": out_mode,
+            "keep_identity": keep_identity,
+            "edit_prompt": edit_prompt[:1200],
+            "t2i_prompt": t2i_prompt[:1600],
+            "source": f"llm:{mode}",
+            "user_instruction": text,
+            "llm_note": last_err[:200] if last_err else "",
+        }
+    fallback["llm_note"] = last_err[:300] if last_err else "llm unavailable"
+    return fallback
+
+
+def build_edit_prompt(
+    instruction: str,
+    *,
+    resolved: dict[str, Any] | None = None,
+) -> str:
+    """Build Kontext/Pollinations edit prompt from user intent (not always «keep face»)."""
+    r = resolved if isinstance(resolved, dict) else refine_edit_instruction(instruction, use_llm=False)
+    text = " ".join(str(r.get("edit_prompt") or instruction or "").split())
+    if len(text) < 3:
+        raise ArtStudioError(
+            "напиши что хочешь обычным языком (например: «сделай современный тёмный дашборд SaaS»)"
+        )
+    mode = str(r.get("mode") or "local_edit")
+    keep = bool(r.get("keep_identity", True))
+    if mode == "rebuild" or not keep:
+        return (
+            "Transform this image to match the user goal. "
+            "You MAY replace the subject, composition, and art style when required "
+            "(portrait → modern dark SaaS dashboard / product UI is allowed). "
+            f"Goal: {text}. "
+            "One coherent still that satisfies the goal — do not ignore it to keep an unrelated portrait."
+        )
+    if mode == "restyle":
+        # UI iterative steps already name the target palette — do NOT re-inject teal/dark
+        # (that matched FORKCAST and made Before≈After).
+        src_tag = str(r.get("source") or "")
+        if src_tag == "ui_iterative":
+            return (
+                "FULL UI REDESIGN of the PROVIDED product console screenshot. "
+                "You MUST invent a completely new dashboard design system: new layout grid, "
+                "new card shapes, new navigation chrome, new chart/widget types, new spacing "
+                "and typography hierarchy — not a recolor of the same wireframe. "
+                "Keep only the product identity (brand name / key labels / same kind of metrics). "
+                "Do NOT output a portrait, room, or unrelated non-UI scene. "
+                f"Design brief: {text}."
+            )
+        return (
+            "Image edit of the PROVIDED screenshot only. "
+            "If it is a product UI/console: allow a full redesign of layout and components "
+            "when the Style goal asks for a new design — not only a color swap. "
+            "Do not invent a portrait, portal, or unrelated non-UI scene. "
+            f"Style goal: {text}."
+        )
     return (
-        "Edit this exact image. Keep the same character, face, pose, framing and art style. "
+        "Edit this exact image. Keep the same character, face, pose and framing. "
         f"Apply only this change: {text}. "
-        "Do not replace the subject with a different object or logo."
+        "Do not replace the subject with a different person or unrelated scene."
     )
 
 
@@ -275,13 +464,16 @@ def edit_image_fal(
     slug: str = "edit",
     offline_only: bool = False,
     poll_timeout_sec: float = 180.0,
+    resolved: dict[str, Any] | None = None,
+    guidance_scale: float = 3.5,
 ) -> dict[str, Any]:
     """Instruction edit via Fal FLUX Kontext — uses the source pixels (not a fresh T2I)."""
     if offline_only:
         raise ArtStudioError("offline_only refuses Fal edit — turn Internet ON")
     if not src.is_file():
         raise ArtStudioError(f"source missing: {src}")
-    prompt = build_edit_prompt(instruction)
+    prompt = build_edit_prompt(instruction, resolved=resolved)
+    gs = max(1.0, min(8.0, float(guidance_scale)))
     body = _fal_queue_and_download(
         FAL_KONTEXT,
         {
@@ -289,14 +481,369 @@ def edit_image_fal(
             "image_url": _data_uri(src),
             "output_format": "png",
             "num_images": 1,
+            "guidance_scale": gs,
         },
         poll_timeout_sec=poll_timeout_sec,
     )
     res = _write_edit_png(body, slug=slug, provider="fal")
     res["model"] = FAL_KONTEXT
+    res["guidance_scale"] = gs
     res["instruction"] = instruction.strip()
     res["honesty"] = "Instruction edit via Fal Kontext — not PASS / soak. Paid Fal call."
     return res
+
+
+# Moodboard-class design systems (InstructDesign / Design-System Restyler pattern).
+# ``full`` = new layout+widgets; ``skin`` = layout-safe token restyle only.
+_UI_THEME_STEPS: dict[str, tuple[str, ...]] = {
+    "kpi_enterprise": (
+        "Completely redesign this console as a modern enterprise analytics dashboard: "
+        "left icon rail, top KPI strip with large bold numbers + sparkline chips, "
+        "main area as a card grid (not the original table-heavy wireframe), soft gray "
+        "sidebar, white workspace, indigo accents. Keep product brand name only.",
+        "Replace dense tables with KPI cards, donut/area charts and a compact ranking list. "
+        "New navigation chrome, new card radii and shadows — different composition from the source.",
+        "Polish as a Behance/Dribbble SaaS shot: airy whitespace, clear hierarchy, "
+        "premium enterprise look. Must NOT look like a recolor of the original layout.",
+    ),
+    "cyber_command": (
+        "Completely redesign as a dark cyber operations command center: translucent glass "
+        "panels, neon orange/cyan data viz, geographic/heatmap widgets, multi-layer line "
+        "charts, dense HUD chrome. New layout — not the original two-column console.",
+        "Rebuild widgets: radial gauges, stacked charts, glowing metric tiles. "
+        "Different grid and panel sizes from the source screenshot.",
+        "Cinematic HUD polish; keep brand name readable. Must look like a new product UI.",
+    ),
+    "soft_peach": (
+        "Completely redesign as a soft creative dashboard: peach/cream background, "
+        "large rounded white cards, playful pastels, big typography, airy spacing. "
+        "New card collage layout — discard the original terminal-table structure.",
+        "Use rounded KPI pills, soft area charts, friendly chips. New nav and sidebar.",
+        "Magazine-clean polish; keep brand name. Must not resemble the source wireframe.",
+    ),
+    "glass_violet": (
+        "Completely redesign as a violet glassmorphism analytics UI: deep purple gradients, "
+        "frosted floating cards, glowing magenta accents, modern chart widgets. "
+        "New asymmetric layout — not a recolor of the original panels.",
+        "Rebuild with floating KPI glass cards, smooth area charts, slim violet nav.",
+        "High-end glass polish; keep brand name. Must look like a different product design.",
+    ),
+    "neo_brutal": (
+        "Completely redesign as neo-brutalist product UI: hard black borders, flat primary "
+        "colors, chunky type, offset shadows, poster-like cards. New grid — not the source layout.",
+        "Rebuild with bold metric blocks, thick dividers, high-contrast tables/cards.",
+        "Sharp brutalist polish; keep brand name. Must be visually unrelated to the old chrome.",
+    ),
+    "nord_minimal": (
+        "Completely redesign as a Nord-inspired minimal analytics UI: pale ice backgrounds, "
+        "frost-blue accents, flat cards, restrained charts, lots of whitespace. New layout.",
+        "Rebuild with slim sidebar, large KPI numerals, thin line charts. Not the source chrome.",
+        "Quiet nordic polish; keep brand name. Must look like a different product.",
+    ),
+}
+
+_UI_SKIN_STEPS: dict[str, tuple[str, ...]] = {
+    "kpi_enterprise": (
+        "Keep EXACT layout/geometry of this UI. Recolor to light enterprise: off-white "
+        "surfaces, slate text, indigo accents (#4F46E5). No moving panels.",
+        "Same positions: softer card shadows and indigo primary buttons only. Layout locked.",
+        "Polish contrast on the locked layout; do not invent new widgets.",
+    ),
+    "cyber_command": (
+        "Keep EXACT layout. Recolor to dark cyber HUD with orange/cyan neon accents. No moves.",
+        "Same geometry: glass surfaces and neon hairlines only. Layout locked.",
+        "Polish glow on locked chrome; no new widgets.",
+    ),
+    "soft_peach": (
+        "Keep EXACT layout. Recolor to peach/cream soft UI with pastel chips. No moves.",
+        "Same geometry: rounded softer buttons only. Layout locked.",
+        "Polish warmth on locked layout; no new widgets.",
+    ),
+    "glass_violet": (
+        "Keep EXACT layout. Recolor to deep violet glass with magenta accents. No moves.",
+        "Same geometry: frosted panels only. Layout locked.",
+        "Polish violet glow on locked layout; no new widgets.",
+    ),
+    "neo_brutal": (
+        "Keep EXACT layout. Apply neo-brutal flat colors, thick borders, offset shadows. No moves.",
+        "Same geometry: chunkier type weight only. Layout locked.",
+        "Polish high contrast on locked layout; no new widgets.",
+    ),
+    "nord_minimal": (
+        "Keep EXACT layout. Recolor to Nord ice gray + frost-blue accents. No moves.",
+        "Same geometry: flat nordic chips only. Layout locked.",
+        "Polish quiet contrast on locked layout; no new widgets.",
+    ),
+}
+
+_UI_THEME_ALIASES: tuple[tuple[str, str], ...] = (
+    (r"cyber|command|hud|ops\b|неон|neon|оранж", "cyber_command"),
+    (r"peach|cream|pastel|мягк|креатив|soft", "soft_peach"),
+    (r"violet|purple|glass|фиолет|стекл|magenta", "glass_violet"),
+    (r"brutal|брутал|poster|flat\s+bold", "neo_brutal"),
+    (r"nord|ice|мороз|минимал", "nord_minimal"),
+    (r"enterprise|kpi|analytics|светл|light|indigo|saas|современ", "kpi_enterprise"),
+)
+
+UI_DESIGN_PRESETS: tuple[dict[str, str], ...] = (
+    {
+        "id": "kpi_enterprise",
+        "title_ru": "Enterprise KPI",
+        "title_en": "Enterprise KPI",
+        "hint": "Светлый SaaS: icon rail, KPI-карточки, графики",
+    },
+    {
+        "id": "cyber_command",
+        "title_ru": "Cyber Command",
+        "title_en": "Cyber Command",
+        "hint": "Тёмный HUD: неон, gauges, heatmap",
+    },
+    {
+        "id": "soft_peach",
+        "title_ru": "Soft Peach",
+        "title_en": "Soft Peach",
+        "hint": "Кремовый креатив: крупные карточки",
+    },
+    {
+        "id": "glass_violet",
+        "title_ru": "Glass Violet",
+        "title_en": "Glass Violet",
+        "hint": "Фиолетовый glassmorphism",
+    },
+    {
+        "id": "neo_brutal",
+        "title_ru": "Neo Brutal",
+        "title_en": "Neo Brutal",
+        "hint": "Жёсткие бордеры, плоский постер",
+    },
+    {
+        "id": "nord_minimal",
+        "title_ru": "Nord Minimal",
+        "title_en": "Nord Minimal",
+        "hint": "Холодный минимализм Nord",
+    },
+)
+
+_UI_T2I_BRIEFS: dict[str, str] = {
+    "kpi_enterprise": (
+        "Photoreal modern enterprise SaaS analytics dashboard UI screenshot, "
+        "left icon rail, top KPI cards with sparklines, donut and area charts, "
+        "white workspace, indigo accents, clean typography, no people, no watermark"
+    ),
+    "cyber_command": (
+        "Photoreal dark cyber operations command-center dashboard UI screenshot, "
+        "glass HUD panels, neon orange cyan charts, radial gauges, heatmap, "
+        "dense data chrome, no people, no watermark"
+    ),
+    "soft_peach": (
+        "Photoreal soft creative analytics dashboard UI screenshot, peach cream background, "
+        "large rounded white cards, pastel chips, airy spacing, big type, no people, no watermark"
+    ),
+    "glass_violet": (
+        "Photoreal violet glassmorphism analytics dashboard UI screenshot, "
+        "frosted floating cards, magenta accents, modern charts, no people, no watermark"
+    ),
+    "neo_brutal": (
+        "Photoreal neo-brutalist product dashboard UI screenshot, hard black borders, "
+        "flat primary colors, chunky type, offset shadows, no people, no watermark"
+    ),
+    "nord_minimal": (
+        "Photoreal Nord minimal analytics dashboard UI screenshot, pale ice gray, "
+        "frost-blue accents, flat cards, thin charts, no people, no watermark"
+    ),
+}
+
+
+def list_ui_design_presets() -> dict[str, Any]:
+    """Catalog for Image Studio chips — not PASS."""
+    return {
+        "ok": True,
+        "ready": False,
+        "presets": [dict(p) for p in UI_DESIGN_PRESETS],
+        "intensities": [
+            {"id": "full", "title_ru": "Полный редизайн", "hint": "Новый layout и виджеты"},
+            {"id": "skin", "title_ru": "Только скин", "hint": "Тот же layout, новые цвета/материалы"},
+        ],
+        "modes": [
+            {
+                "id": "from_image",
+                "title_ru": "С картинкой",
+                "hint": "Загрузи скрин → redesign/restyle (Fal/Comfy img2img)",
+            },
+            {
+                "id": "prompt_only",
+                "title_ru": "Только текст",
+                "hint": "Без исходника → новый UI кадр (T2I)",
+            },
+        ],
+        "honesty": "Presets are prompt packs — not PASS / soak.",
+    }
+
+
+def pick_ui_restyle_theme(instruction: str, *, preset: str | None = None) -> str:
+    """Choose design system. Explicit preset wins; vague «modern» → kpi_enterprise."""
+    forced = (preset or "").strip().lower()
+    if forced in _UI_THEME_STEPS:
+        return forced
+    text = " ".join((instruction or "").lower().split())
+    for pattern, theme in _UI_THEME_ALIASES:
+        if re.search(pattern, text, flags=re.IGNORECASE):
+            return theme
+    return "kpi_enterprise"
+
+
+def normalize_ui_intensity(raw: str | None) -> str:
+    text = (raw or "").strip().lower()
+    if text in {"skin", "token", "layout_safe", "layout-safe", "recolor", "скин"}:
+        return "skin"
+    return "full"
+
+
+def ui_restyle_steps(
+    instruction: str,
+    *,
+    max_steps: int = 3,
+    preset: str | None = None,
+    intensity: str | None = None,
+) -> list[str]:
+    theme = pick_ui_restyle_theme(instruction, preset=preset)
+    level = normalize_ui_intensity(intensity)
+    pack_map = _UI_SKIN_STEPS if level == "skin" else _UI_THEME_STEPS
+    pack = pack_map.get(theme) or pack_map.get("kpi_enterprise") or _UI_THEME_STEPS["kpi_enterprise"]
+    steps = list(pack[: max(1, min(3, int(max_steps)))])
+    user = " ".join((instruction or "").split())
+    if user:
+        if level == "skin":
+            steps[-1] = (
+                f"{steps[-1]} User goal: {user[:400]}. "
+                "Layout stays identical — change visual tokens only."
+            )
+        else:
+            steps[-1] = (
+                f"{steps[-1]} User goal: {user[:400]}. "
+                "FULL redesign required — new layout and widgets, not a color swap."
+            )
+    return steps
+
+
+def build_prompt_only_ui_brief(instruction: str, *, preset: str | None = None) -> str:
+    """T2I brief when user wants a dashboard/UI with no uploaded source."""
+    theme = pick_ui_restyle_theme(instruction, preset=preset)
+    base = _UI_T2I_BRIEFS.get(theme) or _UI_T2I_BRIEFS["kpi_enterprise"]
+    user = " ".join((instruction or "").split())
+    if user:
+        return f"{user}. {base}"
+    return base
+
+
+def build_generate_scene_brief(instruction: str) -> str:
+    """T2I brief for any fresh plate — delegates to global studio brief builder."""
+    try:
+        from image_studio_ops import build_any_generate_brief
+
+        return build_any_generate_brief(instruction)
+    except Exception:
+        user = " ".join((instruction or "").split()) or "cinematic still"
+        return (
+            f"{user}. High-quality cinematic still, coherent composition, "
+            "sharp detail, dramatic lighting, no watermark"
+        )
+
+
+def restyle_ui_iterative_fal(
+    src: Path,
+    instruction: str,
+    *,
+    slug: str = "uirestyle",
+    offline_only: bool = False,
+    poll_timeout_sec: float = 180.0,
+    max_steps: int = 3,
+    preset: str | None = None,
+    intensity: str | None = None,
+    style_ref: Path | None = None,
+) -> dict[str, Any]:
+    """Multi-step Fal Kontext UI path (full redesign or layout-safe skin).
+
+    Optional ``style_ref`` uses Kontext multi first (moodboard → apply style), then polish steps.
+    """
+    if offline_only:
+        raise ArtStudioError("offline_only refuses Fal UI restyle — turn Internet ON")
+    if not src.is_file():
+        raise ArtStudioError(f"source missing: {src}")
+    user = " ".join((instruction or "").split())
+    theme = pick_ui_restyle_theme(user, preset=preset)
+    level = normalize_ui_intensity(intensity)
+    steps = ui_restyle_steps(
+        user, max_steps=max_steps, preset=theme, intensity=level
+    )
+    current = src
+    intermediate: list[str] = []
+    last: dict[str, Any] = {}
+    guidance = 5.5 if level == "skin" else 7.0
+
+    if style_ref is not None and style_ref.is_file():
+        style_prompt = (
+            "Image 1 is the product console to redesign. Image 2 is a style moodboard. "
+            "Rebuild image 1 as a polished product dashboard that borrows palette, materials, "
+            "card language and typography mood from image 2. "
+            f"{'Keep layout of image 1 locked; transfer tokens only.' if level == 'skin' else 'New layout and widgets allowed; keep brand name from image 1.'} "
+            f"User goal: {user[:300] or theme}."
+        )
+        last = compose_images_fal(
+            [src, style_ref],
+            style_prompt,
+            labels=["console", "moodboard"],
+            slug=f"{slug}_mood",
+            offline_only=False,
+            poll_timeout_sec=poll_timeout_sec,
+        )
+        intermediate.append(str(last.get("file") or ""))
+        out_rel = str(last.get("file") or "")
+        nxt = ROOT / out_rel if out_rel else None
+        if nxt is None or not nxt.is_file():
+            raise ArtStudioError("UI style_ref compose produced no file")
+        current = nxt
+        # One polish step is enough after multi-ref.
+        steps = steps[-1:]
+
+    for i, step in enumerate(steps, start=1):
+        resolved = {
+            "mode": "restyle",
+            "keep_identity": True,
+            "edit_prompt": step,
+            "t2i_prompt": "",
+            "source": "ui_iterative",
+            "user_instruction": user or step,
+            "ui_theme": theme,
+            "ui_intensity": level,
+        }
+        last = edit_image_fal(
+            current,
+            step,
+            slug=f"{slug}_s{i}",
+            offline_only=False,
+            poll_timeout_sec=poll_timeout_sec,
+            resolved=resolved,
+            guidance_scale=guidance,
+        )
+        intermediate.append(str(last.get("file") or ""))
+        out_rel = str(last.get("file") or "")
+        nxt = ROOT / out_rel if out_rel else None
+        if nxt is None or not nxt.is_file():
+            raise ArtStudioError(f"UI restyle step {i} produced no file")
+        current = nxt
+    last["steps"] = intermediate
+    last["path"] = "ui_iterative_fal"
+    last["provider"] = "fal"
+    last["is_paid"] = True
+    last["instruction"] = user
+    last["ui_theme"] = theme
+    last["ui_intensity"] = level
+    last["honesty"] = (
+        f"Iterative Fal Kontext UI {level} theme={theme}"
+        f"{' +style_ref' if style_ref else ''}. Paid. Not PASS / soak."
+    )
+    return last
 
 
 def compose_images_fal(
@@ -460,13 +1007,14 @@ def edit_image_pollinations(
     *,
     slug: str = "edit",
     offline_only: bool = False,
+    resolved: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Free Pollinations image edit (multipart). Prefer /prompt/{p} + image — not GET T2I."""
     if offline_only:
         raise ArtStudioError("offline_only refuses Pollinations edit — turn Internet ON")
     if not src.is_file():
         raise ArtStudioError(f"source missing: {src}")
-    prompt = build_edit_prompt(instruction)
+    prompt = build_edit_prompt(instruction, resolved=resolved)
     raw = src.read_bytes()
     if len(raw) > MAX_ART_BYTES:
         raise ArtStudioError("source too large")
@@ -538,6 +1086,7 @@ def edit_image_hf(
     *,
     slug: str = "edit",
     offline_only: bool = False,
+    resolved: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Free-tier Hugging Face Inference img2img / instruct edit (HF_TOKEN optional but preferred)."""
     if offline_only:
@@ -550,7 +1099,7 @@ def edit_image_hf(
         or os.environ.get("HUGGINGFACE_TOKEN")
         or ""
     ).strip()
-    prompt = build_edit_prompt(instruction)
+    prompt = build_edit_prompt(instruction, resolved=resolved)
     raw = src.read_bytes()
     if len(raw) > MAX_ART_BYTES:
         raise ArtStudioError("source too large")
@@ -604,6 +1153,7 @@ def edit_image_openai(
     *,
     slug: str = "edit",
     offline_only: bool = False,
+    resolved: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """OpenAI Images Edits API (key required; may be billed)."""
     if offline_only:
@@ -613,7 +1163,7 @@ def edit_image_openai(
     key = (os.environ.get("OPENAI_API_KEY") or "").strip()
     if not key:
         raise ArtStudioError("OPENAI_API_KEY missing")
-    prompt = build_edit_prompt(instruction)
+    prompt = build_edit_prompt(instruction, resolved=resolved)
     raw = src.read_bytes()
     boundary = f"----DupOai{hashlib.md5(raw[:64]).hexdigest()[:12]}"
     mime = "image/png" if src.suffix.lower() == ".png" else "image/jpeg"
@@ -675,6 +1225,176 @@ def edit_image_openai(
     return res
 
 
+def _attach_intent(res: dict[str, Any], resolved: dict[str, Any], instruction: str) -> dict[str, Any]:
+    res["instruction"] = instruction.strip()
+    res["edit_mode"] = resolved.get("mode")
+    res["keep_identity"] = bool(resolved.get("keep_identity"))
+    res["refined_prompt"] = str(resolved.get("edit_prompt") or "")[:1200]
+    if resolved.get("t2i_prompt"):
+        res["t2i_prompt"] = str(resolved.get("t2i_prompt") or "")[:1600]
+    res["intent_source"] = str(resolved.get("source") or "heuristic")
+    if resolved.get("llm_note"):
+        res["intent_llm_note"] = str(resolved.get("llm_note"))[:300]
+    return res
+
+
+def build_t2i_prompt(resolved: dict[str, Any]) -> str:
+    """Full text-to-image brief for rebuild (Kontext identity-edit cannot satisfy this)."""
+    t2i = " ".join(str(resolved.get("t2i_prompt") or "").split())
+    if len(t2i) >= 24:
+        return t2i[:1600]
+    brief = " ".join(str(resolved.get("edit_prompt") or resolved.get("user_instruction") or "").split())
+    return (
+        f"{brief}. Modern dark SaaS dashboard UI, sidebar, KPI cards, charts, "
+        "teal accents, 16:9, no people, no portrait, no watermark"
+    )[:1600]
+
+
+def generate_rebuild_t2i(
+    resolved: dict[str, Any],
+    *,
+    slug: str = "rebuild",
+    offline_only: bool = False,
+    width: int = 1280,
+    height: int = 720,
+) -> dict[str, Any]:
+    """Text-to-image path for rebuild intents — does NOT feed the portrait into Kontext.
+
+    FLUX Kontext (and Pollinations kontext edits) are identity-preserving by design;
+    a portrait→dashboard task must be generated as a new scene (industry practice).
+    """
+    if offline_only:
+        raise ArtStudioError("offline_only refuses rebuild T2I — включи Интернет ON")
+    prompt = build_t2i_prompt(resolved)
+    try:
+        from art_restyler import ArtRestylerError, restyle_pollinations
+    except ImportError as exc:
+        raise ArtStudioError(f"art_restyler unavailable for rebuild T2I: {exc}") from exc
+
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:10]
+    safe = _SAFE_NAME.sub("-", (slug or "rebuild").strip())[:40].strip("-._") or "rebuild"
+    out = UPLOADS / f"art_rebuild_{safe}_{stamp}_{digest}.png"
+    # Fresh random seed every generate — deterministic seeds stuck users on portrait bias.
+    try:
+        restyle_pollinations(
+            prompt, out, width=width, height=height, model="flux", randomize_seed=True
+        )
+    except ArtRestylerError as exc:
+        raise ArtStudioError(f"rebuild T2I (pollinations) failed: {exc}") from exc
+    if not out.is_file() or out.stat().st_size < 64:
+        raise ArtStudioError("rebuild T2I wrote empty file")
+    rel = _posix_under_root(out)
+    return {
+        "ok": True,
+        "ready": False,
+        "file": rel,
+        "url": "/" + rel,
+        "provider": "pollinations_t2i",
+        "path": "t2i",
+        "is_paid": False,
+        "width": width,
+        "height": height,
+        "t2i_prompt": prompt[:800],
+        "honesty": (
+            "Rebuild T2I (English-led brief, flux, random seed). "
+            "Not locked to a leftover portrait. Not PASS / soak."
+        ),
+    }
+
+
+def edit_image_comfy(
+    src: Path | None,
+    instruction: str,
+    *,
+    slug: str = "edit",
+    offline_only: bool = False,
+    resolved: dict[str, Any] | None = None,
+    img2img: bool | None = None,
+) -> dict[str, Any]:
+    """Local ComfyUI path — no Pollinations watermark. Works offline on loopback."""
+    del offline_only  # local loopback; internet toggle irrelevant
+    text = " ".join((instruction or "").split())
+    r = resolved if isinstance(resolved, dict) else {}
+    prompt = str(r.get("edit_prompt") or r.get("t2i_prompt") or text)
+    use_img2img = bool(img2img) if img2img is not None else (src is not None and Path(src).is_file())
+    if use_img2img and (src is None or not Path(src).is_file()):
+        raise ArtStudioError("comfyui img2img нужен исходный PNG")
+    try:
+        from comfyui_adapter import probe_comfyui
+
+        probe = probe_comfyui(timeout_sec=1.5)
+    except Exception as exc:  # noqa: BLE001
+        raise ArtStudioError(f"ComfyUI probe failed: {exc}") from exc
+    if not probe.get("available"):
+        raise ArtStudioError(
+            "ComfyUI offline (127.0.0.1:8188). Запусти scripts/start_comfyui.ps1"
+        )
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:10]
+    safe = _safe_stem(slug, "comfy")
+    out = UPLOADS / f"art_edit_comfy_{safe}_{stamp}_{digest}.png"
+    try:
+        if use_img2img:
+            from art_restyler import run_image
+
+            run_image(
+                provider="comfyui",
+                style=None,
+                prompt=prompt,
+                input_image=Path(src),
+                out=out,
+                slug=safe,
+                space=None,
+                offline_only=False,
+                width=1280,
+                height=720,
+                seed=None,
+                strength=0.65,
+            )
+            path_id = "comfyui_img2img"
+        else:
+            from cinema_router import default_comfyui_t2i_workflow, route_generate
+
+            wf = default_comfyui_t2i_workflow(prompt, width=1280, height=720)
+            routed = route_generate(
+                "comfyui",
+                "image",
+                prompt=prompt,
+                out_path=out,
+                workflow=wf,
+            )
+            fpath = routed.get("path") or routed.get("file") or str(out)
+            p = Path(fpath)
+            if not p.is_absolute():
+                p = ROOT / p
+            if p.is_file() and p.resolve() != out.resolve():
+                out.write_bytes(p.read_bytes())
+            if not out.is_file():
+                raise ArtStudioError(f"Comfy T2I returned no file: {routed}")
+            path_id = "comfyui_t2i"
+    except ArtStudioError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise ArtStudioError(f"ComfyUI: {type(exc).__name__}: {exc}") from exc
+    if not out.is_file():
+        raise ArtStudioError("ComfyUI не записал PNG")
+    rel = _posix_under_root(out)
+    return {
+        "ok": True,
+        "ready": False,
+        "file": rel,
+        "url": "/" + rel,
+        "provider": "comfyui",
+        "path": path_id,
+        "is_paid": False,
+        "instruction": text,
+        "honesty": "ComfyUI local — no Pollinations watermark. Not PASS / soak.",
+    }
+
+
 def edit_image_auto(
     src: Path,
     instruction: str,
@@ -683,48 +1403,111 @@ def edit_image_auto(
     provider: str = "auto",
     offline_only: bool = False,
     allow_paid: bool = True,
+    refine: bool = True,
 ) -> dict[str, Any]:
-    """Free-first edit chain: pollinations → hf → (optional) openai → fal.
+    """Free-first edit chain: ComfyUI → pollinations → hf → (optional) openai → fal.
 
     ``allow_paid=False`` or provider ``free`` never calls OpenAI/Fal.
     Explicit ``openai``/``fal`` always paid (caller chose them).
+    ``comfyui`` is local and watermark-free.
+    Natural-language intent is refined once (Idea Engine: DeepSeek → Ollama Qwen).
+    ``mode=rebuild`` uses T2I (new scene) — Kontext edit cannot drop a portrait for a dashboard.
     """
+    resolved = refine_edit_instruction(instruction, use_llm=bool(refine))
     want = (provider or "auto").strip().lower()
+    # Explicit Comfy: local T2I or img2img — never Pollinations.
+    if want in {"comfyui", "comfy"}:
+        rebuild = str(resolved.get("mode")) == "rebuild" or not bool(
+            resolved.get("keep_identity", True)
+        )
+        res = edit_image_comfy(
+            src if src and Path(src).is_file() else None,
+            instruction,
+            slug=slug,
+            offline_only=False,
+            resolved=resolved,
+            img2img=not rebuild,
+        )
+        return _attach_intent(res, resolved, instruction)
+    # Rebuild / no-identity goals: do not call Kontext edit with the portrait as input.
+    if str(resolved.get("mode")) == "rebuild" or not bool(resolved.get("keep_identity", True)):
+        # Prefer local Comfy T2I when online (no watermark).
+        try:
+            res = edit_image_comfy(
+                None,
+                instruction,
+                slug=slug,
+                resolved=resolved,
+                img2img=False,
+            )
+            return _attach_intent(res, resolved, instruction)
+        except ArtStudioError as comfy_exc:
+            try:
+                res = generate_rebuild_t2i(resolved, slug=slug, offline_only=offline_only)
+                res["comfy_fallback"] = str(comfy_exc)[:200]
+                return _attach_intent(res, resolved, instruction)
+            except ArtStudioError as t2i_exc:
+                resolved = dict(resolved)
+                resolved["t2i_fallback_error"] = str(t2i_exc)[:300]
     if want in {"fal", "kontext"}:
-        res = edit_image_fal(src, instruction, slug=slug, offline_only=offline_only)
+        res = edit_image_fal(
+            src, instruction, slug=slug, offline_only=offline_only, resolved=resolved
+        )
         res["is_paid"] = True
-        return res
+        return _attach_intent(res, resolved, instruction)
     if want in {"openai", "oai"}:
-        res = edit_image_openai(src, instruction, slug=slug, offline_only=offline_only)
+        res = edit_image_openai(
+            src, instruction, slug=slug, offline_only=offline_only, resolved=resolved
+        )
         res["is_paid"] = True
-        return res
+        return _attach_intent(res, resolved, instruction)
     if want in {"hf", "huggingface", "hugging_face"}:
-        res = edit_image_hf(src, instruction, slug=slug, offline_only=offline_only)
+        res = edit_image_hf(
+            src, instruction, slug=slug, offline_only=offline_only, resolved=resolved
+        )
         res["is_paid"] = False
-        return res
+        return _attach_intent(res, resolved, instruction)
     if want in {"pollinations", "poly"}:
-        res = edit_image_pollinations(src, instruction, slug=slug, offline_only=offline_only)
+        res = edit_image_pollinations(
+            src, instruction, slug=slug, offline_only=offline_only, resolved=resolved
+        )
         res["is_paid"] = False
-        return res
+        return _attach_intent(res, resolved, instruction)
 
     free_only = want in {"free"} or not allow_paid
     errors: list[str] = []
-    free_chain = (
+
+    def _try_comfy() -> dict[str, Any]:
+        return edit_image_comfy(
+            src if src and Path(src).is_file() else None,
+            instruction,
+            slug=slug,
+            resolved=resolved,
+            img2img=True,
+        )
+
+    free_chain: list[tuple[str, Any, bool]] = [
+        ("comfyui", _try_comfy, False),
         ("pollinations", edit_image_pollinations, False),
         ("hf", edit_image_hf, False),
-    )
-    paid_chain = (
+    ]
+    paid_chain: list[tuple[str, Any, bool]] = [
         ("openai", edit_image_openai, True),
         ("fal", edit_image_fal, True),
-    )
+    ]
     chain = free_chain if free_only else free_chain + paid_chain
     for name, fn, paid in chain:
         try:
-            res = fn(src, instruction, slug=slug, offline_only=offline_only)
+            if name == "comfyui":
+                res = fn()
+            else:
+                res = fn(
+                    src, instruction, slug=slug, offline_only=offline_only, resolved=resolved
+                )
             res["tried"] = [e.split(":", 1)[0] for e in errors] + [name]
             res["chain"] = "free" if free_only else "auto"
             res["is_paid"] = bool(paid)
-            return res
+            return _attach_intent(res, resolved, instruction)
         except ArtStudioError as exc:
             errors.append(f"{name}: {exc}")
             continue
@@ -732,7 +1515,7 @@ def edit_image_auto(
         raise ArtStudioError(
             "Бесплатные провайдеры отказали: "
             + " | ".join(errors[:3])
-            + " · включи «платный fallback» или выбери openai/fal / POLLINATIONS_API_KEY"
+            + " · подними ComfyUI (start_comfyui.ps1) или включи платный fallback"
         )
     raise ArtStudioError("Все провайдеры правки отказали: " + " | ".join(errors[:4]))
 

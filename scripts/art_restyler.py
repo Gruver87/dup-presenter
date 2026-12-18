@@ -197,11 +197,21 @@ def deterministic_seed(*parts: str) -> int:
     return int(digest[:8], 16) % 2_147_483_647
 
 
-def pollinations_url(prompt: str, *, width: int, height: int, seed: int) -> str:
+def pollinations_url(
+    prompt: str,
+    *,
+    width: int,
+    height: int,
+    seed: int,
+    model: str | None = "flux",
+) -> str:
     q = urllib.parse.quote(prompt.strip() or "abstract neon", safe="")
+    # flux follows subject prompts better than the default; nologo needs key on some tiers.
+    model_q = f"&model={urllib.parse.quote(str(model))}" if model else ""
     return (
         f"{POLLINATIONS_BASE}/{q}"
-        f"?width={int(width)}&height={int(height)}&seed={int(seed)}&nologo=true"
+        f"?width={int(width)}&height={int(height)}&seed={int(seed)}"
+        f"&nologo=true&enhance=true{model_q}"
     )
 
 
@@ -242,10 +252,17 @@ def restyle_pollinations(
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
     seed: int | None = None,
+    model: str | None = "flux",
+    randomize_seed: bool = False,
 ) -> Path:
-    seed_i = int(seed if seed is not None else deterministic_seed(prompt, str(out)))
-    url = pollinations_url(prompt, width=width, height=height, seed=seed_i)
-    log(f"pollinations seed={seed_i}")
+    if seed is not None:
+        seed_i = int(seed)
+    elif randomize_seed:
+        seed_i = int(time.time() * 1000) % 2_147_483_647
+    else:
+        seed_i = int(deterministic_seed(prompt, str(out)))
+    url = pollinations_url(prompt, width=width, height=height, seed=seed_i, model=model)
+    log(f"pollinations seed={seed_i} model={model or 'default'}")
     try:
         return _download_url(url, out, min_bytes=MIN_IMAGE_BYTES)
     except SecretLeakError as exc:

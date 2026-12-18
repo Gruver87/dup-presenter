@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -77,7 +78,10 @@ from studio_3d import (  # noqa: E402
     MAX_GLB_BYTES,
     MAX_IMG_BYTES,
     Studio3DError,
+    MAX_FBX_BYTES,
+    convert_fbx_to_glb as studio_3d_fbx_to_glb,
     generate_glb as studio_3d_generate,
+    rig_glb_via_tripo as studio_3d_rig,
     save_glb_bytes as studio_3d_save_glb,
 )
 from actor_catalog import (  # noqa: E402
@@ -87,6 +91,19 @@ from actor_catalog import (  # noqa: E402
     list_catalog_with_status as actors_catalog_list,
     promote_studio_model as actors_promote_model,
 )
+from sequence_studio import (  # noqa: E402
+    MAX_FRAME_BYTES as SEQ_MAX_FRAME_BYTES,
+    SequenceError,
+    add_frame as seq_add_frame,
+    build_slideshow as seq_build_slideshow,
+    build_stopmotion as seq_build_stopmotion,
+    convert_frames_to_models as seq_frames_to_3d,
+    remove_frame as seq_remove_frame,
+    reorder_frames as seq_reorder_frames,
+    set_frame_model as seq_set_frame_model,
+)
+import timeline_studio as tl  # noqa: E402
+from console_timeline_routes import handle_timeline_post as _handle_timeline_post  # noqa: E402
 from thumbnail_studio import ThumbnailError, build_thumbnail_props, render_thumbnail  # noqa: E402
 from tiktok_uploader import refresh_access_token as tiktok_refresh, tiktok_status  # noqa: E402
 from tts_engines import KOKORO_DEFAULT  # noqa: E402
@@ -101,6 +118,16 @@ from workspace_tools import (  # noqa: E402
     project_browse_roots,
     read_text_file,
 )
+
+
+def _paid_required(h: Any, srv: Any, action: str, *, qty: float = 1) -> None:
+    mode = srv.power_mode.get_mode()
+    if mode == "paid_confirm":
+        msg = "Это платная операция — подтверди цену в окне оплаты."
+    else:
+        msg = (f"Это платная операция, а сейчас режим «{srv.power_mode.MODE_LABELS[mode]}» — платное заблокировано. "
+               "Переключи режим на «Платно с подтверждением», если бесплатное не справилось.")
+    h._json(402, {"ok": False, "paid_required": True, "action": action, "qty": qty, "mode": mode, "error": msg})
 
 
 def dispatch_post(h: Any, srv: Any) -> None:
@@ -243,6 +270,49 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "asset": asset, "bound_slide": slide_id or None})
         return
 
+    # Tab 07 montage: binary upload of one media file (image/video/audio/3D), streamed to disk.
+    if path == "/api/tl/upload":
+        qs = parse_qs(parsed.query)
+        slug = (qs.get("slug") or [""])[0].strip()
+        filename = (qs.get("filename") or ["file"])[0].strip()
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        try:
+            entry = tl.import_media_stream(slug, filename, h.rfile, length)
+            proj = tl.load_project(slug)
+        except tl.TimelineError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "media": entry, "project": proj})
+        return
+
+    # Binary upload of ONE story frame image into a sequence (UI uploads frames one by one).
+    if path == "/api/sequence/add-frame":
+        qs = parse_qs(parsed.query)
+        slug = (qs.get("slug") or [""])[0].strip()
+        filename = (qs.get("filename") or ["frame.png"])[0].strip()
+        title = (qs.get("title") or [""])[0].strip()
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой файл картинки"})
+            return
+        if length > SEQ_MAX_FRAME_BYTES:
+            h._json(413, {"ok": False, "error": f"Картинка превышает лимит {SEQ_MAX_FRAME_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        try:
+            manifest = seq_add_frame(slug, filename, raw, title=title)
+        except SequenceError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "sequence": manifest})
+        return
+
     # Binary upload of local .glb into 3D Studio (up to 50 MB).
     if path == "/api/3d/upload-glb":
         qs = parse_qs(parsed.query)
@@ -266,6 +336,31 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, {"ok": True, "model": model})
         return
 
+    # Binary .fbx (Mixamo "FBX Binary, With Skin") -> local headless Blender -> models3d/*.glb -> actor catalog.
+    if path == "/api/3d/import-fbx":
+        qs = parse_qs(parsed.query)
+        filename = (qs.get("filename") or ["model.fbx"])[0].strip()
+        try:
+            length = int(h.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            h._json(400, {"ok": False, "error": "Пустой файл .fbx"})
+            return
+        if length > MAX_FBX_BYTES:
+            h._json(413, {"ok": False, "error": f".fbx превышает лимит {MAX_FBX_BYTES // (1024 * 1024)} МБ"})
+            return
+        raw = h.rfile.read(length)
+        stem = Path(filename).stem or "model"
+        try:
+            model = studio_3d_fbx_to_glb(raw, name=stem)
+            entry = actors_promote_model(model["file"], kind="actor", item_id=stem, label=stem)
+        except (Studio3DError, ActorCatalogError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "model": model, "entry": entry, "catalog": actors_catalog_list(ensure_starters=False)})
+        return
+
     # Binary image upload -> external Image-to-3D API (Tripo3D / Fal.ai, fail-closed).
     if path == "/api/3d/generate":
         _load_user_env_into_os()
@@ -283,11 +378,24 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(413, {"ok": False, "error": f"Картинка превышает лимит {MAX_IMG_BYTES // (1024 * 1024)} МБ"})
             return
         raw = h.rfile.read(length)
+        from studio_3d import configured_provider as _studio3d_provider
+
+        chosen3d = provider.lower() if provider.lower() in {"tripo3d", "fal"} else (_studio3d_provider() or "")
+        if not chosen3d:
+            h._json(503, {"ok": False, "error": "3D API не настроен: задай TRIPO_API_KEY (Tripo3D) или FAL_KEY (Fal.ai)."})
+            return
+        action3d = "fal_image_to_3d" if chosen3d == "fal" else "tripo_image_to_3d"
+        paid = srv.power_mode.consume((qs.get("paid_token") or [""])[0], action3d)
+        if paid is None:
+            _paid_required(h, srv, action3d)
+            return
         try:
-            model = studio_3d_generate(raw, name=name, provider=provider)
+            model = studio_3d_generate(raw, name=name, provider=chosen3d)
         except Studio3DError as exc:
             h._json(503 if "не настроен" in str(exc) else 502, {"ok": False, "error": str(exc)})
             return
+        finally:
+            srv.close_paid_window(paid)
         h._json(200, {"ok": True, "model": model})
         return
 
@@ -476,6 +584,102 @@ def dispatch_post(h: Any, srv: Any) -> None:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         h._json(200, {"ok": True, "kind": kind, "entry": entry, "catalog": actors_catalog_list(ensure_starters=False)})
+        return
+
+    # Auto-rig a humanoid models3d/*.glb via Tripo v3 (paid credits) and register it as an actor.
+    if path == "/api/3d/rig":
+        _load_user_env_into_os()
+        model_rel = str(body.get("file") or "").strip()
+        spec = str(body.get("spec") or "mixamo").strip().lower()
+        with_idle = bool(body.get("idle", True))
+        if not os.environ.get("TRIPO_API_KEY", "").strip():
+            h._json(503, {"ok": False, "error": "Автоскелет не настроен: нужен TRIPO_API_KEY."})
+            return
+        rig_action = "tripo_rig_idle" if with_idle else "tripo_rig"
+        paid = srv.power_mode.consume(str(body.get("paid_token") or ""), rig_action)
+        if paid is None:
+            _paid_required(h, srv, rig_action)
+            return
+        try:
+            model = studio_3d_rig(model_rel, spec=spec, with_idle=with_idle)
+            stem = Path(model["file"]).stem
+            entry = actors_promote_model(model["file"], kind="actor", item_id=stem, label=stem)
+        except (Studio3DError, ActorCatalogError) as exc:
+            msg = str(exc)
+            h._json(503 if "не настроен" in msg else 502, {"ok": False, "error": msg})
+            return
+        finally:
+            srv.close_paid_window(paid)
+        h._json(200, {"ok": True, "model": model, "entry": entry, "catalog": actors_catalog_list(ensure_starters=False)})
+        return
+
+    if path.startswith("/api/tl/"):
+        _handle_timeline_post(h, path, body)
+        return
+
+    if path == "/api/sequence/reorder":
+        try:
+            manifest = seq_reorder_frames(str(body.get("slug") or ""), list(body.get("order") or []))
+        except SequenceError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "sequence": manifest})
+        return
+
+    if path == "/api/sequence/remove-frame":
+        try:
+            manifest = seq_remove_frame(str(body.get("slug") or ""), str(body.get("file") or ""))
+        except SequenceError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "sequence": manifest})
+        return
+
+    if path == "/api/sequence/set-model":
+        try:
+            manifest = seq_set_frame_model(str(body.get("slug") or ""), str(body.get("file") or ""), str(body.get("model") or ""))
+        except SequenceError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, {"ok": True, "sequence": manifest})
+        return
+
+    if path == "/api/sequence/build-slideshow":
+        try:
+            res = seq_build_slideshow(
+                str(body.get("slug") or ""),
+                seconds_per_frame=float(body.get("seconds") or 1.0),
+                zoom=bool(body.get("zoom")),
+            )
+        except (SequenceError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/sequence/frames-to-3d":
+        _load_user_env_into_os()
+        try:
+            res = seq_frames_to_3d(str(body.get("slug") or ""))
+        except SequenceError as exc:
+            status = 503 if "не настроен" in str(exc) else 502
+            h._json(status, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
+        return
+
+    if path == "/api/sequence/build-stopmotion":
+        try:
+            res = seq_build_stopmotion(
+                str(body.get("slug") or ""),
+                frames_per_step=int(body.get("frames_per_step") or 15),
+                engine=str(body.get("engine") or "eevee"),
+                yaw_deg=float(body.get("yaw_deg") or 0.0),
+            )
+        except (SequenceError, ValueError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        h._json(200, res)
         return
 
     if path == "/api/actors/init-starters":
@@ -1402,8 +1606,98 @@ def dispatch_post(h: Any, srv: Any) -> None:
         h._json(200, res)
         return
 
+    # Image Studio: smart path router — probe → score → one execute (or plan_only).
+    if path == "/api/art/smart":
+        paid = None
+        try:
+            from art_restyler import resolve_path, slugify
+            from task_router import TaskRouterError, run_smart
+
+            _load_user_env_into_os()
+            instruction = str(body.get("instruction") or body.get("prompt") or "").strip()
+            input_raw = str(body.get("input") or "").strip()
+            plan_only = bool(body.get("plan_only"))
+            paid = None if plan_only else srv.power_mode.consume(str(body.get("paid_token") or ""), "fal_image_edit")
+            allow_paid = paid is not None or (plan_only and srv.power_mode.get_mode() == "paid_confirm")
+            if "offline_only" not in body:
+                offline_only = False
+            else:
+                offline_only = bool(body.get("offline_only"))
+            if srv.power_mode.get_mode() == "local":
+                offline_only = True
+                if not body.get("preferred_provider") and not body.get("provider"):
+                    body["preferred_provider"] = "comfyui"
+            if "use_llm" in body:
+                use_llm = bool(body.get("use_llm"))
+            else:
+                use_llm = True
+            if len(instruction) < 3:
+                h._json(
+                    400,
+                    {
+                        "ok": False,
+                        "error": "напиши задачу: например «сделай более насыщенную fantasy-модель»",
+                    },
+                )
+                return
+            src = None
+            if input_raw:
+                src = resolve_path(input_raw, purpose="read")
+                if src is None or not src.is_file():
+                    h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
+                    return
+            if not plan_only and not offline_only:
+                try:
+                    srv._sync_internet_approvals(srv.INTERNET_ENABLED)
+                except Exception:
+                    pass
+            slug = slugify(str(body.get("slug") or "smart"))
+            ui_preset = str(body.get("ui_preset") or body.get("preset") or "").strip() or None
+            ui_intensity = (
+                str(body.get("ui_intensity") or body.get("intensity") or "").strip() or None
+            )
+            studio_job = str(body.get("studio_job") or body.get("job") or "").strip().lower() or None
+            preferred_provider = (
+                str(body.get("preferred_provider") or body.get("provider") or "").strip().lower()
+                or None
+            )
+            if preferred_provider in {"auto", "smart"}:
+                preferred_provider = None
+            style_ref = None
+            style_raw = str(body.get("style_ref") or body.get("moodboard") or "").strip()
+            if style_raw:
+                style_ref = resolve_path(style_raw, purpose="read")
+                if style_ref is None or not style_ref.is_file():
+                    h._json(400, {"ok": False, "error": f"style_ref not found: {style_raw}"})
+                    return
+            res = run_smart(
+                instruction,
+                source=src,
+                slug=slug,
+                allow_paid=allow_paid,
+                offline_only=offline_only,
+                plan_only=plan_only,
+                use_llm=use_llm,
+                ui_preset=ui_preset,
+                ui_intensity=ui_intensity,
+                style_ref=style_ref,
+                studio_job=studio_job,
+                preferred_provider=preferred_provider,
+            )
+        except (TaskRouterError, ValueError, TypeError, SecretLeakError) as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+            return
+        except Exception as exc:  # noqa: BLE001
+            h._json(500, {"ok": False, "error": f"smart failed: {type(exc).__name__}: {exc}"})
+            return
+        finally:
+            srv.close_paid_window(paid)
+        h._json(200, res)
+        return
+
     # Image Studio: instruction edit of the CURRENT image — free-first chain, not T2I from scratch.
     if path == "/api/art/edit":
+        paid = None
         try:
             from art_restyler import resolve_path, slugify
             from art_studio import ArtStudioError, edit_image_auto
@@ -1412,10 +1706,17 @@ def dispatch_post(h: Any, srv: Any) -> None:
             input_raw = str(body.get("input") or "").strip()
             instruction = str(body.get("instruction") or body.get("prompt") or "").strip()
             provider = str(body.get("provider") or "auto").strip().lower() or "auto"
-            if "allow_paid" in body:
-                allow_paid = bool(body.get("allow_paid"))
+            paid = srv.power_mode.consume(str(body.get("paid_token") or ""), "fal_image_edit")
+            allow_paid = paid is not None
+            if provider in {"fal", "openai"} and not allow_paid:
+                _paid_required(h, srv, "openai_image_edit" if provider == "openai" else "fal_image_edit")
+                return
+            if srv.power_mode.get_mode() == "local" and provider not in {"comfyui", "comfy"}:
+                provider = "comfyui"
+            if "refine" in body:
+                refine = bool(body.get("refine"))
             else:
-                allow_paid = True
+                refine = True
             if not input_raw:
                 h._json(400, {"ok": False, "error": "нужен исходник (input) — та картинка, которую правим"})
                 return
@@ -1424,7 +1725,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     400,
                     {
                         "ok": False,
-                        "error": "напиши что изменить: например «меч в руках, тёмный космический фон»",
+                        "error": "напиши что хочешь: например «сделай современный тёмный дашборд SaaS»",
                     },
                 )
                 return
@@ -1432,38 +1733,66 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 offline_only = True
             else:
                 offline_only = bool(body.get("offline_only"))
-            if offline_only:
+            local_comfy = provider in {"comfyui", "comfy", "free"}
+            if offline_only and not local_comfy:
                 h._json(
                     400,
                     {
                         "ok": False,
-                        "error": "offline_only refuses edit — включи Интернет ON",
+                        "error": "offline_only refuses cloud edit — включи Интернет ON или выбери ComfyUI",
                     },
                 )
                 return
-            try:
-                srv._sync_internet_approvals(True)
-            except Exception:
-                pass
+            if not local_comfy:
+                try:
+                    srv._sync_internet_approvals(srv.INTERNET_ENABLED)
+                except Exception:
+                    pass
             src = resolve_path(input_raw, purpose="read")
             if src is None or not src.is_file():
                 h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
                 return
             slug = slugify(str(body.get("slug") or "edit"))
-            res = edit_image_auto(
-                src,
-                instruction,
-                slug=slug,
-                provider=provider,
-                offline_only=False,
-                allow_paid=allow_paid,
-            )
+            # Default auto provider → smart router (best path + paid_better).
+            if provider in {"auto", "smart", "free", "comfyui", "comfy"}:
+                from task_router import TaskRouterError, run_smart
+
+                try:
+                    res = run_smart(
+                        instruction,
+                        source=src,
+                        slug=slug,
+                        allow_paid=False if local_comfy else allow_paid,
+                        offline_only=False,
+                        plan_only=False,
+                        use_llm=refine,
+                        preferred_provider=(
+                            "comfyui"
+                            if provider in {"comfyui", "comfy"}
+                            else ("free" if provider == "free" else None)
+                        ),
+                    )
+                except TaskRouterError as exc:
+                    h._json(400, {"ok": False, "error": str(exc)})
+                    return
+            else:
+                res = edit_image_auto(
+                    src,
+                    instruction,
+                    slug=slug,
+                    provider=provider,
+                    offline_only=False,
+                    allow_paid=allow_paid,
+                    refine=refine,
+                )
         except (ArtStudioError, ValueError, TypeError, SecretLeakError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
         except Exception as exc:  # noqa: BLE001
             h._json(500, {"ok": False, "error": f"edit failed: {type(exc).__name__}: {exc}"})
             return
+        finally:
+            srv.close_paid_window(paid)
         h._json(200, res)
         return
 
@@ -1494,6 +1823,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
 
     # Image Studio: multi-ref compose (character + props → one coherent still). Fal Kontext /multi.
     if path == "/api/art/compose":
+        paid = None
         try:
             from art_restyler import resolve_path, slugify
             from art_studio import ArtStudioError, compose_images_fal
@@ -1526,8 +1856,12 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     },
                 )
                 return
+            paid = srv.power_mode.consume(str(body.get("paid_token") or ""), "fal_compose")
+            if paid is None:
+                _paid_required(h, srv, "fal_compose")
+                return
             try:
-                srv._sync_internet_approvals(True)
+                srv._sync_internet_approvals(srv.INTERNET_ENABLED)
             except Exception:
                 pass
             paths = []
@@ -1554,6 +1888,8 @@ def dispatch_post(h: Any, srv: Any) -> None:
         except Exception as exc:  # noqa: BLE001
             h._json(500, {"ok": False, "error": f"compose failed: {type(exc).__name__}: {exc}"})
             return
+        finally:
+            srv.close_paid_window(paid)
         h._json(200, res)
         return
 
@@ -1727,6 +2063,10 @@ def dispatch_post(h: Any, srv: Any) -> None:
         except (ValueError, TypeError) as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return
+        if not bool(body.get("offline_only", False)):
+            if srv.power_mode.consume(str(body.get("paid_token") or ""), "cloud_video_job") is None:
+                _paid_required(h, srv, "cloud_video_job", qty=duration)
+                return
         if not srv.JOBS.start("cinema_oneshot", slug, cmd):
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return
@@ -1772,12 +2112,43 @@ def dispatch_post(h: Any, srv: Any) -> None:
 
     if path == "/api/internet":
         enabled = bool(body.get("enabled", True))
-        srv.INTERNET_ENABLED = enabled
-        sync_errors = srv._sync_internet_approvals(enabled)
-        payload = srv._internet_status_payload(force_probe=True)
-        if sync_errors:
-            payload["sync_errors"] = sync_errors
+        current = srv.power_mode.get_mode()
+        target = "local" if not enabled else (current if current != "local" else "free_cloud")
+        res = srv.apply_power_mode(target)
+        payload = dict(res["internet_state"])
+        payload["power_mode"] = res["mode"]
+        if res.get("sync_errors"):
+            payload["sync_errors"] = res["sync_errors"]
         h._json(200, payload)
+        return
+
+    if path == "/api/power/mode":
+        try:
+            h._json(200, srv.apply_power_mode(str(body.get("mode") or "")))
+        except srv.power_mode.PowerModeError as exc:
+            h._json(400, {"ok": False, "error": str(exc)})
+        return
+
+    if path == "/api/power/quote":
+        try:
+            q = srv.power_mode.quote(str(body.get("action") or ""), body.get("qty") or 1)
+        except srv.power_mode.PowerModeError as exc:
+            h._json(403, {"ok": False, "error": str(exc), "mode": srv.power_mode.get_mode()})
+            return
+        h._json(200, {"ok": True, "quote": q})
+        return
+
+    if path == "/api/power/confirm":
+        try:
+            confirmed = srv.power_mode.confirm(str(body.get("quote_id") or ""))
+        except srv.power_mode.PowerModeError as exc:
+            h._json(403, {"ok": False, "error": str(exc)})
+            return
+        ids = srv.open_paid_window(confirmed)
+        srv.power_mode.attach_approvals(confirmed["paid_token"], ids)
+        h._json(200, {"ok": True, "paid_token": confirmed["paid_token"], "action": confirmed["action"],
+                      "window_min": confirmed["window_min"], "total_usd": confirmed["total_usd"],
+                      "hosts_opened": len(ids)})
         return
 
     if path == "/api/research/solve":

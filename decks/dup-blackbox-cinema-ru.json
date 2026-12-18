@@ -15,7 +15,10 @@
   "transition_frames": 16,
   "sfx_enabled": true,
   "sfx_volume": 0.14,
-  "background": { "enabled": false },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
   "music": {
     "enabled": true,
     "file": "atlasaudio-epic-emotional-640150.mp3",
@@ -65,7 +68,9 @@
           }
         ]
       },
-      "voice_text": "Агенты вызывают много M C P инструментов. Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента. DUP BlackBox — локальный самописец для мульти-M C P прогонов."
+      "voice_text": "Агенты вызывают много M C P инструментов. Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента. DUP BlackBox — локальный самописец для мульти-M C P прогонов.",
+      "subtitle": "",
+      "voice_ssml": "<speak><prosody rate=\"95%\">Агенты вызывают много M C P инструментов.<break time=\"250ms\"/> Когда что-то падает — или «успешно» — остаётся чат, а не запечатанная лента.<break time=\"250ms\"/> DUP BlackBox — локальный самописец для мульти-M C P прогонов.</prosody></speak>"
     },
     {
       "id": "bb1",
@@ -96,7 +101,8 @@
           ]
         },
         "verdict": "Наблюдённые байты — да. Готовность миссии — никогда."
-      }
+      },
+      "voice_ssml": "<speak><prosody rate=\"95%\">Чат выбрасывают.<break time=\"250ms\"/> BlackBox пишет вызовы инструментов в хеш-цепочку JSON L, печатает дайджесты и карту дыр — что цепь всё ещё не доказывает.<break time=\"250ms\"/> Ready всегда false.</prosody></speak>"
     },
     {
       "id": "bb2",
@@ -105,12 +111,29 @@
       "title": "Запись → карта дыр → seal → verify",
       "voice_text": "Создай сессию. Пиши вызовы и результаты. Карта дыр и capture gaps. Seal дайджестов. Verify цепи. Diff двух сессий. Мягкий отказ политики — никогда hard ban.",
       "bullets": [
-        { "title": "Запись", "desc": "MCP shim или CLI" },
-        { "title": "Карта дыр", "desc": "Что ещё не доказать" },
-        { "title": "Seal", "desc": "Только локальные дайджесты" },
-        { "title": "Verify / diff", "desc": "Целостность ≠ PASS" },
-        { "title": "Policy", "desc": "Мягкий отказ · YAML/JSON" }
-      ]
+        {
+          "title": "Запись",
+          "desc": "MCP shim или CLI"
+        },
+        {
+          "title": "Карта дыр",
+          "desc": "Что ещё не доказать"
+        },
+        {
+          "title": "Seal",
+          "desc": "Только локальные дайджесты"
+        },
+        {
+          "title": "Verify / diff",
+          "desc": "Целостность ≠ PASS"
+        },
+        {
+          "title": "Policy",
+          "desc": "Мягкий отказ · YAML/JSON"
+        }
+      ],
+      "subtitle": "",
+      "voice_ssml": "<speak><prosody rate=\"95%\">Создай сессию.<break time=\"250ms\"/> Пиши вызовы и результаты.<break time=\"250ms\"/> Карта дыр и capture gaps.<break time=\"250ms\"/> Seal дайджестов.<break time=\"250ms\"/> Verify цепи.<break time=\"250ms\"/> Diff двух сессий.<break time=\"250ms\"/> Мягкий отказ политики — никогда hard ban.</prosody></speak>"
     },
     {
       "id": "bb3",
@@ -119,11 +142,25 @@
       "title": "Что есть — и что остаётся отдельно",
       "voice_text": "Локальные сессии, cassette, SQLite-индекс, HTML-отчёт, pack и prune, watch, стабильный M C P stub. Каталоги сиблингов не сливаются — без единого шлюза.",
       "kpis": [
-        { "value": "MCP", "label": "Recorder shim" },
-        { "value": "UI", "label": "127.0.0.1:8765" },
-        { "value": "0", "label": "Облачные ключи" },
-        { "value": "≠", "label": "Слияние каталогов" }
-      ]
+        {
+          "value": "MCP",
+          "label": "Recorder shim"
+        },
+        {
+          "value": "UI",
+          "label": "127.0.0.1:8765"
+        },
+        {
+          "value": "0",
+          "label": "Облачные ключи"
+        },
+        {
+          "value": "≠",
+          "label": "Слияние каталогов"
+        }
+      ],
+      "subtitle": "",
+      "voice_ssml": "<speak><prosody rate=\"95%\">Локальные сессии, cassette, SQLite-индекс, HTML-отчёт, pack и prune, watch, стабильный M C P stub.<break time=\"250ms\"/> Каталоги сиблингов не сливаются — без единого шлюза.</prosody></speak>"
     },
     {
       "id": "bb4",
@@ -132,19 +169,42 @@
       "title": "Шестьдесят секунд до запечатанного журнала",
       "voice_text": "Поставь editable. Doctor. Init. Запиши вызов и результат. Close. Seal. Verify. Смотри: ready остаётся false.",
       "bullets": [
-        { "title": "init", "desc": "Новый журнал сессии" },
-        { "title": "tool", "desc": "фазы call + result" },
-        { "title": "seal / verify", "desc": "Только дайджесты" }
+        {
+          "title": "init",
+          "desc": "Новый журнал сессии"
+        },
+        {
+          "title": "tool",
+          "desc": "фазы call + result"
+        },
+        {
+          "title": "seal / verify",
+          "desc": "Только дайджесты"
+        }
       ],
       "code": {
         "filename": "demo.sh",
         "lines": [
-          { "text": "pip install -e \".[dev]\"", "color": "#e8eef4" },
-          { "text": "blackbox init --label demo", "color": "#67e8f9" },
-          { "text": "blackbox seal --session <path>", "color": "#10ff88" },
-          { "text": "blackbox verify --session <path>", "color": "#f5c46b" }
+          {
+            "text": "pip install -e \".[dev]\"",
+            "color": "#e8eef4"
+          },
+          {
+            "text": "blackbox init --label demo",
+            "color": "#67e8f9"
+          },
+          {
+            "text": "blackbox seal --session <path>",
+            "color": "#10ff88"
+          },
+          {
+            "text": "blackbox verify --session <path>",
+            "color": "#f5c46b"
+          }
         ]
-      }
+      },
+      "subtitle": "",
+      "voice_ssml": "<speak><prosody rate=\"95%\">Поставь editable.<break time=\"250ms\"/> Doctor.<break time=\"250ms\"/> Init.<break time=\"250ms\"/> Запиши вызов и результат.<break time=\"250ms\"/> Close.<break time=\"250ms\"/> Seal.<break time=\"250ms\"/> Verify.<break time=\"250ms\"/> Смотри: ready остаётся false.</prosody></speak>"
     },
     {
       "id": "bb5",
@@ -152,7 +212,8 @@
       "tag": "ЧЕСТНОСТЬ",
       "title": "Зелёная цепь — это не готовый агент.",
       "subtitle": "Seal = наблюдённые байты — никогда PASS / soak миссии",
-      "voice_text": "Зелёная цепь — это не готовый агент. Seal значит: эти байты наблюдали. Никогда не выдумывай PASS, soak или authentic из локального самописца."
+      "voice_text": "Зелёная цепь — это не готовый агент. Seal значит: эти байты наблюдали. Никогда не выдумывай PASS, soak или authentic из локального самописца.",
+      "voice_ssml": "<speak><prosody rate=\"95%\">Зелёная цепь — это не готовый агент.<break time=\"250ms\"/> Seal значит: эти байты наблюдали.<break time=\"250ms\"/> Никогда не выдумывай PASS, soak или authentic из локального самописца.</prosody></speak>"
     },
     {
       "id": "bb6",
@@ -163,12 +224,29 @@
       "url": "github.com/Gruver87/dup-blackbox",
       "tagline": "Запиши прогон. Карта дыр. Откажись от зелёного театра.",
       "badges": [
-        { "name": "v0.2.5", "color": "#67e8f9" },
-        { "name": "fail-closed", "color": "#10ff88" },
-        { "name": "не PASS", "color": "#f5c46b" }
+        {
+          "name": "v0.2.5",
+          "color": "#67e8f9"
+        },
+        {
+          "name": "fail-closed",
+          "color": "#10ff88"
+        },
+        {
+          "name": "не PASS",
+          "color": "#f5c46b"
+        }
       ],
-      "cube_faces": ["DUP", "REC", "SEAL", "HOLE", "MCP", "OPEN"],
-      "voice_text": "DUP BlackBox открыт на GitHub. Запиши прогон. Карта дыр. Каталоги сиблингов M C P держи отдельно. Оставайся честным."
+      "cube_faces": [
+        "DUP",
+        "REC",
+        "SEAL",
+        "HOLE",
+        "MCP",
+        "OPEN"
+      ],
+      "voice_text": "DUP BlackBox открыт на GitHub. Запиши прогон. Карта дыр. Каталоги сиблингов M C P держи отдельно. Оставайся честным.",
+      "voice_ssml": "<speak><prosody rate=\"95%\">DUP BlackBox открыт на GitHub.<break time=\"250ms\"/> Запиши прогон.<break time=\"250ms\"/> Карта дыр.<break time=\"250ms\"/> Каталоги сиблингов M C P держи отдельно.<break time=\"250ms\"/> Оставайся честным.</prosody></speak>"
     }
   ]
 }

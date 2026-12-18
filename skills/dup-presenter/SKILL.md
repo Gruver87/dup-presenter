@@ -1,11 +1,11 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 45-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 48-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **45 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **48 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Niche lock (do not abandon)
 
@@ -52,6 +52,9 @@ Before authoring or directing any new video:
    - `list_assets` — inspect real `.glb`, image, video, and audio paths in `public/`. **Never invent asset paths.**
    - `list_actors` — inspect registered 3D Cinema Stage actors & stages (`config/actor_catalog.json`: starter hosts `nova-host`, `atlas-cohost`, stage `neon-studio-stage`, plus promoted/imported `.glb`/`.vrm` assets with capability tiers).
    - `avatar_lab_status` — HeyGen BYO readiness + last redacted receipt + cinema budget honesty (no API key). Does not generate clips.
+   - `studio_health` — 07 montage studio compute status: power mode, QuickSync/rembg on this PC, GPU worker `/health/ready` state, paid lock, result cache, recipe ids (never the worker token).
+   - `studio_image_to_3d` — one picture → GLB (TripoSR) on the GPU worker; refuses without a READY worker (no local fallback, no fake model).
+   - `studio_run_recipe` — `photo_3d_orbit` / `cutout_over_bg` / `vertical_short` into a 07 project (clips or storyboard); a step that cannot run refuses before any work.
    - `list_music_catalog` — inspect local music tracks in `assets/music/` with DSP passports (`duration_sec`, `bpm_est`, `energy`, `drop_sec`, `mood`, `license`), valid `music_cue` actions (`continue`/`mute`/`boost`/`switch`), and procedural `slide.sfx` library names (`whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`, `click`, `terminal`, `error`, `success`).
 
 2. **Author, import, or brand the deck (dry-run before write)**

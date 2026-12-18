@@ -70,7 +70,7 @@ class TestVendorAndScore(unittest.TestCase):
     def test_mcp_score(self) -> None:
         score = ms.build_score()
         self.assertTrue(score["ok"])
-        self.assertEqual(score["counts"]["tools_full"], 45)
+        self.assertEqual(score["counts"]["tools_full"], 48)
         self.assertEqual(score["counts"]["tools_core"], 18)
 
     def test_skill_recipes(self) -> None:
