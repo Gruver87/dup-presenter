@@ -1657,6 +1657,21 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
                 <div class="tl-sub">Только на GPU-воркере ☁</div>
                 <button class="tl-btn" id="tlFx3d" type="button" title="TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D">🧊 Фото → 3D-модель ☁</button>
                 <button class="tl-btn" id="tlFxAnimate" type="button" title="Stable Video Diffusion: ролик ~2 с из картинки. На T4 — несколько минут">🎬 Оживить фото (ИИ-видео) ☁</button>
+                <div class="tl-sub">Картинка по тексту ☁</div>
+                <textarea id="tlGenPrompt" class="tl-block" rows="2" maxlength="1000" placeholder="Например: cinematic crystal city at dawn, volumetric light, 35mm"></textarea>
+                <div class="tl-row">
+                  <select id="tlGenAspect"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select>
+                  <label class="tl-field">Вариант <input id="tlGenSeed" type="number" min="0" max="2147483647" value="0" style="width:7em"/></label>
+                </div>
+                <label class="tl-field">Где рисовать
+                  <select id="tlGenRoute">
+                    <option value="auto">Авто: GPU-воркер, если готов, иначе Hugging Face Space</option>
+                    <option value="worker">Только GPU-воркер (SDXL-Turbo)</option>
+                    <option value="space">Только Hugging Face Space (FLUX.1-schnell)</option>
+                  </select></label>
+                <button class="tl-btn" id="tlGenRun" type="button" title="Новая картинка в медиатеку. Тот же текст и вариант — тот же результат из кэша">🎨 Нарисовать картинку ☁</button>
+                <div id="tlGenMsg" class="tl-msg"></div>
+                <div class="tl-hint">Hugging Face Space — бесплатная общая очередь без аккаунта: бывает очередь, а дневная бесплатная квота GPU может закончиться — тогда честный отказ. В режиме «Локально» картинка по тексту не рисуется.</div>
                 <div class="tl-sub">Видео</div>
                 <div class="tl-row">
                   <button class="tl-btn" id="tlFxSmooth" type="button" title="Дорисовать промежуточные кадры (ffmpeg minterpolate)">🎞 Плавность</button>
@@ -1904,6 +1919,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <select id="tlExpQuality">
                 <option value="high">Высокое (медленнее)</option>
                 <option value="draft">Черновик (быстро)</option>
+                <option value="master">Мастер: −16 LUFS + проверка качества</option>
               </select></label>
             <label class="tl-field">Что собрать
               <select id="tlExpRange">
@@ -1914,6 +1930,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <label class="tl-check" title="Записать SHA-256 отпечаток готового MP4 (DUP ProofPack). Потом можно проверить, что файл не меняли. Это не «подлинник» и не проверка качества"><input type="checkbox" id="tlExpSeal"/> Печать ProofPack</label>
           </div>
           <div id="tlExpSealMsg" class="tl-msg"></div>
+          <div id="tlExpQaMsg" class="tl-msg"></div>
           <div class="tl-progress"><div id="tlExpBar"></div></div>
           <div id="tlExpMsg" class="tl-msg"></div>
           <video id="tlExpVideo" controls playsinline hidden></video>
@@ -2172,5 +2189,6 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
 <script src="/static/power_ui.js"></script>
 <script src="/static/console_app.js"></script>
 <script src="/static/timeline_app.js"></script>
+<script src="/static/timeline_i18n.js"></script>
 </body>
 </html>

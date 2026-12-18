@@ -368,6 +368,7 @@ def run_media_qa(
     draft: bool = False,
     target_lufs: float = -16.0,
     quality: str | None = None,
+    expected_fps: float = 30.0,
 ) -> dict:
     """Run fail-closed Media QA checks on a rendered MP4. Returns structured QA report.
 
@@ -543,7 +544,8 @@ def run_media_qa(
             fps_val = float(num) / float(den) if float(den) else 0.0
         except (ValueError, ZeroDivisionError):
             fps_val = 0.0
-        add("frame_rate_30", abs(fps_val - 30.0) < 0.01, f"r_frame_rate={fr} (expected 30 fps)")
+        add("frame_rate_30" if expected_fps == 30.0 else "frame_rate_match", abs(fps_val - expected_fps) < 0.01,
+            f"r_frame_rate={fr} (expected {expected_fps:g} fps)")
 
     hard_fails = [c for c in checks if not c["ok"] and c["severity"] == "hard"]
     soft_fails = [c for c in checks if not c["ok"] and c["severity"] == "soft"]

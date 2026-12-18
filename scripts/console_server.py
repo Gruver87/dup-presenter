@@ -144,6 +144,7 @@ def _internet_managed_hosts() -> list[str]:
     hosts.append("gen.pollinations.ai")
     hosts.append("api-inference.huggingface.co")
     hosts.append("huggingface.co")
+    hosts.append(worker_mesh.SPACE_HOST)  # free FLUX.1-schnell Space: fallback for 07 «Картинка по тексту»
     if os.environ.get("HF_TOKEN", "").strip() or os.environ.get("HUGGINGFACE_HUB_TOKEN", "").strip():
         hosts.append("api-inference.huggingface.co")
     if os.environ.get("HEYGEN_API_KEY", "").strip():

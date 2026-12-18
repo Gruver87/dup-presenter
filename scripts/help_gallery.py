@@ -100,7 +100,7 @@ def build_index() -> dict[str, Any]:
             "core": core,
             "full_only": full_only,
             "full": full,
-            "profile_hint": "Default agent surface is --profile core (18). Full catalog: --profile full (48).",
+            "profile_hint": "Default agent surface is --profile core (18). Full catalog: --profile full (49).",
         },
         "corpus": {
             "ok": corpus["ok"],

@@ -1,6 +1,6 @@
 """MCP contract hardening helpers (free/CPU) — audit + idempotency + paid preflight.
 
-Does **not** add MCP tools (count stays 18/48). Provides:
+Does **not** add MCP tools (count stays 18/49). Provides:
   - tool catalog audit (annotations, dry_run on write tools, paid markers)
   - idempotency key store under work/mcp_idempotency/
   - paid preflight checklist (estimate before spend)

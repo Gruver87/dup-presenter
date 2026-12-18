@@ -1262,6 +1262,33 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "studio_run_graph",
+        "description": "Run a 07 studio node graph (schema dup-presenter.studio-graph.v1) in topological order and write the result into the project. Give workflow (name of workflows/<name>.studio.json, e.g. default-photo-to-3d, photo-widescreen) or graph (inline object with nodes [{id,type,in,params}]). Node types: input, remove-bg, upscale, outpaint, image-to-3d, gen-video, gen-2d (text to picture: GPU worker SDXL-Turbo or the free FLUX.1-schnell Hugging Face Space), model-to-clip, smooth, tts, timeline; params may use $1..$n (media ids), $text, $voice. The whole graph is validated first (cycles, dangling links, input kinds, GPU worker) and refuses before any work; each step reuses the SHA-256 result cache. apply=false returns the plan only. When-not: deck slides (render_deck) or final MP4 export (07 UI Export).",
+        "annotations": {
+            "title": "Studio Run Graph",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string", "description": "07 project slug, e.g. cmp-test"},
+                "workflow": {"type": "string", "description": "Workflow name in workflows/ (without .studio.json)"},
+                "graph": {"type": "object", "description": "Inline graph {schema, title, nodes:[{id,type,in,params}]} instead of workflow"},
+                "media": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Media ids from the project bin for $1..$n, in order"},
+                "text": {"type": "string", "default": "", "description": "Value for $text (voice-over / caption)"},
+                "voice": {"type": "string", "default": "xenia", "description": "Value for $voice: Silero voice id (xenia, baya, kseniya, aidar, eugene)"},
+                "route": {"type": "string", "enum": ["auto", "local", "worker"], "default": "auto", "description": "Where remove-bg/upscale compute: auto, this PC, or GPU worker"},
+                "apply": {"type": "boolean", "default": True, "description": "Write clips into the project (false = plan only)"},
+                "at": {"type": "number", "description": "Timeline second to place clips at (default: end of the edit)"},
+            },
+            "required": ["slug"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -1689,7 +1716,7 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
     },
     "studio_health": {
         "type": "object",
-        "properties": {"ok": _BOOL, "mode": _STR, "local": _OBJ, "worker": _OBJ, "paid": _OBJ, "cache": _OBJ, "recipes": _STR_LIST},
+        "properties": {"ok": _BOOL, "mode": _STR, "local": _OBJ, "worker": _OBJ, "paid": _OBJ, "cache": _OBJ, "recipes": _STR_LIST, "workflows": _STR_LIST},
         "required": ["ok", "mode", "local", "worker", "paid"],
     },
     "studio_image_to_3d": {
@@ -1701,6 +1728,12 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         "type": "object",
         "properties": {"ok": _BOOL, "recipe": _STR, "media": {"type": "array"}, "applied": {"type": ["object", "null"]}},
         "required": ["ok", "recipe", "media"],
+    },
+    "studio_run_graph": {
+        "type": "object",
+        "properties": {"ok": _BOOL, "graph": _STR, "order": {"type": "array"}, "media": {"type": "array"},
+                       "outputs": {"type": "object"}, "applied": {"type": ["object", "null"]}},
+        "required": ["ok", "order", "media"],
     },
 }
 for _tool in TOOLS:
@@ -2113,7 +2146,9 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
     if name == "studio_health":
         tl = _lazy_import("timeline_studio", feature="studio_health")
         recipes = _lazy_import("studio_recipes", feature="studio_health")
-        return {"ok": True, **tl.workers_status(), "cache": tl.result_cache.stats(), "recipes": list(recipes.RECIPES)}
+        sg = _lazy_import("studio_graph", feature="studio_health")
+        return {"ok": True, **tl.workers_status(), "cache": tl.result_cache.stats(), "recipes": list(recipes.RECIPES),
+                "workflows": [w["id"] for w in sg.list_workflows()]}
 
     if name == "studio_image_to_3d":
         tl = _lazy_import("timeline_studio", feature="studio_image_to_3d")
@@ -2143,6 +2178,28 @@ def handle_tool_call(name: str, arguments: dict) -> dict:
         return {"ok": True, "recipe": res["recipe"],
                 "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
                 "place": res.get("place"), "storyboard": res.get("storyboard"), "applied": applied}
+
+    if name == "studio_run_graph":
+        tl = _lazy_import("timeline_studio", feature="studio_run_graph")
+        sg = _lazy_import("studio_graph", feature="studio_run_graph")
+        recipes = _lazy_import("studio_recipes", feature="studio_run_graph")
+        slug = tl.valid_slug(str(arguments.get("slug") or ""))
+        if isinstance(arguments.get("graph"), dict):
+            graph = arguments["graph"]
+        elif arguments.get("workflow"):
+            graph = sg.load_workflow(str(arguments["workflow"]))
+        else:
+            raise ValueError("give workflow (name in workflows/) or graph (inline object)")
+        ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
+        res = sg.run_graph(slug, graph, ids, text=str(arguments.get("text") or "")[:4000],
+                           voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
+        applied = None
+        if arguments.get("apply", True):
+            at = arguments.get("at")
+            applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
+        return {"ok": True, "graph": res["graph"], "order": res["order"],
+                "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
+                "outputs": res["outputs"], "place": res["place"], "applied": applied}
 
     if name == "list_actors":
         return _list_actors()
@@ -2344,7 +2401,7 @@ def _list_resources() -> list[dict]:
         {"uri": RESOURCE_HELP_GALLERY_INDEX, "name": "help-gallery-index", "title": "Help Gallery index", "mimeType": "application/json",
          "description": "docs/help_gallery_index.json — machine index for agents."},
         {"uri": RESOURCE_MCP_PROFILES, "name": "mcp-profiles", "title": "MCP core vs full", "mimeType": "application/json",
-         "description": "Core (18) vs full (48) tool names for agent discoverability."},
+         "description": "Core (18) vs full (49) tool names for agent discoverability."},
         {"uri": RESOURCE_MCP_CONTRACT, "name": "mcp-contract", "title": "MCP contract audit", "mimeType": "application/json",
          "description": "Paid/dry_run/idempotency contract audit + error taxonomy (mcp_contract.audit_tools)."},
         {"uri": RESOURCE_MCP_SCORE, "name": "mcp-score", "title": "MCP scorecard", "mimeType": "application/json",
@@ -3443,7 +3500,7 @@ def main(argv: list[str] | None = None) -> int:
         "--profile",
         choices=("core", "full"),
         default="core",
-        help="Tool surface: core (~18 happy-path tools, default) or full (all 48). Hidden tools refuse with isError.",
+        help="Tool surface: core (~18 happy-path tools, default) or full (all 49). Hidden tools refuse with isError.",
     )
     ap.add_argument("--http", action="store_true", help="Serve MCP 2025-11-25 Streamable HTTP transport")
     ap.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1; non-loopback requires --bearer-token)")

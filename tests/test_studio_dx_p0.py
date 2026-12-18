@@ -71,7 +71,7 @@ class TestHelpGallery(unittest.TestCase):
         index = hg.build_index()
         self.assertEqual(index["schema"], "dup-presenter.help_gallery.v1")
         self.assertEqual(index["counts"]["mcp_core"], 18)
-        self.assertEqual(index["counts"]["mcp_full"], 48)
+        self.assertEqual(index["counts"]["mcp_full"], 49)
         self.assertFalse(index["honesty"]["c2pa_binary_embed"])
         self.assertFalse(index["honesty"]["ready"])
         md = hg.render_markdown(index)

@@ -12,14 +12,16 @@ function Step($name, [scriptblock]$cmd) {
 Step "Тесты студии (очередь, теги/версии, LUT/микшер, ретушь, 3D-сцена, раскадровка, кэш)" { python -m unittest discover -s tests -p "test_timeline_studio.py" }
 Step "GPU-воркер: готовность, токен только на свой хост, занят/недоступен, кэш" { python -m unittest discover -s tests -p "test_worker_mesh.py" }
 Step "Рецепты (9:16, вырезка поверх фона, фото→3D отказывает без воркера)" { python -m unittest discover -s tests -p "test_studio_recipes.py" }
-Step "MCP studio_health / studio_image_to_3d / studio_run_recipe + счётчик 48" { python -m unittest discover -s tests -p "test_mcp*.py" }
+Step "Конвейер: кэш SHA-256, платный замок, /health/ready, gen-2d, HF Space, графы, мастер -16 LUFS" { python -m unittest discover -s tests -p "test_studio_pipeline.py" }
+Step "Перевод 07 на EN" { python -m unittest discover -s tests -p "test_timeline_i18n.py" }
+Step "MCP studio_health / studio_image_to_3d / studio_run_recipe / studio_run_graph + счётчик 49" { python -m unittest discover -s tests -p "test_mcp*.py" }
 Step "Документы совпадают с числом инструментов" { python -m unittest discover -s tests -p "test_docs_hub_drift.py" }
 Step "Печать ProofPack (повтор, новая версия, подмена байта)" { python -m unittest discover -s tests -p "test_seal_montage.py" }
 Step "Платные режимы и замок (402 без подтверждения)" { python -m unittest discover -s tests -p "test_console_p0_studio_routes.py" }
 Step "Интернет: платный хост не продлевается сам" { python -m unittest discover -s tests -p "test_internet_renewal.py" }
 Step "ruff F" { python -m ruff check scripts tests --select F }
 Step "JS синтаксис timeline_app.js" { node --check scripts\console_static\timeline_app.js }
-
+Step "JS синтаксис timeline_i18n.js" { node --check scripts\console_static\timeline_i18n.js }
 Write-Host "`n=== Живой сервер :8790 (если запущен) ===" -ForegroundColor Cyan
 try {
     $jobs = Invoke-RestMethod http://127.0.0.1:8790/api/tl/jobs -TimeoutSec 5
@@ -27,7 +29,8 @@ try {
     $w = Invoke-RestMethod http://127.0.0.1:8790/api/tl/workers -TimeoutSec 10
     Write-Host ("режим: {0}; QuickSync: {1}; rembg: {2}; GPU-воркер: {3}; платно: {4}" -f $w.mode, $w.local.quicksync, $w.local.rembg, $w.worker.state, $w.paid.state)
     $r = Invoke-RestMethod http://127.0.0.1:8790/api/tl/recipes -TimeoutSec 5
-    Write-Host ("рецепты: {0}" -f (($r.recipes | ForEach-Object { $_.title }) -join " | "))
+    Write-Host ("рецепты и графы: {0}" -f (($r.recipes | ForEach-Object { $_.id }) -join " | "))
+    Write-Host ("типы нод графа: {0}" -f (($r.node_types | ForEach-Object { $_.type }) -join ", "))
     $models = Invoke-RestMethod http://127.0.0.1:8790/api/tl/models -TimeoutSec 5
     Write-Host ("LUT в каталоге: {0}; 3D-моделей: {1}" -f $models.luts.Count, $models.models.Count)
 } catch {

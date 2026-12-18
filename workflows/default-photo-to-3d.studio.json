@@ -1,0 +1,53 @@
+{
+  "schema": "dup-presenter.studio-graph.v1",
+  "title": "Фото → 3D-облёт с озвучкой",
+  "images": 1,
+  "text": true,
+  "desc": "Картинка → 3D-модель на GPU-воркере → облёт камерой в Blender → голос Silero → таймлайн с субтитром.",
+  "nodes": [
+    {
+      "id": "photo",
+      "type": "input",
+      "params": {
+        "media": "$1"
+      }
+    },
+    {
+      "id": "mesh",
+      "type": "image-to-3d",
+      "in": [
+        "photo"
+      ]
+    },
+    {
+      "id": "orbit",
+      "type": "model-to-clip",
+      "in": [
+        "mesh"
+      ],
+      "params": {
+        "seconds": 5,
+        "mode": "spin"
+      }
+    },
+    {
+      "id": "voice",
+      "type": "tts",
+      "params": {
+        "text": "$text",
+        "voice": "$voice"
+      }
+    },
+    {
+      "id": "out",
+      "type": "timeline",
+      "in": [
+        "orbit",
+        "voice"
+      ],
+      "params": {
+        "text": "$text"
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ description: Create, validate, edit, audit, render, export (.otio / Blender Cycl
 
 # DUP Presenter — Agent Skill
 
-DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **48 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
+DUP Presenter turns declarative JSON or Markdown decks into narrated 3D videos via Remotion 4, offline/edge TTS, word-level karaoke captions, and a fail-closed Media QA gate. The MCP server (`scripts/mcp_server.py`, stdio & `--http` Streamable HTTP 2025-11-25, `uvx dup-presenter`) exposes **49 tools**, **4 catalog resources + one per deck**, and **3 prompts**. Work through the MCP tools rather than editing generated files by hand.
 
 ## Niche lock (do not abandon)
 
@@ -55,6 +55,7 @@ Before authoring or directing any new video:
    - `studio_health` — 07 montage studio compute status: power mode, QuickSync/rembg on this PC, GPU worker `/health/ready` state, paid lock, result cache, recipe ids (never the worker token).
    - `studio_image_to_3d` — one picture → GLB (TripoSR) on the GPU worker; refuses without a READY worker (no local fallback, no fake model).
    - `studio_run_recipe` — `photo_3d_orbit` / `cutout_over_bg` / `vertical_short` into a 07 project (clips or storyboard); a step that cannot run refuses before any work.
+   - `studio_run_graph` — run a node graph (`workflows/<name>.studio.json`, e.g. `default-photo-to-3d`, or an inline graph) in topological order into a 07 project; cycles, dangling links, wrong input kinds and a missing GPU worker are refused before any work.
    - `list_music_catalog` — inspect local music tracks in `assets/music/` with DSP passports (`duration_sec`, `bpm_est`, `energy`, `drop_sec`, `mood`, `license`), valid `music_cue` actions (`continue`/`mute`/`boost`/`switch`), and procedural `slide.sfx` library names (`whoosh`, `pop`, `impact`, `tick`, `riser`, `ding`, `click`, `terminal`, `error`, `success`).
 
 2. **Author, import, or brand the deck (dry-run before write)**

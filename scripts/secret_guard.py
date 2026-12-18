@@ -102,6 +102,11 @@ SECRET_HOST_ALLOWLIST: dict[str, frozenset[str]] = {
     "TIKTOK_CLIENT_KEY": frozenset({"open.tiktokapis.com"}),
     "TIKTOK_CLIENT_SECRET": frozenset({"open.tiktokapis.com"}),
 }
+# Opt-in: with DUP_SPACE_USE_HF_TOKEN=1 the Hugging Face token may also go to this one official Space
+# (ZeroGPU quota of the user's account instead of the shared anonymous one). Off by default.
+HF_SPACE_TOKEN_FLAG = "DUP_SPACE_USE_HF_TOKEN"
+HF_SPACE_TOKEN_HOST = "black-forest-labs-flux-1-schnell.hf.space"
+HF_TOKEN_NAMES: tuple[str, ...] = ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "HUGGINGFACE_TOKEN")
 # Only these secrets may appear in a request body, and only to their bound host (TikTok OAuth form fields).
 BODY_BINDABLE_SECRETS: frozenset[str] = frozenset(
     {"TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"}
@@ -154,6 +159,7 @@ ALLOWED_OUTBOUND_EXACT_HOSTS: frozenset[str] = frozenset(
         "pollinations.ai",
         "api-inference.huggingface.co",
         "huggingface.co",
+        "black-forest-labs-flux-1-schnell.hf.space",
         "api.klingai.com",
         "api.lumalabs.ai",
         "generativelanguage.googleapis.com",
@@ -345,6 +351,9 @@ def _secret_bindings() -> dict[str, frozenset[str]]:
     worker = (urllib.parse.urlparse(os.environ.get("DUP_WORKER_URL", "").strip()).hostname or "").lower().rstrip(".")
     if worker:
         bindings["DUP_WORKER_TOKEN"] = frozenset({worker})
+    if os.environ.get(HF_SPACE_TOKEN_FLAG, "").strip() == "1":
+        for name in HF_TOKEN_NAMES:
+            bindings[name] = bindings[name] | {HF_SPACE_TOKEN_HOST}
     return bindings
 
 

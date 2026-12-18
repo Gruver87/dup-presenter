@@ -658,9 +658,11 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         return
 
     if path == "/api/tl/recipes":
+        import studio_graph
         import studio_recipes
 
-        h._json(200, {"ok": True, "recipes": studio_recipes.list_recipes()})
+        h._json(200, {"ok": True, "recipes": studio_recipes.list_recipes() + studio_graph.as_recipes(),
+                      "node_types": studio_graph.node_schema()})
         return
 
     if path == "/api/tl/workers":

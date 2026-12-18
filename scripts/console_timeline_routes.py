@@ -86,6 +86,20 @@ def handle_timeline_post(h: Any, path: str, body: dict[str, Any]) -> None:
             h._json(200, {"ok": True, "job": tl.start_job("gpu", _gpu)})
             return
 
+        if path == "/api/tl/gen2d":
+            prompt = str(body.get("prompt") or "")[:2000]
+            aspect = _str(body, "aspect", "16:9")
+            route = _str(body, "route", "auto")
+            seed = body.get("seed") or 0
+            tl.valid_slug(slug)
+
+            def _gen(progress):
+                progress(0.03, "Проверяю GPU-воркер (до 3 с)…")
+                return {"media": tl.gen_image(slug, prompt, aspect=aspect, seed=seed, route=route, progress=progress, fresh=fresh)}
+
+            h._json(200, {"ok": True, "job": tl.start_job("gpu", _gen)})
+            return
+
         if path == "/api/tl/recipe":
             import studio_recipes
 
@@ -95,11 +109,19 @@ def handle_timeline_post(h: Any, path: str, body: dict[str, Any]) -> None:
             voice = _str(body, "voice", "xenia")
             route = _str(body, "route", "auto")
             tl.valid_slug(slug)
-            if recipe not in studio_recipes.RECIPES:
-                raise tl.TimelineError("Неизвестный рецепт")
+            if recipe.startswith("wf:"):
+                import studio_graph
 
-            def _recipe(progress):
-                return studio_recipes.run_recipe(slug, recipe, ids, text=text, voice=voice, route=route, progress=progress)
+                graph = studio_graph.load_workflow(recipe[3:])
+                studio_graph.plan(slug, graph, ids, text=text, voice=voice)
+
+                def _recipe(progress):
+                    return studio_graph.run_graph(slug, graph, ids, text=text, voice=voice, route=route, progress=progress)
+            elif recipe not in studio_recipes.RECIPES:
+                raise tl.TimelineError("Неизвестный рецепт")
+            else:
+                def _recipe(progress):
+                    return studio_recipes.run_recipe(slug, recipe, ids, text=text, voice=voice, route=route, progress=progress)
 
             h._json(200, {"ok": True, "job": tl.start_job("recipe", _recipe)})
             return
@@ -177,7 +199,7 @@ def handle_timeline_post(h: Any, path: str, body: dict[str, Any]) -> None:
         if path == "/api/tl/render":
             if body.get("project"):
                 tl.save_project(slug, body["project"])
-            quality = "draft" if _str(body, "quality") == "draft" else "high"
+            quality = _str(body, "quality") if _str(body, "quality") in {"draft", "master"} else "high"
             rin = body.get("range_in")
             rout = body.get("range_out")
 

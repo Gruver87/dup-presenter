@@ -15,6 +15,7 @@ Long work (export, 3D turntable, TTS) runs in a background thread; the UI polls 
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import math
 import os
@@ -1065,6 +1066,88 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
     return _cache_put(slug, key, f"gpu_{task}", entry, worker="free_net")
 
 
+GEN2D_SIZES = {"16:9": (1024, 576), "9:16": (576, 1024), "1:1": (768, 768)}
+GEN2D_ROUTES = ("auto", "worker", "space")
+
+
+def gen_image(slug: str, prompt: str, *, aspect: str = "16:9", seed: int = 0, route: str = "auto",
+              progress: Callable[[float, str], None] | None = None, fresh: bool = False) -> dict[str, Any]:
+    """Text to picture: SDXL-Turbo on the user's GPU worker, else the free FLUX.1-schnell Hugging Face Space.
+
+    There is no local generator on an Intel laptop, so «Локально» refuses instead of faking a picture.
+    """
+    import worker_mesh
+    from PIL import Image
+
+    prompt = " ".join(str(prompt or "").split())
+    if not 3 <= len(prompt) <= 1000:
+        raise TimelineError("Опиши картинку: от 3 до 1000 символов (лучше по-английски)")
+    if aspect not in GEN2D_SIZES:
+        raise TimelineError("Формат картинки: 16:9, 9:16 или 1:1")
+    route = route if route in GEN2D_ROUTES else "auto"
+    seed = int(_num(seed, 0, 0, 2**31 - 1))
+    w, h = GEN2D_SIZES[aspect]
+    if power_mode.get_mode() == "local":
+        raise TimelineError("Картинка по тексту считается в сети (GPU-воркер или Hugging Face Space). "
+                            "Включён режим «Локально» — переключи на «Бесплатно»")
+    load_project(slug)
+    engine, why_space = "space", ""
+    if route in {"auto", "worker"}:
+        ready = worker_mesh.probe_ready()
+        task_state = str((ready.get("tasks") or {}).get("gen-2d") or "")
+        if ready["state"] == "READY" and task_state == "ok":
+            engine = "worker"
+        else:
+            why_space = ready.get("reason") or (f"на воркере: {task_state}" if task_state else ready["state"])
+            if route == "worker":
+                raise TimelineError(f"GPU-воркер не готов: {why_space}")
+    model = "SDXL-Turbo" if engine == "worker" else worker_mesh.SPACE_MODEL
+    key = result_cache.make_key("gen_2d", {"v": 1, "prompt": prompt, "aspect": aspect, "seed": seed, "model": model})
+    if not fresh and (hit := _cache_hit(slug, key, progress)):
+        hit["where"] = engine
+        return hit
+    t0 = time.time()
+    if engine == "worker":
+        gpu = (ready.get("gpu") or "GPU")
+        if progress:
+            progress(0.1, f"Картинка по тексту: рисую на воркере ({gpu}, {model})…")
+        try:
+            data, headers = worker_mesh.run_task("gen-2d", json.dumps({"prompt": prompt}).encode("utf-8"),
+                                                 {"aspect": aspect, "seed": str(seed), "steps": "4"}, ctype="application/json")
+        except worker_mesh.SoftRefuse as exc:
+            raise TimelineError(str(exc)) from exc
+        method = f"воркер · {gpu} · {model} · {headers.get('X-Worker-Seconds') or f'{time.time() - t0:.1f}'} с"
+    else:
+        if progress:
+            note = f"GPU-воркер не готов ({why_space}) — " if why_space else ""
+            progress(0.1, f"{note}рисую на Hugging Face Space {model} (бесплатная общая очередь)…")
+        try:
+            data = worker_mesh.space_gen_2d(prompt, w, h, seed)
+        except worker_mesh.SoftRefuse as exc:
+            raise TimelineError(str(exc)) from exc
+        method = f"Hugging Face Space · {model} · {time.time() - t0:.1f} с"
+    _check_cancel()
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except Exception as exc:
+        raise TimelineError(f"Генератор вернул не картинку: {exc}") from exc
+    d = _project_dir(slug) / "media"
+    d.mkdir(parents=True, exist_ok=True)
+    dst = d / f"gen_{_safe_name(prompt)[:32]}_{secrets.token_hex(3)}.png"
+    img.convert("RGB").save(dst, format="PNG")
+    try:
+        entry = _register_media(slug, dst, f"ИИ-картинка: {prompt[:80]}", source_model=model)
+    except TimelineError:
+        dst.unlink(missing_ok=True)
+        raise
+    entry["fx_method"] = method
+    entry["where"] = engine
+    if why_space and engine == "space":
+        entry["route_note"] = f"GPU-воркер не готов ({why_space}) — нарисовал Hugging Face Space"
+    return _cache_put(slug, key, "gen_2d", entry, worker="free_net")
+
+
 def import_media_stream(slug: str, filename: str, stream: Any, length: int) -> dict[str, Any]:
     """Stream an upload straight to disk (videos can be large)."""
     if length <= 0:
@@ -1811,7 +1894,71 @@ def render_project(
         res = _render_once(slug, quality=quality, range_in=range_in, range_out=range_out, progress=progress, encoder="x264")
     if note:
         res["encoder_note"] = note
+    if quality == "master":
+        out = ROOT / res["file"]
+        if progress:
+            progress(0.97, f"Выравниваю громкость до {MASTER_LUFS:g} LUFS…")
+        res["master"] = master_loudness(out)
+        if progress:
+            progress(0.985, "Проверка качества (Media QA)…")
+        res["qa"] = master_qa(out, fps=float(load_project(slug)["fps"]))
+        info = probe_media(out)
+        res.update(duration=round(info["duration"], 3), bytes=out.stat().st_size, has_audio=info["has_audio"])
     return res
+
+
+MASTER_LUFS = -16.0
+MASTER_TP = -1.5
+MASTER_MAXRATE = "20M"
+
+
+def master_loudness(out: Path) -> dict[str, Any]:
+    """Two-pass EBU R128 loudnorm of the MP4 audio to MASTER_LUFS; the video stream is copied untouched."""
+    ff = _bin("ffmpeg")
+    target = f"I={MASTER_LUFS:g}:TP={MASTER_TP:g}:LRA=11"
+    meas = subprocess.run(
+        [ff, "-hide_banner", "-nostats", "-i", str(out), "-vn", "-af", f"loudnorm={target}:print_format=json", "-f", "null", "-"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+    )
+    m = re.search(r"\{\s*\"input_i\"[\s\S]*?\}", meas.stderr or "")
+    if meas.returncode != 0 or not m:
+        raise TimelineError("ffmpeg не измерил громкость: " + (meas.stderr or "")[-400:])
+    j = json.loads(m.group(0))
+    if str(j.get("input_i")) in {"-inf", "inf", "nan"}:
+        raise TimelineError(f"В ролике тишина — мастер {MASTER_LUFS:g} LUFS делать не из чего. Добавь музыку или голос.")
+    af = (f"loudnorm={target}:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
+          f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true,aresample=48000")
+    tmp = out.with_name(f".{out.stem}.master.part.mp4")
+    run = subprocess.run(
+        [ff, "-y", "-hide_banner", "-v", "error", "-i", str(out), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
+         "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(tmp)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+    )
+    if run.returncode != 0 or not tmp.is_file():
+        tmp.unlink(missing_ok=True)
+        raise TimelineError("ffmpeg не выровнял громкость: " + (run.stderr or "")[-400:])
+    tmp.replace(out)
+    return {"target_lufs": MASTER_LUFS, "target_tp": MASTER_TP, "input_lufs": float(j["input_i"]), "input_tp": float(j["input_tp"])}
+
+
+def master_qa(out: Path, *, fps: float) -> dict[str, Any]:
+    """Run the fail-closed Media QA gate on a master MP4 and write the hash-bound report next to it."""
+    import media_qa
+
+    rep = media_qa.run_media_qa(out, expect_loudnorm=True, draft=False, target_lufs=MASTER_LUFS, quality="high",
+                                expected_fps=fps)
+    report = media_qa.qa_report_path(out)
+    report.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    audio = rep.get("audio") or {}
+    return {
+        "ok": bool(rep["ok"]),
+        "hard_fails": int(rep["hard_fails"]),
+        "lufs": audio.get("integrated_lufs"),
+        "true_peak": audio.get("true_peak_dbtp"),
+        "failed": [f"{c['name']}: {c['detail']}" for c in rep["checks"] if not c["ok"]],
+        "report": f"out/{report.name}",
+        "checks": len(rep["checks"]),
+    }
 
 
 def _render_once(
@@ -1840,6 +1987,8 @@ def _render_once(
                      "-global_quality", "28" if quality == "draft" else "21", "-pix_fmt", "nv12"]
     else:
         video_enc = ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p"]
+    if quality == "master" and encoder != "qsv":
+        video_enc += ["-maxrate", MASTER_MAXRATE, "-bufsize", "40M"]
     out_opts: list[str] = []
     if int(prof["ffmpeg_threads"]) > 0:
         out_opts += ["-threads", str(prof["ffmpeg_threads"])]

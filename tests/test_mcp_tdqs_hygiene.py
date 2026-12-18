@@ -18,7 +18,7 @@ import mcp_server as m  # noqa: E402
 
 class TestMcpTdqsHygiene(unittest.TestCase):
     def test_exactly_41_tools(self) -> None:
-        self.assertEqual(len(m.TOOLS), 48)
+        self.assertEqual(len(m.TOOLS), 49)
 
     def test_hygiene_passes(self) -> None:
         errs = hygiene.check_tools(list(m.TOOLS))
@@ -29,8 +29,8 @@ class TestMcpTdqsHygiene(unittest.TestCase):
             text = (ROOT / name).read_text(encoding="utf-8")
             # Full catalog count must stay visible; core profile is additive honesty.
             self.assertTrue(
-                re.search(r"48\s+tools|48\s+full|48\s+инструмент|\*\*48\*\*", text, flags=re.I),
-                msg=f"{name} must still claim the full 48-tool catalog",
+                re.search(r"49\s+tools|49\s+full|49\s+инструмент|\*\*49\*\*", text, flags=re.I),
+                msg=f"{name} must still claim the full 49-tool catalog",
             )
             self.assertTrue(
                 re.search(r"18\s+(happy-path\s+)?tools|18\s+core|18\s+инструмент|\*\*18\*\*", text, flags=re.I)

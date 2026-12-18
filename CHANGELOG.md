@@ -4,6 +4,24 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **07 export «Master»:** two-pass EBU R128 loudnorm to −16 LUFS / −1.5 dBTP (video stream copied),
+  then the Media QA gate with a hash-bound report `out/<stem>_qa.json`; silent timelines are refused.
+  Measured on a local 07 project: −13.79 → −16.01 LUFS, QA 12 checks, 0 hard fails.
+- **07 node graphs:** `workflows/*.studio.json` (schema `dup-presenter.studio-graph.v1`), Kahn topological
+  order; cycles, dangling links, wrong input kinds and a missing GPU worker refuse before any work.
+  Shipped graphs: `default-photo-to-3d`, `photo-widescreen`, `text-to-picture`. Listed next to recipes in 07.
+- **MCP full profile 48 → 49:** `studio_run_graph`.
+- **Text to picture (`gen-2d`):** SDXL-Turbo task on the GPU worker (`POST /task/gen-2d`), else the free
+  official Hugging Face Space FLUX.1-schnell over the Gradio queue protocol through the egress guard
+  (exact host only, managed by the «Интернет» toggle). Refuses in power mode «local». Not run on a real GPU;
+  the anonymous live Space call returned the honest ZeroGPU-quota refusal.
+  Opt-in `DUP_SPACE_USE_HF_TOKEN=1`: `HF_TOKEN` is bound in the egress guard to that one Space host and sent only
+  on the queue calls (account quota instead of the anonymous one); off by default. Verified live with the opt-in:
+  a 1024×576 picture in 8.8 s on project `cmp-test` (result cached, not committed). Still not run on a real GPU worker.
+- **07 UI EN layer:** `scripts/console_static/timeline_i18n.js` translates tab 07 when the console language is EN.
+- `tests/test_studio_pipeline.py`: cache keys, paid lock, `/health/ready`, `gen-2d` validation, Space protocol
+  (fakes, no network), graphs, −16 LUFS master on a synthetic tone (skipped without ffmpeg).
+
 ## [0.1.58] - 2026-12-19
 
 Target release: v0.1.58

@@ -35,6 +35,7 @@ _CSS = "text/css; charset=utf-8"
 EXTRA_STATIC: dict[str, tuple[str, str]] = {
     "/static/power_ui.js": ("power_ui.js", _JS),
     "/static/power_ui.css": ("power_ui.css", _CSS),
+    "/static/timeline_i18n.js": ("timeline_i18n.js", _JS),
 }
 
 PLAYER_BUILD_HINT = "run: npm run build:player (creates scripts/console_static/player.js)"

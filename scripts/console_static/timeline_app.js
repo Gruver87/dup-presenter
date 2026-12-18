@@ -124,7 +124,7 @@
     return j;
   }
 
-  const CACHED_PATHS = new Set(["/api/tl/fx", "/api/tl/tts", "/api/tl/model-clip", "/api/tl/gpu"]);
+  const CACHED_PATHS = new Set(["/api/tl/fx", "/api/tl/tts", "/api/tl/model-clip", "/api/tl/gpu", "/api/tl/gen2d"]);
   async function runJob(path, body, onProgress) {
     if (CACHED_PATHS.has(path) && $("tlCacheFresh") && $("tlCacheFresh").checked) body = Object.assign({}, body, { fresh: true });
     const j = await api(path, body);
@@ -1398,7 +1398,7 @@
   }
   function renderRecipes() {
     $("tlRecipes").innerHTML = RCP.list.map((x) => `<button type="button" class="tl-rcp ${x.id === RCP.pick ? "on" : ""}" data-rcp="${esc(x.id)}">
-      <b>${esc(x.title)}${x.needs_worker ? " ☁" : ""}</b><span>${esc(x.desc)}</span></button>`).join("");
+      <b>${esc(x.title)}${x.needs_worker ? " ☁" : ""}</b><span>${x.graph ? `граф из workflows/ · нод: ${x.nodes} · ` : ""}${esc(x.desc)}</span></button>`).join("");
     updateRecipeSel();
   }
   function recipeImages() {
@@ -1535,6 +1535,31 @@
   $("tlFx3d").onclick = () => gpuFx("image-to-3d", "Строю 3D-модель");
   $("tlFxAnimate").onclick = () => gpuFx("gen-video", "Оживляю фото");
   $("tlFxSmooth").onclick = () => runFx({ op: "smooth", mode: $("tlFxSmoothMode").value }, "Считаю плавность");
+  $("tlGenRun").onclick = async () => {
+    const prompt = $("tlGenPrompt").value.trim();
+    if (prompt.length < 3) { setMsg("tlGenMsg", "Опиши картинку хотя бы парой слов", "err"); return; }
+    const btn = $("tlGenRun");
+    btn.disabled = true;
+    setMsg("tlGenMsg", "Рисую…");
+    try {
+      const res = await runJob("/api/tl/gen2d", {
+        slug: S.slug, prompt, aspect: $("tlGenAspect").value, seed: Number($("tlGenSeed").value) || 0, route: $("tlGenRoute").value,
+      }, (j) => setMsg("tlGenMsg", `${j.message}${j.progress > 0.02 ? ` (${Math.round(j.progress * 100)}%)` : ""}`));
+      const nm = res.media;
+      if (!media(nm.id)) S.proj.media.push(nm);
+      changed({ timeline: false });
+      S.mediaSel = new Set([nm.id]);
+      renderMedia();
+      updateFxTarget();
+      const extra = (nm.fx_method ? ` · ${nm.fx_method}` : "") + (nm.cache === "hit" ? " · взято из кэша, без пересчёта" : "")
+        + (nm.route_note ? ` · ${nm.route_note}` : "");
+      setMsg("tlGenMsg", `Готово: «${nm.name}» в медиатеке${extra}`, "ok");
+    } catch (err) {
+      setMsg("tlGenMsg", `Не получилось: ${err.message}`, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  };
 
   const MASK = { drawing: false, last: null };
   function openMask() {
@@ -2919,6 +2944,7 @@
     $("tlExpRange").querySelector('[value="io"]').disabled = !io;
     setMsg("tlExpMsg", `Ролик ${fmtTime(projDur())}, ${dims().W}×${dims().H}, ${S.proj.fps} кадр/с. Файл появится в папке out/.`);
     setMsg("tlExpSealMsg", "");
+    setMsg("tlExpQaMsg", "");
     const qsv = W.last && W.last.local ? W.last.local.quicksync : null;
     $("tlExpQsv").disabled = qsv === false;
     if (qsv === false) $("tlExpQsv").checked = false;
@@ -2929,6 +2955,12 @@
     if (s.error) { setMsg("tlExpSealMsg", `Печать не поставлена: ${s.error}`, "err"); return; }
     const head = s.already ? "Эта версия файла уже запечатана" : "Печать поставлена";
     setMsg("tlExpSealMsg", `${head}: ${s.pack} · SHA-256 ${s.sha256.slice(0, 16)}… · сверка байтов: ${s.verify.bytes_match ? "совпадают" : "НЕ совпадают"}${s.prev ? ` · предыдущая версия: ${s.prev}` : ""}. ${s.honesty}`, s.ok ? "ok" : "err");
+  }
+  function showQa(q) {
+    if (!q) { setMsg("tlExpQaMsg", ""); return; }
+    const head = q.ok ? `Проверка качества пройдена (${q.checks} проверок)` : `Проверка качества НЕ пройдена: жёстких ошибок ${q.hard_fails}`;
+    const fails = q.failed.length ? ` · ${q.failed.join(" · ")}` : "";
+    setMsg("tlExpQaMsg", `${head} · громкость ${q.lufs} LUFS · пик ${q.true_peak} dBTP · отчёт ${q.report}${fails}`, q.ok ? "ok" : "err");
   }
   $("tlExpVerify").onclick = async () => {
     const r = await api("/api/tl/seal-verify", { slug: S.slug });
@@ -2945,6 +2977,7 @@
     btn.disabled = true;
     $("tlExpVideo").hidden = true;
     $("tlExpLink").hidden = true;
+    setMsg("tlExpQaMsg", "");
     const io = $("tlExpRange").value === "io";
     try {
       const res = await runJob("/api/tl/render", {
@@ -2962,6 +2995,7 @@
       a.hidden = false;
       setMsg("tlExpMsg", `Готово: ${res.file} · ${res.duration} с · ${res.width}×${res.height} · ${(res.bytes / 1048576).toFixed(1)} МБ${res.has_audio ? " · со звуком" : ""} · ${res.encoder}, ${res.seconds} с${res.encoder_note ? ` · ${res.encoder_note}` : ""}`, "ok");
       showSeal(res.seal);
+      showQa(res.qa);
     } catch (err) {
       setMsg("tlExpMsg", `Экспорт не удался: ${err.message}`, "err");
     } finally {

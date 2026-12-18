@@ -65,7 +65,7 @@ Docker (порт **8787**): `.\scripts\docker_console.ps1`
 
 | Русский | English |
 |---------|---------|
-| ![пульт RU](console/console-ru.png) | ![console EN](console/console-en.png) |
+| ![07 · монтажная студия: экспорт MP4 с печатью ProofPack (RU)](console/console-ru.png) | ![07 · editing studio: MP4 export with ProofPack seal (EN)](console/console-en.png) |
 
 | 02 · Редактор (RU) | 02 · Editor (EN) |
 |--------------------|------------------|

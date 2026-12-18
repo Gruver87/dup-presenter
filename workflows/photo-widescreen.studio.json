@@ -1,0 +1,37 @@
+{
+  "schema": "dup-presenter.studio-graph.v1",
+  "title": "Фото на широкий кадр с подписью",
+  "images": 1,
+  "text": true,
+  "desc": "Дорисовать края картинки до 16:9 без обрезки (OpenCV, офлайн) → таймлайн с подписью на 4 с.",
+  "nodes": [
+    {
+      "id": "photo",
+      "type": "input",
+      "params": {
+        "media": "$1"
+      }
+    },
+    {
+      "id": "wide",
+      "type": "outpaint",
+      "in": [
+        "photo"
+      ],
+      "params": {
+        "aspect": "16:9"
+      }
+    },
+    {
+      "id": "out",
+      "type": "timeline",
+      "in": [
+        "wide"
+      ],
+      "params": {
+        "text": "$text",
+        "image_seconds": 4
+      }
+    }
+  ]
+}

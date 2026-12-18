@@ -3,14 +3,14 @@
   "ok": true,
   "ready": false,
   "counts": {
-    "tools_full": 48,
+    "tools_full": 49,
     "tools_core": 18,
     "resources": 124,
     "paid": 2,
     "hard": 0,
     "soft": 0,
-    "with_long_description": 48,
-    "with_output_schema": 36
+    "with_long_description": 49,
+    "with_output_schema": 37
   },
   "ratios": {
     "mcp_contract_hard_zero": true,
@@ -81,6 +81,7 @@
     "storyboard_status",
     "studio_health",
     "studio_image_to_3d",
+    "studio_run_graph",
     "studio_run_recipe",
     "transcript_cut",
     "translate_deck",

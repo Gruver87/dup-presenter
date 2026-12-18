@@ -112,7 +112,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 
 | Русский | English |
 |---------|---------|
-| ![пульт RU](docs/console/console-ru.png) | ![console EN](docs/console/console-en.png) |
+| ![07 · монтажная студия: экспорт MP4 с печатью ProofPack (RU)](docs/console/console-ru.png) | ![07 · editing studio: MP4 export with ProofPack seal (EN)](docs/console/console-en.png) |
 
 ## Pipeline
 
@@ -139,7 +139,7 @@ deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm �
 | `build_publish_pack` | Текст/метаданные для публикации |
 | `make_short_cutdown` | Short из длинного deck |
 
-Полный каталог — **48 tools** / **48** full (`--profile full`). Матрица: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+Полный каталог — **49 tools** / **49** full (`--profile full`). Матрица: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 
 ```json
 {

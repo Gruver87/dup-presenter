@@ -8,6 +8,7 @@ Contract used by the montage studio (scripts/worker_mesh.py):
   POST /task/upscale?scale=2|4 raw image bytes -> PNG (Real-ESRGAN x4plus via spandrel)
   POST /task/image-to-3d       raw image bytes -> GLB (TripoSR)
   POST /task/gen-video?frames=14&fps=7  raw image bytes -> MP4 (Stable Video Diffusion XT, needs HF_TOKEN + license)
+  POST /task/gen-2d?aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (SDXL-Turbo, text to picture)
 Every route except /health/live requires "Authorization: Bearer <WORKER_TOKEN>".
 One GPU task at a time: a second request gets 503 BUSY instead of queueing on a 15 GB card.
 
@@ -83,6 +84,7 @@ def _tasks_available() -> dict[str, str]:
         "upscale": "ok" if iu.find_spec("spandrel") else "нет пакета spandrel",
         "image-to-3d": "ok" if (TRIPOSR_DIR / "tsr").is_dir() else f"TripoSR не установлен в {TRIPOSR_DIR}",
         "gen-video": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
+        "gen-2d": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
     }
     if out["gen-video"] == "ok" and not (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")):
         out["gen-video"] = "нужен HF_TOKEN и принятая лицензия stable-video-diffusion-img2vid-xt"
@@ -265,7 +267,61 @@ def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
         return out.read_bytes(), "video/mp4"
 
 
-TASKS = {"remove-bg": task_remove_bg, "upscale": task_upscale, "image-to-3d": task_image_to_3d, "gen-video": task_gen_video}
+GEN2D_SIZES = {"16:9": (1024, 576), "9:16": (576, 1024), "1:1": (768, 768)}
+
+
+def _int_param(params: dict[str, str], key: str, default: int, lo: int, hi: int) -> int:
+    raw = params.get(key)
+    if raw in (None, ""):
+        return default
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise TaskError(400, f"{key}: нужно целое число") from exc
+    if not lo <= val <= hi:
+        raise TaskError(400, f"{key}: от {lo} до {hi}")
+    return val
+
+
+def _sdxl_turbo() -> Any:
+    if "sdxl_turbo" not in _MODELS:
+        import torch
+        from diffusers import AutoPipelineForText2Image
+
+        cuda = _device() == "cuda"
+        pipe = AutoPipelineForText2Image.from_pretrained(
+            "stabilityai/sdxl-turbo", torch_dtype=torch.float16 if cuda else torch.float32, variant="fp16" if cuda else None)
+        if cuda:
+            pipe.enable_model_cpu_offload()
+        _MODELS["sdxl_turbo"] = pipe
+    return _MODELS["sdxl_turbo"]
+
+
+def task_gen_2d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    import json
+
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise TaskError(400, 'тело запроса: JSON {"prompt": "..."}') from exc
+    prompt = " ".join(str(body.get("prompt") or "").split()) if isinstance(body, dict) else ""
+    if not 3 <= len(prompt) <= 1000:
+        raise TaskError(400, "описание картинки: от 3 до 1000 символов")
+    aspect = params.get("aspect") or "16:9"
+    if aspect not in GEN2D_SIZES:
+        raise TaskError(400, "aspect: 16:9, 9:16 или 1:1")
+    w, h = GEN2D_SIZES[aspect]
+    steps = _int_param(params, "steps", 4, 1, 4)
+    seed = _int_param(params, "seed", 0, 0, 2**31 - 1)
+    import torch
+
+    img = _sdxl_turbo()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
+                        generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    return _png(img), "image/png"
+
+
+TASKS = {"remove-bg": task_remove_bg, "upscale": task_upscale, "image-to-3d": task_image_to_3d, "gen-video": task_gen_video,
+         "gen-2d": task_gen_2d}
 
 
 @app.post("/task/{name}")

@@ -1,6 +1,6 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-18T20:55:13Z` from live catalogs._
+_Generated `2026-12-18T22:26:16Z` from live catalogs._
 
 ## Snapshot
 
@@ -12,7 +12,7 @@ _Generated `2026-12-18T20:55:13Z` from live catalogs._
 | Mood packs | 10 |
 | Shot recipes | 5 |
 | Decks in corpus | 110 |
-| MCP core / full | 18 / 48 |
+| MCP core / full | 18 / 49 |
 
 ## Product notes
 
@@ -22,7 +22,7 @@ _Generated `2026-12-18T20:55:13Z` from live catalogs._
 
 ## MCP profiles
 
-Default agent surface is --profile core (18). Full catalog: --profile full (48).
+Default agent surface is --profile core (18). Full catalog: --profile full (49).
 
 ### Core (default)
 
@@ -30,7 +30,7 @@ Default agent surface is --profile core (18). Full catalog: --profile full (48).
 
 ### Full-only
 
-`apply_brand_kit`, `auto_fix_deck`, `avatar_lab_status`, `cinema_oneshot`, `course_pack`, `export_blender_stage`, `export_otio`, `export_pptx`, `find_semantic_shorts`, `generate_ideas`, `idea_to_deck`, `import_office`, `insert_slide`, `list_actors`, `list_brands`, `list_music_catalog`, `merge_videos`, `move_slide`, `plan_video_pack`, `remove_slide`, `render_slide_clip`, `run_batch_factory`, `screen_reframe`, `skeleton_cinema_direct`, `studio_health`, `studio_image_to_3d`, `studio_run_recipe`, `transcript_cut`, `translate_deck`, `write_provenance_sidecar`
+`apply_brand_kit`, `auto_fix_deck`, `avatar_lab_status`, `cinema_oneshot`, `course_pack`, `export_blender_stage`, `export_otio`, `export_pptx`, `find_semantic_shorts`, `generate_ideas`, `idea_to_deck`, `import_office`, `insert_slide`, `list_actors`, `list_brands`, `list_music_catalog`, `merge_videos`, `move_slide`, `plan_video_pack`, `remove_slide`, `render_slide_clip`, `run_batch_factory`, `screen_reframe`, `skeleton_cinema_direct`, `studio_health`, `studio_image_to_3d`, `studio_run_graph`, `studio_run_recipe`, `transcript_cut`, `translate_deck`, `write_provenance_sidecar`
 
 See also [MCP_TOOL_MAP.md](MCP_TOOL_MAP.md).
 
