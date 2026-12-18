@@ -4,6 +4,27 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.58] - 2026-12-19
+
+Target release: v0.1.58
+
+- **Console tab 07 — montage studio:** timeline editor with task queue, takes/tags,
+  LUT/mixer/ducking, 3D viewport + model catalog, retouch (remove object, outpaint,
+  upscale, smooth motion), storyboard; export with optional Intel QuickSync
+  (automatic x264 fallback, measured not faster on a short 720p clip).
+- **Result cache:** content-addressed SHA-256 cache for fx / TTS / 3D turntables
+  under `work/result_cache/` (tampered entry = miss; LRU prune above 5 GB).
+- **Optional GPU worker:** `scripts/gpu_worker_server.py` + `scripts/colab_worker.ipynb`
+  + `worker_mesh.py` — Bearer token bound to the worker host in the egress guard,
+  `/health/ready`, soft-refuse to local; never probed in power mode «local».
+  Not run on Colab from CI or this release process.
+- **Background removal** via local rembg; **recipes** `photo_3d_orbit`,
+  `cutout_over_bg`, `vertical_short` (refuse before work when a step cannot run).
+- **MCP full profile 45 → 48:** `studio_health`, `studio_image_to_3d`, `studio_run_recipe`.
+- **07 export ProofPack seal:** one pack per content hash with `--prev` lineage;
+  verify = byte match only (not authenticity, not QA, not PASS).
+- `requirements-dev.txt` adds `fastapi` / `uvicorn` for the worker contract tests.
+
 ## [0.1.57] - 2026-12-17
 
 Target release: v0.1.57
