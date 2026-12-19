@@ -804,6 +804,14 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <option value="high">High Quality (1080p Sharp)</option>
             </select>
           </label>
+          <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;" title="Кодировщик финального прохода ffmpeg. Авто — Intel Quick Sync (встроенная графика Intel), если он прошёл пробное кодирование одного кадра, иначе обычный x264 на процессоре. Лимиты битрейта Media QA те же. Число параллельных окон рендера подбирается само по свободной памяти.">
+            Кодировщик
+            <select id="sbHwAccelSel" style="font-size:0.82rem;">
+              <option value="auto" selected>Авто (Quick Sync, если есть)</option>
+              <option value="qsv">Только Intel Quick Sync</option>
+              <option value="cpu">Процессор (x264)</option>
+            </select>
+          </label>
           <button class="btn sm" id="sbOtioBtn" disabled title="Экспорт OpenTimelineIO (.otio) для DaVinci Resolve / Premiere Pro / Kdenlive">Экспорт .otio</button>
           <span id="sbMsg" style="font-size:0.82rem;color:var(--muted);"></span>
         </div>

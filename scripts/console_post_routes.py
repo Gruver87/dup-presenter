@@ -2673,6 +2673,11 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 h._json(400, {"ok": False, "error": "crf must be in [14, 32]"})
                 return
             cmd += ["--crf", str(crf_val)]
+        hw_accel = str(body.get("hw_accel") or "auto").strip().lower()
+        if hw_accel not in ("auto", "qsv", "cpu"):
+            h._json(400, {"ok": False, "error": "hw_accel must be 'auto', 'qsv', or 'cpu'"})
+            return
+        cmd += ["--hw-accel", hw_accel]
         if not srv.JOBS.start("render", slug, cmd):
             h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождись её завершения."})
             return

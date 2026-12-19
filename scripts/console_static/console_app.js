@@ -720,6 +720,7 @@ async function sbPost(path, okMsg) {
             slug: CURRENT_SLUG,
             draft: false,
             quality: $("sbQualitySel") ? $("sbQualitySel").value : "standard",
+            hw_accel: $("sbHwAccelSel") ? $("sbHwAccelSel").value : "auto",
             real_media: !!( $("newRealMediaCheck") && $("newRealMediaCheck").checked ),
             consensus: !!(
               $("newRealMediaConsensusCheck") &&

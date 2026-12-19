@@ -21,6 +21,21 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - **07 UI EN layer:** `scripts/console_static/timeline_i18n.js` translates tab 07 when the console language is EN.
 - `tests/test_studio_pipeline.py`: cache keys, paid lock, `/health/ready`, `gen-2d` validation, Space protocol
   (fakes, no network), graphs, −16 LUFS master on a synthetic tone (skipped without ffmpeg).
+- **Intel laptops (`scripts/hw_accel.py`):** `build_deck.py --hw-accel auto|qsv|cpu` (default `auto`, or
+  `DUP_HW_ACCEL`). `auto` uses Intel Quick Sync (`h264_qsv`) for the ffmpeg broadcast pass (standard master
+  post-pass and HQ/UHD final encode) only after `ffmpeg -encoders` lists it and a 1-frame QVBR test encode
+  succeeds; otherwise libx264, and a failed QSV encode is retried once on libx264. `qsv` fails closed.
+  QSV runs QVBR (`-global_quality` = CRF) under the same `-maxrate`/`-bufsize`, High@4.1/5.1, BT.709 VUI.
+  Remotion's in-process encode (drafts, single-pass profile) stays libx264.
+  Measured on Intel Graphics (no discrete GPU), 24 s `cinema-stage-mage` master: encode 6.1 s vs 13.8 s
+  (libx264 slow), PSNR 49.5 vs 49.4 dB, Media QA PASS; whole build 122 s vs 128 s (Remotion frames dominate).
+  HQ with QSV: 12.3 Mbps under the 24 Mbps ceiling, Media QA PASS.
+- **Remotion `--concurrency auto`:** workers capped by free RAM (1.5 GB per 3D worker, 0.75 GB 2D, 2.5 GB
+  reserve), half the logical CPUs and an iGPU ceiling (6 for 3D decks); a discrete GPU keeps Remotion's default
+  unless RAM is short. Measured: 8 workers on the 3D deck used ~0.8 GB each; auto chose 6, build 106 s
+  (same as 8), min free RAM 16.2 GB. Low-RAM behaviour (8 GB laptops) is computed, not measured.
+- **Console:** «Кодировщик» select next to master quality; `/api/render` forwards `--hw-accel` (400 on unknown).
+- `tests/test_hw_accel.py` (25), `tests/test_console_render_hw_accel.py` (2).
 
 ## [0.1.58] - 2026-12-19
 

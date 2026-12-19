@@ -246,6 +246,12 @@ def _validate_cinema_media_params(
                 )
 from theme_catalog import THEME_IDS  # noqa: E402
 from broadcast_encode import UHD_H264_LEVEL  # noqa: E402
+from hw_accel import (  # noqa: E402
+    HW_ACCEL_ENV,
+    HW_ACCEL_MODES,
+    auto_remotion_concurrency,
+    default_hw_accel_mode,
+)
 from render_quality import (  # noqa: E402
     HQ_BUFSIZE,
     HQ_CAS_STRENGTH,
@@ -2776,6 +2782,7 @@ def _render_hq_master(
     resolved_h: int,
     run_job,
     quality: str = "high",
+    hw_accel: str = "cpu",
 ) -> dict:
     """High-quality / UHD master: near-lossless 4:4:4 Remotion intermediate, then ONE final encode.
 
@@ -2821,15 +2828,17 @@ def _render_hq_master(
             target_width=(resolved_w if scale > 1.0 else None),
             target_height=(resolved_h if scale > 1.0 else None),
             h264_level=h264_level,
+            hw_accel=hw_accel,
         )
     except Exception:
         print(f"[{tag}] final encode failed; near-lossless intermediate kept for inspection: {intermediate}", file=sys.stderr)
         raise
     intermediate.unlink(missing_ok=True)
     lanczos = f"/lanczos->{resolved_w}x{resolved_h}" if scale > 1.0 else ""
+    print(f"[hw] encoder={bc['encoder']} ({bc['encoder_reason']})")
     print(
         f"[encode] {tag.upper()} single final pass (yuv420p/bt709; {HQ_DEBAND_FILTER},cas={HQ_CAS_STRENGTH:g}; "
-        f"libx264 {HQ_FINAL_PRESET}/crf={HQ_FINAL_CRF}/maxrate={bc['maxrate']}{lanczos}): "
+        f"{bc['encoder']} {HQ_FINAL_PRESET}/crf={HQ_FINAL_CRF}/maxrate={bc['maxrate']}{lanczos}): "
         f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
     )
     return bc
@@ -2956,11 +2965,60 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "(dup_obsidian_cyan | dup_kodak_2383 | dup_neutral_filmic). Not applied to --draft."
         ),
     )
+    parser.add_argument(
+        "--hw-accel",
+        choices=HW_ACCEL_MODES,
+        default=default_hw_accel_mode(),
+        help=(
+            "Encoder for the ffmpeg broadcast pass (master post-pass and HQ/UHD final encode): "
+            "auto = Intel Quick Sync (h264_qsv) when it passes a 1-frame test encode, else libx264; "
+            "qsv = require Quick Sync (fail-closed); cpu = libx264. Same maxrate/bufsize ceiling as libx264. "
+            f"Default from {HW_ACCEL_ENV} or auto. Remotion's own in-process encode stays libx264"
+        ),
+    )
+    parser.add_argument(
+        "--concurrency",
+        default="auto",
+        help=(
+            "Remotion parallel workers: auto = cap by free RAM and absence of a discrete GPU "
+            "(budget 1.5 GB per worker for 3D slides, 0.75 GB for 2D), or a positive integer. "
+            "DUP_REMOTION_CONCURRENCY still overrides inside remotion_runner"
+        ),
+    )
     return parser
+
+
+def resolve_remotion_concurrency(value: str, slides: list[dict]) -> dict:
+    """``--concurrency`` -> ``{"concurrency": int | None, "reason": str}``."""
+    raw = str(value or "auto").strip().lower()
+    if raw == "auto":
+        return auto_remotion_concurrency(slides)
+    try:
+        n = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"--concurrency must be 'auto' or a positive integer, got {value!r}") from exc
+    if n < 1:
+        raise ValueError(f"--concurrency must be >= 1, got {n}")
+    return {"concurrency": n, "reason": "--concurrency explicit"}
 
 
 def main() -> int:
     args = build_arg_parser().parse_args()
+    if str(args.concurrency).strip().lower() != "auto":
+        try:
+            resolve_remotion_concurrency(args.concurrency, [])
+        except ValueError as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
+    if args.hw_accel == "qsv" and args.render:
+        from broadcast_encode import BroadcastEncodeError, _find_encoder_ffmpeg  # noqa: E402
+        from hw_accel import HwAccelError, resolve_video_encoder  # noqa: E402
+
+        try:
+            resolve_video_encoder("qsv", str(_find_encoder_ffmpeg()))
+        except (HwAccelError, BroadcastEncodeError) as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
 
     effective_crf = args.crf if args.crf is not None else (DRAFT_RENDER_CRF if args.draft else DEFAULT_RENDER_CRF)
     if not (CRF_MIN <= effective_crf <= CRF_MAX):
@@ -3262,7 +3320,15 @@ def main() -> int:
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
         write_subtitles(resolved)
 
+    conc_choice: dict = {}
+
     def _run_remotion_job(job: dict) -> None:
+        if not conc_choice:
+            conc_choice.update(resolve_remotion_concurrency(args.concurrency, resolved.get("slides") or []))
+            shown = conc_choice["concurrency"] if conc_choice["concurrency"] else "Remotion default"
+            print(f"[hw] Remotion concurrency={shown} ({conc_choice['reason']})")
+        if conc_choice["concurrency"] and "concurrency" not in job:
+            job = {**job, "concurrency": conc_choice["concurrency"]}
         jobs_dir = ROOT / "work" / "jobs"
         jobs_dir.mkdir(parents=True, exist_ok=True)
         pid = os.getpid()
@@ -3345,6 +3411,7 @@ def main() -> int:
                 resolved=resolved,
                 scale=effective_scale,
                 hwaccel=args.hwaccel,
+                hw_accel=args.hw_accel,
                 thumb_frame=thumb_frame,
                 out_thumb=out_thumb,
                 resolved_w=resolved_w,
@@ -3382,15 +3449,19 @@ def main() -> int:
                     sharpen_cas=cas_val,
                     target_width=(resolved_w if effective_scale > 1.0 else None),
                     target_height=(resolved_h if effective_scale > 1.0 else None),
+                    hw_accel=args.hw_accel,
                 )
+                print(f"[hw] encoder={bc['encoder']} ({bc['encoder_reason']})")
                 print(
-                    f"[encode] master broadcast pass (libx264/slow/crf={bc['crf']}/maxrate={bc['maxrate']}"
+                    f"[encode] master broadcast pass ({bc['encoder']}/slow/crf={bc['crf']}/maxrate={bc['maxrate']}"
                     f"{f'/cas={cas_val:g}' if cas_val else ''}"
                     f"{f'/lanczos->{resolved_w}x{resolved_h}' if effective_scale > 1.0 else ''}): "
                     f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
                 )
             else:
                 print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/14M, crf={effective_crf})")
+                if args.hw_accel != "cpu":
+                    print("[hw] no ffmpeg post-pass in this mode: Remotion encoded in-process with libx264")
         if args.cinema_grade and not args.draft:
             from color_pipeline import ColorPipelineError, grade_master_in_place  # noqa: E402
 
