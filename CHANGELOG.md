@@ -88,6 +88,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   dispatcher. Live console on :8790: 404 / invalid-JSON 400 / doctor / workspace / timeline-prefix / storyboard
   routes answered as before. File size is unchanged in substance (3829 lines incl. 104 headers); moving route
   groups to their own modules is a separate step.
+- **Refactor (no behaviour change): `mcp_server.handle_tool_call` 490 → 5 lines.** Each tool branch is now
+  `_tool_<name>(arguments)` (45 functions, 49 tools) behind `_TOOL_HANDLERS`; the five slide tools share
+  `_tool_slide_ops(name, arguments)` via `functools.partial`. Unknown names still raise `ValueError("Unknown tool: …")`.
+  Equivalence: every handler body AST-identical to its branch (45/45); table routes == branch conditions ==
+  the 49-tool `TOOLS` catalog; 103 old-vs-new probes (every tool with exploding and empty arguments, five unknown
+  names) with heavy helpers stubbed — same outcomes and same call sequences. Live stdio smoke: `initialize`,
+  `tools/list` (core profile 18/49), `tools/call list_decks` (110 decks), unknown tool → `isError`.
 
 ## [0.1.58] - 2026-12-19
 

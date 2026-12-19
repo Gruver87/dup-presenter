@@ -11,6 +11,7 @@ Run over stdio:
 from __future__ import annotations
 
 import base64
+import functools
 import importlib
 import io
 import json
@@ -1750,496 +1751,644 @@ def _resolve_path(p: str) -> Path:
     return path if path.is_absolute() else (ROOT / path)
 
 
-def handle_tool_call(name: str, arguments: dict) -> dict:
-    if name == "list_decks":
-        decks = []
-        for p in sorted((ROOT / "decks").glob("*.json")):
-            try:
-                d = json.loads(p.read_text(encoding="utf-8"))
-                decks.append({
-                    "file": f"decks/{p.name}",
-                    "slug": d.get("slug"),
-                    "lang": d.get("lang") or (d.get("voice") or {}).get("lang") or "ru",
-                    "aspect": d.get("aspect", "16:9"),
-                    "slides": len(d.get("slides") or []),
-                })
-            except Exception as exc:
-                decks.append({"file": f"decks/{p.name}", "error": str(exc)})
-        return {"decks": decks}
+def _tool_list_decks(arguments: dict) -> dict:
+    """MCP tool: list_decks."""
+    decks = []
+    for p in sorted((ROOT / "decks").glob("*.json")):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            decks.append({
+                "file": f"decks/{p.name}",
+                "slug": d.get("slug"),
+                "lang": d.get("lang") or (d.get("voice") or {}).get("lang") or "ru",
+                "aspect": d.get("aspect", "16:9"),
+                "slides": len(d.get("slides") or []),
+            })
+        except Exception as exc:
+            decks.append({"file": f"decks/{p.name}", "error": str(exc)})
+    return {"decks": decks}
 
-    if name == "audit_deck_claims":
-        dp = _resolve_path(arguments["deck"])
-        deck = json.loads(dp.read_text(encoding="utf-8"))
-        _lazy_import("build_deck", feature="audit_deck_claims").validate_deck(deck)
-        return audit_deck(deck, repo_root=Path(arguments["repo"]))
 
-    if name == "make_short_cutdown":
-        dp = _resolve_path(arguments["deck"])
-        deck = json.loads(dp.read_text(encoding="utf-8"))
-        mc = _lazy_import("make_cutdown", feature="make_short_cutdown")
-        short = mc.build_short_cutdown(deck, max_slides=int(arguments.get("max_slides", 4)))
-        saved = None
-        if arguments.get("write"):
-            out_p = ROOT / "decks" / f"{short['slug']}.json"
-            out_p.write_text(json.dumps(short, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            saved = str(out_p)
-        return {"slug": short["slug"], "aspect": short["aspect"], "slides": len(short["slides"]), "saved": saved}
+def _tool_audit_deck_claims(arguments: dict) -> dict:
+    """MCP tool: audit_deck_claims."""
+    dp = _resolve_path(arguments["deck"])
+    deck = json.loads(dp.read_text(encoding="utf-8"))
+    _lazy_import("build_deck", feature="audit_deck_claims").validate_deck(deck)
+    return audit_deck(deck, repo_root=Path(arguments["repo"]))
 
-    if name == "run_media_qa":
-        mp4 = _resolve_path(arguments["mp4"])
-        mqa = _lazy_import("media_qa", feature="run_media_qa")
-        qa_quality = arguments.get("quality")
-        if qa_quality is not None:
-            qa_quality = str(qa_quality).strip().lower()
-            if qa_quality not in ("standard", "high", "uhd"):
-                raise ValueError("quality must be standard|high|uhd")
-        return mqa.run_media_qa(
-            mp4,
-            expect_loudnorm=bool(arguments.get("expect_loudnorm", True)),
-            quality=qa_quality,
-        )
 
-    if name == "pronunciation_dictionary":
-        add_map = arguments.get("add")
-        if isinstance(add_map, dict) and add_map:
-            cur = load_pronunciation_overrides()
-            cur.update({str(k).strip().lower(): str(v).strip() for k, v in add_map.items()})
-            save_pronunciation_overrides(cur)
-        return {"overrides": load_pronunciation_overrides(), "total_entries": len(get_latin_ru())}
+def _tool_make_short_cutdown(arguments: dict) -> dict:
+    """MCP tool: make_short_cutdown."""
+    dp = _resolve_path(arguments["deck"])
+    deck = json.loads(dp.read_text(encoding="utf-8"))
+    mc = _lazy_import("make_cutdown", feature="make_short_cutdown")
+    short = mc.build_short_cutdown(deck, max_slides=int(arguments.get("max_slides", 4)))
+    saved = None
+    if arguments.get("write"):
+        out_p = ROOT / "decks" / f"{short['slug']}.json"
+        out_p.write_text(json.dumps(short, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        saved = str(out_p)
+    return {"slug": short["slug"], "aspect": short["aspect"], "slides": len(short["slides"]), "saved": saved}
 
-    if name == "build_publish_pack":
-        rp = _resolve_path(arguments.get("resolved") or "src/generated/deck_resolved.json")
-        resolved = json.loads(rp.read_text(encoding="utf-8"))
-        mp4 = ROOT / "out" / f"{resolved['slug']}.mp4"
-        pack = build_publish_pack(resolved, mp4_path=mp4 if mp4.is_file() else None)
-        return {k: str(v) for k, v in pack.items()}
 
-    if name == "deck_doctor":
-        dp = _resolve_path(arguments["deck"])
-        return load_and_diagnose(dp, overwrite=bool(arguments.get("overwrite", False)))
+def _tool_run_media_qa(arguments: dict) -> dict:
+    """MCP tool: run_media_qa."""
+    mp4 = _resolve_path(arguments["mp4"])
+    mqa = _lazy_import("media_qa", feature="run_media_qa")
+    qa_quality = arguments.get("quality")
+    if qa_quality is not None:
+        qa_quality = str(qa_quality).strip().lower()
+        if qa_quality not in ("standard", "high", "uhd"):
+            raise ValueError("quality must be standard|high|uhd")
+    return mqa.run_media_qa(
+        mp4,
+        expect_loudnorm=bool(arguments.get("expect_loudnorm", True)),
+        quality=qa_quality,
+    )
 
-    if name == "render_deck":
-        return _start_render(
-            _resolve_path(arguments["deck"]),
-            skip_tts=bool(arguments.get("skip_tts", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-            dry_run=bool(arguments.get("dry_run", False)),
-        )
 
-    if name == "render_status":
-        return _render_status(str(arguments["slug"]))
+def _tool_pronunciation_dictionary(arguments: dict) -> dict:
+    """MCP tool: pronunciation_dictionary."""
+    add_map = arguments.get("add")
+    if isinstance(add_map, dict) and add_map:
+        cur = load_pronunciation_overrides()
+        cur.update({str(k).strip().lower(): str(v).strip() for k, v in add_map.items()})
+        save_pronunciation_overrides(cur)
+    return {"overrides": load_pronunciation_overrides(), "total_entries": len(get_latin_ru())}
 
-    if name == "preview_stills":
-        return _preview_stills(
-            _resolve_path(arguments["deck"]),
-            only_slide=str(arguments.get("only_slide") or "").strip(),
-            skip_tts=bool(arguments.get("skip_tts", False)),
-            include_images=bool(arguments.get("include_images", False)),
-        )
 
-    if name in ("get_slide", "update_slide", "insert_slide", "remove_slide", "move_slide"):
-        return _handle_slide_tool(name, arguments)
+def _tool_build_publish_pack(arguments: dict) -> dict:
+    """MCP tool: build_publish_pack."""
+    rp = _resolve_path(arguments.get("resolved") or "src/generated/deck_resolved.json")
+    resolved = json.loads(rp.read_text(encoding="utf-8"))
+    mp4 = ROOT / "out" / f"{resolved['slug']}.mp4"
+    pack = build_publish_pack(resolved, mp4_path=mp4 if mp4.is_file() else None)
+    return {k: str(v) for k, v in pack.items()}
 
-    if name == "skeleton_cinema_direct":
-        scd = _lazy_import("skeleton_cinema_director", feature="skeleton_cinema_direct")
-        mc = _lazy_import("mcp_contract", feature="skeleton_cinema_direct")
-        estimate_only = bool(arguments.get("estimate_only", False))
-        llm = str(arguments.get("llm") or "auto")
-        plan = scd.art_direct(llm)
-        gen = str(arguments.get("gen") or "").strip()
-        plan["generation"] = None
-        # Rough credit estimate: 1 per shot when gen requested (honesty: not vendor invoice)
-        shot_n = len(plan.get("shots") or [])
-        estimate = max(1, shot_n) if gen else 0
-        budget = arguments.get("budget")
-        if gen and budget is not None:
-            mc.paid_preflight("skeleton_cinema_direct", estimate=estimate, budget=int(budget))
-        if gen and not estimate_only:
-            plan["generation"] = scd.maybe_generate(plan, gen.lower(), str(arguments.get("tier") or "previs"))
-        elif gen and estimate_only:
-            plan["generation"] = {
-                "skipped": True,
-                "estimate_only": True,
-                "estimate_credits": estimate,
-                "provider": gen.lower(),
-            }
-        if arguments.get("apply_deck") and not estimate_only:
-            plan["deck_patched_slides"] = scd.apply_plan_to_deck(plan)
-        if (arguments.get("handoff_comfy", True) or scd._control_pack().get("ready")) and not estimate_only:
-            hp = scd.write_comfy_handoff(plan)
-            plan["comfy_handoff"] = str(hp)
-        if not estimate_only:
-            scd.OUT_PLAN.parent.mkdir(parents=True, exist_ok=True)
-            scd.OUT_PLAN.write_text(
-                __import__("json").dumps(plan, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
-        return {
-            "ok": True,
-            "estimate_only": estimate_only,
+
+def _tool_deck_doctor(arguments: dict) -> dict:
+    """MCP tool: deck_doctor."""
+    dp = _resolve_path(arguments["deck"])
+    return load_and_diagnose(dp, overwrite=bool(arguments.get("overwrite", False)))
+
+
+def _tool_render_deck(arguments: dict) -> dict:
+    """MCP tool: render_deck."""
+    return _start_render(
+        _resolve_path(arguments["deck"]),
+        skip_tts=bool(arguments.get("skip_tts", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+        dry_run=bool(arguments.get("dry_run", False)),
+    )
+
+
+def _tool_render_status(arguments: dict) -> dict:
+    """MCP tool: render_status."""
+    return _render_status(str(arguments["slug"]))
+
+
+def _tool_preview_stills(arguments: dict) -> dict:
+    """MCP tool: preview_stills."""
+    return _preview_stills(
+        _resolve_path(arguments["deck"]),
+        only_slide=str(arguments.get("only_slide") or "").strip(),
+        skip_tts=bool(arguments.get("skip_tts", False)),
+        include_images=bool(arguments.get("include_images", False)),
+    )
+
+
+def _tool_slide_ops(arguments: dict, name: str) -> dict:
+    """MCP tool: slide edit tools (get/update/insert/remove/move)."""
+    return _handle_slide_tool(name, arguments)
+
+
+def _tool_skeleton_cinema_direct(arguments: dict) -> dict:
+    """MCP tool: skeleton_cinema_direct."""
+    scd = _lazy_import("skeleton_cinema_director", feature="skeleton_cinema_direct")
+    mc = _lazy_import("mcp_contract", feature="skeleton_cinema_direct")
+    estimate_only = bool(arguments.get("estimate_only", False))
+    llm = str(arguments.get("llm") or "auto")
+    plan = scd.art_direct(llm)
+    gen = str(arguments.get("gen") or "").strip()
+    plan["generation"] = None
+    # Rough credit estimate: 1 per shot when gen requested (honesty: not vendor invoice)
+    shot_n = len(plan.get("shots") or [])
+    estimate = max(1, shot_n) if gen else 0
+    budget = arguments.get("budget")
+    if gen and budget is not None:
+        mc.paid_preflight("skeleton_cinema_direct", estimate=estimate, budget=int(budget))
+    if gen and not estimate_only:
+        plan["generation"] = scd.maybe_generate(plan, gen.lower(), str(arguments.get("tier") or "previs"))
+    elif gen and estimate_only:
+        plan["generation"] = {
+            "skipped": True,
+            "estimate_only": True,
             "estimate_credits": estimate,
-            "budget": budget,
-            "title_ru": plan.get("title_ru"),
-            "shots": shot_n,
-            "llm_backend": plan.get("llm_backend"),
-            "plan": str(scd.OUT_PLAN) if not estimate_only else None,
-            "generation": plan.get("generation"),
-            "comfy_handoff": plan.get("comfy_handoff"),
-            "control_ready": (plan.get("control") or {}).get("ready"),
+            "provider": gen.lower(),
         }
-
-    if name == "cinema_oneshot":
-        co = _lazy_import("cinema_oneshot", feature="cinema_oneshot")
-        mc = _lazy_import("mcp_contract", feature="cinema_oneshot")
-        if arguments.get("budget") is None:
-            raise ValueError("cinema_oneshot requires budget (credit limit)")
-        estimate_only = bool(arguments.get("estimate_only", False))
-        idem_key = str(arguments.get("idempotency_key") or "").strip()
-        args_fp = mc.args_fingerprint("cinema_oneshot", dict(arguments))
-        if idem_key:
-            cached = mc.lookup_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp)
-            if cached is not None:
-                out = dict(cached.get("result") or {})
-                out["idempotency_replay"] = True
-                out["error_code"] = "MCP_IDEMPOTENCY_REPLAY"
-                return out
-        result = co.run_oneshot(
-            str(arguments["topic"]),
-            slug=str(arguments["slug"]),
-            duration_sec=int(arguments.get("duration") or 20),
-            provider=str(arguments.get("provider") or "auto"),
-            tier=str(arguments.get("tier") or "previs"),
-            mode=str(arguments.get("mode") or "stitched"),
-            keep_native_audio=bool(arguments.get("keep_native_audio", False)),
-            approve_all=bool(arguments.get("approve_all", False)),
-            offline_only=bool(arguments.get("offline_only", False)),
-            render=bool(arguments.get("render", False)),
-            hq=bool(arguments.get("hq", False)),
-            lang=str(arguments.get("lang") or "ru"),
-            budget=int(arguments["budget"]),
-            plan_source=str(arguments.get("plan_source") or "llm"),
-            plan_script=arguments.get("plan_script"),
-            ref_pack=str(arguments.get("ref_pack") or "").strip() or None,
-            claim_identity_lock=bool(arguments.get("claim_identity_lock", False)),
-            estimate_only=estimate_only,
+    if arguments.get("apply_deck") and not estimate_only:
+        plan["deck_patched_slides"] = scd.apply_plan_to_deck(plan)
+    if (arguments.get("handoff_comfy", True) or scd._control_pack().get("ready")) and not estimate_only:
+        hp = scd.write_comfy_handoff(plan)
+        plan["comfy_handoff"] = str(hp)
+    if not estimate_only:
+        scd.OUT_PLAN.parent.mkdir(parents=True, exist_ok=True)
+        scd.OUT_PLAN.write_text(
+            __import__("json").dumps(plan, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
         )
-        if idem_key and isinstance(result, dict):
-            mc.store_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp, result=result)
-            result = {**result, "idempotency_stored": True}
-        return result
+    return {
+        "ok": True,
+        "estimate_only": estimate_only,
+        "estimate_credits": estimate,
+        "budget": budget,
+        "title_ru": plan.get("title_ru"),
+        "shots": shot_n,
+        "llm_backend": plan.get("llm_backend"),
+        "plan": str(scd.OUT_PLAN) if not estimate_only else None,
+        "generation": plan.get("generation"),
+        "comfy_handoff": plan.get("comfy_handoff"),
+        "control_ready": (plan.get("control") or {}).get("ready"),
+    }
 
-    if name == "generate_ideas":
-        ie = _lazy_import("idea_engine", feature="generate_ideas")
-        return ie.generate_ideas(
-            str(arguments["topic"]),
-            lang=str(arguments.get("lang") or "ru"),
-            genre=str(arguments.get("genre") or "all"),
-            count=int(arguments.get("count") or 5),
-            mode=str(arguments.get("mode") or "template"),
-            multi_agent=bool(arguments.get("multi_agent", False)),
-        )
 
-    if name == "idea_to_deck":
-        ie = _lazy_import("idea_engine", feature="idea_to_deck")
-        deck, deck_path = ie.write_idea_deck(
-            arguments["idea"],
-            ROOT / "decks",
-            slug=str(arguments.get("slug") or ""),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
-        return {"ok": True, "slug": deck["slug"], "path": str(deck_path), "slides": len(deck["slides"])}
+def _tool_cinema_oneshot(arguments: dict) -> dict:
+    """MCP tool: cinema_oneshot."""
+    co = _lazy_import("cinema_oneshot", feature="cinema_oneshot")
+    mc = _lazy_import("mcp_contract", feature="cinema_oneshot")
+    if arguments.get("budget") is None:
+        raise ValueError("cinema_oneshot requires budget (credit limit)")
+    estimate_only = bool(arguments.get("estimate_only", False))
+    idem_key = str(arguments.get("idempotency_key") or "").strip()
+    args_fp = mc.args_fingerprint("cinema_oneshot", dict(arguments))
+    if idem_key:
+        cached = mc.lookup_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp)
+        if cached is not None:
+            out = dict(cached.get("result") or {})
+            out["idempotency_replay"] = True
+            out["error_code"] = "MCP_IDEMPOTENCY_REPLAY"
+            return out
+    result = co.run_oneshot(
+        str(arguments["topic"]),
+        slug=str(arguments["slug"]),
+        duration_sec=int(arguments.get("duration") or 20),
+        provider=str(arguments.get("provider") or "auto"),
+        tier=str(arguments.get("tier") or "previs"),
+        mode=str(arguments.get("mode") or "stitched"),
+        keep_native_audio=bool(arguments.get("keep_native_audio", False)),
+        approve_all=bool(arguments.get("approve_all", False)),
+        offline_only=bool(arguments.get("offline_only", False)),
+        render=bool(arguments.get("render", False)),
+        hq=bool(arguments.get("hq", False)),
+        lang=str(arguments.get("lang") or "ru"),
+        budget=int(arguments["budget"]),
+        plan_source=str(arguments.get("plan_source") or "llm"),
+        plan_script=arguments.get("plan_script"),
+        ref_pack=str(arguments.get("ref_pack") or "").strip() or None,
+        claim_identity_lock=bool(arguments.get("claim_identity_lock", False)),
+        estimate_only=estimate_only,
+    )
+    if idem_key and isinstance(result, dict):
+        mc.store_idempotency(idem_key, tool="cinema_oneshot", args_fp=args_fp, result=result)
+        result = {**result, "idempotency_stored": True}
+    return result
 
-    if name == "critique_deck":
-        ie = _lazy_import("idea_engine", feature="critique_deck")
-        deck = json.loads(_resolve_path(arguments["deck"]).read_text(encoding="utf-8"))
-        return ie.critique_deck(deck, lang=str(arguments.get("lang") or ""))
 
-    if name == "auto_fix_deck":
-        ie = _lazy_import("idea_engine", feature="auto_fix_deck")
-        dp = _resolve_path(arguments["deck"])
-        deck = json.loads(dp.read_text(encoding="utf-8"))
-        fixed, changes = ie.auto_fix_deck(deck)
-        if bool(arguments.get("write", False)):
-            dp.write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return {"ok": True, "changes": changes, "critique": ie.critique_deck(fixed), "written": bool(arguments.get("write", False))}
+def _tool_generate_ideas(arguments: dict) -> dict:
+    """MCP tool: generate_ideas."""
+    ie = _lazy_import("idea_engine", feature="generate_ideas")
+    return ie.generate_ideas(
+        str(arguments["topic"]),
+        lang=str(arguments.get("lang") or "ru"),
+        genre=str(arguments.get("genre") or "all"),
+        count=int(arguments.get("count") or 5),
+        mode=str(arguments.get("mode") or "template"),
+        multi_agent=bool(arguments.get("multi_agent", False)),
+    )
 
-    if name == "plan_video_pack":
-        vp = _lazy_import("video_pack", feature="plan_video_pack")
-        return vp.plan_video_pack(
-            _resolve_path(arguments["deck"]),
-            include_short=bool(arguments.get("include_short", True)),
-            include_thumbnail=bool(arguments.get("include_thumbnail", True)),
-            translate_to=str(arguments.get("translate_to") or ""),
-            preset=str(arguments.get("preset") or ""),
-        )
 
-    if name == "render_thumbnail":
-        deck_data = None
-        if arguments.get("deck"):
-            deck_data = json.loads(_resolve_path(arguments["deck"]).read_text(encoding="utf-8"))
-        props = build_thumbnail_props(
-            deck=deck_data,
-            title=str(arguments.get("title") or ""),
-            subtitle=str(arguments.get("subtitle") or ""),
-            accent_badge=str(arguments.get("accent_badge") or ""),
-            theme=str(arguments.get("theme") or ""),
-        )
-        out_p = _resolve_path(arguments["out"])
-        _require_render_toolchain()
-        return render_thumbnail(out_p, props, dry_run=False)
+def _tool_idea_to_deck(arguments: dict) -> dict:
+    """MCP tool: idea_to_deck."""
+    ie = _lazy_import("idea_engine", feature="idea_to_deck")
+    deck, deck_path = ie.write_idea_deck(
+        arguments["idea"],
+        ROOT / "decks",
+        slug=str(arguments.get("slug") or ""),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
+    return {"ok": True, "slug": deck["slug"], "path": str(deck_path), "slides": len(deck["slides"])}
 
-    if name == "list_assets":
-        return _list_assets(
-            kind=str(arguments.get("kind") or "all"),
-            limit=int(arguments.get("limit") or 100),
-        )
 
-    if name == "import_markdown":
-        return _import_markdown(
-            markdown=str(arguments.get("markdown") or ""),
-            write=bool(arguments.get("write", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
+def _tool_critique_deck(arguments: dict) -> dict:
+    """MCP tool: critique_deck."""
+    ie = _lazy_import("idea_engine", feature="critique_deck")
+    deck = json.loads(_resolve_path(arguments["deck"]).read_text(encoding="utf-8"))
+    return ie.critique_deck(deck, lang=str(arguments.get("lang") or ""))
 
-    if name == "translate_deck":
-        return _translate_deck(
-            deck_arg=str(arguments.get("deck") or ""),
-            target_lang=str(arguments.get("target_lang") or ""),
-            write=bool(arguments.get("write", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-            offline_only=bool(arguments.get("offline_only", False)),
-        )
 
-    if name == "storyboard_status":
-        return _storyboard_status(str(arguments.get("slug") or ""))
+def _tool_auto_fix_deck(arguments: dict) -> dict:
+    """MCP tool: auto_fix_deck."""
+    ie = _lazy_import("idea_engine", feature="auto_fix_deck")
+    dp = _resolve_path(arguments["deck"])
+    deck = json.loads(dp.read_text(encoding="utf-8"))
+    fixed, changes = ie.auto_fix_deck(deck)
+    if bool(arguments.get("write", False)):
+        dp.write_text(json.dumps(fixed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"ok": True, "changes": changes, "critique": ie.critique_deck(fixed), "written": bool(arguments.get("write", False))}
 
-    if name == "merge_videos":
-        return _merge_videos(
-            out_slug=str(arguments.get("out_slug") or ""),
-            clip_slugs=list(arguments.get("clip_slugs") or []),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
 
-    if name == "render_slide_clip":
-        return _render_slide_clip(
-            _resolve_path(arguments["deck"]),
-            slide_id=str(arguments.get("slide_id") or "").strip(),
-            fmt=str(arguments.get("format") or "mp4").strip().lower(),
-            draft=bool(arguments.get("draft", True)),
-            skip_tts=bool(arguments.get("skip_tts", False)),
-            gif_fps=int(arguments.get("gif_fps") or 12),
-            gif_width=int(arguments.get("gif_width") or 640),
-        )
+def _tool_plan_video_pack(arguments: dict) -> dict:
+    """MCP tool: plan_video_pack."""
+    vp = _lazy_import("video_pack", feature="plan_video_pack")
+    return vp.plan_video_pack(
+        _resolve_path(arguments["deck"]),
+        include_short=bool(arguments.get("include_short", True)),
+        include_thumbnail=bool(arguments.get("include_thumbnail", True)),
+        translate_to=str(arguments.get("translate_to") or ""),
+        preset=str(arguments.get("preset") or ""),
+    )
 
-    if name == "export_otio":
-        return _export_otio(
-            deck_arg=str(arguments.get("deck") or ""),
-            out_arg=str(arguments.get("out") or "").strip(),
-            overwrite=bool(arguments.get("overwrite", False)),
-            require_resolved=bool(arguments.get("require_resolved", False)),
-            include_music=bool(arguments.get("include_music", True)),
-        )
 
-    if name == "list_brands":
-        return _list_brands()
+def _tool_render_thumbnail(arguments: dict) -> dict:
+    """MCP tool: render_thumbnail."""
+    deck_data = None
+    if arguments.get("deck"):
+        deck_data = json.loads(_resolve_path(arguments["deck"]).read_text(encoding="utf-8"))
+    props = build_thumbnail_props(
+        deck=deck_data,
+        title=str(arguments.get("title") or ""),
+        subtitle=str(arguments.get("subtitle") or ""),
+        accent_badge=str(arguments.get("accent_badge") or ""),
+        theme=str(arguments.get("theme") or ""),
+    )
+    out_p = _resolve_path(arguments["out"])
+    _require_render_toolchain()
+    return render_thumbnail(out_p, props, dry_run=False)
 
-    if name == "apply_brand_kit":
-        # Prefer dry_run when present; else legacy write=true. Default: dry (no write).
-        if "dry_run" in arguments:
-            do_write = not bool(arguments.get("dry_run"))
-        else:
-            do_write = bool(arguments.get("write", False))
-        return _apply_brand_kit(
-            deck_arg=str(arguments.get("deck") or ""),
-            brand_kit=str(arguments.get("brand_kit") or "").strip(),
-            override_existing=bool(arguments.get("override_existing", False)),
-            write=do_write,
-            dry_run=not do_write,
-        )
 
-    if name == "import_office":
-        return _import_office(
-            source=str(arguments.get("source") or ""),
-            slug=str(arguments.get("slug") or "").strip() or None,
-            lang=str(arguments.get("lang") or "en"),
-            write=bool(arguments.get("write", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
+def _tool_list_assets(arguments: dict) -> dict:
+    """MCP tool: list_assets."""
+    return _list_assets(
+        kind=str(arguments.get("kind") or "all"),
+        limit=int(arguments.get("limit") or 100),
+    )
 
-    if name == "export_pptx":
-        return _export_pptx(
-            deck=str(arguments.get("deck") or ""),
-            out=str(arguments.get("out") or ""),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
 
-    if name == "draft_from_prompt":
-        return _draft_from_prompt(
-            prompt=str(arguments.get("prompt") or ""),
-            file=str(arguments.get("file") or ""),
-            lang=str(arguments.get("lang") or "en"),
-            genre=str(arguments.get("genre") or "investor_pitch"),
-            mode=str(arguments.get("mode") or "template"),
-            slug=str(arguments.get("slug") or ""),
-            write=bool(arguments.get("write", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-        )
+def _tool_import_markdown(arguments: dict) -> dict:
+    """MCP tool: import_markdown."""
+    return _import_markdown(
+        markdown=str(arguments.get("markdown") or ""),
+        write=bool(arguments.get("write", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
 
-    if name == "course_pack":
-        decks_arg = arguments.get("decks") or []
-        if not isinstance(decks_arg, list):
-            raise ValueError("decks must be an array of strings")
-        return _course_pack(
-            course_id=str(arguments.get("course_id") or ""),
-            decks=[str(x) for x in decks_arg],
-            title=str(arguments.get("title") or ""),
-            split_slides=bool(arguments.get("split_slides", False)),
-            overwrite=bool(arguments.get("overwrite", False)),
-            render_lessons=bool(arguments.get("render_lessons", False)),
-        )
 
-    if name == "transcript_cut":
-        return _transcript_cut(
-            captions=arguments.get("captions"),
-            edited_text=str(arguments.get("edited_text") or ""),
-            dry_run=bool(arguments.get("dry_run", True)),
-            src=str(arguments.get("src") or "").strip(),
-            dest=str(arguments.get("dest") or "").strip(),
-            kind=str(arguments.get("kind") or "audio"),
-            mode=str(arguments.get("mode") or "subsequence"),
-            asr_model=str(arguments.get("asr_model") or "base"),
-            asr_language=str(arguments.get("asr_language") or "").strip() or None,
-        )
+def _tool_translate_deck(arguments: dict) -> dict:
+    """MCP tool: translate_deck."""
+    return _translate_deck(
+        deck_arg=str(arguments.get("deck") or ""),
+        target_lang=str(arguments.get("target_lang") or ""),
+        write=bool(arguments.get("write", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+        offline_only=bool(arguments.get("offline_only", False)),
+    )
 
-    if name == "screen_reframe":
-        return _screen_reframe(
-            src=str(arguments.get("src") or ""),
-            start=float(arguments.get("start", 0) or 0),
-            duration=arguments.get("duration"),
-            cursor_boost=bool(arguments.get("cursor_boost", True)),
-            render=bool(arguments.get("render", False)),
-            out=str(arguments.get("out") or "").strip() or None,
-        )
 
-    if name == "find_semantic_shorts":
-        return _find_semantic_shorts(
-            src=str(arguments.get("src") or ""),
-            captions=arguments.get("captions"),
-            captions_path=str(arguments.get("captions_path") or "").strip() or None,
-            length=float(arguments.get("length") or 45),
-            clips=int(arguments.get("clips") or 3),
-        )
+def _tool_storyboard_status(arguments: dict) -> dict:
+    """MCP tool: storyboard_status."""
+    return _storyboard_status(str(arguments.get("slug") or ""))
 
-    if name == "write_provenance_sidecar":
-        return _write_provenance_sidecar(
-            media=str(arguments.get("media") or ""),
-            claims=arguments.get("claims") if isinstance(arguments.get("claims"), list) else [],
-            action=str(arguments.get("action") or "render"),
-            overwrite=bool(arguments.get("overwrite", False)),
-            dry_run=bool(arguments.get("dry_run", False)),
-        )
 
-    if name == "avatar_lab_status":
-        lab = _lazy_import("avatar_lab", feature="avatar_lab_status")
-        return lab.avatar_lab_status()
+def _tool_merge_videos(arguments: dict) -> dict:
+    """MCP tool: merge_videos."""
+    return _merge_videos(
+        out_slug=str(arguments.get("out_slug") or ""),
+        clip_slugs=list(arguments.get("clip_slugs") or []),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
 
-    if name == "studio_health":
-        tl = _lazy_import("timeline_studio", feature="studio_health")
-        recipes = _lazy_import("studio_recipes", feature="studio_health")
-        sg = _lazy_import("studio_graph", feature="studio_health")
-        return {"ok": True, **tl.workers_status(), "cache": tl.result_cache.stats(), "recipes": list(recipes.RECIPES),
-                "workflows": [w["id"] for w in sg.list_workflows()]}
 
-    if name == "studio_image_to_3d":
-        tl = _lazy_import("timeline_studio", feature="studio_image_to_3d")
-        slug = tl.valid_slug(str(arguments.get("slug") or ""))
-        mid = str(arguments.get("media") or "")
-        if not mid:
-            image = str(arguments.get("image") or "")
-            if not image:
-                raise ValueError("Give media (bin id) or image (repo-relative path)")
-            tl.load_project(slug, create=True)
-            mid = tl.import_media_path(slug, image)["id"]
-        out = tl.fx_gpu(slug, mid, "image-to-3d", route="worker", fresh=bool(arguments.get("fresh", False)))
-        return {"ok": True, "media": out["id"], "file": out["file"], "method": out.get("fx_method", ""),
-                "cache": out.get("cache", ""), "project_dir": str(tl.TL_ROOT / slug)}
+def _tool_render_slide_clip(arguments: dict) -> dict:
+    """MCP tool: render_slide_clip."""
+    return _render_slide_clip(
+        _resolve_path(arguments["deck"]),
+        slide_id=str(arguments.get("slide_id") or "").strip(),
+        fmt=str(arguments.get("format") or "mp4").strip().lower(),
+        draft=bool(arguments.get("draft", True)),
+        skip_tts=bool(arguments.get("skip_tts", False)),
+        gif_fps=int(arguments.get("gif_fps") or 12),
+        gif_width=int(arguments.get("gif_width") or 640),
+    )
 
-    if name == "studio_run_recipe":
-        tl = _lazy_import("timeline_studio", feature="studio_run_recipe")
-        recipes = _lazy_import("studio_recipes", feature="studio_run_recipe")
-        slug = tl.valid_slug(str(arguments.get("slug") or ""))
-        ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
-        res = recipes.run_recipe(slug, str(arguments.get("recipe") or ""), ids, text=str(arguments.get("text") or "")[:4000],
-                                 voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
-        applied = None
-        if arguments.get("apply", True):
-            at = arguments.get("at")
-            applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
-        return {"ok": True, "recipe": res["recipe"],
-                "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
-                "place": res.get("place"), "storyboard": res.get("storyboard"), "applied": applied}
 
-    if name == "studio_run_graph":
-        tl = _lazy_import("timeline_studio", feature="studio_run_graph")
-        sg = _lazy_import("studio_graph", feature="studio_run_graph")
-        recipes = _lazy_import("studio_recipes", feature="studio_run_graph")
-        slug = tl.valid_slug(str(arguments.get("slug") or ""))
-        if isinstance(arguments.get("graph"), dict):
-            graph = arguments["graph"]
-        elif arguments.get("workflow"):
-            graph = sg.load_workflow(str(arguments["workflow"]))
-        else:
-            raise ValueError("give workflow (name in workflows/) or graph (inline object)")
-        ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
-        res = sg.run_graph(slug, graph, ids, text=str(arguments.get("text") or "")[:4000],
-                           voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
-        applied = None
-        if arguments.get("apply", True):
-            at = arguments.get("at")
-            applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
-        return {"ok": True, "graph": res["graph"], "order": res["order"],
-                "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
-                "outputs": res["outputs"], "place": res["place"], "applied": applied}
+def _tool_export_otio(arguments: dict) -> dict:
+    """MCP tool: export_otio."""
+    return _export_otio(
+        deck_arg=str(arguments.get("deck") or ""),
+        out_arg=str(arguments.get("out") or "").strip(),
+        overwrite=bool(arguments.get("overwrite", False)),
+        require_resolved=bool(arguments.get("require_resolved", False)),
+        include_music=bool(arguments.get("include_music", True)),
+    )
 
-    if name == "list_actors":
-        return _list_actors()
 
-    if name == "export_blender_stage":
-        raw_sf = arguments.get("still_frame")
-        raw_fr = arguments.get("frame_range")
-        return _export_blender_stage(
-            deck_arg=str(arguments.get("deck") or ""),
-            slide_id=str(arguments.get("slide_id")).strip() if arguments.get("slide_id") else None,
-            engine=str(arguments.get("engine") or "eevee"),
-            device=str(arguments.get("device") or "auto"),
-            samples=int(arguments.get("samples", 32)),
-            still_frame=int(raw_sf) if raw_sf is not None else None,
-            frame_range=list(raw_fr) if raw_fr is not None else None,
-            write=bool(arguments.get("write", False)),
-            render=bool(arguments.get("render", False)),
-            master=bool(arguments.get("master", False)),
-            burn_captions=bool(arguments.get("burn_captions", True)),
-        )
+def _tool_list_brands(arguments: dict) -> dict:
+    """MCP tool: list_brands."""
+    return _list_brands()
 
-    if name == "run_batch_factory":
-        raw_langs = arguments.get("langs")
-        return _run_batch_factory(
-            deck_arg=str(arguments.get("deck") or ""),
-            langs=[str(x) for x in raw_langs] if isinstance(raw_langs, list) else None,
-            include_short=bool(arguments.get("include_short", True)),
-            include_otio=bool(arguments.get("include_otio", True)),
-            include_thumbnails=bool(arguments.get("include_thumbnails", True)),
-            translate=bool(arguments.get("translate", False)),
-            offline_only=bool(arguments.get("offline_only", False)),
-            render=bool(arguments.get("render", False)),
-            dry_run=bool(arguments.get("dry_run", True)),
-        )
 
-    if name == "list_music_catalog":
-        raw_mood = arguments.get("mood")
-        return _list_music_catalog(mood=str(raw_mood).strip().lower() if raw_mood else None)
+def _tool_apply_brand_kit(arguments: dict) -> dict:
+    """MCP tool: apply_brand_kit."""
+    # Prefer dry_run when present; else legacy write=true. Default: dry (no write).
+    if "dry_run" in arguments:
+        do_write = not bool(arguments.get("dry_run"))
+    else:
+        do_write = bool(arguments.get("write", False))
+    return _apply_brand_kit(
+        deck_arg=str(arguments.get("deck") or ""),
+        brand_kit=str(arguments.get("brand_kit") or "").strip(),
+        override_existing=bool(arguments.get("override_existing", False)),
+        write=do_write,
+        dry_run=not do_write,
+    )
 
-    raise ValueError(f"Unknown tool: {name}")
+
+def _tool_import_office(arguments: dict) -> dict:
+    """MCP tool: import_office."""
+    return _import_office(
+        source=str(arguments.get("source") or ""),
+        slug=str(arguments.get("slug") or "").strip() or None,
+        lang=str(arguments.get("lang") or "en"),
+        write=bool(arguments.get("write", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
+
+
+def _tool_export_pptx(arguments: dict) -> dict:
+    """MCP tool: export_pptx."""
+    return _export_pptx(
+        deck=str(arguments.get("deck") or ""),
+        out=str(arguments.get("out") or ""),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
+
+
+def _tool_draft_from_prompt(arguments: dict) -> dict:
+    """MCP tool: draft_from_prompt."""
+    return _draft_from_prompt(
+        prompt=str(arguments.get("prompt") or ""),
+        file=str(arguments.get("file") or ""),
+        lang=str(arguments.get("lang") or "en"),
+        genre=str(arguments.get("genre") or "investor_pitch"),
+        mode=str(arguments.get("mode") or "template"),
+        slug=str(arguments.get("slug") or ""),
+        write=bool(arguments.get("write", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+    )
+
+
+def _tool_course_pack(arguments: dict) -> dict:
+    """MCP tool: course_pack."""
+    decks_arg = arguments.get("decks") or []
+    if not isinstance(decks_arg, list):
+        raise ValueError("decks must be an array of strings")
+    return _course_pack(
+        course_id=str(arguments.get("course_id") or ""),
+        decks=[str(x) for x in decks_arg],
+        title=str(arguments.get("title") or ""),
+        split_slides=bool(arguments.get("split_slides", False)),
+        overwrite=bool(arguments.get("overwrite", False)),
+        render_lessons=bool(arguments.get("render_lessons", False)),
+    )
+
+
+def _tool_transcript_cut(arguments: dict) -> dict:
+    """MCP tool: transcript_cut."""
+    return _transcript_cut(
+        captions=arguments.get("captions"),
+        edited_text=str(arguments.get("edited_text") or ""),
+        dry_run=bool(arguments.get("dry_run", True)),
+        src=str(arguments.get("src") or "").strip(),
+        dest=str(arguments.get("dest") or "").strip(),
+        kind=str(arguments.get("kind") or "audio"),
+        mode=str(arguments.get("mode") or "subsequence"),
+        asr_model=str(arguments.get("asr_model") or "base"),
+        asr_language=str(arguments.get("asr_language") or "").strip() or None,
+    )
+
+
+def _tool_screen_reframe(arguments: dict) -> dict:
+    """MCP tool: screen_reframe."""
+    return _screen_reframe(
+        src=str(arguments.get("src") or ""),
+        start=float(arguments.get("start", 0) or 0),
+        duration=arguments.get("duration"),
+        cursor_boost=bool(arguments.get("cursor_boost", True)),
+        render=bool(arguments.get("render", False)),
+        out=str(arguments.get("out") or "").strip() or None,
+    )
+
+
+def _tool_find_semantic_shorts(arguments: dict) -> dict:
+    """MCP tool: find_semantic_shorts."""
+    return _find_semantic_shorts(
+        src=str(arguments.get("src") or ""),
+        captions=arguments.get("captions"),
+        captions_path=str(arguments.get("captions_path") or "").strip() or None,
+        length=float(arguments.get("length") or 45),
+        clips=int(arguments.get("clips") or 3),
+    )
+
+
+def _tool_write_provenance_sidecar(arguments: dict) -> dict:
+    """MCP tool: write_provenance_sidecar."""
+    return _write_provenance_sidecar(
+        media=str(arguments.get("media") or ""),
+        claims=arguments.get("claims") if isinstance(arguments.get("claims"), list) else [],
+        action=str(arguments.get("action") or "render"),
+        overwrite=bool(arguments.get("overwrite", False)),
+        dry_run=bool(arguments.get("dry_run", False)),
+    )
+
+
+def _tool_avatar_lab_status(arguments: dict) -> dict:
+    """MCP tool: avatar_lab_status."""
+    lab = _lazy_import("avatar_lab", feature="avatar_lab_status")
+    return lab.avatar_lab_status()
+
+
+def _tool_studio_health(arguments: dict) -> dict:
+    """MCP tool: studio_health."""
+    tl = _lazy_import("timeline_studio", feature="studio_health")
+    recipes = _lazy_import("studio_recipes", feature="studio_health")
+    sg = _lazy_import("studio_graph", feature="studio_health")
+    return {"ok": True, **tl.workers_status(), "cache": tl.result_cache.stats(), "recipes": list(recipes.RECIPES),
+            "workflows": [w["id"] for w in sg.list_workflows()]}
+
+
+def _tool_studio_image_to_3d(arguments: dict) -> dict:
+    """MCP tool: studio_image_to_3d."""
+    tl = _lazy_import("timeline_studio", feature="studio_image_to_3d")
+    slug = tl.valid_slug(str(arguments.get("slug") or ""))
+    mid = str(arguments.get("media") or "")
+    if not mid:
+        image = str(arguments.get("image") or "")
+        if not image:
+            raise ValueError("Give media (bin id) or image (repo-relative path)")
+        tl.load_project(slug, create=True)
+        mid = tl.import_media_path(slug, image)["id"]
+    out = tl.fx_gpu(slug, mid, "image-to-3d", route="worker", fresh=bool(arguments.get("fresh", False)))
+    return {"ok": True, "media": out["id"], "file": out["file"], "method": out.get("fx_method", ""),
+            "cache": out.get("cache", ""), "project_dir": str(tl.TL_ROOT / slug)}
+
+
+def _tool_studio_run_recipe(arguments: dict) -> dict:
+    """MCP tool: studio_run_recipe."""
+    tl = _lazy_import("timeline_studio", feature="studio_run_recipe")
+    recipes = _lazy_import("studio_recipes", feature="studio_run_recipe")
+    slug = tl.valid_slug(str(arguments.get("slug") or ""))
+    ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
+    res = recipes.run_recipe(slug, str(arguments.get("recipe") or ""), ids, text=str(arguments.get("text") or "")[:4000],
+                             voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
+    applied = None
+    if arguments.get("apply", True):
+        at = arguments.get("at")
+        applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
+    return {"ok": True, "recipe": res["recipe"],
+            "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
+            "place": res.get("place"), "storyboard": res.get("storyboard"), "applied": applied}
+
+
+def _tool_studio_run_graph(arguments: dict) -> dict:
+    """MCP tool: studio_run_graph."""
+    tl = _lazy_import("timeline_studio", feature="studio_run_graph")
+    sg = _lazy_import("studio_graph", feature="studio_run_graph")
+    recipes = _lazy_import("studio_recipes", feature="studio_run_graph")
+    slug = tl.valid_slug(str(arguments.get("slug") or ""))
+    if isinstance(arguments.get("graph"), dict):
+        graph = arguments["graph"]
+    elif arguments.get("workflow"):
+        graph = sg.load_workflow(str(arguments["workflow"]))
+    else:
+        raise ValueError("give workflow (name in workflows/) or graph (inline object)")
+    ids = [str(x) for x in (arguments.get("media") or []) if isinstance(x, str)][:20]
+    res = sg.run_graph(slug, graph, ids, text=str(arguments.get("text") or "")[:4000],
+                       voice=str(arguments.get("voice") or "xenia"), route=str(arguments.get("route") or "auto"))
+    applied = None
+    if arguments.get("apply", True):
+        at = arguments.get("at")
+        applied = recipes.apply_plan(slug, res, float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None)
+    return {"ok": True, "graph": res["graph"], "order": res["order"],
+            "media": [{"id": m["id"], "name": m.get("name", ""), "file": m.get("file", "")} for m in res.get("media", [])],
+            "outputs": res["outputs"], "place": res["place"], "applied": applied}
+
+
+def _tool_list_actors(arguments: dict) -> dict:
+    """MCP tool: list_actors."""
+    return _list_actors()
+
+
+def _tool_export_blender_stage(arguments: dict) -> dict:
+    """MCP tool: export_blender_stage."""
+    raw_sf = arguments.get("still_frame")
+    raw_fr = arguments.get("frame_range")
+    return _export_blender_stage(
+        deck_arg=str(arguments.get("deck") or ""),
+        slide_id=str(arguments.get("slide_id")).strip() if arguments.get("slide_id") else None,
+        engine=str(arguments.get("engine") or "eevee"),
+        device=str(arguments.get("device") or "auto"),
+        samples=int(arguments.get("samples", 32)),
+        still_frame=int(raw_sf) if raw_sf is not None else None,
+        frame_range=list(raw_fr) if raw_fr is not None else None,
+        write=bool(arguments.get("write", False)),
+        render=bool(arguments.get("render", False)),
+        master=bool(arguments.get("master", False)),
+        burn_captions=bool(arguments.get("burn_captions", True)),
+    )
+
+
+def _tool_run_batch_factory(arguments: dict) -> dict:
+    """MCP tool: run_batch_factory."""
+    raw_langs = arguments.get("langs")
+    return _run_batch_factory(
+        deck_arg=str(arguments.get("deck") or ""),
+        langs=[str(x) for x in raw_langs] if isinstance(raw_langs, list) else None,
+        include_short=bool(arguments.get("include_short", True)),
+        include_otio=bool(arguments.get("include_otio", True)),
+        include_thumbnails=bool(arguments.get("include_thumbnails", True)),
+        translate=bool(arguments.get("translate", False)),
+        offline_only=bool(arguments.get("offline_only", False)),
+        render=bool(arguments.get("render", False)),
+        dry_run=bool(arguments.get("dry_run", True)),
+    )
+
+
+def _tool_list_music_catalog(arguments: dict) -> dict:
+    """MCP tool: list_music_catalog."""
+    raw_mood = arguments.get("mood")
+    return _list_music_catalog(mood=str(raw_mood).strip().lower() if raw_mood else None)
+
+
+_TOOL_HANDLERS: dict[str, Callable[[dict], dict]] = {
+    "list_decks": _tool_list_decks,
+    "audit_deck_claims": _tool_audit_deck_claims,
+    "make_short_cutdown": _tool_make_short_cutdown,
+    "run_media_qa": _tool_run_media_qa,
+    "pronunciation_dictionary": _tool_pronunciation_dictionary,
+    "build_publish_pack": _tool_build_publish_pack,
+    "deck_doctor": _tool_deck_doctor,
+    "render_deck": _tool_render_deck,
+    "render_status": _tool_render_status,
+    "preview_stills": _tool_preview_stills,
+    "get_slide": functools.partial(_tool_slide_ops, name="get_slide"),
+    "update_slide": functools.partial(_tool_slide_ops, name="update_slide"),
+    "insert_slide": functools.partial(_tool_slide_ops, name="insert_slide"),
+    "remove_slide": functools.partial(_tool_slide_ops, name="remove_slide"),
+    "move_slide": functools.partial(_tool_slide_ops, name="move_slide"),
+    "skeleton_cinema_direct": _tool_skeleton_cinema_direct,
+    "cinema_oneshot": _tool_cinema_oneshot,
+    "generate_ideas": _tool_generate_ideas,
+    "idea_to_deck": _tool_idea_to_deck,
+    "critique_deck": _tool_critique_deck,
+    "auto_fix_deck": _tool_auto_fix_deck,
+    "plan_video_pack": _tool_plan_video_pack,
+    "render_thumbnail": _tool_render_thumbnail,
+    "list_assets": _tool_list_assets,
+    "import_markdown": _tool_import_markdown,
+    "translate_deck": _tool_translate_deck,
+    "storyboard_status": _tool_storyboard_status,
+    "merge_videos": _tool_merge_videos,
+    "render_slide_clip": _tool_render_slide_clip,
+    "export_otio": _tool_export_otio,
+    "list_brands": _tool_list_brands,
+    "apply_brand_kit": _tool_apply_brand_kit,
+    "import_office": _tool_import_office,
+    "export_pptx": _tool_export_pptx,
+    "draft_from_prompt": _tool_draft_from_prompt,
+    "course_pack": _tool_course_pack,
+    "transcript_cut": _tool_transcript_cut,
+    "screen_reframe": _tool_screen_reframe,
+    "find_semantic_shorts": _tool_find_semantic_shorts,
+    "write_provenance_sidecar": _tool_write_provenance_sidecar,
+    "avatar_lab_status": _tool_avatar_lab_status,
+    "studio_health": _tool_studio_health,
+    "studio_image_to_3d": _tool_studio_image_to_3d,
+    "studio_run_recipe": _tool_studio_run_recipe,
+    "studio_run_graph": _tool_studio_run_graph,
+    "list_actors": _tool_list_actors,
+    "export_blender_stage": _tool_export_blender_stage,
+    "run_batch_factory": _tool_run_batch_factory,
+    "list_music_catalog": _tool_list_music_catalog,
+}
+
+
+def handle_tool_call(name: str, arguments: dict) -> dict:
+    handler = _TOOL_HANDLERS.get(name)
+    if handler is None:
+        raise ValueError(f"Unknown tool: {name}")
+    return handler(arguments)
+
+
 
 
 def _slide_edit_response(path: Path, deck: dict, *, written: bool, **extra) -> dict:
