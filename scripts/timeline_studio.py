@@ -1618,7 +1618,9 @@ def build_render_plan(proj: dict[str, Any], slug: str, render_dir: Path) -> tupl
     audio_by_track: dict[str, list[str]] = {}
     n_in = 0
 
-    graph.append(f"color=c={_hex_ff(proj['bg'])}:s={W}x{H}:r={fps}:d={total:.4f},format=yuv420p[base0]")
+    # Composite in RGB and convert to YUV once at the end with an explicit BT.709 matrix: an RGBA clip
+    # overlaid on a yuv420p base is converted by ffmpeg's default BT.601 matrix, which a BT.709 tag would misstate.
+    graph.append(f"color=c={_hex_ff(proj['bg'])}:s={W}x{H}:r={fps}:d={total:.4f},format=rgba[base0]")
     cur = "base0"
 
     # Video tracks: the top row in the UI is the top layer, so composite bottom-up.
@@ -1737,7 +1739,7 @@ def build_render_plan(proj: dict[str, Any], slug: str, render_dir: Path) -> tupl
             out = f"base{step}"
             end = c["start"] + vis_len
             graph.append(
-                f"[{cur}][{lab}]overlay=x='{x_expr}':y='{y_expr}':eval=frame:eof_action=pass:"
+                f"[{cur}][{lab}]overlay=x='{x_expr}':y='{y_expr}':eval=frame:eof_action=pass:format=rgb:"
                 f"enable='between(t\\,{c['start']:.4f}\\,{end:.4f})'[{out}]"
             )
             cur = out
@@ -1791,7 +1793,7 @@ def build_render_plan(proj: dict[str, Any], slug: str, render_dir: Path) -> tupl
             out = f"base{step}"
             graph.append(f"[{cur}]drawtext=" + ":".join(opts) + f"[{out}]")
             cur = out
-    graph.append(f"[{cur}]format=yuv420p[vout]")
+    graph.append(f"[{cur}]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vout]")
 
     # Audio: audio tracks + sound of video clips on unmuted video tracks.
     for c in proj["clips"]:
@@ -1982,12 +1984,19 @@ def _render_once(
     out = OUT_DIR / out_name
     prof = power_mode.light_profile()
     crf, preset = ("28", "veryfast") if quality == "draft" else ("18", str(prof["x264_preset_high"]))
+    from broadcast_encode import bt709_vui_args
+    from hw_accel import qsv_target_bitrate
+
     if encoder == "qsv":
         video_enc = ["-c:v", "h264_qsv", "-preset", "veryfast" if quality == "draft" else "medium",
-                     "-global_quality", "28" if quality == "draft" else "21", "-pix_fmt", "nv12"]
+                     "-global_quality", "28" if quality == "draft" else "21", "-pix_fmt", "nv12",
+                     *bt709_vui_args("h264_qsv")]
     else:
-        video_enc = ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p"]
-    if quality == "master" and encoder != "qsv":
+        video_enc = ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
+                     *bt709_vui_args("libx264")]
+    if quality == "master":
+        if encoder == "qsv":
+            video_enc += ["-b:v", qsv_target_bitrate(MASTER_MAXRATE)]
         video_enc += ["-maxrate", MASTER_MAXRATE, "-bufsize", "40M"]
     out_opts: list[str] = []
     if int(prof["ffmpeg_threads"]) > 0:

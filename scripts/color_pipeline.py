@@ -36,13 +36,13 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from broadcast_encode import _find_encoder_ffmpeg  # noqa: E402
+from broadcast_encode import _find_encoder_ffmpeg, bt709_vui_args  # noqa: E402
 
 ROOT = SCRIPTS_DIR.parent
 LUTS_DIR = ROOT / "assets" / "luts"
 COLOR_CACHE_DIR = ROOT / "work" / "color_cache"
 LUT_SIZE = 17
-SCHEMA_VERSION = "dup-color-pipeline/1"
+SCHEMA_VERSION = "dup-color-pipeline/2"  # /2: BT.709 written into the H.264 VUI, not only the container
 
 BUILTIN_LUTS: tuple[str, ...] = (
     "dup_obsidian_cyan",
@@ -404,7 +404,7 @@ def grade_video_file(
             *(["-maxrate", str(maxrate)] if maxrate else []),
             *(["-bufsize", str(bufsize)] if bufsize else []),
             "-pix_fmt", "yuv420p",
-            "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+            *bt709_vui_args("libx264"),
             "-c:a", "copy",
             "-movflags", "+faststart",
             str(tmp),

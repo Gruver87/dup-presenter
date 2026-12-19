@@ -41,6 +41,20 @@ class BroadcastEncodeError(RuntimeError):
     """Raised when the broadcast encode cannot run or produces no output."""
 
 
+def bt709_vui_args(encoder: str = "libx264") -> list[str]:
+    """Container + bitstream BT.709 tags for a delivered master.
+
+    With a ``-vf`` chain ffmpeg does not pass ``-color_primaries``/``-color_trc`` down to libx264 (probe showed
+    ``unknown``), so the bitstream VUI is set explicitly: ``-x264-params`` for libx264, an ``h264_metadata``
+    bitstream filter for h264_qsv.
+    """
+    tags = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+    if encoder == "h264_qsv":
+        return tags + ["-bsf:v", "h264_metadata=video_full_range_flag=0:colour_primaries=1:"
+                                 "transfer_characteristics=1:matrix_coefficients=1"]
+    return tags + ["-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off"]
+
+
 def broadcast_video_args(
     *,
     crf: int,
@@ -102,15 +116,14 @@ def broadcast_video_args(
             "-global_quality", str(crf),
             "-b:v", qsv_target_bitrate(maxrate), "-maxrate", maxrate, "-bufsize", bufsize,
             "-g", str(GOP_FRAMES), "-r", str(TIMELINE_FPS),
-            "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-            "-bsf:v", "h264_metadata=video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
+            *bt709_vui_args("h264_qsv"),
             "-vf", ",".join(vf_parts),
         ]
     args = [
         "-c:v", "libx264", "-preset", preset,
         "-profile:v", "high", "-level:v", level,
         "-pix_fmt", "yuv420p",
-        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+        *bt709_vui_args("libx264"),
         "-crf", str(crf), "-maxrate", maxrate, "-bufsize", bufsize,
         "-g", str(GOP_FRAMES), "-r", str(TIMELINE_FPS),
     ]

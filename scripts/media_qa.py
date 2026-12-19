@@ -527,6 +527,14 @@ def run_media_qa(
     if v_stream:
         pix_fmt = str(v_stream.get("pix_fmt") or "")
         add("pixel_format_yuv420p", pix_fmt == "yuv420p", f"pix_fmt={pix_fmt or 'MISSING'} (broadcast-safe requires yuv420p)")
+        colour = {k: str(v_stream.get(k) or "unknown") for k in ("color_space", "color_primaries", "color_transfer")}
+        add(
+            "color_tags_bt709",
+            all(v == "bt709" for v in colour.values()),
+            "colour tags " + ", ".join(f"{k.split('_', 1)[1]}={v}" for k, v in colour.items())
+            + " (untagged HD may be shown with the wrong matrix)",
+            severity="soft",
+        )
 
         try:
             bitrate = int(v_stream.get("bit_rate") or fmt.get("bit_rate") or 0)

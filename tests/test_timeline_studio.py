@@ -229,6 +229,42 @@ class RenderTests(_TempRoots):
         self.assertTrue(res["has_audio"])
         self.assertFalse(list(tl.OUT_DIR.glob(".*.part.mp4")))
 
+    def test_render_is_bt709_in_matrix_and_tags(self) -> None:
+        """A saturated photo decoded with the BT.709 matrix the file claims must come back as the same colour."""
+        if not _have_ffmpeg():
+            self.skipTest("ffmpeg/ffprobe not on PATH")
+        import json
+        import subprocess
+
+        from PIL import Image
+
+        src_rgb = (220, 30, 40)
+        buf = io.BytesIO()
+        Image.new("RGB", (320, 240), src_rgb).save(buf, format="PNG")
+        m = tl.import_media_bytes("c709", "red.png", buf.getvalue())
+        proj = tl.load_project("c709")
+        proj["clips"] = [{"id": "c1", "track": "V1", "media": m["id"], "start": 0, "dur": 1.0, "fit": "cover"}]
+        tl.save_project("c709", proj)
+        tl.render_project("c709", quality="draft")
+        out = tl.OUT_DIR / "c709-montage.mp4"
+        probe = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream=color_space,color_primaries,color_transfer,color_range", "-of", "json", str(out)],
+            capture_output=True, text=True, check=True).stdout)["streams"][0]
+        self.assertEqual(
+            (probe.get("color_space"), probe.get("color_primaries"), probe.get("color_transfer"), probe.get("color_range")),
+            ("bt709", "bt709", "bt709", "tv"),
+        )
+        raw = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(out), "-frames:v", "1",
+             "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-f", "rawvideo", "-"],
+            capture_output=True, check=True).stdout
+        w, h = 1280, 720
+        mid = ((h // 2) * w + w // 2) * 3
+        got = tuple(raw[mid:mid + 3])
+        for ch in range(3):
+            self.assertLessEqual(abs(got[ch] - src_rgb[ch]), 6, f"decoded {got} vs source {src_rgb}")
+
     def test_empty_project_refuses_render(self) -> None:
         tl.load_project("empty", create=True)
         with self.assertRaises(tl.TimelineError):

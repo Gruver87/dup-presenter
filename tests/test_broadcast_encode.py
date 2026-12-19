@@ -57,6 +57,11 @@ class BroadcastEncodeTests(unittest.TestCase):
         self.assertEqual(v["pix_fmt"], "yuv420p")
         self.assertEqual(v["r_frame_rate"], "30/1")
         self.assertEqual(v["codec_name"], "h264")
+        self.assertEqual(
+            (v.get("color_space"), v.get("color_primaries"), v.get("color_transfer"), v.get("color_range")),
+            ("bt709", "bt709", "bt709", "tv"),
+            "BT.709 must reach the H.264 VUI, not only the container",
+        )
         self.assertEqual(a_after["codec_name"], a_before["codec_name"], "audio must be copied, not re-encoded")
         self.assertEqual(res["maxrate"], "4M")
         self.assertFalse((self.tmp / "raw_bcast_tmp.mp4").exists(), "temp file must not be left behind")

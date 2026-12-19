@@ -36,6 +36,16 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   (same as 8), min free RAM 16.2 GB. Low-RAM behaviour (8 GB laptops) is computed, not measured.
 - **Console:** «Кодировщик» select next to master quality; `/api/render` forwards `--hw-accel` (400 on unknown).
 - `tests/test_hw_accel.py` (25), `tests/test_console_render_hw_accel.py` (2).
+- **Fix: BT.709 now reaches the H.264 bitstream.** With a `-vf` chain ffmpeg did not pass `-color_primaries` /
+  `-color_trc` to libx264: masters from the broadcast pass probed `primaries=unknown, transfer=unknown`.
+  `broadcast_encode.bt709_vui_args()` writes the VUI (`-x264-params` / `h264_metadata` for QSV) and is used by the
+  broadcast pass, the cinema grade (`dup-color-pipeline/2`, so old untagged cache entries are not reused) and the
+  07 export. Live: `cinema-stage-mage` libx264 master now probes bt709/bt709/bt709/tv.
+- **Fix: 07 export colour matrix.** RGBA clips were overlaid on a yuv420p base, so ffmpeg converted them with its
+  default BT.601 matrix. The graph now composites in RGB and converts once with `out_color_matrix=bt709`;
+  a new test decodes a saturated photo with BT.709 and gets the source colour back (±6), and fails on the old graph.
+- **Fix: 07 QSV master had no bitrate ceiling** (ICQ only). It now runs QVBR under the same 20M maxrate as x264.
+- **Media QA:** soft check `color_tags_bt709` (warns on untagged or non-BT.709 masters; not a hard gate).
 
 ## [0.1.58] - 2026-12-19
 
