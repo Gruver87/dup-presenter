@@ -15,6 +15,7 @@ for p in (str(ROOT), str(SCRIPTS)):
         sys.path.insert(0, p)
 
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_TYPES  # noqa: E402
 
 
 def _wrap_slide(slide: dict) -> dict:
@@ -29,9 +30,9 @@ def _wrap_slide(slide: dict) -> dict:
 
 class TestWave4CShowcaseSlidesValidation(unittest.TestCase):
     def test_allowed_types_includes_all_three_showcase_templates(self) -> None:
-        self.assertTrue({"bento_grid", "device_showcase", "animated_chart"}.issubset(build_deck.ALLOWED_TYPES))
-        self.assertIn("universe_inside_3d", build_deck.ALLOWED_TYPES)
-        self.assertEqual(len(build_deck.ALLOWED_TYPES), 30)
+        self.assertTrue({"bento_grid", "device_showcase", "animated_chart"}.issubset(ALLOWED_TYPES))
+        self.assertIn("universe_inside_3d", ALLOWED_TYPES)
+        self.assertEqual(len(ALLOWED_TYPES), 30)
 
     def test_bento_grid_valid_and_fail_closed_cases(self) -> None:
         valid = {

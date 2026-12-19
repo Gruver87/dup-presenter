@@ -415,7 +415,7 @@ def validate_quote_slide(s: dict, facts: dict, tag: str) -> list[str]:
     Same claim refusal as KPI cards: a quotation must not carry health/soak/audit/mainnet claims.
     Length limit and attribution type mirror build_deck.validate_deck.
     """
-    from build_deck import QUOTE_MAX_CHARS
+    from deck_constants import QUOTE_MAX_CHARS
 
     quote_raw = str(s.get("title", "")).strip()
     if not quote_raw or len(quote_raw) > QUOTE_MAX_CHARS:

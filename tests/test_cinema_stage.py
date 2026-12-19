@@ -26,6 +26,7 @@ for p in (str(ROOT), str(SCRIPTS)):
 
 import actor_catalog  # noqa: E402
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_TYPES  # noqa: E402
 import export_otio  # noqa: E402
 import mcp_server  # noqa: E402
 import starter_actors  # noqa: E402
@@ -190,9 +191,9 @@ class TestStarterActorsAndCatalog(unittest.TestCase):
 
 class TestCinemaStageValidationAndSynthesis(unittest.TestCase):
     def test_allowed_types_and_demo_deck_validates(self) -> None:
-        self.assertIn("cinema_stage", build_deck.ALLOWED_TYPES)
-        self.assertIn("universe_inside_3d", build_deck.ALLOWED_TYPES)
-        self.assertEqual(len(build_deck.ALLOWED_TYPES), 30)
+        self.assertIn("cinema_stage", ALLOWED_TYPES)
+        self.assertIn("universe_inside_3d", ALLOWED_TYPES)
+        self.assertEqual(len(ALLOWED_TYPES), 30)
         demo_path = ROOT / "decks" / "cinema-stage-demo.json"
         self.assertTrue(demo_path.is_file())
         deck = json.loads(demo_path.read_text(encoding="utf-8"))

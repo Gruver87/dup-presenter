@@ -152,9 +152,9 @@ class ConcurrencyTests(unittest.TestCase):
         self.assertFalse(hw.deck_has_heavy_3d([{"type": "title"}, {"type": "bullets"}]))
 
     def test_heavy_types_are_real_slide_types(self) -> None:
-        import build_deck
+        from deck_constants import ALLOWED_TYPES
 
-        self.assertTrue(hw.HEAVY_3D_TYPES <= set(build_deck.ALLOWED_TYPES))
+        self.assertTrue(hw.HEAVY_3D_TYPES <= set(ALLOWED_TYPES))
 
     def test_discrete_gpu_names(self) -> None:
         self.assertFalse(hw.has_discrete_gpu(["Intel(R) Graphics", "Honor Virtual Display Device"]))

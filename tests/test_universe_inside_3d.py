@@ -99,7 +99,7 @@ class TestUniverseInside3DValidation(unittest.TestCase):
                 pass
 
     def test_type_is_registered(self) -> None:
-        from build_deck import ALLOWED_TYPES
+        from deck_constants import ALLOWED_TYPES
 
         self.assertIn("universe_inside_3d", ALLOWED_TYPES)
 

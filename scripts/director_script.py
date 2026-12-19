@@ -35,7 +35,11 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_deck import DEFAULT_SPEAKER_BY_LANG, DeckValidationError, validate_deck  # noqa: E402
+from build_deck import (  # noqa: E402
+    DeckValidationError,
+    validate_deck,
+)
+from deck_constants import DEFAULT_SPEAKER_BY_LANG  # noqa: E402
 from idea_engine import SLUG_RE, slugify_topic  # noqa: E402
 from stock_media import StockMediaError, validate_query  # noqa: E402
 

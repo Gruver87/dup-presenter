@@ -25,7 +25,10 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from asset_store import PUBLIC_DIR as ASSETS_PUBLIC_DIR  # noqa: E402
-from build_deck import ALLOWED_SPEAKERS, ASPECT_DIMS  # noqa: E402
+from deck_constants import (  # noqa: E402
+    ALLOWED_SPEAKERS,
+    ASPECT_DIMS,
+)
 from cinema_api import cinema_api_status  # noqa: E402
 from credstore import PROVIDER_KEY_NAMES, get_secret  # noqa: E402
 from studio_3d import configured_provider as studio_3d_provider  # noqa: E402

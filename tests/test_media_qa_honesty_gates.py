@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import audio_profiles  # noqa: E402
 import build_deck  # noqa: E402
+from deck_validation import _validate_safe_public_rel  # noqa: E402
 import media_qa  # noqa: E402
 
 
@@ -33,10 +34,10 @@ class MotionFreezeHelperTests(unittest.TestCase):
 class PublicPathHardeningTests(unittest.TestCase):
     def test_rejects_escape_after_resolve(self) -> None:
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._validate_safe_public_rel("../secrets/x.mp4", "cinema.src", "s1")
+            _validate_safe_public_rel("../secrets/x.mp4", "cinema.src", "s1")
 
     def test_accepts_plain_relative(self) -> None:
-        rel = build_deck._validate_safe_public_rel("cinema/demo.mp4", "cinema.src", "s1")
+        rel = _validate_safe_public_rel("cinema/demo.mp4", "cinema.src", "s1")
         self.assertEqual(rel, "cinema/demo.mp4")
 
 

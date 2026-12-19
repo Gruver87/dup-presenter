@@ -14,15 +14,17 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import build_deck  # noqa: E402
+from deck_constants import MAX_STAGE_PROPS  # noqa: E402
+from deck_validation import _resolve_cinema_props  # noqa: E402
 import studio_3d  # noqa: E402
 
 
 class CinemaPropsTests(unittest.TestCase):
     def test_none_is_empty(self) -> None:
-        self.assertEqual(build_deck._resolve_cinema_props(None, "cs1", check_assets=False), [])
+        self.assertEqual(_resolve_cinema_props(None, "cs1", check_assets=False), [])
 
     def test_defaults_and_values(self) -> None:
-        out = build_deck._resolve_cinema_props(
+        out = _resolve_cinema_props(
             [{"model": "models3d/table.glb", "x": 1.5, "height": 0.8, "yaw_deg": -90}],
             "cs1",
             check_assets=False,
@@ -36,25 +38,25 @@ class CinemaPropsTests(unittest.TestCase):
     def test_rejects_unsafe_path(self) -> None:
         for bad in ("../secret.glb", "models3d/../x.glb", "C:/x.glb", "uploads/x.glb", "models3d/x.png"):
             with self.assertRaises(build_deck.DeckValidationError, msg=bad):
-                build_deck._resolve_cinema_props([{"model": bad}], "cs1", check_assets=False)
+                _resolve_cinema_props([{"model": bad}], "cs1", check_assets=False)
 
     def test_rejects_out_of_range(self) -> None:
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._resolve_cinema_props([{"model": "models3d/a.glb", "height": 0}], "cs1", check_assets=False)
+            _resolve_cinema_props([{"model": "models3d/a.glb", "height": 0}], "cs1", check_assets=False)
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._resolve_cinema_props([{"model": "models3d/a.glb", "x": 99}], "cs1", check_assets=False)
+            _resolve_cinema_props([{"model": "models3d/a.glb", "x": 99}], "cs1", check_assets=False)
 
     def test_rejects_too_many_and_duplicates(self) -> None:
-        many = [{"model": "models3d/a.glb", "id": f"p{i}"} for i in range(build_deck.MAX_STAGE_PROPS + 1)]
+        many = [{"model": "models3d/a.glb", "id": f"p{i}"} for i in range(MAX_STAGE_PROPS + 1)]
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._resolve_cinema_props(many, "cs1", check_assets=False)
+            _resolve_cinema_props(many, "cs1", check_assets=False)
         dup = [{"model": "models3d/a.glb", "id": "same"}, {"model": "models3d/b.glb", "id": "same"}]
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._resolve_cinema_props(dup, "cs1", check_assets=False)
+            _resolve_cinema_props(dup, "cs1", check_assets=False)
 
     def test_missing_asset_fails_closed(self) -> None:
         with self.assertRaises(build_deck.DeckValidationError):
-            build_deck._resolve_cinema_props(
+            _resolve_cinema_props(
                 [{"model": "models3d/__definitely_missing__.glb"}], "cs1", check_assets=True
             )
 

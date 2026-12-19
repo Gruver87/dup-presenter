@@ -34,7 +34,7 @@ class TestShotRecipes(unittest.TestCase):
             self.assertTrue(path.is_file(), msg=r["path"])
             text = path.read_text(encoding="utf-8")
             self.assertIn(f"slide_type: {r['slide_type']}", text)
-            self.assertIn(r["slide_type"], mcp._lazy_import("build_deck", feature="test").ALLOWED_TYPES)
+            self.assertIn(r["slide_type"], mcp._lazy_import("deck_constants", feature="test").ALLOWED_TYPES)
 
     def test_mcp_resource(self) -> None:
         uris = {r["uri"] for r in mcp._list_resources()}

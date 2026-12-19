@@ -27,10 +27,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_deck import (  # noqa: E402
-    ALLOWED_CAPTION_STYLES as CAPTION_STYLES,
-    ASPECT_DIMS,
     DeckValidationError,
     validate_deck,
+)
+from deck_constants import (  # noqa: E402
+    ALLOWED_CAPTION_STYLES as CAPTION_STYLES,
+    ASPECT_DIMS,
 )
 from theme_catalog import THEME_IDS  # noqa: E402
 

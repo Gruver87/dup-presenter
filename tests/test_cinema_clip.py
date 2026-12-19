@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_TYPES  # noqa: E402
 from build_deck import DeckValidationError, validate_deck  # noqa: E402
 
 
@@ -65,7 +66,7 @@ class CinemaClipValidationTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_type_is_registered_as_allowed(self) -> None:
-        self.assertIn("cinema_clip", build_deck.ALLOWED_TYPES)
+        self.assertIn("cinema_clip", ALLOWED_TYPES)
 
     def test_valid_src_passes_and_records_probed_duration(self) -> None:
         deck = _deck(_cinema_slide())

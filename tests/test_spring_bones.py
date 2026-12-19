@@ -271,16 +271,16 @@ class TestDeckPhysicsValidation(unittest.TestCase):
     """build_deck gates the per-actor `physics` flag fail-closed (same rule as the baker)."""
 
     def test_deck_physics_default_and_explicit_modes(self) -> None:
-        import build_deck as bd
+        from deck_validation import _resolve_actor_physics
 
-        self.assertEqual(bd._resolve_actor_physics({"id": "a"}, "s1"), "auto")
-        self.assertEqual(bd._resolve_actor_physics({"id": "a", "physics": "off"}, "s1"), "off")
+        self.assertEqual(_resolve_actor_physics({"id": "a"}, "s1"), "auto")
+        self.assertEqual(_resolve_actor_physics({"id": "a", "physics": "off"}, "s1"), "off")
 
     def test_deck_physics_unknown_value_refused_with_slide_id(self) -> None:
-        import build_deck as bd
+        from deck_validation import DeckValidationError, _resolve_actor_physics
 
-        with self.assertRaises(bd.DeckValidationError) as cm:
-            bd._resolve_actor_physics({"id": "a", "physics": "on"}, "cs9")
+        with self.assertRaises(DeckValidationError) as cm:
+            _resolve_actor_physics({"id": "a", "physics": "on"}, "cs9")
         self.assertIn("cs9", str(cm.exception))
 
 

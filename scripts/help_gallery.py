@@ -20,7 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_deck import ALLOWED_TYPES  # noqa: E402
+from deck_constants import ALLOWED_TYPES  # noqa: E402
 from corpus_lint import lint_corpus  # noqa: E402
 from director_presets import DIRECTOR_PRESETS  # noqa: E402
 from mcp_server import CORE_TOOL_NAMES, TOOLS  # noqa: E402

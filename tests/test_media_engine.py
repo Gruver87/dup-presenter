@@ -9,7 +9,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_deck import ALLOWED_MEDIA_ENGINES, DeckValidationError, validate_deck  # noqa: E402
+from build_deck import (  # noqa: E402
+    DeckValidationError,
+    validate_deck,
+)
+from deck_constants import ALLOWED_MEDIA_ENGINES  # noqa: E402
 
 
 def _deck(**extra) -> dict:

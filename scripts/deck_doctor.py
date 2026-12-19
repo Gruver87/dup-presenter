@@ -184,12 +184,12 @@ def diagnose_deck(
         raise DeckDoctorError("deck must be a JSON object")
 
     from build_deck import (  # noqa: E402  (lazy: avoids circular import)
-        ALLOWED_THEMES,
         DeckValidationError,
         _media_duration_sec,
         deck_lang,
         validate_deck,
     )
+    from deck_constants import ALLOWED_THEMES  # noqa: E402
 
     errors: list[str] = []
     warnings: list[str] = []

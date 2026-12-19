@@ -17,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_TYPES  # noqa: E402
 
 SOURCE_DECK = ROOT / "decks" / "studio-universal-demo-v2.json"
 
@@ -73,7 +74,7 @@ class Model3DValidationTests(unittest.TestCase):
         build_deck.validate_deck(deck, check_assets=check_assets)
 
     def test_type_is_registered(self) -> None:
-        self.assertIn("model_3d", build_deck.ALLOWED_TYPES)
+        self.assertIn("model_3d", ALLOWED_TYPES)
 
     def test_valid_model_passes(self) -> None:
         self._validate({"model": "models3d/triangle.glb", "scale": 1.5, "rotate_deg_per_sec": 30,

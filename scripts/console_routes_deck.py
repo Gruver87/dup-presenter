@@ -39,13 +39,15 @@ from batch_factory import (  # noqa: E402
     run_batch_factory,
 )
 from build_deck import (  # noqa: E402
+    DeckValidationError,
+    validate_deck,
+)
+from deck_constants import (  # noqa: E402
     ALLOWED_CAPTION_STYLES,
     ALLOWED_SPEAKERS,
     ALLOWED_SPEAKERS_BY_LANG,
     ALLOWED_THEMES,
     ASPECT_DIMS,
-    DeckValidationError,
-    validate_deck,
 )
 from console_system import (  # noqa: E402
     _valid_slug,

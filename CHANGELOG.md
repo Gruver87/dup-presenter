@@ -104,6 +104,21 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   handler body AST-identical modulo `ROOT/DECKS_DIR/… → ctx.*` substitutions (103/103), route tables unchanged
   (9 raw + 94 JSON), and 1776 dispatch-selection probes (old vs new) agree on every request. Live console on :8790
   answered as before.
+- **Refactor (no behaviour change): deck validation and constants split out of `build_deck.py` (3926 → 2343 lines).**
+  `validate_deck` / `prepare_deck` / `_validate_and_annotate`, the 27 `_check_*_slide` functions and their media/
+  cinema helpers now live in `scripts/deck_validation.py` (1612 lines) behind an explicit `ValidationCtx`
+  (`public_dir`, `music_dir`, `media_duration_sec`, `media_has_audio`; `ctx=None` falls back to that module's
+  defaults). The 28 module constants (`ALLOWED_TYPES`, `ASPECT_DIMS`, …) moved verbatim to
+  `scripts/deck_constants.py` (161 lines); external imports now come from there, and the regex source parsers
+  (`capability_registry.py`, `deck_migrate.py`) read `deck_constants.py` for `ALLOWED_TYPES`. `build_deck` keeps
+  thin `validate_deck` / `prepare_deck` wrappers that build the ctx from the module's current globals at call time,
+  so tests patching `build_deck.PUBLIC_DIR` / `_media_duration_sec` keep working unchanged. Equivalence: all 40
+  moved functions AST-identical modulo `ctx.*` substitutions, 28/28 constants identical, `_SLIDE_TYPE_CHECKS`
+  identical; a snapshot of `_validate_and_annotate` outcomes over every deck in `decks/` plus 2418 mutants ×
+  `check_assets` True/False (5056 outcomes) is byte-identical before/after. Full suite: 1493 tests, only the known
+  sandbox flakes (`test_record_ui` needs Playwright's ffmpeg, absent here; `test_art_studio` is order-dependent and
+  passes standalone). Live `cinema-stage-mage --offline-only --draft` build: Media QA PASS; console smoke on :8790
+  unchanged (404/400/404/200/404/400 as before).
 
 ## [0.1.58] - 2026-12-19
 

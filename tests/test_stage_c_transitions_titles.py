@@ -10,14 +10,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_CAPTION_STYLES, ALLOWED_TRANSITIONS, ALLOWED_TYPES  # noqa: E402
 
 
 class TestStageCValidation(unittest.TestCase):
     def test_glitch_cut_transition_and_caption_styles_allowed(self) -> None:
-        self.assertIn("glitch-cut", build_deck.ALLOWED_TRANSITIONS)
+        self.assertIn("glitch-cut", ALLOWED_TRANSITIONS)
         self.assertEqual(build_deck.CINEMATIC_TRANSITION_SFX["glitch-cut"], "impact")
-        self.assertTrue({"box", "karaoke", "bold", "minimal", "highlight"}.issubset(build_deck.ALLOWED_CAPTION_STYLES))
-        self.assertIn("before_after", build_deck.ALLOWED_TYPES)
+        self.assertTrue({"box", "karaoke", "bold", "minimal", "highlight"}.issubset(ALLOWED_CAPTION_STYLES))
+        self.assertIn("before_after", ALLOWED_TYPES)
 
     def test_before_after_and_lower_third_validate_cleanly(self) -> None:
         deck = {

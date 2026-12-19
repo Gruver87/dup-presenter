@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_deck  # noqa: E402
+from deck_constants import ALLOWED_TRANSITIONS  # noqa: E402
 import comfyui_adapter  # noqa: E402
 import polyhaven_catalog  # noqa: E402
 import visual_qa_frames  # noqa: E402
@@ -94,7 +95,7 @@ class TestPolyHavenCatalog(unittest.TestCase):
 class TestCinematicTransitions(unittest.TestCase):
     def test_cinematic_transitions_registered_and_validated(self) -> None:
         for tr in ("whip-pan", "light-leak", "zoom-blur", "flash-cut"):
-            self.assertIn(tr, build_deck.ALLOWED_TRANSITIONS)
+            self.assertIn(tr, ALLOWED_TRANSITIONS)
             self.assertIn(tr, build_deck.CINEMATIC_TRANSITION_SFX)
 
         deck = {

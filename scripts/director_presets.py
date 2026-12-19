@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from build_deck import ASPECT_DIMS
+from deck_constants import ASPECT_DIMS
 
 DIRECTOR_PRESETS: dict[str, dict[str, Any]] = {
     "cinema_cosmos": {

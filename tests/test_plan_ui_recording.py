@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_deck  # noqa: E402
+from deck_constants import UI_RECORDING_SRC_RE  # noqa: E402
 import plan_deck  # noqa: E402
 
 DEMO_SRC = "ui_recordings/example-local-demo.mp4"
@@ -145,7 +146,7 @@ class RecordingListingTests(unittest.TestCase):
         for s in samples:
             self.assertEqual(
                 bool(plan_deck.UI_RECORDING_SRC_RE.fullmatch(s)),
-                bool(build_deck.UI_RECORDING_SRC_RE.fullmatch(s)),
+                bool(UI_RECORDING_SRC_RE.fullmatch(s)),
                 s,
             )
 

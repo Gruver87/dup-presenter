@@ -29,7 +29,7 @@ REG_SCHEMA = "dup-presenter.capability_registry.v1"
 
 
 def _parse_allowed_types() -> list[str]:
-    text = (ROOT / "scripts" / "build_deck.py").read_text(encoding="utf-8")
+    text = (ROOT / "scripts" / "deck_constants.py").read_text(encoding="utf-8")
     m = re.search(r"ALLOWED_TYPES\s*=\s*\{([^}]+)\}", text, re.S)
     if not m:
         return []

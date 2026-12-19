@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_deck  # noqa: E402
+from deck_validation import _validate_render_mode  # noqa: E402
 
 
 def _wrap(slide: dict) -> dict:
@@ -69,10 +70,10 @@ class TestChartRenderModeContract(unittest.TestCase):
             build_deck.validate_deck(_wrap(bad), check_assets=False)
 
     def test_helper_refuses_bad_values_with_slide_context(self) -> None:
-        build_deck._validate_render_mode(None, "x")
-        build_deck._validate_render_mode("2d", "x")
+        _validate_render_mode(None, "x")
+        _validate_render_mode("2d", "x")
         with self.assertRaises(build_deck.DeckValidationError) as cm:
-            build_deck._validate_render_mode("hologram", "Slide s9: chart")
+            _validate_render_mode("hologram", "Slide s9: chart")
         self.assertIn("Slide s9: chart.render_mode", str(cm.exception))
 
 

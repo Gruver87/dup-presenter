@@ -22,7 +22,7 @@ TARGET = "1"
 
 
 def _allowed_types() -> set[str]:
-    text = (ROOT / "scripts" / "build_deck.py").read_text(encoding="utf-8")
+    text = (ROOT / "scripts" / "deck_constants.py").read_text(encoding="utf-8")
     m = re.search(r"ALLOWED_TYPES\s*=\s*\{([^}]+)\}", text, re.S)
     return set(re.findall(r'"([a-z0-9_]+)"', m.group(1))) if m else set()
 
