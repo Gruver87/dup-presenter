@@ -204,7 +204,7 @@ class ArtStudioTests(unittest.TestCase):
                     "edit_image_pollinations",
                     return_value={"ok": True, "provider": "pollinations", "file": "public/uploads/x.png"},
                 ) as poly:
-                    res = self.mod.edit_image_auto(src, "меч", provider="free", offline_only=False)
+                    res = self.mod.edit_image_auto(src, "меч", provider="free", offline_only=False, refine=False)
         self.assertEqual(res["provider"], "pollinations")
         self.assertEqual(res["chain"], "free")
         self.assertFalse(res.get("is_paid", True))
@@ -224,7 +224,7 @@ class ArtStudioTests(unittest.TestCase):
                 self.mod, "edit_image_openai"
             ) as oai:
                 with self.assertRaises(self.mod.ArtStudioError) as ctx:
-                    self.mod.edit_image_auto(src, "меч", provider="auto", allow_paid=False)
+                    self.mod.edit_image_auto(src, "меч", provider="auto", allow_paid=False, refine=False)
             self.assertIn("бесплатн", str(ctx.exception).lower())
             fal.assert_not_called()
             oai.assert_not_called()
