@@ -126,8 +126,8 @@ def _free_ram_gb() -> float | None:
         import psutil  # type: ignore[import-not-found]
 
         return float(psutil.virtual_memory().available) / 1024 ** 3
-    except Exception:  # noqa: BLE001 - optional dependency; OS fallbacks below
-        pass
+    except (ImportError, OSError, RuntimeError):
+        pass  # psutil optional; OS fallbacks below
     if sys.platform == "win32":
         import ctypes
 

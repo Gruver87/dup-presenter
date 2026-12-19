@@ -139,8 +139,8 @@ def _find_encoder_ffmpeg() -> Path:
         import imageio_ffmpeg  # type: ignore[import-not-found]
 
         candidates.append(Path(imageio_ffmpeg.get_ffmpeg_exe()))
-    except Exception:  # noqa: BLE001 - optional dependency; the candidate check below decides
-        pass
+    except (ImportError, RuntimeError, OSError):
+        pass  # optional dependency; the candidate check below decides
     try:
         candidates.append(find_ffmpeg())
     except AudioFXError:

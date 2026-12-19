@@ -2116,16 +2116,28 @@ def collect_credits_lines(slug: str, resolved: dict) -> list[str]:
             if line not in seen:
                 seen.add(line)
                 lines.append(line)
-    try:
-        from publish_pack import music_credit_lines
+    from music_library import MusicLibraryError
+    from publish_pack import music_credit_lines
 
-        for line in music_credit_lines(resolved):
-            clean = line.strip()
-            if clean and clean not in seen:
-                seen.add(clean)
-                lines.append(clean)
-    except Exception:
-        pass
+    try:
+        music_lines = music_credit_lines(resolved)
+    except (MusicLibraryError, OSError, ValueError) as exc:
+        uses_music = bool(
+            resolved.get("music_file")
+            or resolved.get("music_tracks_used")
+            or (isinstance(resolved.get("music"), dict) and resolved["music"].get("file"))
+            or any(isinstance(s, dict) and s.get("music_cue") for s in resolved.get("slides") or [])
+        )
+        if uses_music:
+            raise RuntimeError(
+                f"music catalog unreadable, CC BY attribution cannot be proven for this deck's music: {exc}"
+            ) from exc
+        music_lines = []
+    for line in music_lines:
+        clean = line.strip()
+        if clean and clean not in seen:
+            seen.add(clean)
+            lines.append(clean)
     return lines
 
 
@@ -3274,8 +3286,8 @@ def main() -> int:
                     "Visual credits (CC0 / Public Domain / CC BY):\n" + "\n".join(credits_lines) + "\n",
                     encoding="utf-8",
                 )
-            except OSError:
-                pass
+            except OSError as exc:
+                print(f"[credits] WARNING: could not write {deck['slug']}_visual_credits.txt: {exc}", file=sys.stderr)
         bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
         RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     else:

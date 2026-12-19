@@ -46,6 +46,16 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   a new test decodes a saturated photo with BT.709 and gets the source colour back (±6), and fails on the old graph.
 - **Fix: 07 QSV master had no bitrate ceiling** (ICQ only). It now runs QVBR under the same 20M maxrate as x264.
 - **Media QA:** soft check `color_tags_bt709` (warns on untagged or non-BT.709 masters; not a hard gate).
+- **Silent failures removed (product code outside Blender scripts / `experiments/`):**
+  - Music credits: an unreadable `assets/music/catalog.json` was swallowed, so CC BY music could ship without
+    attribution. Now the build refuses when the deck uses music; decks without music are not blocked.
+  - Visual credits file write failure and the real-media licence-URL credits fallback (now `KeyError` only) are logged.
+  - Console: «Интернет» grant sync before networked jobs logged its errors nowhere (3 routes); now logged to stderr.
+    The egress guard still refuses hosts without a grant.
+  - `fetch_music_track` reports `catalog_refreshed` / `catalog_error` instead of a silent stale catalog.
+  - Optional imports (imageio-ffmpeg, psutil), `render_lock`, TikTok browser open, Colab `HF_TOKEN` read and a double
+    `browser.close()` narrowed or made explicit. Blender scripts keep their version fallbacks (bpy enum differences).
+  - `tests/test_silent_failures.py` (7).
 
 ## [0.1.58] - 2026-12-19
 

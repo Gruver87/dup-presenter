@@ -527,8 +527,8 @@ def apply_real_media_to_deck(
         )
         try:
             write_attribution(fake_plan)
-        except Exception:
-            pass  # visual_sourcing format expects more fields; file above is enough
+        except KeyError as exc:
+            print(f"[credits] licence-URL credits skipped (asset lacks {exc}); short credits file kept", file=sys.stderr)
 
     out.setdefault("render", {})
     if isinstance(out["render"], dict):

@@ -738,8 +738,8 @@ def interactive_oauth(redirect_uri: str = "https://github.com", scopes: str = "u
     print(f"   {auth_url}\n")
     try:
         webbrowser.open(auth_url)
-    except Exception:  # noqa: BLE001
-        pass
+    except (webbrowser.Error, OSError):
+        print("   (браузер не открылся — открой ссылку выше вручную)")
 
     print("2. Нажми 'Authorize' / 'Продолжить' в TikTok.")
     print("3. Сразу после редиректа на https://github.com/?code=... скопируй ВСЮ адресную строку и вставь сюда:\n")

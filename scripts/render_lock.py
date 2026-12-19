@@ -121,8 +121,8 @@ def _style_fingerprint(
             from scene_cache import style_fingerprint  # noqa: WPS433
 
             return {"style_fp": style_fingerprint(resolved), "source": "resolved_deck"}
-        except Exception:  # noqa: BLE001
-            pass
+        except (ImportError, KeyError, TypeError, ValueError):
+            pass  # fingerprint from the deck file below
     if deck_path is not None and deck_path.is_file():
         try:
             sys.path.insert(0, str(ROOT / "scripts"))

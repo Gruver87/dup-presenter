@@ -235,12 +235,8 @@ def run_audit(url: str) -> dict:
                         error=click_error or ("; ".join(new_errors)[:200] if new_errors else None),
                     )
                     results.append(row)
-            browser.close()
         finally:
-            try:
-                browser.close()
-            except Exception:  # noqa: BLE001 - already closed above on success
-                pass
+            browser.close()
 
     summary: dict[str, dict[str, int]] = {}
     for r in results:

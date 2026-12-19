@@ -60,8 +60,8 @@ os.chdir("/content")
 try:
     from google.colab import userdata
     os.environ.setdefault("HF_TOKEN", userdata.get("HF_TOKEN") or "")
-except Exception:
-    pass
+except Exception as exc:
+    print(f"HF_TOKEN не взят из секретов Colab ({type(exc).__name__}) — модели качаются анонимно")
 TOKEN = secrets.token_urlsafe(32)
 env = {**os.environ, "WORKER_TOKEN": TOKEN, "TRIPOSR_DIR": "/content/TripoSR"}
 server = subprocess.Popen([sys.executable, "-m", "uvicorn", "gpu_worker_server:app", "--host", "127.0.0.1", "--port", "8000"],

@@ -40,8 +40,8 @@ def find_ffmpeg() -> Path:
         p = Path(imageio_ffmpeg.get_ffmpeg_exe())
         if p.is_file():
             return p
-    except Exception:
-        pass
+    except (ImportError, RuntimeError, OSError):
+        pass  # imageio-ffmpeg absent: try the known installs below
     for cand in (
         Path(r"C:\Users\vovun\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe"),
         Path("ffmpeg"),

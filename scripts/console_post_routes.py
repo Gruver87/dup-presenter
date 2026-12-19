@@ -130,6 +130,19 @@ def _paid_required(h: Any, srv: Any, action: str, *, qty: float = 1) -> None:
     h._json(402, {"ok": False, "paid_required": True, "action": action, "qty": qty, "mode": mode, "error": msg})
 
 
+def _sync_internet_logged(srv: Any) -> None:
+    """Refresh the «Интернет» egress grants before a networked job; failures are logged, not hidden.
+
+    Not fail-closed here on purpose: the egress guard still refuses any host without a live grant.
+    """
+    try:
+        errors = srv._sync_internet_approvals(srv.INTERNET_ENABLED)
+    except Exception as exc:  # noqa: BLE001 - any grant-store failure must reach the log
+        errors = [f"{type(exc).__name__}: {exc}"]
+    for line in errors or []:
+        print(f"[internet] approval sync: {line}", file=sys.stderr)
+
+
 def dispatch_post(h: Any, srv: Any) -> None:
     """Handle all POST API routes for ConsoleHandler."""
     parsed = urlparse(h.path)
@@ -1647,10 +1660,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
                     h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
                     return
             if not plan_only and not offline_only:
-                try:
-                    srv._sync_internet_approvals(srv.INTERNET_ENABLED)
-                except Exception:
-                    pass
+                _sync_internet_logged(srv)
             slug = slugify(str(body.get("slug") or "smart"))
             ui_preset = str(body.get("ui_preset") or body.get("preset") or "").strip() or None
             ui_intensity = (
@@ -1744,10 +1754,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
                 )
                 return
             if not local_comfy:
-                try:
-                    srv._sync_internet_approvals(srv.INTERNET_ENABLED)
-                except Exception:
-                    pass
+                _sync_internet_logged(srv)
             src = resolve_path(input_raw, purpose="read")
             if src is None or not src.is_file():
                 h._json(400, {"ok": False, "error": f"input not found: {input_raw}"})
@@ -1860,10 +1867,7 @@ def dispatch_post(h: Any, srv: Any) -> None:
             if paid is None:
                 _paid_required(h, srv, "fal_compose")
                 return
-            try:
-                srv._sync_internet_approvals(srv.INTERNET_ENABLED)
-            except Exception:
-                pass
+            _sync_internet_logged(srv)
             paths = []
             for item in raw_files:
                 rel = str(item or "").strip()

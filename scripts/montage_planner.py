@@ -109,8 +109,8 @@ def _find_full_ffmpeg() -> Path:
         cand = Path(imageio_ffmpeg.get_ffmpeg_exe())
         if cand.is_file():
             return cand
-    except Exception:  # noqa: BLE001 - optional fallback
-        pass
+    except (ImportError, RuntimeError, OSError):
+        pass  # imageio-ffmpeg not installed or its binary missing: Remotion's ffmpeg below
     try:
         return find_ffmpeg()
     except AudioFXError as exc:

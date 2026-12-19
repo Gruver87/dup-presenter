@@ -199,8 +199,10 @@ def fetch_music_track(
     passport["artist"] = meta_existing["artist"]
     passport["source"] = source
     # Refresh catalog.json so Music Director sees the new track immediately.
+    result = {"ok": True, "file": dst.name, "path": str(dst), "passport": passport, "catalog_refreshed": True}
     try:
         scan_music_library(music_dir=music_dir, write_catalog=True)
-    except Exception:
-        pass
-    return {"ok": True, "file": dst.name, "path": str(dst), "passport": passport}
+    except Exception as exc:  # noqa: BLE001 - the track is saved; report why the catalog is stale
+        result["catalog_refreshed"] = False
+        result["catalog_error"] = f"{type(exc).__name__}: {exc}"[:300]
+    return result
