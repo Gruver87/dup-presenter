@@ -34,7 +34,7 @@ def _frozen() -> bool:
 
 
 def _meipass() -> Path:
-    return Path(getattr(sys, "_MEIPASS"))
+    return Path(getattr(sys, "_MEIPASS", ""))
 
 
 def _exe_dir() -> Path:

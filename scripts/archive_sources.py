@@ -235,8 +235,8 @@ def search_wikimedia(query: str, kind: str, limit: int) -> list[dict[str, Any]]:
             continue
         ext = (info.get("extmetadata") or {})
 
-        def _val(key: str) -> str:
-            return _strip_html(((ext.get(key) or {}).get("value")) or "")
+        def _val(key: str, _ext: dict = ext) -> str:
+            return _strip_html(((_ext.get(key) or {}).get("value")) or "")
 
         title = str(page.get("title") or "").removeprefix("File:")
         out.append(

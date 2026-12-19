@@ -509,7 +509,7 @@ def build_bz_01(scene: bpy.types.Scene, frames: int) -> None:
     sphere_root.rotation_euler = (0, 0, math.tau * 0.45)
     sphere_root.keyframe_insert(data_path="rotation_euler", frame=frames)
 
-    for hemi, hemi_sign in [("Upper", 1.0), ("Lower", -1.0)]:
+    for _hemi, hemi_sign in [("Upper", 1.0), ("Lower", -1.0)]:
         for p in range(6):
             ang = p * (math.tau / 6.0) + (0.0 if hemi_sign > 0 else math.pi / 6.0)
             # Hinge pivot sits at equator of the sphere (radius 2.2)
