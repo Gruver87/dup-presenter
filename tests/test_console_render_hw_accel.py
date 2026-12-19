@@ -35,7 +35,7 @@ class TestConsoleRenderHwAccel(unittest.TestCase):
             "slides": [{"id": "s1", "type": "hero_3d", "title": "Hi", "voice_text": "Short.", "duration_sec": 4.0}],
         }
         (decks / "hwaccel-route-demo.json").write_text(json.dumps(deck), encoding="utf-8")
-        self.decks_patch = mock.patch.object(console_post_routes, "DECKS_DIR", decks)
+        self.decks_patch = mock.patch.object(console_post_routes.CTX, "decks_dir", decks)
         self.decks_patch.start()
 
     def tearDown(self) -> None:

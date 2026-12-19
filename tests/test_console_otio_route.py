@@ -79,8 +79,8 @@ class TestConsoleOtioRoute(unittest.TestCase):
                 ],
             }
             (decks_dir / "otio-unit-demo.json").write_text(json.dumps(deck), encoding="utf-8")
-            with mock.patch.object(console_post_routes, "DECKS_DIR", decks_dir), \
-                 mock.patch.object(console_post_routes, "OUT_DIR", out_dir):
+            with mock.patch.object(console_post_routes.CTX, "decks_dir", decks_dir), \
+                 mock.patch.object(console_post_routes.CTX, "out_dir", out_dir):
                 code, data = self._post("/api/export/otio", {"slug": "otio-unit-demo"})
             self.assertEqual(code, 200, msg=str(data))
             self.assertTrue(data["ok"])

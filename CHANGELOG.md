@@ -95,6 +95,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   the 49-tool `TOOLS` catalog; 103 old-vs-new probes (every tool with exploding and empty arguments, five unknown
   names) with heavy helpers stubbed — same outcomes and same call sequences. Live stdio smoke: `initialize`,
   `tools/list` (core profile 18/49), `tools/call list_decks` (110 decks), unknown tool → `isError`.
+- **Refactor (no behaviour change): console POST routes split out of `console_post_routes.py` (3829 → 76 lines).**
+  The 103 moved handlers now live in `console_routes_{uploads,art,cinema,deck,studio3d,ops}.py` and receive the shared
+  `ConsoleCtx` explicitly (`scripts/console_context.py`: root/scripts/decks/out/work paths + the user-env loader;
+  `_paid_required` / `_sync_internet_logged` moved there too and are re-exported). `console_post_routes.py` only
+  assembles `_RAW_POST_ROUTES` / `_JSON_POST_ROUTES` and dispatches; `_post_timeline` stays there. Tests now patch
+  `CTX.decks_dir` / `CTX.out_dir` / `CTX.load_user_env_into_os` instead of module globals. Equivalence: every moved
+  handler body AST-identical modulo `ROOT/DECKS_DIR/… → ctx.*` substitutions (103/103), route tables unchanged
+  (9 raw + 94 JSON), and 1776 dispatch-selection probes (old vs new) agree on every request. Live console on :8790
+  answered as before.
 
 ## [0.1.58] - 2026-12-19
 
