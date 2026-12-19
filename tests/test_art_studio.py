@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
@@ -196,7 +197,8 @@ class ArtStudioTests(unittest.TestCase):
             uploads.mkdir(parents=True)
             src = uploads / "art_src_x.png"
             src.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 80)
-            with mock.patch.object(self.mod, "ROOT", root), mock.patch.object(self.mod, "UPLOADS", uploads):
+            with mock.patch.dict(os.environ, {"HF_TOKEN": "", "HUGGINGFACE_TOKEN": ""}), \
+                 mock.patch.object(self.mod, "ROOT", root), mock.patch.object(self.mod, "UPLOADS", uploads):
                 with mock.patch.object(
                     self.mod,
                     "edit_image_pollinations",

@@ -121,7 +121,12 @@ class LiveRecordTests(unittest.TestCase):
         text = EXAMPLE.read_text(encoding="utf-8").replace("{SCENARIO_DIR}", EXAMPLE.parent.as_posix())
         scenario = json.loads(text)
         with tempfile.TemporaryDirectory() as tmp:
-            result = record_ui.record_scenario(scenario, out_dir=Path(tmp), overwrite=True)
+            try:
+                result = record_ui.record_scenario(scenario, out_dir=Path(tmp), overwrite=True)
+            except Exception as exc:
+                if "Executable doesn't exist" in str(exc):
+                    self.skipTest(f"Playwright browser/ffmpeg binary not installed in this environment: {exc}")
+                raise
             self.assertTrue(result["ok"])
             mp4 = Path(result["mp4"])
             self.assertTrue(mp4.is_file() and mp4.stat().st_size > 10_000, "MP4 missing or too small")
