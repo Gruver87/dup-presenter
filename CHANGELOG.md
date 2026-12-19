@@ -64,6 +64,14 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   post-process, Media QA, draft record) moved to `_render_stage()`. Equivalence on `cinema-stage-mage --offline-only`:
   draft decoded video/audio MD5 and normalised log identical old vs new; master audio and log identical, master video
   MD5 differs between any two runs of the same code (render is not bit-deterministic), so it is not a signal.
+- **Refactor (no behaviour change): `build_deck._synthesize_deck_with` 488 → 146 lines.** Per-slide voicing moved to
+  `_voice_slide()` (live recording / TTS cache hit / synthesis of cinema_stage, podcast or single slides) behind a
+  frozen `_VoiceCtx`; scene floors, the resolved slide item and the work/ style + scene-cache artifacts are separate
+  helpers. Equivalence: every deck in `decks/` (base, forced podcast, forced Edge fallback for cinema_stage), cold and
+  warm TTS cache, with a deterministic fake synth — 457 outcomes (resolved JSON, deck_resolved.json, WAV hashes, log)
+  identical; only `generated_utc` in `work/<slug>/resolved_deck.json` differs. Live `cinema-stage-mage` draft:
+  identical `deck_resolved.json` and audio MD5. With fixed `--concurrency 4` the draft video MD5 matched the old code in
+  2 of 3 new-code runs; the third differed on its own, so the draft render is not bit-deterministic either.
 
 ## [0.1.58] - 2026-12-19
 

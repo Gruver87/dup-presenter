@@ -21,6 +21,7 @@ import sys
 import time
 import urllib.request
 import wave
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 from xml.sax.saxutils import escape
@@ -2340,6 +2341,496 @@ def synthesize_deck(
         return _edge_offline_or_refuse(f"Edge TTS failed again ({exc})")
 
 
+@dataclass(frozen=True)
+class _VoiceCtx:
+    """Deck-wide voicing settings shared by every slide of one synthesis pass."""
+
+    deck: dict
+    lang: str
+    mode: str
+    rate: str
+    speaker_a: str
+    speaker_b: str
+    force_edge_fallback: str | None
+    pacing_spec: "PacingSpec | None"
+    fps: int
+    synther: "VoiceSynth"
+    cache: "SlideTTSCache"
+    dsp_sig: str
+    pron_sha: str
+    asr_tag: str
+
+
+@dataclass
+class _SlideVoice:
+    """One voiced slide: narration length, scene length and the timings the renderer needs."""
+
+    dur: float
+    scene_s: int
+    captions: list[dict]
+    speech_windows: list
+    slide_rate_used: str
+    slide_wpm: float | None
+    stage_resolved_turns: list[dict] | None = None
+    stage_lip_envelope: list[float] | None = None
+    stage_viseme_frames: dict[str, list[float]] | None = None
+
+
+def _scene_seconds(voice_delay_sec: float, dur: float) -> int:
+    return max(2, math.ceil(voice_delay_sec + dur) + 1)
+
+
+def _delay_frames(voice_delay_sec: float, fps: int) -> int:
+    return max(0, int(round(voice_delay_sec * fps)))
+
+
+def _pcm16(audio: np.ndarray) -> bytes:
+    return (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
+
+
+def _write_mono_wav(path: Path, pcm: bytes) -> None:
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(pcm)
+
+
+def _shift_stage_turns(turns: list[dict], voice_delay_sec: float) -> list[dict]:
+    return [
+        {
+            **t,
+            "start_sec": round(float(t["start_sec"]) + voice_delay_sec, 3),
+            "end_sec": round(float(t["end_sec"]) + voice_delay_sec, 3),
+        }
+        for t in turns
+    ]
+
+
+def _voice_live_slide(
+    ctx: _VoiceCtx, slide: dict, *, sid: str, plain: str, voice_delay_sec: float, wav_path: Path, live_voice_rel: str
+) -> _SlideVoice:
+    """A recorded narration (voice_audio): normalise, write the WAV, take word timings from the deck or ASR."""
+    raw_live = _load_live_voice_mono(PUBLIC_DIR / live_voice_rel, SR)
+    audio = postprocess_voice(raw_live)
+    dur = len(audio) / float(SR)
+    if dur <= 0.1:
+        raise DeckValidationError(f"Slide {sid}: live voice_audio is empty ({live_voice_rel})")
+    _write_mono_wav(wav_path, _pcm16(audio))
+    speech_windows_zero = detect_speech_windows(audio, SR)
+    raw_words = slide.get("voice_words") if isinstance(slide.get("voice_words"), list) else []
+    if raw_words:
+        captions_zero = _captions_from_live_words(raw_words)
+    else:
+        events = _word_events_for_clip(audio, ctx.lang, sid, [])
+        captions_zero = build_word_captions(plain or slide.get("title") or "", dur, boundaries=events, offset_sec=0.0)
+    voiced = _SlideVoice(
+        dur=dur,
+        scene_s=_scene_seconds(voice_delay_sec, dur),
+        captions=shift_captions(captions_zero, voice_delay_sec),
+        speech_windows=shift_speech_windows(speech_windows_zero, voice_delay_sec),
+        slide_rate_used="live",
+        slide_wpm=words_per_minute(plain, dur) if plain else None,
+    )
+    print(f"[live-voice] {sid} ({live_voice_rel}): {dur:.2f}s -> slide {voiced.scene_s}s")
+    return voiced
+
+
+def _stage_turn_jobs(ctx: _VoiceCtx, slide: dict) -> list[dict]:
+    cs = slide.get("cinema_stage") or {}
+    actor_map = {str(a["id"]): a for a in (cs.get("actors") or []) if isinstance(a, dict)}
+    jobs = []
+    for raw_t in cs.get("turns") or []:
+        aid = str(raw_t["actor"])
+        act = actor_map[aid]
+        eff_voice = str(act.get("voice") or ctx.speaker_a)
+        if ctx.force_edge_fallback and eff_voice in EDGE_VOICES:
+            eff_voice = ctx.force_edge_fallback
+        jobs.append({
+            "actor": aid,
+            "label": str(act.get("label") or aid),
+            "voice": eff_voice,
+            "text": str(raw_t["text"]),
+            "camera": str(raw_t.get("camera") or "auto"),
+            "emotion": str(raw_t.get("emotion") or "neutral"),
+            "gaze": str(raw_t.get("gaze") or "auto"),
+        })
+    return jobs
+
+
+def _podcast_turns(slide: dict, plain: str) -> list[tuple[str, str]]:
+    raw_turns = slide.get("dialogue") or [
+        {"speaker": "A" if i % 2 == 0 else "B", "text": s}
+        for i, s in enumerate(_split_sentences(plain))
+    ]
+    return [
+        ("B" if str(t.get("speaker", "A")).upper() == "B" else "A", " ".join(str(t.get("text", "")).split()))
+        for t in raw_turns
+        if " ".join(str(t.get("text", "")).split())
+    ]
+
+
+def _slide_tts_plan(
+    ctx: _VoiceCtx, slide: dict, plain: str, is_cinema_stage: bool
+) -> tuple[str, list[dict] | None, list[tuple[str, str]] | None]:
+    """(cache key, cinema_stage turn jobs, podcast turns) for a synthesized slide."""
+    if is_cinema_stage:
+        stage_turn_jobs = _stage_turn_jobs(ctx, slide)
+        cache_key = build_cache_key(
+            mode="cinema_stage",
+            lang=ctx.lang,
+            speaker_a=ctx.speaker_a,
+            speaker_b=",".join(sorted({j["voice"] for j in stage_turn_jobs})),
+            base_rate=ctx.rate,
+            sample_rate=SR,
+            dsp_signature=f"{ctx.dsp_sig}:fps={ctx.fps}",
+            pronunciation_sha=ctx.pron_sha,
+            asr_tag=ctx.asr_tag,
+            turns=[(j["voice"] + ":" + j["actor"], j["text"]) for j in stage_turn_jobs],
+        )
+        return cache_key, stage_turn_jobs, None
+    if ctx.mode == "podcast":
+        podcast_turns = _podcast_turns(slide, plain)
+        cache_key = build_cache_key(
+            mode="podcast",
+            lang=ctx.lang,
+            speaker_a=ctx.speaker_a,
+            speaker_b=ctx.speaker_b,
+            base_rate=ctx.rate,
+            sample_rate=SR,
+            dsp_signature=ctx.dsp_sig,
+            pronunciation_sha=ctx.pron_sha,
+            asr_tag=ctx.asr_tag,
+            turns=podcast_turns,
+        )
+        return cache_key, None, podcast_turns
+    cache_key = build_cache_key(
+        mode="single",
+        lang=ctx.lang,
+        speaker_a=ctx.speaker_a,
+        speaker_b="",
+        base_rate=ctx.rate,
+        sample_rate=SR,
+        dsp_signature=ctx.dsp_sig,
+        pronunciation_sha=ctx.pron_sha,
+        asr_tag=ctx.asr_tag,
+        plain=plain,
+        voice_ssml=slide.get("voice_ssml") or None,
+        phrasing=bool(slide.get("phrasing")),
+        pacing_spec=ctx.pacing_spec,
+    )
+    return cache_key, None, None
+
+
+def _stage_cache_complete(cached: tuple) -> bool:
+    extra_c = (cached[1].get("extra") or {}) if isinstance(cached[1], dict) else {}
+    return (
+        isinstance(extra_c.get("stage_turns"), list)
+        and isinstance(extra_c.get("lip_envelope_zero"), list)
+        and isinstance(extra_c.get("viseme_frames_zero"), dict)
+    )
+
+
+def _voice_from_cache(
+    ctx: _VoiceCtx, cached: tuple, *, sid: str, voice_delay_sec: float, wav_path: Path, is_cinema_stage: bool,
+    cache_key: str,
+) -> _SlideVoice:
+    cached_wav, meta = cached
+    shutil.copyfile(cached_wav, wav_path)
+    dur = float(meta["dur"])
+    voiced = _SlideVoice(
+        dur=dur,
+        scene_s=_scene_seconds(voice_delay_sec, dur),
+        captions=shift_captions(meta["captions"], voice_delay_sec),
+        speech_windows=shift_speech_windows(meta["speech_windows"], voice_delay_sec),
+        slide_rate_used=str(meta["slide_rate_used"]),
+        slide_wpm=float(meta["slide_wpm"]) if meta.get("slide_wpm") is not None else None,
+    )
+    if is_cinema_stage:
+        extra_c = meta.get("extra") or {}
+        delay_frames = _delay_frames(voice_delay_sec, ctx.fps)
+        voiced.stage_resolved_turns = _shift_stage_turns(extra_c.get("stage_turns") or [], voice_delay_sec)
+        voiced.stage_lip_envelope = ([0.0] * delay_frames) + list(extra_c.get("lip_envelope_zero") or [])
+        voiced.stage_viseme_frames = shift_viseme_tracks(extra_c.get("viseme_frames_zero"), delay_frames)
+    print(
+        f"[tts:cache] {sid} ({ctx.speaker_a}{'+' + ctx.speaker_b if ctx.mode == 'podcast' else ''}): "
+        f"{dur:.2f}s -> slide {voiced.scene_s}s (hit {cache_key[:10]})"
+    )
+    return voiced
+
+
+def _synth_stage_turns(ctx: _VoiceCtx, sid: str, jobs: list[dict]) -> tuple[np.ndarray, list[dict], list[dict]]:
+    """Voice each cinema_stage turn with its actor's voice: (audio, captions at offset 0, turns at offset 0)."""
+    stage_gap = np.zeros(int(0.24 * SR), dtype=np.float32)
+    chunks = []
+    captions_zero = []
+    stage_turns_zero: list[dict] = []
+    cur_t = 0.0
+    for t_i, job in enumerate(jobs):
+        sp_id = job["voice"]
+        txt = job["text"]
+        raw_clip, bounds = ctx.synther.synth_with_timings(sp_id, txt)
+        clip = postprocess_voice(raw_clip)
+        seg_dur = len(clip) / float(SR)
+        if seg_dur < 0.35 and len(txt) > 30:
+            raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
+        turn_events = _word_events_for_clip(clip, ctx.lang, f"{sid} turn {t_i + 1}", bounds)
+        captions_zero.extend(
+            build_word_captions(
+                txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=job["label"],
+                spoken=normalize_ru_ssml(txt) if bounds else None,
+            )
+        )
+        stage_turns_zero.append({
+            "actor": job["actor"],
+            "label": job["label"],
+            "voice": sp_id,
+            "camera": job["camera"],
+            "emotion": job["emotion"],
+            "gaze": job.get("gaze", "auto"),
+            "text": txt,
+            "start_sec": round(cur_t, 3),
+            "end_sec": round(cur_t + seg_dur, 3),
+        })
+        chunks.append(clip)
+        cur_t += seg_dur
+        if t_i + 1 < len(jobs):
+            chunks.append(stage_gap)
+            cur_t += len(stage_gap) / float(SR)
+    audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
+    return audio, captions_zero, stage_turns_zero
+
+
+def _synth_podcast_turns(ctx: _VoiceCtx, sid: str, turns: list[tuple[str, str]]) -> tuple[np.ndarray, list[dict]]:
+    """Voice A/B podcast turns with a short gap between them: (audio, captions at offset 0)."""
+    gap = np.zeros(int(0.18 * SR), dtype=np.float32)
+    chunks = []
+    captions_zero = []
+    cur_t = 0.0
+    for t_i, (sp_tag, txt) in enumerate(turns):
+        sp_id = ctx.speaker_b if sp_tag == "B" else ctx.speaker_a
+        raw_clip, bounds = ctx.synther.synth_with_timings(sp_id, txt)
+        clip = postprocess_voice(raw_clip)
+        seg_dur = len(clip) / float(SR)
+        if seg_dur < 0.4 and len(txt) > 30:
+            raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
+        turn_events = _word_events_for_clip(clip, ctx.lang, f"{sid} turn {t_i + 1}", bounds)
+        captions_zero.extend(
+            build_word_captions(
+                txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=sp_tag,
+                spoken=normalize_ru_ssml(txt) if bounds else None,
+            )
+        )
+        chunks.append(clip)
+        cur_t += seg_dur
+        if t_i + 1 < len(turns):
+            chunks.append(gap)
+            cur_t += len(gap) / float(SR)
+    audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
+    return audio, captions_zero
+
+
+def _voice_by_synthesis(
+    ctx: _VoiceCtx, slide: dict, *, sid: str, plain: str, voice_delay_sec: float, wav_path: Path,
+    is_cinema_stage: bool, cache_key: str, stage_turn_jobs: list[dict] | None,
+    podcast_turns: list[tuple[str, str]] | None,
+) -> _SlideVoice:
+    """Cache miss: synthesize the slide, write its WAV and store it in the TTS cache."""
+    slide_rate_used, slide_wpm = ctx.rate, None  # podcast slides keep the deck rate; single slides may be paced
+    extra_cache_meta: dict | None = None
+    stage_fields: dict = {}
+    if is_cinema_stage:
+        audio, captions_zero, stage_turns_zero = _synth_stage_turns(ctx, sid, stage_turn_jobs or [])
+        dur = len(audio) / float(SR)
+        scene_s = _scene_seconds(voice_delay_sec, dur)
+        lip_env_zero = compute_lip_envelope(audio, SR, fps=ctx.fps, voice_delay_sec=0.0)
+        viseme_zero = compute_viseme_tracks(captions_zero, lip_env_zero, fps=ctx.fps)
+        delay_frames = _delay_frames(voice_delay_sec, ctx.fps)
+        stage_fields = {
+            "stage_lip_envelope": ([0.0] * delay_frames) + lip_env_zero,
+            "stage_viseme_frames": shift_viseme_tracks(viseme_zero, delay_frames),
+            "stage_resolved_turns": _shift_stage_turns(stage_turns_zero, voice_delay_sec),
+        }
+        extra_cache_meta = {
+            "stage_turns": stage_turns_zero,
+            "lip_envelope_zero": lip_env_zero,
+            "viseme_frames_zero": viseme_zero,
+        }
+        voices_str = "+".join(sorted({j["voice"] for j in (stage_turn_jobs or [])}))
+        print(f"[tts] {sid} (cinema_stage {voices_str}): {dur:.2f}s ({len(stage_turns_zero)} turns) -> slide {scene_s}s")
+    elif ctx.mode == "podcast":
+        audio, captions_zero = _synth_podcast_turns(ctx, sid, podcast_turns or [])
+        dur = len(audio) / float(SR)
+        scene_s = _scene_seconds(voice_delay_sec, dur)
+        print(f"[tts] {sid} (podcast {ctx.speaker_a}+{ctx.speaker_b}): {dur:.2f}s -> slide {scene_s}s")
+    else:
+        deck = ctx.deck
+        raw_audio, bounds, slide_rate_used, slide_wpm = _paced_synth(
+            ctx.synther, ctx.speaker_a, plain, slide, ctx.pacing_spec, ctx.rate, sid,
+            dubbing=deck.get("dubbing") if isinstance(deck.get("dubbing"), dict) else None,
+        )
+        audio = postprocess_voice(raw_audio)
+        dur = len(audio) / float(SR)
+        if dur < 1.0 and len(plain) > 40:
+            raise DeckValidationError(
+                f"Slide {sid}: TTS produced {dur:.2f}s for {len(plain)} chars; text is not voiceable by {ctx.speaker_a}"
+            )
+        events = _word_events_for_clip(audio, ctx.lang, sid, bounds)
+        captions_zero = build_word_captions(
+            plain, dur, boundaries=events, offset_sec=0.0,
+            spoken=normalize_ru_ssml(plain) if bounds else None,
+        )
+        scene_s = _scene_seconds(voice_delay_sec, dur)
+        b_tag = f" ({len(bounds)} real bounds)" if bounds else ""
+        print(f"[tts] {sid} ({ctx.speaker_a}): {dur:.2f}s{b_tag} -> slide {scene_s}s")
+
+    speech_windows_zero = detect_speech_windows(audio, SR, offset_sec=0.0)
+    pcm = _pcm16(audio)
+    _write_mono_wav(wav_path, pcm)
+    ctx.cache.put(
+        cache_key,
+        pcm_bytes=pcm,
+        sample_rate=SR,
+        dur=dur,
+        captions_zero_offset=captions_zero,
+        speech_windows_zero_offset=speech_windows_zero,
+        slide_rate_used=slide_rate_used,
+        slide_wpm=slide_wpm,
+        extra_meta=extra_cache_meta,
+    )
+    return _SlideVoice(
+        dur=dur,
+        scene_s=scene_s,
+        captions=shift_captions(captions_zero, voice_delay_sec),
+        speech_windows=shift_speech_windows(speech_windows_zero, voice_delay_sec),
+        slide_rate_used=slide_rate_used,
+        slide_wpm=slide_wpm,
+        **stage_fields,
+    )
+
+
+def _voice_slide(ctx: _VoiceCtx, slide: dict, *, sid: str, plain: str, voice_delay_sec: float, wav_path: Path) -> _SlideVoice:
+    """Voice one slide: live recording, TTS cache hit, or fresh synthesis."""
+    is_cinema_stage = slide.get("type") == "cinema_stage"
+    live_voice_rel = str(slide.get("voice_audio") or "").strip()
+    if live_voice_rel:
+        return _voice_live_slide(
+            ctx, slide, sid=sid, plain=plain, voice_delay_sec=voice_delay_sec, wav_path=wav_path,
+            live_voice_rel=live_voice_rel,
+        )
+    cache_key, stage_turn_jobs, podcast_turns = _slide_tts_plan(ctx, slide, plain, is_cinema_stage)
+    cached = ctx.cache.get(cache_key, expected_sr=SR)
+    if cached is not None and is_cinema_stage and not _stage_cache_complete(cached):
+        cached = None
+    if cached is not None:
+        return _voice_from_cache(
+            ctx, cached, sid=sid, voice_delay_sec=voice_delay_sec, wav_path=wav_path,
+            is_cinema_stage=is_cinema_stage, cache_key=cache_key,
+        )
+    return _voice_by_synthesis(
+        ctx, slide, sid=sid, plain=plain, voice_delay_sec=voice_delay_sec, wav_path=wav_path,
+        is_cinema_stage=is_cinema_stage, cache_key=cache_key, stage_turn_jobs=stage_turn_jobs,
+        podcast_turns=podcast_turns,
+    )
+
+
+def _apply_scene_floors(slide: dict, sid: str, scene_s: int) -> tuple[dict, int]:
+    """Lengthen the scene for a UI recording or a storyboard min_duration_sec."""
+    if slide.get("type") == "ui_recording":
+        # The clip must fit in the slide: never cut the recording, extend the slide to its length (+1 s).
+        rec_sec = _media_duration_sec(PUBLIC_DIR / slide["recording"]["src"])
+        if math.ceil(rec_sec) + 1 > scene_s:
+            print(f"[ui] {sid}: recording {rec_sec:.2f}s is longer than narration -> slide {math.ceil(rec_sec) + 1}s")
+        scene_s = max(scene_s, math.ceil(rec_sec) + 1)
+        # Renderer needs the clip length to freeze its last frame after the clip ends.
+        slide = {**slide, "recording": {**slide["recording"], "duration_sec": round(rec_sec, 3)}}
+
+    # Optional floor from the storyboard: a scene keeps its planned length even if narration is shorter.
+    if slide.get("min_duration_sec") is not None:
+        scene_s = max(scene_s, int(math.ceil(float(slide["min_duration_sec"]))))
+    return slide, scene_s
+
+
+def _resolved_slide_item(
+    slide: dict, voiced: _SlideVoice, *, sid: str, idx: int, total_slides: int, scene_s: int, start_sec: float,
+    fps: int, voice_delay_sec: float, wav_name: str, is_cinema_stage: bool,
+) -> dict:
+    item = dict(slide)
+    item["duration_sec"] = scene_s
+    if is_cinema_stage and isinstance(item.get("cinema_stage"), dict) and item["cinema_stage"].get("actors"):
+        # Spring-bone (hair / cloth) tracks are baked against the FINAL slide length (after min_duration floor).
+        try:
+            item["cinema_stage"] = {
+                **item["cinema_stage"],
+                "actors": attach_actor_spring_tracks(
+                    list(item["cinema_stage"]["actors"]),
+                    public_dir=PUBLIC_DIR,
+                    frames=max(1, int(round(float(scene_s) * fps))),
+                    fps=fps,
+                ),
+            }
+        except SpringBoneError as exc:
+            raise DeckValidationError(f"Slide {sid}: cinema_stage spring-bone bake failed: {exc}") from exc
+    item["start_sec"] = start_sec
+    item["voice_delay_sec"] = voice_delay_sec
+    item["voice_rate_used"] = voiced.slide_rate_used  # audit trail for automatic pacing (item 5)
+    item["measured_wpm"] = round(voiced.slide_wpm, 1) if voiced.slide_wpm is not None else None
+    if slide.get("target_duration_sec") is not None:
+        item["target_duration_sec"] = round(float(slide["target_duration_sec"]), 2)
+        item["dub_drift_sec"] = round(float(scene_s) - float(slide["target_duration_sec"]), 2)
+    item["speech_windows"] = voiced.speech_windows
+    item["num"] = slide.get("_override_num") or f"{idx:02d} / {total_slides:02d}"
+    item.pop("_override_num", None)
+    item["voice_file"] = f"voice/{wav_name}"
+    item["captions"] = voiced.captions
+    # Auto-pair a procedural transition SFX when a slide selects a cinematic transition without explicit SFX.
+    slide_tr = str(item.get("transition") or "")
+    if slide_tr in CINEMATIC_TRANSITION_SFX and not item.get("sfx") and idx < total_slides:
+        auto_sfx_name = CINEMATIC_TRANSITION_SFX[slide_tr]
+        from sfx_library import ensure_library_sfx  # noqa: E402
+        sfx_rel = ensure_library_sfx(auto_sfx_name, PUBLIC_DIR)
+        item["sfx"] = [{
+            "src": sfx_rel,
+            "at_sec": round(max(0.0, float(scene_s) - 0.35), 2),
+            "volume": 0.28,
+        }]
+    return item
+
+
+def _write_style_cache_artifacts(deck: dict) -> None:
+    """Best-effort DX artifacts under work/<slug>/ (resolved styles, scene-cache plan) — never fail the build."""
+    try:
+        from scene_cache import build_plan as build_scene_cache_plan  # noqa: E402
+        from scene_cache import plan_path_for as scene_cache_plan_path  # noqa: E402
+        from style_resolve import resolve_styles  # noqa: E402
+
+        style_rep = resolve_styles(deck)
+        slug_s = str(style_rep.get("slug") or deck.get("slug") or "deck")
+        work_dir = ROOT / "work" / slug_s
+        work_dir.mkdir(parents=True, exist_ok=True)
+        style_path = work_dir / "resolved_deck.json"
+        style_path.write_text(json.dumps(style_rep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[style] resolved_deck -> {style_path.name}")
+        cache_plan = build_scene_cache_plan(deck)
+        store = {
+            **cache_plan,
+            "slides": {
+                r["id"]: {"hash": r["hash"], "type": r["type"], "index": r["index"]}
+                for r in cache_plan["slides"]
+            },
+            "slides_list": cache_plan["slides"],
+        }
+        cpp = scene_cache_plan_path(slug_s)
+        cpp.parent.mkdir(parents=True, exist_ok=True)
+        cpp.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[cache] scene plan dirty={cache_plan.get('dirty_count')}/"
+            f"{cache_plan.get('total')} (fingerprint only; not Remotion skip)"
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"[style] style/cache artifacts skipped: {exc}")
+
+
 def _synthesize_deck_with(
     deck: dict,
     speaker_a: str,
@@ -2377,360 +2868,52 @@ def _synthesize_deck_with(
     sfx_volume = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
     sfx_files = ensure_sfx_files(SR) if sfx_enabled else {}
 
-    synther = VoiceSynth(rate, allow_network_model_download=allow_network_model_download)
-    cache = SlideTTSCache(tts_cache_dir, enabled=use_tts_cache)
-    dsp_sig = f"hp={VOICE_HIGHPASS_HZ}:rms={VOICE_TARGET_RMS_DBFS}:pk={VOICE_PEAK_CEILING_DBFS}"
-    pron_sha = pronunciation_digest(get_latin_ru()) if lang == "ru" else "en"
-    asr_tag = asr_state_tag(lang)
+    ctx = _VoiceCtx(
+        deck=deck,
+        lang=lang,
+        mode=mode,
+        rate=rate,
+        speaker_a=speaker_a,
+        speaker_b=speaker_b,
+        force_edge_fallback=force_edge_fallback,
+        pacing_spec=pacing_spec,
+        fps=fps,
+        synther=VoiceSynth(rate, allow_network_model_download=allow_network_model_download),
+        cache=SlideTTSCache(tts_cache_dir, enabled=use_tts_cache),
+        dsp_sig=f"hp={VOICE_HIGHPASS_HZ}:rms={VOICE_TARGET_RMS_DBFS}:pk={VOICE_PEAK_CEILING_DBFS}",
+        pron_sha=pronunciation_digest(get_latin_ru()) if lang == "ru" else "en",
+        asr_tag=asr_state_tag(lang),
+    )
 
     cursor_frames = 0
     resolved_slides = []
-    gap = np.zeros(int(0.18 * SR), dtype=np.float32)
-    stage_gap = np.zeros(int(0.24 * SR), dtype=np.float32)
-
     for idx, slide in enumerate(deck["slides"], start=1):
         sid = slide["id"]
         plain = _plain_spoken_text(slide)
         voice_delay_sec = round((tr_frames / float(fps)) * 0.55, 3) if (idx > 1 and tr_frames > 0) else 0.0
-        slide_rate_used, slide_wpm = rate, None  # podcast slides keep the deck rate; single slides may be paced
         wav_name = f"{deck['slug']}_{sid}.wav"
-        wav_path = VOICE_DIR / wav_name
-
-        podcast_turns: list[tuple[str, str]] | None = None
-        stage_turn_jobs: list[dict] | None = None
-        stage_resolved_turns: list[dict] | None = None
-        stage_lip_envelope: list[float] | None = None
-        stage_viseme_frames: dict[str, list[float]] | None = None
         is_cinema_stage = slide.get("type") == "cinema_stage"
-        live_voice_rel = str(slide.get("voice_audio") or "").strip()
+        voiced = _voice_slide(ctx, slide, sid=sid, plain=plain, voice_delay_sec=voice_delay_sec, wav_path=VOICE_DIR / wav_name)
 
-        if live_voice_rel:
-            raw_live = _load_live_voice_mono(PUBLIC_DIR / live_voice_rel, SR)
-            audio = postprocess_voice(raw_live)
-            dur = len(audio) / float(SR)
-            if dur <= 0.1:
-                raise DeckValidationError(f"Slide {sid}: live voice_audio is empty ({live_voice_rel})")
-            pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
-            with wave.open(str(wav_path), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(SR)
-                wf.writeframes(pcm)
-            speech_windows_zero = detect_speech_windows(audio, SR)
-            raw_words = slide.get("voice_words") if isinstance(slide.get("voice_words"), list) else []
-            if raw_words:
-                captions_zero = _captions_from_live_words(raw_words)
-            else:
-                events = _word_events_for_clip(audio, lang, sid, [])
-                captions_zero = build_word_captions(plain or slide.get("title") or "", dur, boundaries=events, offset_sec=0.0)
-            captions = shift_captions(captions_zero, voice_delay_sec)
-            speech_windows = shift_speech_windows(speech_windows_zero, voice_delay_sec)
-            slide_rate_used = "live"
-            slide_wpm = words_per_minute(plain, dur) if plain else None
-            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-            print(f"[live-voice] {sid} ({live_voice_rel}): {dur:.2f}s -> slide {scene_s}s")
-        elif is_cinema_stage:
-            cs = slide.get("cinema_stage") or {}
-            actor_map = {str(a["id"]): a for a in (cs.get("actors") or []) if isinstance(a, dict)}
-            stage_turn_jobs = []
-            for raw_t in cs.get("turns") or []:
-                aid = str(raw_t["actor"])
-                act = actor_map[aid]
-                eff_voice = str(act.get("voice") or speaker_a)
-                if force_edge_fallback and eff_voice in EDGE_VOICES:
-                    eff_voice = force_edge_fallback
-                stage_turn_jobs.append({
-                    "actor": aid,
-                    "label": str(act.get("label") or aid),
-                    "voice": eff_voice,
-                    "text": str(raw_t["text"]),
-                    "camera": str(raw_t.get("camera") or "auto"),
-                    "emotion": str(raw_t.get("emotion") or "neutral"),
-                    "gaze": str(raw_t.get("gaze") or "auto"),
-                })
-            cache_key = build_cache_key(
-                mode="cinema_stage",
-                lang=lang,
-                speaker_a=speaker_a,
-                speaker_b=",".join(sorted({j["voice"] for j in stage_turn_jobs})),
-                base_rate=rate,
-                sample_rate=SR,
-                dsp_signature=f"{dsp_sig}:fps={fps}",
-                pronunciation_sha=pron_sha,
-                asr_tag=asr_tag,
-                turns=[(j["voice"] + ":" + j["actor"], j["text"]) for j in stage_turn_jobs],
-            )
-        elif mode == "podcast":
-            raw_turns = slide.get("dialogue") or [
-                {"speaker": "A" if i % 2 == 0 else "B", "text": s}
-                for i, s in enumerate(_split_sentences(plain))
-            ]
-            podcast_turns = [
-                ("B" if str(t.get("speaker", "A")).upper() == "B" else "A", " ".join(str(t.get("text", "")).split()))
-                for t in raw_turns
-                if " ".join(str(t.get("text", "")).split())
-            ]
-            cache_key = build_cache_key(
-                mode="podcast",
-                lang=lang,
-                speaker_a=speaker_a,
-                speaker_b=speaker_b,
-                base_rate=rate,
-                sample_rate=SR,
-                dsp_signature=dsp_sig,
-                pronunciation_sha=pron_sha,
-                asr_tag=asr_tag,
-                turns=podcast_turns,
-            )
-        else:
-            cache_key = build_cache_key(
-                mode="single",
-                lang=lang,
-                speaker_a=speaker_a,
-                speaker_b="",
-                base_rate=rate,
-                sample_rate=SR,
-                dsp_signature=dsp_sig,
-                pronunciation_sha=pron_sha,
-                asr_tag=asr_tag,
-                plain=plain,
-                voice_ssml=slide.get("voice_ssml") or None,
-                phrasing=bool(slide.get("phrasing")),
-                pacing_spec=pacing_spec,
-            )
-
-        cached = None if live_voice_rel else cache.get(cache_key, expected_sr=SR)
-        if cached is not None and is_cinema_stage:
-            extra_c = (cached[1].get("extra") or {}) if isinstance(cached[1], dict) else {}
-            if not (
-                isinstance(extra_c.get("stage_turns"), list)
-                and isinstance(extra_c.get("lip_envelope_zero"), list)
-                and isinstance(extra_c.get("viseme_frames_zero"), dict)
-            ):
-                cached = None
-
-        if live_voice_rel:
-            pass
-        elif cached is not None:
-            cached_wav, meta = cached
-            shutil.copyfile(cached_wav, wav_path)
-            dur = float(meta["dur"])
-            slide_rate_used = str(meta["slide_rate_used"])
-            slide_wpm = float(meta["slide_wpm"]) if meta.get("slide_wpm") is not None else None
-            captions = shift_captions(meta["captions"], voice_delay_sec)
-            speech_windows = shift_speech_windows(meta["speech_windows"], voice_delay_sec)
-            scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-            if is_cinema_stage:
-                extra_c = meta.get("extra") or {}
-                delay_frames = max(0, int(round(voice_delay_sec * fps)))
-                stage_resolved_turns = [
-                    {
-                        **t,
-                        "start_sec": round(float(t["start_sec"]) + voice_delay_sec, 3),
-                        "end_sec": round(float(t["end_sec"]) + voice_delay_sec, 3),
-                    }
-                    for t in extra_c.get("stage_turns") or []
-                ]
-                stage_lip_envelope = ([0.0] * delay_frames) + list(extra_c.get("lip_envelope_zero") or [])
-                stage_viseme_frames = shift_viseme_tracks(extra_c.get("viseme_frames_zero"), delay_frames)
-            print(f"[tts:cache] {sid} ({speaker_a}{'+' + speaker_b if mode == 'podcast' else ''}): {dur:.2f}s -> slide {scene_s}s (hit {cache_key[:10]})")
-        else:
-            extra_cache_meta: dict | None = None
-            if is_cinema_stage:
-                chunks = []
-                captions_zero = []
-                stage_turns_zero: list[dict] = []
-                cur_t = 0.0
-                for t_i, job in enumerate(stage_turn_jobs or []):
-                    sp_id = job["voice"]
-                    txt = job["text"]
-                    raw_clip, bounds = synther.synth_with_timings(sp_id, txt)
-                    clip = postprocess_voice(raw_clip)
-                    seg_dur = len(clip) / float(SR)
-                    if seg_dur < 0.35 and len(txt) > 30:
-                        raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
-                    turn_events = _word_events_for_clip(clip, lang, f"{sid} turn {t_i + 1}", bounds)
-                    captions_zero.extend(
-                        build_word_captions(
-                            txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=job["label"],
-                            spoken=normalize_ru_ssml(txt) if bounds else None,
-                        )
-                    )
-                    stage_turns_zero.append({
-                        "actor": job["actor"],
-                        "label": job["label"],
-                        "voice": sp_id,
-                        "camera": job["camera"],
-                        "emotion": job["emotion"],
-                        "gaze": job.get("gaze", "auto"),
-                        "text": txt,
-                        "start_sec": round(cur_t, 3),
-                        "end_sec": round(cur_t + seg_dur, 3),
-                    })
-                    chunks.append(clip)
-                    cur_t += seg_dur
-                    if t_i + 1 < len(stage_turn_jobs or []):
-                        chunks.append(stage_gap)
-                        cur_t += len(stage_gap) / float(SR)
-                audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
-                dur = len(audio) / float(SR)
-                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-                lip_env_zero = compute_lip_envelope(audio, SR, fps=fps, voice_delay_sec=0.0)
-                viseme_zero = compute_viseme_tracks(captions_zero, lip_env_zero, fps=fps)
-                delay_frames = max(0, int(round(voice_delay_sec * fps)))
-                stage_lip_envelope = ([0.0] * delay_frames) + lip_env_zero
-                stage_viseme_frames = shift_viseme_tracks(viseme_zero, delay_frames)
-                stage_resolved_turns = [
-                    {
-                        **t,
-                        "start_sec": round(float(t["start_sec"]) + voice_delay_sec, 3),
-                        "end_sec": round(float(t["end_sec"]) + voice_delay_sec, 3),
-                    }
-                    for t in stage_turns_zero
-                ]
-                extra_cache_meta = {
-                    "stage_turns": stage_turns_zero,
-                    "lip_envelope_zero": lip_env_zero,
-                    "viseme_frames_zero": viseme_zero,
-                }
-                voices_str = "+".join(sorted({j["voice"] for j in (stage_turn_jobs or [])}))
-                print(f"[tts] {sid} (cinema_stage {voices_str}): {dur:.2f}s ({len(stage_turns_zero)} turns) -> slide {scene_s}s")
-            elif mode == "podcast":
-                chunks = []
-                captions_zero = []
-                cur_t = 0.0
-                for t_i, (sp_tag, txt) in enumerate(podcast_turns or []):
-                    sp_id = speaker_b if sp_tag == "B" else speaker_a
-                    raw_clip, bounds = synther.synth_with_timings(sp_id, txt)
-                    clip = postprocess_voice(raw_clip)
-                    seg_dur = len(clip) / float(SR)
-                    if seg_dur < 0.4 and len(txt) > 30:
-                        raise DeckValidationError(f"Slide {sid}: TTS produced {seg_dur:.2f}s for {len(txt)} chars ({sp_id})")
-                    turn_events = _word_events_for_clip(clip, lang, f"{sid} turn {t_i + 1}", bounds)
-                    captions_zero.extend(
-                        build_word_captions(
-                            txt, seg_dur, boundaries=turn_events, offset_sec=cur_t, speaker=sp_tag,
-                            spoken=normalize_ru_ssml(txt) if bounds else None,
-                        )
-                    )
-                    chunks.append(clip)
-                    cur_t += seg_dur
-                    if t_i + 1 < len(podcast_turns or []):
-                        chunks.append(gap)
-                        cur_t += len(gap) / float(SR)
-                audio = np.concatenate(chunks) if chunks else np.zeros(SR, dtype=np.float32)
-                dur = len(audio) / float(SR)
-                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-                print(f"[tts] {sid} (podcast {speaker_a}+{speaker_b}): {dur:.2f}s -> slide {scene_s}s")
-            else:
-                raw_audio, bounds, slide_rate_used, slide_wpm = _paced_synth(
-                    synther, speaker_a, plain, slide, pacing_spec, rate, sid,
-                    dubbing=deck.get("dubbing") if isinstance(deck.get("dubbing"), dict) else None,
-                )
-                audio = postprocess_voice(raw_audio)
-                dur = len(audio) / float(SR)
-                if dur < 1.0 and len(plain) > 40:
-                    raise DeckValidationError(
-                        f"Slide {sid}: TTS produced {dur:.2f}s for {len(plain)} chars; text is not voiceable by {speaker_a}"
-                    )
-                events = _word_events_for_clip(audio, lang, sid, bounds)
-                captions_zero = build_word_captions(
-                    plain, dur, boundaries=events, offset_sec=0.0,
-                    spoken=normalize_ru_ssml(plain) if bounds else None,
-                )
-                scene_s = max(2, math.ceil(voice_delay_sec + dur) + 1)
-                b_tag = f" ({len(bounds)} real bounds)" if bounds else ""
-                print(f"[tts] {sid} ({speaker_a}): {dur:.2f}s{b_tag} -> slide {scene_s}s")
-
-            speech_windows_zero = detect_speech_windows(audio, SR, offset_sec=0.0)
-            pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype(np.int16).tobytes()
-            with wave.open(str(wav_path), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(SR)
-                wf.writeframes(pcm)
-            cache.put(
-                cache_key,
-                pcm_bytes=pcm,
-                sample_rate=SR,
-                dur=dur,
-                captions_zero_offset=captions_zero,
-                speech_windows_zero_offset=speech_windows_zero,
-                slide_rate_used=slide_rate_used,
-                slide_wpm=slide_wpm,
-                extra_meta=extra_cache_meta,
-            )
-            captions = shift_captions(captions_zero, voice_delay_sec)
-            speech_windows = shift_speech_windows(speech_windows_zero, voice_delay_sec)
-
-        if is_cinema_stage and stage_resolved_turns is not None:
+        if is_cinema_stage and voiced.stage_resolved_turns is not None:
             slide = {
                 **slide,
                 "cinema_stage": {
                     **(slide.get("cinema_stage") or {}),
-                    "resolved_turns": stage_resolved_turns,
-                    "lip_envelope": stage_lip_envelope or [],
-                    "viseme_frames": stage_viseme_frames or {},
+                    "resolved_turns": voiced.stage_resolved_turns,
+                    "lip_envelope": voiced.stage_lip_envelope or [],
+                    "viseme_frames": voiced.stage_viseme_frames or {},
                 },
             }
-
-        if slide.get("type") == "ui_recording":
-            # The clip must fit in the slide: never cut the recording, extend the slide to its length (+1 s).
-            rec_sec = _media_duration_sec(PUBLIC_DIR / slide["recording"]["src"])
-            if math.ceil(rec_sec) + 1 > scene_s:
-                print(f"[ui] {sid}: recording {rec_sec:.2f}s is longer than narration -> slide {math.ceil(rec_sec) + 1}s")
-            scene_s = max(scene_s, math.ceil(rec_sec) + 1)
-            # Renderer needs the clip length to freeze its last frame after the clip ends.
-            slide = {**slide, "recording": {**slide["recording"], "duration_sec": round(rec_sec, 3)}}
-
-        # Optional floor from the storyboard: a scene keeps its planned length even if narration is shorter.
-        if slide.get("min_duration_sec") is not None:
-            scene_s = max(scene_s, int(math.ceil(float(slide["min_duration_sec"]))))
+        slide, scene_s = _apply_scene_floors(slide, sid, voiced.scene_s)
 
         start_sec = round(cursor_frames / float(fps), 3)
         slide_frames = max(tr_frames * 2 + 1, int(round(scene_s * fps)))
         cursor_frames += slide_frames - (tr_frames if idx < total_slides else 0)
-
-        item = dict(slide)
-        item["duration_sec"] = scene_s
-        if is_cinema_stage and isinstance(item.get("cinema_stage"), dict) and item["cinema_stage"].get("actors"):
-            # Spring-bone (hair / cloth) tracks are baked against the FINAL slide length (after min_duration floor).
-            try:
-                item["cinema_stage"] = {
-                    **item["cinema_stage"],
-                    "actors": attach_actor_spring_tracks(
-                        list(item["cinema_stage"]["actors"]),
-                        public_dir=PUBLIC_DIR,
-                        frames=max(1, int(round(float(scene_s) * fps))),
-                        fps=fps,
-                    ),
-                }
-            except SpringBoneError as exc:
-                raise DeckValidationError(f"Slide {sid}: cinema_stage spring-bone bake failed: {exc}") from exc
-        item["start_sec"] = start_sec
-        item["voice_delay_sec"] = voice_delay_sec
-        item["voice_rate_used"] = slide_rate_used  # audit trail for automatic pacing (item 5)
-        item["measured_wpm"] = round(slide_wpm, 1) if slide_wpm is not None else None
-        if slide.get("target_duration_sec") is not None:
-            item["target_duration_sec"] = round(float(slide["target_duration_sec"]), 2)
-            item["dub_drift_sec"] = round(float(scene_s) - float(slide["target_duration_sec"]), 2)
-        item["speech_windows"] = speech_windows
-        item["num"] = slide.get("_override_num") or f"{idx:02d} / {total_slides:02d}"
-        item.pop("_override_num", None)
-        item["voice_file"] = f"voice/{wav_name}"
-        item["captions"] = captions
-        # Auto-pair a procedural transition SFX when a slide selects a cinematic transition without explicit SFX.
-        slide_tr = str(item.get("transition") or "")
-        if slide_tr in CINEMATIC_TRANSITION_SFX and not item.get("sfx") and idx < total_slides:
-            auto_sfx_name = CINEMATIC_TRANSITION_SFX[slide_tr]
-            from sfx_library import ensure_library_sfx  # noqa: E402
-            sfx_rel = ensure_library_sfx(auto_sfx_name, PUBLIC_DIR)
-            item["sfx"] = [{
-                "src": sfx_rel,
-                "at_sec": round(max(0.0, float(scene_s) - 0.35), 2),
-                "volume": 0.28,
-            }]
-        resolved_slides.append(item)
+        resolved_slides.append(_resolved_slide_item(
+            slide, voiced, sid=sid, idx=idx, total_slides=total_slides, scene_s=scene_s, start_sec=start_sec,
+            fps=fps, voice_delay_sec=voice_delay_sec, wav_name=wav_name, is_cinema_stage=is_cinema_stage,
+        ))
 
     # Pre-render heuristic on REAL slide lengths (narration-derived scene_s). It is a warning, not a gate:
     # the authoritative black-tail gate is media_qa `no_black_frames` on the rendered MP4 (blackdetect).
@@ -2748,12 +2931,7 @@ def _synthesize_deck_with(
     pad_sec = int(math.ceil(total_sec)) + 2
 
     pad_name = f"{deck['slug']}_bg_pad.wav"
-    pad_path = VOICE_DIR / pad_name
-    with wave.open(str(pad_path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(SR)
-        wf.writeframes(build_ambient_bed(pad_sec, SR))
+    _write_mono_wav(VOICE_DIR / pad_name, build_ambient_bed(pad_sec, SR))
 
     aspect = deck.get("aspect", "16:9")
     w, h = ASPECT_DIMS[aspect]
@@ -2781,6 +2959,7 @@ def _synthesize_deck_with(
     resolved["total_seconds"] = total_sec
     resolved["ambient_file"] = f"voice/{pad_name}"
     resolved["voice_used"] = voice_used
+    cache = ctx.cache
     print(
         f"[voice] deck voiced by '{voice_used}' | transition={tr_style}({tr_frames}f) "
         f"| sfx={'on' if sfx_enabled else 'off'} | duck={duck_db:+.1f}dB"
@@ -2795,37 +2974,7 @@ def _synthesize_deck_with(
         print(f"[media] credits -> {cpath}")
     RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[deck] wrote {RESOLVED_JSON} (total={total_sec:.2f}s / {total_frames}f, {w}x{h}, theme={resolved['theme']})")
-    try:
-        from scene_cache import build_plan as build_scene_cache_plan  # noqa: E402
-        from scene_cache import plan_path_for as scene_cache_plan_path  # noqa: E402
-        from style_resolve import resolve_styles  # noqa: E402
-
-        # Best-effort DX artifacts under work/<slug>/ — never fail the build.
-        style_rep = resolve_styles(deck)
-        slug_s = str(style_rep.get("slug") or deck.get("slug") or "deck")
-        work_dir = ROOT / "work" / slug_s
-        work_dir.mkdir(parents=True, exist_ok=True)
-        style_path = work_dir / "resolved_deck.json"
-        style_path.write_text(json.dumps(style_rep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"[style] resolved_deck -> {style_path.name}")
-        cache_plan = build_scene_cache_plan(deck)
-        store = {
-            **cache_plan,
-            "slides": {
-                r["id"]: {"hash": r["hash"], "type": r["type"], "index": r["index"]}
-                for r in cache_plan["slides"]
-            },
-            "slides_list": cache_plan["slides"],
-        }
-        cpp = scene_cache_plan_path(slug_s)
-        cpp.parent.mkdir(parents=True, exist_ok=True)
-        cpp.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(
-            f"[cache] scene plan dirty={cache_plan.get('dirty_count')}/"
-            f"{cache_plan.get('total')} (fingerprint only; not Remotion skip)"
-        )
-    except Exception as exc:  # noqa: BLE001
-        print(f"[style] style/cache artifacts skipped: {exc}")
+    _write_style_cache_artifacts(deck)
     write_subtitles(resolved)
     return resolved
 
