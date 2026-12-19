@@ -427,7 +427,59 @@ class ConsoleHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if not self._guard_local_request(state_changing=True):
             return
-        dispatch_post(self, sys.modules[__name__])
+        try:
+            declared = max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            declared = 0
+        raw_rfile = self.rfile
+        body = _BoundedBody(raw_rfile, declared)
+        self.rfile = body
+        try:
+            dispatch_post(self, sys.modules[__name__])
+        finally:
+            self.rfile = raw_rfile
+            self._drain_unread(body)
+
+    def _drain_unread(self, body: "_BoundedBody") -> None:
+        """Read what a route left unread, so closing the socket does not reset the connection.
+
+        A route that answers 400/413 before reading the upload leaves the body in the socket; on
+        Windows the close then sends a TCP reset and the client loses the answer. Bodies above
+        DRAIN_CAP_BYTES are not read: the connection is closed instead.
+        """
+        if body.remaining <= 0:
+            return
+        self.close_connection = True
+        if body.remaining > DRAIN_CAP_BYTES:
+            return
+        try:
+            while body.remaining > 0 and body.read(min(body.remaining, 64 * 1024)):
+                continue
+        except OSError as exc:
+            print(f"[console] could not drain request body: {type(exc).__name__}", file=sys.stderr)
+
+
+DRAIN_CAP_BYTES = 8 * 1024 * 1024
+
+
+class _BoundedBody:
+    """Request body reader limited to Content-Length that counts what is still unread."""
+
+    def __init__(self, raw: Any, length: int) -> None:
+        self._raw = raw
+        self.remaining = length
+
+    def read(self, n: int | None = -1) -> bytes:
+        if n is None or n < 0 or n > self.remaining:
+            n = self.remaining
+        if n <= 0:
+            return b""
+        data = self._raw.read(n)
+        self.remaining -= len(data)
+        return data
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._raw, name)
 
 
 class _DupConsoleServer(ThreadingHTTPServer):
