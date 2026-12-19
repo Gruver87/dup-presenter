@@ -5,6 +5,7 @@ public/voice/*.wav
 public/sfx/*.wav
 public/sfx/library/
 src/generated/deck_resolved.json
+src/generated/resolved/
 .env
 secrets/
 *.log

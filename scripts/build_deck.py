@@ -38,6 +38,26 @@ VOICE_HIGHPASS_HZ = 70.0
 PUBLIC_DIR = ROOT / "public"
 VOICE_DIR = PUBLIC_DIR / "voice"
 RESOLVED_JSON = ROOT / "src" / "generated" / "deck_resolved.json"
+RESOLVED_DIR = ROOT / "src" / "generated" / "resolved"
+
+
+def resolved_path_for(slug: str) -> Path:
+    """Return the per-slug resolved deck path under RESOLVED_DIR."""
+    safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(slug or "").strip())
+    return RESOLVED_DIR / f"{safe or 'deck'}.json"
+
+
+def _write_resolved_json(resolved: dict) -> Path:
+    """Write per-slug resolved JSON and update the Studio fallback RESOLVED_JSON."""
+    payload = json.dumps(resolved, ensure_ascii=False, indent=2)
+    slug = str(resolved.get("slug") or "").strip()
+    per_slug = resolved_path_for(slug) if slug else None
+    if per_slug is not None:
+        per_slug.parent.mkdir(parents=True, exist_ok=True)
+        per_slug.write_text(payload, encoding="utf-8")
+    RESOLVED_JSON.parent.mkdir(parents=True, exist_ok=True)
+    RESOLVED_JSON.write_text(payload, encoding="utf-8")
+    return per_slug or RESOLVED_JSON
 SR = 48000
 
 DEFAULT_RENDER_CRF = 16
@@ -2174,15 +2194,17 @@ def _resolve_with_tts(args: argparse.Namespace, deck: dict, raw_deck_sha: str) -
         except OSError as exc:
             print(f"[credits] WARNING: could not write {deck['slug']}_visual_credits.txt: {exc}", file=sys.stderr)
     bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
-    RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_resolved_json(resolved)
     return resolved
 
 
 def _resolve_from_previous(args: argparse.Namespace, deck: dict, raw_deck_sha: str) -> dict:
-    """--skip-tts: reuse deck_resolved.json of the same deck and re-apply the deck's look switches."""
-    if not RESOLVED_JSON.is_file():
+    """--skip-tts: reuse per-slug resolved JSON (or Studio fallback) of the same deck."""
+    per_slug = resolved_path_for(str(deck["slug"]))
+    src_path = per_slug if per_slug.is_file() else RESOLVED_JSON
+    if not src_path.is_file():
         _refuse("--skip-tts used but deck_resolved.json does not exist")
-    resolved = json.loads(RESOLVED_JSON.read_text(encoding="utf-8"))
+    resolved = json.loads(src_path.read_text(encoding="utf-8"))
     # Fail closed: refuse a timeline that was synthesized from another deck, before anything is overwritten.
     skip_err = skip_tts_source_error(resolved, raw_deck_sha)
     if skip_err:
@@ -2216,7 +2238,7 @@ def _resolve_from_previous(args: argparse.Namespace, deck: dict, raw_deck_sha: s
     else:
         resolved.pop("music_file", None)
     bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
-    RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_resolved_json(resolved)
     write_subtitles(resolved)
     return resolved
 

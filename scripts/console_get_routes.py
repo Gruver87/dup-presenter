@@ -451,8 +451,14 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
         return
 
     if path == "/api/preview/resolved":
-        # Live preview source: the last resolved deck written by build_deck. Fail-closed when absent.
-        resolved = ROOT / "src" / "generated" / "deck_resolved.json"
+        # Live preview source: per-slug resolved deck when ?slug= is given, else Studio fallback.
+        slug_q = (qs.get("slug", [""])[0] or "").strip()
+        per_slug = (
+            ROOT / "src" / "generated" / "resolved" / f"{slug_q}.json"
+            if slug_q and all(c.isalnum() or c in ("-", "_") for c in slug_q) and len(slug_q) <= 64
+            else None
+        )
+        resolved = per_slug if (per_slug is not None and per_slug.is_file()) else (ROOT / "src" / "generated" / "deck_resolved.json")
         if not resolved.is_file():
             h._json(404, {
                 "ok": False,

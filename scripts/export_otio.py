@@ -141,25 +141,35 @@ def _transition(in_frames: int, out_frames: int, rate: float, *, style: str = "f
 
 
 def _load_matching_resolved(deck_path: Path, deck: dict[str, Any], resolved_path: Path) -> dict[str, Any] | None:
-    """Return deck_resolved.json ONLY if it belongs to this exact deck (sha256 or slug match)."""
-    if not resolved_path.is_file():
-        return None
-    try:
-        resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(resolved, dict) or not isinstance(resolved.get("slides"), list):
-        return None
+    """Return per-slug or shared deck_resolved.json ONLY if it belongs to this exact deck."""
+    candidates: list[Path] = []
+    slug = str(deck.get("slug") or "").strip()
+    if resolved_path == RESOLVED_JSON and slug and all(c.isalnum() or c in ("-", "_") for c in slug):
+        candidates.append(resolved_path.parent / "resolved" / f"{slug}.json")
+    candidates.append(resolved_path)
+
     raw_sha = hashlib.sha256(deck_path.read_bytes()).hexdigest()
-    recorded_sha = resolved.get("source_deck_sha256")
-    if isinstance(recorded_sha, str) and recorded_sha:
-        return resolved if recorded_sha == raw_sha else None
-    # Backwards compatibility: if sha not recorded, require exact slug and slide-ID match.
-    if resolved.get("slug") != deck.get("slug"):
-        return None
     deck_ids = [s.get("id") for s in (deck.get("slides") or []) if isinstance(s, dict)]
-    res_ids = [s.get("id") for s in (resolved.get("slides") or []) if isinstance(s, dict)]
-    return resolved if deck_ids == res_ids else None
+    for cand in candidates:
+        if not cand.is_file():
+            continue
+        try:
+            resolved = json.loads(cand.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(resolved, dict) or not isinstance(resolved.get("slides"), list):
+            continue
+        recorded_sha = resolved.get("source_deck_sha256")
+        if isinstance(recorded_sha, str) and recorded_sha:
+            if recorded_sha == raw_sha:
+                return resolved
+            continue
+        if resolved.get("slug") != deck.get("slug"):
+            continue
+        res_ids = [s.get("id") for s in (resolved.get("slides") or []) if isinstance(s, dict)]
+        if deck_ids == res_ids:
+            return resolved
+    return None
 
 
 def _estimate_slide_frames(slide: dict[str, Any], lang: str, fps: float) -> int:
