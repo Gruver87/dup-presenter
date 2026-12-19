@@ -79,6 +79,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   every slide type + a missing deck × 43 flag sets) with synth/render/network stages replaced by recorders —
   exit code, stdout, stderr, stage calls, deck_resolved.json and new out/ files identical (free-RAM figure in the
   `[hw]` line normalised). Live `cinema-stage-mage` draft: Media QA PASS.
+- **Refactor (no behaviour change): `console_post_routes.dispatch_post` 3346 → 32 lines.** Each route branch is now
+  `_post_<route>()` (104 functions); the dispatcher matches the two non-JSON uploads, then `_RAW_POST_ROUTES` (raw
+  bodies, before JSON is read), then `_JSON_POST_ROUTES` + the `/api/tl/` prefix, else 404. Same module, so test
+  patches of `DECKS_DIR` / `OUT_DIR` / `_load_user_env_into_os` still apply. Equivalence: every handler body is
+  AST-identical to its original branch (104/104), and 1776 probe requests (every route, unknown and prefix paths,
+  4 Content-Types, with/without query, valid/invalid JSON) select the same branch in the old if-chain and the new
+  dispatcher. Live console on :8790: 404 / invalid-JSON 400 / doctor / workspace / timeline-prefix / storyboard
+  routes answered as before. File size is unchanged in substance (3829 lines incl. 104 headers); moving route
+  groups to their own modules is a separate step.
 
 ## [0.1.58] - 2026-12-19
 
