@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-20
+
+Target release: v0.1.59
+
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50552799783
+
 - **07 export «Master»:** two-pass EBU R128 loudnorm to −16 LUFS / −1.5 dBTP (video stream copied),
   then the Media QA gate with a hash-bound report `out/<stem>_qa.json`; silent timelines are refused.
   Measured on a local 07 project: −13.79 → −16.01 LUFS, QA 12 checks, 0 hard fails.
