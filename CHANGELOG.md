@@ -8,7 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.59
 
-CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50552799783
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50553806176
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50553401782
+Tagged at `53a4ea8`, published to PyPI (`dup-presenter==0.1.59`) via OIDC Trusted Publishing.
 
 - **07 export «Master»:** two-pass EBU R128 loudnorm to −16 LUFS / −1.5 dBTP (video stream copied),
   then the Media QA gate with a hash-bound report `out/<stem>_qa.json`; silent timelines are refused.
