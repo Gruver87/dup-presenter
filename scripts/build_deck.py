@@ -23,7 +23,7 @@ import urllib.request
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, NoReturn
 from xml.sax.saxutils import escape
 
 import numpy as np
@@ -3481,14 +3481,26 @@ def _render_stage(
     return 0
 
 
-def main() -> int:
-    args = build_arg_parser().parse_args()
+class _BuildExit(Exception):
+    """A build stage refused after printing its reason; main() returns ``code``."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _refuse(message: str, code: int = 2) -> NoReturn:
+    print(f"[ERROR] {message}", file=sys.stderr)
+    raise _BuildExit(code)
+
+
+def _check_cli_args(args: argparse.Namespace) -> tuple[int, float]:
+    """Validate flag combinations before any work. Returns (effective CRF, effective scale)."""
     if str(args.concurrency).strip().lower() != "auto":
         try:
             resolve_remotion_concurrency(args.concurrency, [])
         except ValueError as exc:
-            print(f"[ERROR] {exc}", file=sys.stderr)
-            return 2
+            _refuse(str(exc))
     if args.hw_accel == "qsv" and args.render:
         from broadcast_encode import BroadcastEncodeError, _find_encoder_ffmpeg  # noqa: E402
         from hw_accel import HwAccelError, resolve_video_encoder  # noqa: E402
@@ -3496,73 +3508,70 @@ def main() -> int:
         try:
             resolve_video_encoder("qsv", str(_find_encoder_ffmpeg()))
         except (HwAccelError, BroadcastEncodeError) as exc:
-            print(f"[ERROR] {exc}", file=sys.stderr)
-            return 2
+            _refuse(str(exc))
 
     effective_crf = args.crf if args.crf is not None else (DRAFT_RENDER_CRF if args.draft else DEFAULT_RENDER_CRF)
     if not (CRF_MIN <= effective_crf <= CRF_MAX):
-        print(f"[ERROR] --crf must be in [{CRF_MIN}, {CRF_MAX}], got {effective_crf}", file=sys.stderr)
-        return 2
+        _refuse(f"--crf must be in [{CRF_MIN}, {CRF_MAX}], got {effective_crf}")
     effective_scale = float(args.scale)
     if not (SCALE_MIN <= effective_scale <= SCALE_MAX):
-        print(f"[ERROR] --scale must be in [{SCALE_MIN}, {SCALE_MAX}], got {effective_scale}", file=sys.stderr)
-        return 2
+        _refuse(f"--scale must be in [{SCALE_MIN}, {SCALE_MAX}], got {effective_scale}")
     if args.hq and args.uhd:
-        print("[ERROR] --hq and --uhd are mutually exclusive", file=sys.stderr)
-        return 2
+        _refuse("--hq and --uhd are mutually exclusive")
     if (args.hq or args.uhd) and (args.no_sharpen or args.legacy_reencode):
-        print("[ERROR] --hq/--uhd cannot be combined with --no-sharpen or --legacy-reencode (the HQ chain sets both)", file=sys.stderr)
-        return 2
+        _refuse("--hq/--uhd cannot be combined with --no-sharpen or --legacy-reencode (the HQ chain sets both)")
+    return effective_crf, effective_scale
 
+
+def _load_deck(args: argparse.Namespace) -> tuple[Path, dict]:
     deck_path = Path(args.deck)
     if not deck_path.is_absolute():
         deck_path = ROOT / deck_path
     if not deck_path.is_file():
-        print(f"[ERROR] Deck not found: {deck_path}", file=sys.stderr)
-        return 2
+        _refuse(f"Deck not found: {deck_path}")
+    return deck_path, json.loads(deck_path.read_text(encoding="utf-8"))
 
-    deck = json.loads(deck_path.read_text(encoding="utf-8"))
+
+def _apply_real_media(args: argparse.Namespace, deck: dict, deck_path: Path) -> dict:
+    """Smart Real-Media: wire sourced pictures into the deck file on disk (fail-closed)."""
     want_real_media = bool(args.real_media) or bool((deck.get("render") or {}).get("real_media") is True)
     want_consensus = bool(args.multi_agent) or bool(args.consensus) or bool(
         (deck.get("render") or {}).get("real_media_consensus") is True
     )
     if want_consensus and not want_real_media:
-        print(
-            "[ERROR] --multi-agent/--consensus on build_deck requires --real-media "
-            "(idea_engine has its own --multi-agent)",
-            file=sys.stderr,
-        )
-        return 2
-    if want_real_media:
-        if args.offline_only:
-            print("[ERROR] --real-media is refused under --offline-only (Privacy Lock)", file=sys.stderr)
-            return 2
-        if not (1 <= int(args.real_media_count) <= 24):
-            print("[ERROR] --real-media-count must be in 1..24", file=sys.stderr)
-            return 2
-        try:
-            from real_media_sourcing import RealMediaError, apply_real_media_to_deck  # noqa: E402
+        _refuse("--multi-agent/--consensus on build_deck requires --real-media (idea_engine has its own --multi-agent)")
+    if not want_real_media:
+        return deck
+    if args.offline_only:
+        _refuse("--real-media is refused under --offline-only (Privacy Lock)")
+    if not (1 <= int(args.real_media_count) <= 24):
+        _refuse("--real-media-count must be in 1..24")
+    try:
+        from real_media_sourcing import RealMediaError, apply_real_media_to_deck  # noqa: E402
 
-            rm = apply_real_media_to_deck(
-                deck,
-                source=str(args.real_media_source),
-                count=int(args.real_media_count),
-                consensus=want_consensus,
+        rm = apply_real_media_to_deck(
+            deck,
+            source=str(args.real_media_source),
+            count=int(args.real_media_count),
+            consensus=want_consensus,
+        )
+        deck = rm["deck"]
+        deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[real-media] wired slides={rm['wired']} consensus={want_consensus} -> {deck_path}")
+        if want_consensus:
+            print(
+                f"[multi-agent] pictures ranked by consensus; log=out/{deck.get('slug')}_multi_agent.jsonl",
+                file=sys.stderr,
             )
-            deck = rm["deck"]
-            deck_path.write_text(json.dumps(deck, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"[real-media] wired slides={rm['wired']} consensus={want_consensus} -> {deck_path}")
-            if want_consensus:
-                print(
-                    f"[multi-agent] pictures ranked by consensus; log=out/{deck.get('slug')}_multi_agent.jsonl",
-                    file=sys.stderr,
-                )
-        except RealMediaError as exc:
-            print(f"[ERROR] real-media failed: {exc}", file=sys.stderr)
-            return 1
-        except Exception as exc:  # noqa: BLE001 — unexpected fail-closed surface
-            print(f"[ERROR] real-media failed: {exc}", file=sys.stderr)
-            return 1
+    except RealMediaError as exc:
+        _refuse(f"real-media failed: {exc}", 1)
+    except Exception as exc:  # noqa: BLE001 — unexpected fail-closed surface
+        _refuse(f"real-media failed: {exc}", 1)
+    return deck
+
+
+def _storyboard_gate(args: argparse.Namespace, deck: dict, deck_path: Path) -> tuple[str, bool]:
+    """Fingerprint the source deck and enforce --require-storyboard. Returns (deck sha, storyboard target)."""
     from storyboard_gate import (  # noqa: E402  (storyboard_gate has no build_deck dependency)
         StoryboardGateError,
         assert_master_allowed,
@@ -3581,64 +3590,53 @@ def main() -> int:
     )
     if args.render and not args.draft and args.require_storyboard:
         if not storyboard_target:
-            print(
-                "[ERROR] storyboard gate: master render requires decks/<slug>.json, no --only-slide and no --skip-tts; refusing",
-                file=sys.stderr,
-            )
-            return 2
+            _refuse("storyboard gate: master render requires decks/<slug>.json, no --only-slide and no --skip-tts; refusing")
         try:
             assert_master_allowed(str(deck.get("slug")), deck_sha256=raw_deck_sha)
         except StoryboardGateError as exc:
-            print(f"[ERROR] {exc}", file=sys.stderr)
-            return 2
-    deck = resolve_brand_kit(deck)
-    deck = resolve_director_preset(deck)
-    if args.montage:
-        # Phase 2 wiring: rebuild cinema_clip shots as beat/speech-aligned hard cuts with J/L-cut offsets.
-        # The storyboard gate approves the ORIGINAL deck fingerprint, so an edit it did not see is refused.
-        if args.require_storyboard and args.render and not args.draft:
-            print(
-                "[ERROR] --montage rewrites cinema shots after the storyboard fingerprint; "
-                "combine it with --draft or drop --require-storyboard. Refusing.",
-                file=sys.stderr,
-            )
-            return 2
-        from montage_planner import MontagePlannerError, apply_montage_plan_to_deck  # noqa: E402
+            _refuse(str(exc))
+    return raw_deck_sha, storyboard_target
 
-        music_cfg_m = deck.get("music") or {}
-        montage_music: Path | None = None
-        if music_cfg_m.get("enabled"):
-            if music_cfg_m.get("file"):
-                montage_music = MUSIC_DIR / Path(str(music_cfg_m["file"])).name
-            else:
-                _mf = sorted(p for p in MUSIC_DIR.glob("*") if p.is_file() and p.suffix.lower() in MUSIC_EXTS)
-                montage_music = _mf[0] if _mf else None
-            if montage_music is not None and not montage_music.is_file():
-                print(f"[ERROR] --montage: music track not found: {montage_music}", file=sys.stderr)
-                return 2
-        try:
-            deck, montage_report = apply_montage_plan_to_deck(
-                deck, music_path=montage_music, mode=str(args.montage), enable_jl_cuts=True
-            )
-        except MontagePlannerError as exc:
-            print(f"[ERROR] --montage: {exc}", file=sys.stderr)
-            return 2
-        montage_out = ROOT / "out" / f"{deck.get('slug')}_montage_plan.json"
-        montage_out.parent.mkdir(parents=True, exist_ok=True)
-        montage_out.write_text(json.dumps(montage_report, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(
-            f"[montage] mode={montage_report['mode']} bpm={montage_report['music_bpm']} "
-            f"chapters={montage_report['chapters_planned']} shots={montage_report['total_shots']} "
-            f"-> {montage_out.name}"
+
+def _apply_montage(args: argparse.Namespace, deck: dict) -> dict:
+    """Phase 2 wiring: rebuild cinema_clip shots as beat/speech-aligned hard cuts with J/L-cut offsets."""
+    # The storyboard gate approves the ORIGINAL deck fingerprint, so an edit it did not see is refused.
+    if args.require_storyboard and args.render and not args.draft:
+        _refuse(
+            "--montage rewrites cinema shots after the storyboard fingerprint; "
+            "combine it with --draft or drop --require-storyboard. Refusing."
         )
-    try:
-        resolve_deck_sfx(deck)  # named SFX cues -> src (generates public/sfx/library/ if needed)
-    except SfxLibraryError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 2
-    # Annotated COPY: the source file on disk is never written by the build (pipeline item 4).
-    deck = prepare_deck(deck)
+    from montage_planner import MontagePlannerError, apply_montage_plan_to_deck  # noqa: E402
 
+    music_cfg_m = deck.get("music") or {}
+    montage_music: Path | None = None
+    if music_cfg_m.get("enabled"):
+        if music_cfg_m.get("file"):
+            montage_music = MUSIC_DIR / Path(str(music_cfg_m["file"])).name
+        else:
+            _mf = sorted(p for p in MUSIC_DIR.glob("*") if p.is_file() and p.suffix.lower() in MUSIC_EXTS)
+            montage_music = _mf[0] if _mf else None
+        if montage_music is not None and not montage_music.is_file():
+            _refuse(f"--montage: music track not found: {montage_music}")
+    try:
+        deck, montage_report = apply_montage_plan_to_deck(
+            deck, music_path=montage_music, mode=str(args.montage), enable_jl_cuts=True
+        )
+    except MontagePlannerError as exc:
+        _refuse(f"--montage: {exc}")
+    montage_out = ROOT / "out" / f"{deck.get('slug')}_montage_plan.json"
+    montage_out.parent.mkdir(parents=True, exist_ok=True)
+    montage_out.write_text(json.dumps(montage_report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        f"[montage] mode={montage_report['mode']} bpm={montage_report['music_bpm']} "
+        f"chapters={montage_report['chapters_planned']} shots={montage_report['total_shots']} "
+        f"-> {montage_out.name}"
+    )
+    return deck
+
+
+def _run_shot_triage(args: argparse.Namespace, deck: dict) -> None:
+    """Phase 1 Shot Ingest Triage when enabled by --triage-shots or deck.shot_triage (fail-closed)."""
     triage_cfg = deck.get("shot_triage")
     triage_enabled = bool(args.triage_shots)
     triage_profile = str(args.triage_profile or "cinema")
@@ -3650,154 +3648,164 @@ def main() -> int:
         if triage_cfg.get("profile"):
             triage_profile = str(triage_cfg["profile"])
     elif triage_cfg is not None:
-        print("[ERROR] deck.shot_triage must be a boolean or object", file=sys.stderr)
-        return 2
+        _refuse("deck.shot_triage must be a boolean or object")
 
-    if triage_enabled:
-        from shot_triage import ShotTriageError, triage_deck_shots  # noqa: E402
+    if not triage_enabled:
+        return
+    from shot_triage import ShotTriageError, triage_deck_shots  # noqa: E402
 
-        try:
-            triage_res = triage_deck_shots(
-                deck,
-                public_dir=PUBLIC_DIR,
-                profile=triage_profile,
-                write_strips=True,
-                enforce=True,
-            )
-            print(
-                f"[triage] ok | profile={triage_profile} checked={triage_res['checked_shots']} "
-                f"PASS={triage_res['passed']} TRIM={triage_res['trimmed']} REJECT={triage_res['rejected']}"
-            )
-            for tr in triage_res["shots"]:
-                if tr["verdict"] == "TRIM" and tr.get("recommended_trim"):
-                    print(
-                        f"[triage:trim] {tr['slide_ref']} ({tr['rel_path']}): "
-                        f"recommended start_sec={tr['recommended_trim']['start_sec']} "
-                        f"end_sec={tr['recommended_trim']['end_sec']}"
-                    )
-        except ShotTriageError as exc:
-            print(f"[ERROR] {exc}", file=sys.stderr)
-            return 2
+    try:
+        triage_res = triage_deck_shots(
+            deck,
+            public_dir=PUBLIC_DIR,
+            profile=triage_profile,
+            write_strips=True,
+            enforce=True,
+        )
+        print(
+            f"[triage] ok | profile={triage_profile} checked={triage_res['checked_shots']} "
+            f"PASS={triage_res['passed']} TRIM={triage_res['trimmed']} REJECT={triage_res['rejected']}"
+        )
+        for tr in triage_res["shots"]:
+            if tr["verdict"] == "TRIM" and tr.get("recommended_trim"):
+                print(
+                    f"[triage:trim] {tr['slide_ref']} ({tr['rel_path']}): "
+                    f"recommended start_sec={tr['recommended_trim']['start_sec']} "
+                    f"end_sec={tr['recommended_trim']['end_sec']}"
+                )
+    except ShotTriageError as exc:
+        _refuse(str(exc))
+
+
+def _resolve_quality(args: argparse.Namespace, deck: dict) -> str:
     try:
         render_quality, quality_note = resolve_render_quality(
             deck, cli_hq=args.hq, cli_uhd=args.uhd, draft=args.draft
         )
     except RenderQualityError as exc:
-        print(f"[ERROR] {exc}", file=sys.stderr)
-        return 2
+        _refuse(str(exc))
     if quality_note:
         print(f"[quality] {quality_note}")
     if args.render:
         print(f"[quality] render quality: {render_quality}{' (draft preview)' if args.draft else ''}")
+    return render_quality
 
-    if args.render:
-        from deck_doctor import diagnose_deck  # noqa: E402  (lazy import: deck_doctor imports this module)
 
-        report = diagnose_deck(deck, overwrite=args.overwrite, draft=args.draft, quality=render_quality, render_scale=effective_scale)
-        for w in report["warnings"]:
-            print(f"[doctor:warn] {w}")
-        if not report["ok"]:
-            for e in report["errors"]:
-                print(f"[doctor:error] {e}", file=sys.stderr)
-            print("[ERROR] deck doctor refused to render; fix the errors above", file=sys.stderr)
-            return 2
-        print(f"[doctor] ok | ~{report['estimates']['estimated_length_sec']:.0f}s video, "
-              f"~{report['estimates']['estimated_render_sec']/60:.1f} min render estimate")
+def _run_deck_doctor(args: argparse.Namespace, deck: dict, render_quality: str, effective_scale: float) -> None:
+    from deck_doctor import diagnose_deck  # noqa: E402  (lazy import: deck_doctor imports this module)
 
-    if args.audit_repo:
-        from claim_audit import audit_deck  # noqa: E402
+    report = diagnose_deck(deck, overwrite=args.overwrite, draft=args.draft, quality=render_quality, render_scale=effective_scale)
+    for w in report["warnings"]:
+        print(f"[doctor:warn] {w}")
+    if not report["ok"]:
+        for e in report["errors"]:
+            print(f"[doctor:error] {e}", file=sys.stderr)
+        _refuse("deck doctor refused to render; fix the errors above")
+    print(f"[doctor] ok | ~{report['estimates']['estimated_length_sec']:.0f}s video, "
+          f"~{report['estimates']['estimated_render_sec']/60:.1f} min render estimate")
 
-        audit = audit_deck(deck, repo_root=Path(args.audit_repo))
-        print(
-            f"[audit] verified={audit['verified_hits']} "
-            f"evidence_err={len(audit['evidence_errors'])} "
-            f"safety_warn={len(audit['safety_warnings'])} "
-            f"unverified_sym={len(audit['unverified_symbols'])} "
-            f"unverified_num={len(audit['unverified_numbers'])}"
-        )
-        passed = audit["ok"] if args.strict_audit else audit["hard_ok"]
-        if not passed:
-            print(json.dumps(audit, ensure_ascii=False, indent=2), file=sys.stderr)
-            print("[ERROR] Claim Audit failed — fix unverified claims before rendering", file=sys.stderr)
-            return 3
 
-    only_sid = args.only_slide.strip()
-    if only_sid:
-        all_slides = deck["slides"]
-        match_idx = next((i for i, s in enumerate(all_slides, start=1) if s.get("id") == only_sid), None)
-        if match_idx is None:
-            ids = [s.get("id") for s in all_slides]
-            print(f"[ERROR] --only-slide {only_sid!r} not found; available: {ids}", file=sys.stderr)
-            return 2
-        slide_copy = dict(all_slides[match_idx - 1])
-        slide_copy["_override_num"] = f"{match_idx:02d} / {len(all_slides):02d}"
-        deck = dict(deck)
-        deck["slug"] = f"{deck['slug']}_{only_sid}"
-        deck["slides"] = [slide_copy]
-        deck["transition"] = {"style": "none", "frames": 0}
-        print(f"[only-slide] isolated slide {only_sid!r} ({slide_copy['_override_num']}) -> slug={deck['slug']}")
+def _run_claim_audit(args: argparse.Namespace, deck: dict) -> None:
+    from claim_audit import audit_deck  # noqa: E402
 
-    if not args.skip_tts:
-        resolved = synthesize_deck(deck, offline_only=args.offline_only, use_tts_cache=not args.no_tts_cache)
-        if deck.get("credits_lines"):
-            resolved["credits_lines"] = list(deck.get("credits_lines") or [])
-        credits_lines = collect_credits_lines(str(deck["slug"]), resolved)
-        if credits_lines:
-            resolved["credits_lines"] = credits_lines
-            try:
-                out_dir = ROOT / "out"
-                out_dir.mkdir(parents=True, exist_ok=True)
-                credits_file = out_dir / f"{deck['slug']}_visual_credits.txt"
-                credits_file.write_text(
-                    "Visual credits (CC0 / Public Domain / CC BY):\n" + "\n".join(credits_lines) + "\n",
-                    encoding="utf-8",
-                )
-            except OSError as exc:
-                print(f"[credits] WARNING: could not write {deck['slug']}_visual_credits.txt: {exc}", file=sys.stderr)
-        bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
-        RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    audit = audit_deck(deck, repo_root=Path(args.audit_repo))
+    print(
+        f"[audit] verified={audit['verified_hits']} "
+        f"evidence_err={len(audit['evidence_errors'])} "
+        f"safety_warn={len(audit['safety_warnings'])} "
+        f"unverified_sym={len(audit['unverified_symbols'])} "
+        f"unverified_num={len(audit['unverified_numbers'])}"
+    )
+    passed = audit["ok"] if args.strict_audit else audit["hard_ok"]
+    if not passed:
+        print(json.dumps(audit, ensure_ascii=False, indent=2), file=sys.stderr)
+        _refuse("Claim Audit failed — fix unverified claims before rendering", 3)
+
+
+def _isolate_only_slide(deck: dict, only_sid: str) -> dict:
+    all_slides = deck["slides"]
+    match_idx = next((i for i, s in enumerate(all_slides, start=1) if s.get("id") == only_sid), None)
+    if match_idx is None:
+        ids = [s.get("id") for s in all_slides]
+        _refuse(f"--only-slide {only_sid!r} not found; available: {ids}")
+    slide_copy = dict(all_slides[match_idx - 1])
+    slide_copy["_override_num"] = f"{match_idx:02d} / {len(all_slides):02d}"
+    deck = dict(deck)
+    deck["slug"] = f"{deck['slug']}_{only_sid}"
+    deck["slides"] = [slide_copy]
+    deck["transition"] = {"style": "none", "frames": 0}
+    print(f"[only-slide] isolated slide {only_sid!r} ({slide_copy['_override_num']}) -> slug={deck['slug']}")
+    return deck
+
+
+def _resolve_with_tts(args: argparse.Namespace, deck: dict, raw_deck_sha: str) -> dict:
+    """Voice the deck, attach visual credits and write deck_resolved.json."""
+    resolved = synthesize_deck(deck, offline_only=args.offline_only, use_tts_cache=not args.no_tts_cache)
+    if deck.get("credits_lines"):
+        resolved["credits_lines"] = list(deck.get("credits_lines") or [])
+    credits_lines = collect_credits_lines(str(deck["slug"]), resolved)
+    if credits_lines:
+        resolved["credits_lines"] = credits_lines
+        try:
+            out_dir = ROOT / "out"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            credits_file = out_dir / f"{deck['slug']}_visual_credits.txt"
+            credits_file.write_text(
+                "Visual credits (CC0 / Public Domain / CC BY):\n" + "\n".join(credits_lines) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"[credits] WARNING: could not write {deck['slug']}_visual_credits.txt: {exc}", file=sys.stderr)
+    bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
+    RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    return resolved
+
+
+def _resolve_from_previous(args: argparse.Namespace, deck: dict, raw_deck_sha: str) -> dict:
+    """--skip-tts: reuse deck_resolved.json of the same deck and re-apply the deck's look switches."""
+    if not RESOLVED_JSON.is_file():
+        _refuse("--skip-tts used but deck_resolved.json does not exist")
+    resolved = json.loads(RESOLVED_JSON.read_text(encoding="utf-8"))
+    # Fail closed: refuse a timeline that was synthesized from another deck, before anything is overwritten.
+    skip_err = skip_tts_source_error(resolved, raw_deck_sha)
+    if skip_err:
+        _refuse(f"--skip-tts refused: {skip_err}")
+    # Apply slug/theme/aspect/caption/transition/sfx switches from deck even on --skip-tts.
+    # slug must come from the deck: it names the output MP4/SRT/pack, and a stale cached slug
+    # silently overwrote a previous render.
+    resolved["slug"] = deck["slug"]
+    aspect = deck.get("aspect", resolved.get("aspect", "16:9"))
+    resolved["aspect"] = aspect
+    resolved["width"], resolved["height"] = ASPECT_DIMS[aspect]
+    resolved["theme"] = deck.get("theme", resolved.get("theme", "neon_cyber"))
+    resolved["burn_captions"] = deck.get("burn_captions", resolved.get("burn_captions", True))
+    resolved["caption_style"] = deck.get("caption_style", "box")
+    resolved["media_engine"] = deck.get("media_engine", "offthread")
+    tr = deck.get("transition") or {}
+    if tr:
+        resolved["transition_style"] = tr.get("style", resolved.get("transition_style", "fade"))
+        resolved["transition_frames"] = 0 if resolved["transition_style"] == "none" else int(tr.get("frames", 12))
+    sfx_cfg = deck.get("sfx") or {}
+    if sfx_cfg:
+        resolved["sfx_enabled"] = bool(sfx_cfg.get("enabled", True))
+        resolved["sfx_volume"] = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
+        if resolved["sfx_enabled"]:
+            sf = ensure_sfx_files(SR)
+            resolved["sfx_transition_file"] = sf["transition"]
+            resolved["sfx_pop_file"] = sf["pop"]
+    music_cfg = deck.get("music") or {}
+    if music_cfg.get("enabled"):
+        attach_music(deck, resolved)
     else:
-        if not RESOLVED_JSON.is_file():
-            print("[ERROR] --skip-tts used but deck_resolved.json does not exist", file=sys.stderr)
-            return 2
-        resolved = json.loads(RESOLVED_JSON.read_text(encoding="utf-8"))
-        # Fail closed: refuse a timeline that was synthesized from another deck, before anything is overwritten.
-        skip_err = skip_tts_source_error(resolved, raw_deck_sha)
-        if skip_err:
-            print(f"[ERROR] --skip-tts refused: {skip_err}", file=sys.stderr)
-            return 2
-        # Apply slug/theme/aspect/caption/transition/sfx switches from deck even on --skip-tts.
-        # slug must come from the deck: it names the output MP4/SRT/pack, and a stale cached slug
-        # silently overwrote a previous render.
-        resolved["slug"] = deck["slug"]
-        aspect = deck.get("aspect", resolved.get("aspect", "16:9"))
-        resolved["aspect"] = aspect
-        resolved["width"], resolved["height"] = ASPECT_DIMS[aspect]
-        resolved["theme"] = deck.get("theme", resolved.get("theme", "neon_cyber"))
-        resolved["burn_captions"] = deck.get("burn_captions", resolved.get("burn_captions", True))
-        resolved["caption_style"] = deck.get("caption_style", "box")
-        resolved["media_engine"] = deck.get("media_engine", "offthread")
-        tr = deck.get("transition") or {}
-        if tr:
-            resolved["transition_style"] = tr.get("style", resolved.get("transition_style", "fade"))
-            resolved["transition_frames"] = 0 if resolved["transition_style"] == "none" else int(tr.get("frames", 12))
-        sfx_cfg = deck.get("sfx") or {}
-        if sfx_cfg:
-            resolved["sfx_enabled"] = bool(sfx_cfg.get("enabled", True))
-            resolved["sfx_volume"] = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
-            if resolved["sfx_enabled"]:
-                sf = ensure_sfx_files(SR)
-                resolved["sfx_transition_file"] = sf["transition"]
-                resolved["sfx_pop_file"] = sf["pop"]
-        music_cfg = deck.get("music") or {}
-        if music_cfg.get("enabled"):
-            attach_music(deck, resolved)
-        else:
-            resolved.pop("music_file", None)
-        bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
-        RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
-        write_subtitles(resolved)
+        resolved.pop("music_file", None)
+    bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
+    RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_subtitles(resolved)
+    return resolved
 
+
+def _remotion_job_runner(args: argparse.Namespace, resolved: dict) -> Callable[[dict], None]:
+    """Runner for remotion_runner.mjs jobs; the worker count is resolved once, on the first job."""
     conc_choice: dict = {}
 
     def _run_remotion_job(job: dict) -> None:
@@ -3821,29 +3829,71 @@ def main() -> int:
             job_path.unlink(missing_ok=True)
             props_path.unlink(missing_ok=True)
 
+    return _run_remotion_job
+
+
+def _render_preview_stills(
+    resolved: dict, run_remotion_job: Callable[[dict], None], effective_scale: float
+) -> None:
+    """One PNG per slide (mid-slide frame) -> out/<slug>_stills/."""
+    stills_dir = ROOT / "out" / f"{resolved['slug']}_stills"
+    stills_dir.mkdir(parents=True, exist_ok=True)
+    run_cmd(["npx", "tsc", "--noEmit"])
+    fps = int(resolved.get("fps", 30))
+    total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * fps))
+    stills_spec = []
+    for s in resolved["slides"]:
+        mid_sec = float(s.get("start_sec", 0.0)) + min(2.5, float(s["duration_sec"]) * 0.4)
+        frame = min(max(0, total_frames - 1), max(0, int(round(mid_sec * fps))))
+        out_png = stills_dir / f"{s['id']}.png"
+        stills_spec.append({"frame": frame, "output": str(out_png)})
+    still_scale = max(1.0, float(effective_scale))
+    run_remotion_job({
+        "mode": "stills",
+        "compositionId": "DupPresenter",
+        "stills": stills_spec,
+        "scale": still_scale,
+    })
+    print(
+        f"[OK] Rendered {len(resolved['slides'])} slide stills "
+        f"(scale={still_scale:g}) -> {stills_dir}"
+    )
+
+
+def _build(args: argparse.Namespace) -> int:
+    effective_crf, effective_scale = _check_cli_args(args)
+    deck_path, deck = _load_deck(args)
+    deck = _apply_real_media(args, deck, deck_path)
+    raw_deck_sha, storyboard_target = _storyboard_gate(args, deck, deck_path)
+    deck = resolve_brand_kit(deck)
+    deck = resolve_director_preset(deck)
+    if args.montage:
+        deck = _apply_montage(args, deck)
+    try:
+        resolve_deck_sfx(deck)  # named SFX cues -> src (generates public/sfx/library/ if needed)
+    except SfxLibraryError as exc:
+        _refuse(str(exc))
+    # Annotated COPY: the source file on disk is never written by the build (pipeline item 4).
+    deck = prepare_deck(deck)
+    _run_shot_triage(args, deck)
+    render_quality = _resolve_quality(args, deck)
+    if args.render:
+        _run_deck_doctor(args, deck, render_quality, effective_scale)
+    if args.audit_repo:
+        _run_claim_audit(args, deck)
+
+    only_sid = args.only_slide.strip()
+    if only_sid:
+        deck = _isolate_only_slide(deck, only_sid)
+
+    if not args.skip_tts:
+        resolved = _resolve_with_tts(args, deck, raw_deck_sha)
+    else:
+        resolved = _resolve_from_previous(args, deck, raw_deck_sha)
+
+    run_remotion_job = _remotion_job_runner(args, resolved)
     if args.preview_stills:
-        stills_dir = ROOT / "out" / f"{resolved['slug']}_stills"
-        stills_dir.mkdir(parents=True, exist_ok=True)
-        run_cmd(["npx", "tsc", "--noEmit"])
-        fps = int(resolved.get("fps", 30))
-        total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * fps))
-        stills_spec = []
-        for s in resolved["slides"]:
-            mid_sec = float(s.get("start_sec", 0.0)) + min(2.5, float(s["duration_sec"]) * 0.4)
-            frame = min(max(0, total_frames - 1), max(0, int(round(mid_sec * fps))))
-            out_png = stills_dir / f"{s['id']}.png"
-            stills_spec.append({"frame": frame, "output": str(out_png)})
-        still_scale = max(1.0, float(effective_scale))
-        _run_remotion_job({
-            "mode": "stills",
-            "compositionId": "DupPresenter",
-            "stills": stills_spec,
-            "scale": still_scale,
-        })
-        print(
-            f"[OK] Rendered {len(resolved['slides'])} slide stills "
-            f"(scale={still_scale:g}) -> {stills_dir}"
-        )
+        _render_preview_stills(resolved, run_remotion_job, effective_scale)
 
     if args.render:
         return _render_stage(
@@ -3851,7 +3901,7 @@ def main() -> int:
             deck,
             deck_path,
             resolved,
-            _run_remotion_job=_run_remotion_job,
+            _run_remotion_job=run_remotion_job,
             effective_crf=effective_crf,
             effective_scale=effective_scale,
             render_quality=render_quality,
@@ -3859,6 +3909,14 @@ def main() -> int:
             storyboard_target=storyboard_target,
         )
     return 0
+
+
+def main() -> int:
+    args = build_arg_parser().parse_args()
+    try:
+        return _build(args)
+    except _BuildExit as exc:
+        return exc.code
 
 
 if __name__ == "__main__":

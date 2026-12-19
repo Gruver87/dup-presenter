@@ -72,6 +72,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   identical; only `generated_utc` in `work/<slug>/resolved_deck.json` differs. Live `cinema-stage-mage` draft:
   identical `deck_resolved.json` and audio MD5. With fixed `--concurrency 4` the draft video MD5 matched the old code in
   2 of 3 new-code runs; the third differed on its own, so the draft render is not bit-deterministic either.
+- **Refactor (no behaviour change): `build_deck.main` 378 → 6 lines** (`_build` 49). Each pipeline stage is its own
+  function (CLI checks, deck load, real-media, storyboard gate, montage, shot triage, quality, doctor, claim audit,
+  only-slide, TTS / skip-tts resolve, Remotion job runner, preview stills); a refusing stage prints the same
+  `[ERROR]` line and raises `_BuildExit(code)`, which `main` returns. Equivalence: 902 CLI cases (21 decks covering
+  every slide type + a missing deck × 43 flag sets) with synth/render/network stages replaced by recorders —
+  exit code, stdout, stderr, stage calls, deck_resolved.json and new out/ files identical (free-RAM figure in the
+  `[hw]` line normalised). Live `cinema-stage-mage` draft: Media QA PASS.
 
 ## [0.1.58] - 2026-12-19
 
