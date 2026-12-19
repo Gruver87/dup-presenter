@@ -50,8 +50,8 @@ jobs:
       - name: Python syntax check
         run: python -m py_compile scripts/*.py
 
-      - name: "Python lint (pyflakes rules: undefined names, unused imports)"
-        run: python -m ruff check scripts tests --select F
+      - name: "Python lint (rules from pyproject.toml [tool.ruff.lint])"
+        run: python -m ruff check scripts tests
 
       - name: Run presenter gate tests
         run: python -m unittest discover -s tests -v
@@ -103,6 +103,6 @@ jobs:
           python -m playwright install chromium
           python -m playwright install ffmpeg
       - name: Python lint
-        run: python -m ruff check scripts tests --select F
+        run: python -m ruff check scripts tests
       - name: Unit tests
         run: python -m unittest discover -s tests -q
