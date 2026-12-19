@@ -3103,6 +3103,235 @@ def resolve_remotion_concurrency(value: str, slides: list[dict]) -> dict:
     return {"concurrency": n, "reason": "--concurrency explicit"}
 
 
+def _render_stage(
+    args: argparse.Namespace,
+    deck: dict,
+    deck_path: Path,
+    resolved: dict,
+    *,
+    _run_remotion_job: Callable[[dict], None],
+    effective_crf: int,
+    effective_scale: float,
+    render_quality: str,
+    raw_deck_sha: str,
+    storyboard_target: bool,
+) -> int:
+    """Render the MP4 (draft / standard / HQ / UHD), post-process, Media QA, record the draft. Exit code."""
+    from storyboard_gate import record_draft_build  # noqa: E402
+
+    out_stem = f"{resolved['slug']}_draft" if args.draft else resolved["slug"]
+    out_mp4 = ROOT / "out" / f"{out_stem}.mp4"
+    out_thumb = ROOT / "out" / f"{resolved['slug']}_thumb.png"
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    if render_quality == "uhd" and not args.draft:
+        try:
+            uw, uh = uhd_frame_size(str(resolved.get("aspect") or "16:9"))
+        except RenderQualityError as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
+        resolved["width"], resolved["height"] = uw, uh
+        RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[uhd] frame size {uw}x{uh}")
+    resolved_w = int(resolved.get("width") or 1920)
+    resolved_h = int(resolved.get("height") or 1080)
+    if not args.draft and not args.no_auto_upscale:
+        from media_upscale import upscale_deck_weak_sources  # noqa: E402
+
+        up_actions = upscale_deck_weak_sources(
+            resolved,
+            public_dir=PUBLIC_DIR,
+            target_w=resolved_w,
+            target_h=resolved_h,
+        )
+        for act in up_actions:
+            tag = "cache" if act["cached"] else "upscaled"
+            print(
+                f"[upscale:{tag}] {act.get('slide_id')}: {act['src']} "
+                f"({act['from']} -> {act['to']}, lanczos+cas) -> {act['upscaled_src']}"
+            )
+        if up_actions:
+            RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    run_cmd(["npx", "tsc", "--noEmit"])
+    total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
+    thumb_frame = min(45, max(0, total_frames - 1))
+    is_hq = render_quality in ("high", "uhd") and not args.draft
+    if is_hq:
+        _render_hq_master(
+            out_mp4=out_mp4,
+            out_stem=out_stem,
+            resolved=resolved,
+            scale=effective_scale,
+            hwaccel=args.hwaccel,
+            hw_accel=args.hw_accel,
+            thumb_frame=thumb_frame,
+            out_thumb=out_thumb,
+            resolved_w=resolved_w,
+            resolved_h=resolved_h,
+            run_job=_run_remotion_job,
+            quality=render_quality,
+        )
+    else:
+        need_master_post = (not args.draft) and (
+            args.legacy_reencode or (not args.no_sharpen) or effective_scale > 1.0
+        )
+        render_job: dict = {
+            "mode": "render",
+            "compositionId": "DupPresenter",
+            "output": str(out_mp4),
+            "crf": effective_crf,
+            "scale": DRAFT_RENDER_SCALE if args.draft else effective_scale,
+            "imageFormat": "jpeg" if args.draft else "png",
+            "x264Preset": "fast" if args.draft else "slow",
+            "broadcastProfile": not need_master_post,
+            "hardwareAcceleration": args.hwaccel,
+        }
+        if not args.draft:
+            render_job["thumb"] = {"frame": thumb_frame, "output": str(out_thumb)}
+        _run_remotion_job(render_job)
+
+        if need_master_post:
+            from broadcast_encode import DEFAULT_CAS_STRENGTH, broadcast_encode  # noqa: E402
+
+            cas_val = None if args.no_sharpen else DEFAULT_CAS_STRENGTH
+            bc = broadcast_encode(
+                out_mp4,
+                crf=effective_crf,
+                preset="slow",
+                sharpen_cas=cas_val,
+                target_width=(resolved_w if effective_scale > 1.0 else None),
+                target_height=(resolved_h if effective_scale > 1.0 else None),
+                hw_accel=args.hw_accel,
+            )
+            print(f"[hw] encoder={bc['encoder']} ({bc['encoder_reason']})")
+            print(
+                f"[encode] master broadcast pass ({bc['encoder']}/slow/crf={bc['crf']}/maxrate={bc['maxrate']}"
+                f"{f'/cas={cas_val:g}' if cas_val else ''}"
+                f"{f'/lanczos->{resolved_w}x{resolved_h}' if effective_scale > 1.0 else ''}): "
+                f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
+            )
+        else:
+            print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/14M, crf={effective_crf})")
+            if args.hw_accel != "cpu":
+                print("[hw] no ffmpeg post-pass in this mode: Remotion encoded in-process with libx264")
+    if args.cinema_grade and not args.draft:
+        from color_pipeline import ColorPipelineError, grade_master_in_place  # noqa: E402
+
+        try:
+            grade_rep = grade_master_in_place(out_mp4, lut=str(args.cinema_grade))
+        except ColorPipelineError as exc:
+            raise RuntimeError(f"--cinema-grade failed (master left untouched): {exc}") from exc
+        print(
+            f"[grade] cinema grade lut={args.cinema_grade} -> {out_mp4.name} "
+            f"(match={grade_rep.get('match_params')}, cached={grade_rep.get('cached')})"
+        )
+    loudnorm_applied = False
+    loudness_profile = resolve_loudness_profile(deck.get("audio") or {})
+    if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):
+        lufs = normalize_mp4_loudness(
+            out_mp4,
+            target_lufs=loudness_profile.target_lufs,
+            true_peak=loudness_profile.true_peak_dbtp,
+        )
+        loudnorm_applied = True
+        print(
+            f"[audio] loudnorm: {lufs['input_lufs']} LUFS (TP {lufs['input_tp_db']} dB) "
+            f"-> {lufs['output_lufs']} LUFS (TP {lufs['output_tp_db']} dB)"
+        )
+
+    qa_report = None
+    if not args.no_qa:
+        from media_qa import run_media_qa  # noqa: E402
+
+        qa_report = run_media_qa(
+            out_mp4,
+            resolved=resolved,
+            expect_loudnorm=loudnorm_applied,
+            expected_scale=(DRAFT_RENDER_SCALE if args.draft else 1.0),
+            draft=args.draft,
+            target_lufs=loudness_profile.target_lufs,
+            quality=render_quality,
+        )
+        qa_path = out_mp4.parent / f"{out_stem}_qa.json"
+        qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(
+            f"[qa] {'PASS' if qa_report['ok'] else 'FAIL'} | "
+            f"{qa_report['width']}x{qa_report['height']} {qa_report['duration_sec']}s | "
+            f"LUFS={qa_report['audio'].get('integrated_lufs')} TP={qa_report['audio'].get('true_peak_dbtp')} dBTP | "
+            f"max_silence={qa_report['audio'].get('max_interior_silence_sec')}s"
+        )
+        if not qa_report["ok"]:
+            raise RuntimeError(f"Media QA Gate FAILED ({qa_report['hard_fails']} hard fail(s)); see {qa_path}")
+
+    if args.draft:
+        if storyboard_target and resolved.get("slug") == deck.get("slug"):
+            record_draft_build(deck["slug"], raw_deck_sha, list(resolved["slides"]))
+            print(f"[storyboard] draft bound to deck sha256={raw_deck_sha[:12]} (approve in console before master)")
+        try:
+            from render_lock import write_render_lock  # noqa: E402
+            from scene_cache import style_fingerprint  # noqa: E402
+            from style_resolve import resolve_styles  # noqa: E402
+
+            style_fp = None
+            try:
+                style_fp = style_fingerprint(resolve_styles(deck))
+            except Exception:  # noqa: BLE001
+                style_fp = None
+            draft_lock = write_render_lock(
+                out_mp4,
+                deck_path=deck_path,
+                deck_sha256=raw_deck_sha,
+                slug=str(deck.get("slug") or out_stem),
+                qa_report=qa_report,
+                resolved=resolved,
+                draft=True,
+                style_fp=style_fp,
+            )
+            print(f"[lock] draft render lock -> {Path(draft_lock['_lock_path']).name} (not master)")
+        except Exception as exc:  # noqa: BLE001 — lock must not kill a successful draft
+            print(f"[lock] draft lock skipped: {exc}")
+        print(
+            f"[OK] Draft rendered ({DRAFT_RENDER_SCALE}x, crf={effective_crf}): "
+            f"{out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) — master MP4 untouched"
+        )
+        return 0
+
+    from publish_pack import build_publish_pack  # noqa: E402
+
+    pack = build_publish_pack(resolved, mp4_path=out_mp4, qa_report=qa_report, out_dir=out_mp4.parent)
+    print(
+        f"[pack] wrote {pack['chapters'].name}, {pack['post_copy'].name}, {pack['metadata'].name}"
+    )
+    try:
+        from render_lock import write_render_lock  # noqa: E402
+        from scene_cache import style_fingerprint  # noqa: E402
+        from style_resolve import resolve_styles  # noqa: E402
+
+        style_fp = None
+        try:
+            style_fp = style_fingerprint(resolve_styles(deck))
+        except Exception:  # noqa: BLE001
+            style_fp = None
+        lock = write_render_lock(
+            out_mp4,
+            deck_path=deck_path,
+            deck_sha256=raw_deck_sha,
+            slug=str(resolved.get("slug") or deck.get("slug") or out_stem),
+            qa_report=qa_report,
+            resolved=resolved,
+            draft=False,
+            style_fp=style_fp,
+        )
+        print(
+            f"[lock] render lock -> {Path(lock['_lock_path']).name} "
+            f"sha256={lock['media']['sha256'][:12]}… (replay verify)"
+        )
+    except Exception as exc:  # noqa: BLE001 — lock is additive; master already QA-green
+        print(f"[lock] render lock skipped: {exc}")
+    final_crf = HQ_FINAL_CRF if is_hq else effective_crf
+    print(f"[OK] Rendered (quality={render_quality}, crf={final_crf}): {out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) + {out_thumb.name}")
+    return 0
+
+
 def main() -> int:
     args = build_arg_parser().parse_args()
     if str(args.concurrency).strip().lower() != "auto":
@@ -3189,7 +3418,6 @@ def main() -> int:
         StoryboardGateError,
         assert_master_allowed,
         deck_fingerprint,
-        record_draft_build,
     )
 
     raw_deck_sha = deck_fingerprint(deck)
@@ -3469,216 +3697,18 @@ def main() -> int:
         )
 
     if args.render:
-        out_stem = f"{resolved['slug']}_draft" if args.draft else resolved["slug"]
-        out_mp4 = ROOT / "out" / f"{out_stem}.mp4"
-        out_thumb = ROOT / "out" / f"{resolved['slug']}_thumb.png"
-        out_mp4.parent.mkdir(parents=True, exist_ok=True)
-        if render_quality == "uhd" and not args.draft:
-            try:
-                uw, uh = uhd_frame_size(str(resolved.get("aspect") or "16:9"))
-            except RenderQualityError as exc:
-                print(f"[ERROR] {exc}", file=sys.stderr)
-                return 2
-            resolved["width"], resolved["height"] = uw, uh
-            RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(f"[uhd] frame size {uw}x{uh}")
-        resolved_w = int(resolved.get("width") or 1920)
-        resolved_h = int(resolved.get("height") or 1080)
-        if not args.draft and not args.no_auto_upscale:
-            from media_upscale import upscale_deck_weak_sources  # noqa: E402
-
-            up_actions = upscale_deck_weak_sources(
-                resolved,
-                public_dir=PUBLIC_DIR,
-                target_w=resolved_w,
-                target_h=resolved_h,
-            )
-            for act in up_actions:
-                tag = "cache" if act["cached"] else "upscaled"
-                print(
-                    f"[upscale:{tag}] {act.get('slide_id')}: {act['src']} "
-                    f"({act['from']} -> {act['to']}, lanczos+cas) -> {act['upscaled_src']}"
-                )
-            if up_actions:
-                RESOLVED_JSON.write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
-        run_cmd(["npx", "tsc", "--noEmit"])
-        total_frames = int(resolved.get("total_frames") or round(resolved["total_seconds"] * resolved.get("fps", 30)))
-        thumb_frame = min(45, max(0, total_frames - 1))
-        is_hq = render_quality in ("high", "uhd") and not args.draft
-        if is_hq:
-            _render_hq_master(
-                out_mp4=out_mp4,
-                out_stem=out_stem,
-                resolved=resolved,
-                scale=effective_scale,
-                hwaccel=args.hwaccel,
-                hw_accel=args.hw_accel,
-                thumb_frame=thumb_frame,
-                out_thumb=out_thumb,
-                resolved_w=resolved_w,
-                resolved_h=resolved_h,
-                run_job=_run_remotion_job,
-                quality=render_quality,
-            )
-        else:
-            need_master_post = (not args.draft) and (
-                args.legacy_reencode or (not args.no_sharpen) or effective_scale > 1.0
-            )
-            render_job: dict = {
-                "mode": "render",
-                "compositionId": "DupPresenter",
-                "output": str(out_mp4),
-                "crf": effective_crf,
-                "scale": DRAFT_RENDER_SCALE if args.draft else effective_scale,
-                "imageFormat": "jpeg" if args.draft else "png",
-                "x264Preset": "fast" if args.draft else "slow",
-                "broadcastProfile": not need_master_post,
-                "hardwareAcceleration": args.hwaccel,
-            }
-            if not args.draft:
-                render_job["thumb"] = {"frame": thumb_frame, "output": str(out_thumb)}
-            _run_remotion_job(render_job)
-
-            if need_master_post:
-                from broadcast_encode import DEFAULT_CAS_STRENGTH, broadcast_encode  # noqa: E402
-
-                cas_val = None if args.no_sharpen else DEFAULT_CAS_STRENGTH
-                bc = broadcast_encode(
-                    out_mp4,
-                    crf=effective_crf,
-                    preset="slow",
-                    sharpen_cas=cas_val,
-                    target_width=(resolved_w if effective_scale > 1.0 else None),
-                    target_height=(resolved_h if effective_scale > 1.0 else None),
-                    hw_accel=args.hw_accel,
-                )
-                print(f"[hw] encoder={bc['encoder']} ({bc['encoder_reason']})")
-                print(
-                    f"[encode] master broadcast pass ({bc['encoder']}/slow/crf={bc['crf']}/maxrate={bc['maxrate']}"
-                    f"{f'/cas={cas_val:g}' if cas_val else ''}"
-                    f"{f'/lanczos->{resolved_w}x{resolved_h}' if effective_scale > 1.0 else ''}): "
-                    f"{bc['bytes_before'] / 1_048_576:.1f} MB -> {bc['bytes_after'] / 1_048_576:.1f} MB"
-                )
-            else:
-                print(f"[encode] single-pass broadcast profile (yuv420p/bt709/High@4.1/14M, crf={effective_crf})")
-                if args.hw_accel != "cpu":
-                    print("[hw] no ffmpeg post-pass in this mode: Remotion encoded in-process with libx264")
-        if args.cinema_grade and not args.draft:
-            from color_pipeline import ColorPipelineError, grade_master_in_place  # noqa: E402
-
-            try:
-                grade_rep = grade_master_in_place(out_mp4, lut=str(args.cinema_grade))
-            except ColorPipelineError as exc:
-                raise RuntimeError(f"--cinema-grade failed (master left untouched): {exc}") from exc
-            print(
-                f"[grade] cinema grade lut={args.cinema_grade} -> {out_mp4.name} "
-                f"(match={grade_rep.get('match_params')}, cached={grade_rep.get('cached')})"
-            )
-        loudnorm_applied = False
-        loudness_profile = resolve_loudness_profile(deck.get("audio") or {})
-        if not args.no_loudnorm and (deck.get("audio") or {}).get("loudnorm", True):
-            lufs = normalize_mp4_loudness(
-                out_mp4,
-                target_lufs=loudness_profile.target_lufs,
-                true_peak=loudness_profile.true_peak_dbtp,
-            )
-            loudnorm_applied = True
-            print(
-                f"[audio] loudnorm: {lufs['input_lufs']} LUFS (TP {lufs['input_tp_db']} dB) "
-                f"-> {lufs['output_lufs']} LUFS (TP {lufs['output_tp_db']} dB)"
-            )
-
-        qa_report = None
-        if not args.no_qa:
-            from media_qa import run_media_qa  # noqa: E402
-
-            qa_report = run_media_qa(
-                out_mp4,
-                resolved=resolved,
-                expect_loudnorm=loudnorm_applied,
-                expected_scale=(DRAFT_RENDER_SCALE if args.draft else 1.0),
-                draft=args.draft,
-                target_lufs=loudness_profile.target_lufs,
-                quality=render_quality,
-            )
-            qa_path = out_mp4.parent / f"{out_stem}_qa.json"
-            qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")
-            print(
-                f"[qa] {'PASS' if qa_report['ok'] else 'FAIL'} | "
-                f"{qa_report['width']}x{qa_report['height']} {qa_report['duration_sec']}s | "
-                f"LUFS={qa_report['audio'].get('integrated_lufs')} TP={qa_report['audio'].get('true_peak_dbtp')} dBTP | "
-                f"max_silence={qa_report['audio'].get('max_interior_silence_sec')}s"
-            )
-            if not qa_report["ok"]:
-                raise RuntimeError(f"Media QA Gate FAILED ({qa_report['hard_fails']} hard fail(s)); see {qa_path}")
-
-        if args.draft:
-            if storyboard_target and resolved.get("slug") == deck.get("slug"):
-                record_draft_build(deck["slug"], raw_deck_sha, list(resolved["slides"]))
-                print(f"[storyboard] draft bound to deck sha256={raw_deck_sha[:12]} (approve in console before master)")
-            try:
-                from render_lock import write_render_lock  # noqa: E402
-                from scene_cache import style_fingerprint  # noqa: E402
-                from style_resolve import resolve_styles  # noqa: E402
-
-                style_fp = None
-                try:
-                    style_fp = style_fingerprint(resolve_styles(deck))
-                except Exception:  # noqa: BLE001
-                    style_fp = None
-                draft_lock = write_render_lock(
-                    out_mp4,
-                    deck_path=deck_path,
-                    deck_sha256=raw_deck_sha,
-                    slug=str(deck.get("slug") or out_stem),
-                    qa_report=qa_report,
-                    resolved=resolved,
-                    draft=True,
-                    style_fp=style_fp,
-                )
-                print(f"[lock] draft render lock -> {Path(draft_lock['_lock_path']).name} (not master)")
-            except Exception as exc:  # noqa: BLE001 — lock must not kill a successful draft
-                print(f"[lock] draft lock skipped: {exc}")
-            print(
-                f"[OK] Draft rendered ({DRAFT_RENDER_SCALE}x, crf={effective_crf}): "
-                f"{out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) — master MP4 untouched"
-            )
-            return 0
-
-        from publish_pack import build_publish_pack  # noqa: E402
-
-        pack = build_publish_pack(resolved, mp4_path=out_mp4, qa_report=qa_report, out_dir=out_mp4.parent)
-        print(
-            f"[pack] wrote {pack['chapters'].name}, {pack['post_copy'].name}, {pack['metadata'].name}"
+        return _render_stage(
+            args,
+            deck,
+            deck_path,
+            resolved,
+            _run_remotion_job=_run_remotion_job,
+            effective_crf=effective_crf,
+            effective_scale=effective_scale,
+            render_quality=render_quality,
+            raw_deck_sha=raw_deck_sha,
+            storyboard_target=storyboard_target,
         )
-        try:
-            from render_lock import write_render_lock  # noqa: E402
-            from scene_cache import style_fingerprint  # noqa: E402
-            from style_resolve import resolve_styles  # noqa: E402
-
-            style_fp = None
-            try:
-                style_fp = style_fingerprint(resolve_styles(deck))
-            except Exception:  # noqa: BLE001
-                style_fp = None
-            lock = write_render_lock(
-                out_mp4,
-                deck_path=deck_path,
-                deck_sha256=raw_deck_sha,
-                slug=str(resolved.get("slug") or deck.get("slug") or out_stem),
-                qa_report=qa_report,
-                resolved=resolved,
-                draft=False,
-                style_fp=style_fp,
-            )
-            print(
-                f"[lock] render lock -> {Path(lock['_lock_path']).name} "
-                f"sha256={lock['media']['sha256'][:12]}… (replay verify)"
-            )
-        except Exception as exc:  # noqa: BLE001 — lock is additive; master already QA-green
-            print(f"[lock] render lock skipped: {exc}")
-        final_crf = HQ_FINAL_CRF if is_hq else effective_crf
-        print(f"[OK] Rendered (quality={render_quality}, crf={final_crf}): {out_mp4} ({out_mp4.stat().st_size / 1_048_576:.2f} MB) + {out_thumb.name}")
     return 0
 
 

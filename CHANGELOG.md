@@ -60,6 +60,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   block became `_check_<type>_slide()` (27 functions) behind `_SLIDE_TYPE_CHECKS`; the three call sites keep their
   original order around the shared per-slide checks. Equivalence: every deck in `decks/` plus 2418 mutated decks,
   with and without asset checks (5056 outcomes: annotated deck hash or exact error text) — identical before/after.
+- **Refactor (no behaviour change): `build_deck.main` 588 → 379 lines.** The render stage (draft / standard / HQ / UHD,
+  post-process, Media QA, draft record) moved to `_render_stage()`. Equivalence on `cinema-stage-mage --offline-only`:
+  draft decoded video/audio MD5 and normalised log identical old vs new; master audio and log identical, master video
+  MD5 differs between any two runs of the same code (render is not bit-deterministic), so it is not a signal.
 
 ## [0.1.58] - 2026-12-19
 
