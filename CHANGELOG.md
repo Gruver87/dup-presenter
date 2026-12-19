@@ -56,6 +56,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   - Optional imports (imageio-ffmpeg, psutil), `render_lock`, TikTok browser open, Colab `HF_TOKEN` read and a double
     `browser.close()` narrowed or made explicit. Blender scripts keep their version fallbacks (bpy enum differences).
   - `tests/test_silent_failures.py` (7).
+- **Refactor (no behaviour change): `build_deck._validate_and_annotate` 1150 → 268 lines.** Each `if stype == ...`
+  block became `_check_<type>_slide()` (27 functions) behind `_SLIDE_TYPE_CHECKS`; the three call sites keep their
+  original order around the shared per-slide checks. Equivalence: every deck in `decks/` plus 2418 mutated decks,
+  with and without asset checks (5056 outcomes: annotated deck hash or exact error text) — identical before/after.
 
 ## [0.1.58] - 2026-12-19
 

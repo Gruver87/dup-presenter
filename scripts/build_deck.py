@@ -22,6 +22,7 @@ import time
 import urllib.request
 import wave
 from pathlib import Path
+from typing import Callable
 from xml.sax.saxutils import escape
 
 import numpy as np
@@ -523,6 +524,972 @@ def prepare_deck(deck: dict, *, check_assets: bool = True) -> dict:
     return work
 
 
+def _check_screen_split_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    screens = slide.get("screens") or []
+    if not screens:
+        raise DeckValidationError(f"Slide {sid}: screen_split requires at least one screen")
+    for sc in screens:
+        rel = sc.get("src", "")
+        full = PUBLIC_DIR / rel
+        if check_assets and not full.is_file():
+            raise DeckValidationError(f"Slide {sid}: missing screen file {full}")
+
+
+def _check_ui_recording_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    rec = slide.get("recording")
+    if not isinstance(rec, dict):
+        raise DeckValidationError(f"Slide {sid}: ui_recording requires a recording object")
+    src = rec.get("src")
+    # Strict shape: only ui_recordings/<slug>.mp4 under public/ (no traversal, no absolute paths).
+    if not isinstance(src, str) or not UI_RECORDING_SRC_RE.fullmatch(src):
+        raise DeckValidationError(
+            f"Slide {sid}: recording.src must match ui_recordings/<slug>.mp4, got {src!r}"
+        )
+    if "caption" in rec and not isinstance(rec["caption"], str):
+        raise DeckValidationError(f"Slide {sid}: recording.caption must be a string")
+    if check_assets and not (PUBLIC_DIR / src).is_file():
+        raise DeckValidationError(f"Slide {sid}: missing recording file public/{src}")
+
+
+def _check_arch_flow_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    arch = slide.get("arch") or {}
+    nodes = arch.get("nodes") or []
+    if not nodes:
+        raise DeckValidationError(f"Slide {sid}: arch_flow requires arch.nodes")
+    node_ids = {n.get("id") for n in nodes if n.get("id")}
+    for edge in arch.get("edges") or []:
+        if edge.get("from") not in node_ids or edge.get("to") not in node_ids:
+            raise DeckValidationError(f"Slide {sid}: arch edge references unknown node {edge!r}")
+
+
+def _check_timeline_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    steps = slide.get("bullets") or []
+    if not (2 <= len(steps) <= 6):
+        raise DeckValidationError(f"Slide {sid}: timeline needs 2..6 bullets (steps), got {len(steps)}")
+
+
+def _check_terminal_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    code = slide.get("code") or {}
+    if not code.get("lines"):
+        raise DeckValidationError(f"Slide {sid}: terminal requires code.lines from a real symbol")
+
+
+def _check_quote_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    quote = str(slide.get("title", "")).strip()
+    if not quote or len(quote) > QUOTE_MAX_CHARS:
+        raise DeckValidationError(f"Slide {sid}: quote title must be 1..{QUOTE_MAX_CHARS} chars")
+    if "subtitle" in slide and not isinstance(slide["subtitle"], str):
+        raise DeckValidationError(f"Slide {sid}: quote subtitle (attribution) must be a string")
+
+
+def _check_ledger_layers_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    layers = slide.get("layers")
+    if not isinstance(layers, list) or not (3 <= len(layers) <= 6):
+        raise DeckValidationError(f"Slide {sid}: ledger_layers requires 3..6 layer objects")
+    layer_ids: set[str] = set()
+    for l_idx, layer in enumerate(layers):
+        if not isinstance(layer, dict):
+            raise DeckValidationError(f"Slide {sid}: layer #{l_idx} must be an object")
+        lid = layer.get("id")
+        if not isinstance(lid, str) or not lid.strip() or lid in layer_ids:
+            raise DeckValidationError(f"Slide {sid}: layer #{l_idx} has missing or duplicate id {lid!r}")
+        layer_ids.add(lid)
+        for req in ("name", "tech", "desc", "guarantee"):
+            if not isinstance(layer.get(req), str) or not layer[req].strip():
+                raise DeckValidationError(f"Slide {sid}: layer {lid!r} missing non-empty string {req!r}")
+
+
+def _check_tx_journey_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    journey = slide.get("journey")
+    if not isinstance(journey, dict):
+        raise DeckValidationError(f"Slide {sid}: tx_journey requires a journey object")
+    for req in ("tx_label", "amount_label", "signature_label"):
+        if not isinstance(journey.get(req), str) or not journey[req].strip():
+            raise DeckValidationError(f"Slide {sid}: journey missing non-empty string {req!r}")
+    blocks = journey.get("blocks")
+    if not isinstance(blocks, list) or not (3 <= len(blocks) <= 5):
+        raise DeckValidationError(f"Slide {sid}: journey.blocks must have 3..5 items")
+    for b_idx, blk in enumerate(blocks):
+        if not isinstance(blk, dict):
+            raise DeckValidationError(f"Slide {sid}: journey.blocks[{b_idx}] must be an object")
+        for req in ("height", "hash", "tx_count"):
+            if not isinstance(blk.get(req), str) or not blk[req].strip():
+                raise DeckValidationError(f"Slide {sid}: journey.blocks[{b_idx}] missing {req!r}")
+    j_steps = journey.get("steps")
+    if not isinstance(j_steps, list) or not (3 <= len(j_steps) <= 5):
+        raise DeckValidationError(f"Slide {sid}: journey.steps must have 3..5 items")
+    for s_idx, st in enumerate(j_steps):
+        if not isinstance(st, dict):
+            raise DeckValidationError(f"Slide {sid}: journey.steps[{s_idx}] must be an object")
+        for req in ("title", "badge", "detail"):
+            if not isinstance(st.get(req), str) or not st[req].strip():
+                raise DeckValidationError(f"Slide {sid}: journey.steps[{s_idx}] missing {req!r}")
+    leaves = journey.get("merkle_leaves")
+    if leaves is not None:
+        if not isinstance(leaves, list) or not (2 <= len(leaves) <= 4) or not all(
+            isinstance(x, str) and x.strip() for x in leaves
+        ):
+            raise DeckValidationError(f"Slide {sid}: journey.merkle_leaves must be 2..4 non-empty strings")
+
+
+def _check_mesh_network_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    mesh = slide.get("mesh")
+    if not isinstance(mesh, dict):
+        raise DeckValidationError(f"Slide {sid}: mesh_network requires a mesh object")
+    for req in ("protocol_label", "chain_id", "probe_label"):
+        if not isinstance(mesh.get(req), str) or not mesh[req].strip():
+            raise DeckValidationError(f"Slide {sid}: mesh missing non-empty string {req!r}")
+    m_nodes = mesh.get("nodes")
+    if not isinstance(m_nodes, list) or not (3 <= len(m_nodes) <= 4):
+        raise DeckValidationError(f"Slide {sid}: mesh.nodes must have 3..4 items")
+    m_ids: set[str] = set()
+    for n_idx, node in enumerate(m_nodes):
+        if not isinstance(node, dict):
+            raise DeckValidationError(f"Slide {sid}: mesh.nodes[{n_idx}] must be an object")
+        nid = node.get("id")
+        if not isinstance(nid, str) or not nid.strip() or nid in m_ids:
+            raise DeckValidationError(f"Slide {sid}: mesh.nodes[{n_idx}] missing or duplicate id {nid!r}")
+        m_ids.add(nid)
+        for req in ("role", "endpoint", "status"):
+            if not isinstance(node.get(req), str) or not node[req].strip():
+                raise DeckValidationError(f"Slide {sid}: mesh node {nid!r} missing {req!r}")
+    rec_steps = mesh.get("recovery_steps")
+    if not isinstance(rec_steps, list) or not (2 <= len(rec_steps) <= 3):
+        raise DeckValidationError(f"Slide {sid}: mesh.recovery_steps must have 2..3 items")
+    for r_idx, rs in enumerate(rec_steps):
+        if not isinstance(rs, dict) or not str(rs.get("title", "")).strip() or not str(rs.get("desc", "")).strip():
+            raise DeckValidationError(f"Slide {sid}: mesh.recovery_steps[{r_idx}] needs title and desc")
+
+
+def _check_protocol_cosmos_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    cosmos = slide.get("cosmos")
+    if not isinstance(cosmos, dict):
+        raise DeckValidationError(f"Slide {sid}: protocol_cosmos requires a cosmos object")
+    for req in ("core_title", "core_subtitle"):
+        if not isinstance(cosmos.get(req), str) or not cosmos[req].strip():
+            raise DeckValidationError(f"Slide {sid}: cosmos missing non-empty string {req!r}")
+    c_badges = cosmos.get("core_badges")
+    if not isinstance(c_badges, list) or not (2 <= len(c_badges) <= 4) or not all(
+        isinstance(b, str) and b.strip() for b in c_badges
+    ):
+        raise DeckValidationError(f"Slide {sid}: cosmos.core_badges must be 2..4 non-empty strings")
+    stations = cosmos.get("stations")
+    if not isinstance(stations, list) or len(stations) != 6:
+        raise DeckValidationError(f"Slide {sid}: cosmos.stations must have exactly 6 items (3 left, 3 right)")
+    left_n = sum(1 for st in stations if isinstance(st, dict) and st.get("side") == "left")
+    right_n = sum(1 for st in stations if isinstance(st, dict) and st.get("side") == "right")
+    if left_n != 3 or right_n != 3:
+        raise DeckValidationError(f"Slide {sid}: cosmos.stations must have 3 'left' and 3 'right' items")
+    st_ids: set[str] = set()
+    for st_idx, st in enumerate(stations):
+        if not isinstance(st, dict):
+            raise DeckValidationError(f"Slide {sid}: cosmos.stations[{st_idx}] must be an object")
+        stid = st.get("id")
+        if not isinstance(stid, str) or not stid.strip() or stid in st_ids:
+            raise DeckValidationError(f"Slide {sid}: cosmos station #{st_idx} missing or duplicate id {stid!r}")
+        st_ids.add(stid)
+        for req in ("badge", "title", "detail", "metric", "color"):
+            if not isinstance(st.get(req), str) or not st[req].strip():
+                raise DeckValidationError(f"Slide {sid}: cosmos station {stid!r} missing {req!r}")
+
+
+def _check_versus_split_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    vs = slide.get("versus")
+    if not isinstance(vs, dict):
+        raise DeckValidationError(f"Slide {sid}: versus_split requires a versus object")
+    for side_key in ("left", "right"):
+        side = vs.get(side_key)
+        if not isinstance(side, dict):
+            raise DeckValidationError(f"Slide {sid}: versus.{side_key} must be an object")
+        if not isinstance(side.get("label"), str) or not side["label"].strip():
+            raise DeckValidationError(f"Slide {sid}: versus.{side_key}.label must be a non-empty string")
+        pts = side.get("points")
+        if not isinstance(pts, list) or not (2 <= len(pts) <= 5) or not all(
+            isinstance(p, str) and p.strip() for p in pts
+        ):
+            raise DeckValidationError(f"Slide {sid}: versus.{side_key}.points must be 2..5 non-empty strings")
+
+
+def _check_chart_story_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    ch = slide.get("chart")
+    if not isinstance(ch, dict):
+        raise DeckValidationError(f"Slide {sid}: chart_story requires a chart object")
+    if ch.get("kind") not in {"bar", "line", "donut"}:
+        raise DeckValidationError(f"Slide {sid}: chart.kind must be 'bar', 'line', or 'donut'")
+    _validate_render_mode(ch.get("render_mode"), f"Slide {sid}: chart")
+    series = ch.get("series")
+    if not isinstance(series, list) or not (2 <= len(series) <= 8):
+        raise DeckValidationError(f"Slide {sid}: chart.series must contain 2..8 items")
+    for c_idx, pt in enumerate(series):
+        if not isinstance(pt, dict) or not isinstance(pt.get("label"), str) or not pt["label"].strip():
+            raise DeckValidationError(f"Slide {sid}: chart.series[{c_idx}] requires a non-empty label")
+        val = pt.get("value")
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
+            raise DeckValidationError(f"Slide {sid}: chart.series[{c_idx}].value must be a non-negative number")
+
+
+def _check_stat_burst_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    sb = slide.get("stat_burst")
+    if not isinstance(sb, dict):
+        raise DeckValidationError(f"Slide {sid}: stat_burst requires a stat_burst object")
+    if not isinstance(sb.get("headline"), str) or not (1 <= len(sb["headline"].strip()) <= 24):
+        raise DeckValidationError(f"Slide {sid}: stat_burst.headline must be 1..24 chars")
+    if not isinstance(sb.get("caption"), str) or not sb["caption"].strip():
+        raise DeckValidationError(f"Slide {sid}: stat_burst.caption must be a non-empty string")
+    chips = sb.get("chips")
+    if chips is not None:
+        if not isinstance(chips, list) or len(chips) > 3:
+            raise DeckValidationError(f"Slide {sid}: stat_burst.chips must have at most 3 items")
+
+
+def _check_broll_cinematic_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    br = slide.get("broll")
+    if not isinstance(br, dict):
+        raise DeckValidationError(f"Slide {sid}: broll_cinematic requires a broll object")
+    img = br.get("image")
+    if img is not None:
+        if not isinstance(img, str) or not img.strip() or ".." in img:
+            raise DeckValidationError(f"Slide {sid}: broll.image must be a safe relative path")
+    callouts = br.get("callouts")
+    if callouts is not None:
+        if not isinstance(callouts, list) or len(callouts) > 3 or not all(
+            isinstance(c, str) and c.strip() for c in callouts
+        ):
+            raise DeckValidationError(f"Slide {sid}: broll.callouts must be 0..3 non-empty strings")
+
+
+def _check_cinema_clip_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    cc = slide.get("cinema")
+    if not isinstance(cc, dict):
+        raise DeckValidationError(f"Slide {sid}: cinema_clip requires a cinema object")
+    grade = cc.get("grade")
+    if grade is not None and grade not in ALLOWED_CINEMA_GRADES:
+        raise DeckValidationError(
+            f"Slide {sid}: cinema.grade {grade!r} unsupported; allowed: {sorted(ALLOWED_CINEMA_GRADES)}"
+        )
+    if cc.get("crossfade_frames") is not None:
+        cf = cc["crossfade_frames"]
+        if isinstance(cf, bool) or not isinstance(cf, int) or not (0 <= cf <= 30):
+            raise DeckValidationError(f"Slide {sid}: cinema.crossfade_frames must be an int in [0, 30]")
+    if cc.get("cut_style") is not None:
+        cs = str(cc["cut_style"]).strip().lower()
+        if cs not in {"hard", "dissolve", "beat_sync"}:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema.cut_style {cc['cut_style']!r} unsupported; allowed: ['beat_sync', 'dissolve', 'hard']"
+            )
+        cc["cut_style"] = cs
+        if cc.get("crossfade_frames") is None and cs in {"hard", "beat_sync"}:
+            cc["crossfade_frames"] = 0
+    if cc.get("letterbox") is not None and not isinstance(cc["letterbox"], bool):
+        raise DeckValidationError(f"Slide {sid}: cinema.letterbox must be a boolean")
+
+    src = cc.get("src")
+    shots = cc.get("shots")
+    if src is not None and shots is not None:
+        raise DeckValidationError(f"Slide {sid}: cinema_clip cannot set both cinema.src and cinema.shots")
+
+    if shots is not None:
+        if not isinstance(shots, list) or not (1 <= len(shots) <= 16):
+            raise DeckValidationError(f"Slide {sid}: cinema.shots must contain 1..16 shot objects")
+        for sh_idx, sh in enumerate(shots):
+            if not isinstance(sh, dict):
+                raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}] must be an object")
+            sh_src = _validate_safe_public_rel(sh.get("src"), f"cinema.shots[{sh_idx}].src", sid)
+            ext = Path(sh_src).suffix.lower()
+            if ext in ALLOWED_CINEMA_VIDEO_EXTS:
+                inferred_kind = "video"
+            elif ext in ALLOWED_CINEMA_IMAGE_EXTS:
+                inferred_kind = "image"
+            else:
+                raise DeckValidationError(
+                    f"Slide {sid}: cinema.shots[{sh_idx}].src unsupported extension {ext!r}"
+                )
+            if sh.get("kind") is not None and sh["kind"] != inferred_kind:
+                raise DeckValidationError(
+                    f"Slide {sid}: cinema.shots[{sh_idx}].kind={sh['kind']!r} conflicts with extension {ext!r}"
+                )
+            sh["kind"] = inferred_kind
+            if sh.get("duration_sec") is not None:
+                if not _is_number(sh["duration_sec"]) or float(sh["duration_sec"]) < 0.5:
+                    raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}].duration_sec must be >= 0.5")
+            clip_path = PUBLIC_DIR / sh_src
+            clip_dur: float | None = None
+            if check_assets:
+                if not clip_path.is_file():
+                    raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}].src file not found: {clip_path}")
+                if inferred_kind == "video":
+                    clip_dur = round(_media_duration_sec(clip_path), 2)
+                    sh["clip_duration_sec"] = clip_dur
+            _validate_cinema_media_params(
+                sh,
+                f"cinema.shots[{sh_idx}]",
+                sid,
+                kind=inferred_kind,
+                clip_dur=clip_dur,
+                clip_path=clip_path if check_assets else None,
+                check_assets=check_assets,
+            )
+    elif src is not None:
+        clean_src = _validate_safe_public_rel(src, "cinema.src", sid)
+        ext = Path(clean_src).suffix.lower()
+        if ext in ALLOWED_CINEMA_IMAGE_EXTS:
+            inferred_kind = "image"
+        elif ext in ALLOWED_CINEMA_VIDEO_EXTS:
+            inferred_kind = "video"
+        else:
+            raise DeckValidationError(f"Slide {sid}: cinema.src unsupported extension {ext!r}")
+        clip_path = PUBLIC_DIR / clean_src
+        clip_dur = None
+        if check_assets:
+            if not clip_path.is_file():
+                raise DeckValidationError(f"Slide {sid}: cinema.src file not found: {clip_path}")
+            if inferred_kind == "video":
+                clip_dur = round(_media_duration_sec(clip_path), 2)
+                cc["clip_duration_sec"] = clip_dur
+        _validate_cinema_media_params(
+            cc,
+            "cinema",
+            sid,
+            kind=inferred_kind,
+            clip_dur=clip_dur,
+            clip_path=clip_path if check_assets else None,
+            check_assets=check_assets,
+        )
+    elif not slide.get("background_query"):
+        raise DeckValidationError(f"Slide {sid}: cinema_clip requires cinema.src or background_query (or cinema.shots)")
+
+    # Plate contract (cinema_cosmos): hero must include at least one living video plate.
+    # Pure image / Ken Burns-only chapters are refused unless cinema.allow_still_hero=true.
+    preset = str(deck.get("director_preset") or "").strip()
+    if preset == "cinema_cosmos" and not bool(cc.get("allow_still_hero")):
+        kinds: list[str] = []
+        if isinstance(cc.get("shots"), list) and cc["shots"]:
+            kinds = [str(sh.get("kind") or "") for sh in cc["shots"] if isinstance(sh, dict)]
+        elif cc.get("src"):
+            ext = Path(str(cc["src"])).suffix.lower()
+            kinds = ["image" if ext in ALLOWED_CINEMA_IMAGE_EXTS else "video"]
+        if kinds and all(k == "image" for k in kinds):
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_cosmos refuses still-only / Ken Burns hero "
+                f"(all cinema shots are images). Use living .mp4 plates, or set "
+                f"cinema.allow_still_hero=true for an explicit still chapter."
+            )
+
+
+def _check_radar_arena_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    ar = slide.get("arena")
+    if not isinstance(ar, dict):
+        raise DeckValidationError(f"Slide {sid}: radar_arena requires an arena object")
+    mode = ar.get("mode")
+    if mode not in ALLOWED_RADAR_ARENA_MODES:
+        raise DeckValidationError(
+            f"Slide {sid}: arena.mode must be one of {sorted(ALLOWED_RADAR_ARENA_MODES)}"
+        )
+    for opt_key in ("badge", "headline", "subline", "footer_note"):
+        val = ar.get(opt_key)
+        if val is not None and (not isinstance(val, str) or not val.strip()):
+            raise DeckValidationError(f"Slide {sid}: arena.{opt_key} must be a non-empty string")
+
+
+def _check_radar_heart_3d_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    h3 = slide.get("heart3d")
+    if not isinstance(h3, dict):
+        raise DeckValidationError(f"Slide {sid}: radar_heart_3d requires a heart3d object")
+    scene = h3.get("scene")
+    if scene not in ALLOWED_RADAR_HEART_SCENES:
+        raise DeckValidationError(
+            f"Slide {sid}: heart3d.scene must be one of {sorted(ALLOWED_RADAR_HEART_SCENES)}"
+        )
+    for opt_key in ("emblem_label", "headline", "repo_url", "repo_caption", "disclaimer", "bg_tint", "world_title"):
+        val = h3.get(opt_key)
+        if val is not None and (not isinstance(val, str) or not val.strip()):
+            raise DeckValidationError(f"Slide {sid}: heart3d.{opt_key} must be a non-empty string")
+    bg_video = h3.get("bg_video")
+    if bg_video is not None:
+        if not isinstance(bg_video, str) or not bg_video.strip():
+            raise DeckValidationError(f"Slide {sid}: heart3d.bg_video must be a non-empty string")
+        if bg_video.startswith("/") or bg_video.startswith("\\") or ".." in Path(bg_video).parts:
+            raise DeckValidationError(f"Slide {sid}: heart3d.bg_video must be a safe relative path under public/")
+        if check_assets and not (PUBLIC_DIR / bg_video).is_file():
+            raise DeckValidationError(f"Slide {sid}: heart3d.bg_video asset not found: {PUBLIC_DIR / bg_video}")
+    bg_opacity = h3.get("bg_opacity")
+    if bg_opacity is not None:
+        if not isinstance(bg_opacity, (int, float)) or isinstance(bg_opacity, bool) or not (0.1 <= float(bg_opacity) <= 1.0):
+            raise DeckValidationError(f"Slide {sid}: heart3d.bg_opacity must be a number between 0.1 and 1.0")
+    chips = h3.get("chips")
+    if chips is not None:
+        if not isinstance(chips, list) or len(chips) > 4 or not all(isinstance(c, str) and c.strip() for c in chips):
+            raise DeckValidationError(f"Slide {sid}: heart3d.chips must be 0..4 non-empty strings")
+
+
+def _check_model_3d_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    m3 = slide.get("model3d")
+    if not isinstance(m3, dict):
+        raise DeckValidationError(f"Slide {sid}: model_3d requires a model3d object")
+    model_rel = _validate_safe_public_rel(m3.get("model"), "model3d.model", sid)
+    if Path(model_rel).suffix.lower() != ".glb":
+        raise DeckValidationError(f"Slide {sid}: model3d.model must be a .glb file")
+    if check_assets:
+        model_path = PUBLIC_DIR / model_rel
+        if not model_path.is_file():
+            raise DeckValidationError(f"Slide {sid}: model3d.model asset not found: {model_path}")
+        with model_path.open("rb") as fh:
+            if fh.read(4) != b"glTF":
+                raise DeckValidationError(f"Slide {sid}: model3d.model is not a valid GLB (missing glTF magic)")
+    scale = m3.get("scale", 1.0)
+    if not _is_number(scale) or not (0.1 <= float(scale) <= 5.0):
+        raise DeckValidationError(f"Slide {sid}: model3d.scale must be a number between 0.1 and 5.0")
+    spin = m3.get("rotate_deg_per_sec", 20.0)
+    if not _is_number(spin) or not (-360.0 <= float(spin) <= 360.0):
+        raise DeckValidationError(f"Slide {sid}: model3d.rotate_deg_per_sec must be between -360 and 360")
+    for opt_key in ("headline", "caption"):
+        val = m3.get(opt_key)
+        if val is not None and (not isinstance(val, str) or not val.strip()):
+            raise DeckValidationError(f"Slide {sid}: model3d.{opt_key} must be a non-empty string")
+    look = m3.get("look")
+    if look is not None and look not in ("studio", "cinema_nexus"):
+        raise DeckValidationError(
+            f"Slide {sid}: model3d.look must be studio|cinema_nexus when set"
+        )
+    mat_preset = m3.get("material_preset", "raw")
+    if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
+        raise DeckValidationError(
+            f"Slide {sid}: model3d.material_preset must be "
+            "cyber_crystal|liquid_chrome|neon_glass|raw"
+        )
+
+
+def _check_bento_grid_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    bg_cfg = slide.get("bento")
+    if not isinstance(bg_cfg, dict):
+        raise DeckValidationError(f"Slide {sid}: bento_grid requires a bento object")
+    cols = bg_cfg.get("columns")
+    if cols is not None and (isinstance(cols, bool) or cols not in (2, 3)):
+        raise DeckValidationError(f"Slide {sid}: bento.columns must be 2 or 3")
+    cards = bg_cfg.get("cards")
+    if not isinstance(cards, list) or not (2 <= len(cards) <= 6):
+        raise DeckValidationError(f"Slide {sid}: bento.cards must be a list of 2..6 cards")
+    for c_idx, card in enumerate(cards):
+        if not isinstance(card, dict) or not isinstance(card.get("title"), str) or not card["title"].strip():
+            raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}] requires a non-empty title")
+        span = card.get("span")
+        if span is not None and (isinstance(span, bool) or span not in (1, 2)):
+            raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}].span must be 1 or 2")
+
+
+def _check_device_showcase_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    dev = slide.get("device")
+    if not isinstance(dev, dict):
+        raise DeckValidationError(f"Slide {sid}: device_showcase requires a device object")
+    dkind = dev.get("kind")
+    if dkind not in {"laptop", "phone", "browser"}:
+        raise DeckValidationError(
+            f"Slide {sid}: device.kind must be 'laptop', 'phone', or 'browser', got {dkind!r}"
+        )
+    media_rel = _validate_safe_public_rel(dev.get("media_src"), "device.media_src", sid)
+    ext = Path(media_rel).suffix.lower()
+    allowed_dev_exts = ALLOWED_CINEMA_IMAGE_EXTS | ALLOWED_CINEMA_VIDEO_EXTS
+    if ext not in allowed_dev_exts:
+        raise DeckValidationError(
+            f"Slide {sid}: device.media_src unsupported extension {ext!r}; allowed: {sorted(allowed_dev_exts)}"
+        )
+    if check_assets:
+        m_path = PUBLIC_DIR / media_rel
+        if not m_path.is_file():
+            raise DeckValidationError(f"Slide {sid}: device.media_src asset not found: {m_path}")
+    tilt = dev.get("tilt_deg")
+    if tilt is not None and (not _is_number(tilt) or not (-25.0 <= float(tilt) <= 25.0)):
+        raise DeckValidationError(f"Slide {sid}: device.tilt_deg must be a number in [-25, 25]")
+    callouts = dev.get("callouts")
+    if callouts is not None:
+        if not isinstance(callouts, list) or len(callouts) > 4:
+            raise DeckValidationError(f"Slide {sid}: device.callouts must be a list of 0..4 items")
+        for c_idx, co in enumerate(callouts):
+            if not isinstance(co, dict) or not isinstance(co.get("label"), str) or not co["label"].strip():
+                raise DeckValidationError(f"Slide {sid}: device.callouts[{c_idx}] requires a non-empty label")
+
+
+def _check_animated_chart_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    ac = slide.get("animated_chart")
+    if not isinstance(ac, dict):
+        raise DeckValidationError(f"Slide {sid}: animated_chart requires an animated_chart object")
+    akind = ac.get("kind")
+    if akind not in {"area", "grouped_bar"}:
+        raise DeckValidationError(
+            f"Slide {sid}: animated_chart.kind must be 'area' or 'grouped_bar', got {akind!r}"
+        )
+    _validate_render_mode(ac.get("render_mode"), f"Slide {sid}: animated_chart")
+    x_labels = ac.get("x_labels")
+    if (
+        not isinstance(x_labels, list)
+        or not (2 <= len(x_labels) <= 10)
+        or not all(isinstance(x, str) and x.strip() for x in x_labels)
+    ):
+        raise DeckValidationError(f"Slide {sid}: animated_chart.x_labels must be 2..10 non-empty strings")
+    series = ac.get("series")
+    if not isinstance(series, list) or not (1 <= len(series) <= 4):
+        raise DeckValidationError(f"Slide {sid}: animated_chart.series must be a list of 1..4 series")
+    for s_idx, ser in enumerate(series):
+        if not isinstance(ser, dict) or not isinstance(ser.get("name"), str) or not ser["name"].strip():
+            raise DeckValidationError(f"Slide {sid}: animated_chart.series[{s_idx}] requires a non-empty name")
+        vals = ser.get("values")
+        if not isinstance(vals, list) or len(vals) != len(x_labels) or not all(_is_number(v) for v in vals):
+            raise DeckValidationError(
+                f"Slide {sid}: animated_chart.series[{s_idx}].values must be {len(x_labels)} numbers matching x_labels"
+            )
+    hi = ac.get("highlight_index")
+    if hi is not None:
+        if isinstance(hi, bool) or not isinstance(hi, int) or not (0 <= hi < len(x_labels)):
+            raise DeckValidationError(
+                f"Slide {sid}: animated_chart.highlight_index must be an int in [0, {len(x_labels) - 1}]"
+            )
+
+
+def _check_cinema_stage_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    cs = slide.get("cinema_stage")
+    if not isinstance(cs, dict):
+        raise DeckValidationError(f"Slide {sid}: cinema_stage requires a cinema_stage object")
+    lighting = str(cs.get("lighting") or "studio_3point")
+    if lighting not in ALLOWED_STAGE_LIGHTING:
+        raise DeckValidationError(
+            f"Slide {sid}: cinema_stage.lighting must be one of {sorted(ALLOWED_STAGE_LIGHTING)}, got {lighting!r}"
+        )
+    raw_actors = cs.get("actors")
+    if not isinstance(raw_actors, list) or not (1 <= len(raw_actors) <= 3):
+        raise DeckValidationError(f"Slide {sid}: cinema_stage.actors must be a list of 1..3 actors")
+    default_slots = DEFAULT_SLOTS_BY_COUNT[len(raw_actors)]
+    seen_actor_ids: set[str] = set()
+    seen_slots: set[str] = set()
+    resolved_actors: list[dict] = []
+    for a_idx, raw_a in enumerate(raw_actors):
+        if not isinstance(raw_a, dict):
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] must be an object")
+        ref = str(raw_a.get("id") or raw_a.get("model") or "").strip()
+        if not ref:
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] requires id or model")
+        try:
+            entry = resolve_actor_entry(ref)
+        except ActorCatalogError as exc:
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}]: {exc}") from exc
+        aid = str(raw_a.get("id") or entry["id"]).strip()
+        if aid in seen_actor_ids:
+            raise DeckValidationError(f"Slide {sid}: duplicate actor id {aid!r} in cinema_stage.actors")
+        seen_actor_ids.add(aid)
+        slot = str(raw_a.get("slot") or default_slots[a_idx])
+        if slot not in ALLOWED_STAGE_SLOTS:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.actors[{a_idx}].slot must be one of {sorted(ALLOWED_STAGE_SLOTS)}, got {slot!r}"
+            )
+        if slot in seen_slots:
+            raise DeckValidationError(f"Slide {sid}: duplicate slot {slot!r} in cinema_stage.actors")
+        seen_slots.add(slot)
+        scale = raw_a.get("scale", entry.get("default_scale", 1.0))
+        if not _is_number(scale) or not (0.3 <= float(scale) <= 3.0):
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}].scale must be in [0.3, 3.0]")
+        yaw_deg = raw_a.get("yaw_deg", 0.0)
+        if not _is_number(yaw_deg) or not (-360.0 <= float(yaw_deg) <= 360.0):
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.actors[{a_idx}].yaw_deg must be in [-360, 360]"
+            )
+        actor_voice = raw_a.get("voice")
+        if actor_voice is not None:
+            av = str(actor_voice).strip()
+            if not av or not _speaker_allowed(av, lang):
+                raise DeckValidationError(
+                    f"Slide {sid}: cinema_stage.actors[{a_idx}].voice {av!r} is not supported for lang={lang!r}"
+                )
+        else:
+            default_key = "default_voice_en" if lang == "en" else "default_voice_ru"
+            cand_v = str(entry.get(default_key) or "").strip()
+            av = cand_v if (cand_v and _speaker_allowed(cand_v, lang)) else default_speaker
+        model_rel = str(entry["file"])
+        if check_assets:
+            model_path = PUBLIC_DIR / model_rel
+            if not model_path.is_file() and entry.get("origin") == "starter-procedural":
+                ensure_starter_assets()
+            if not model_path.is_file():
+                raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB not found: {model_path}")
+            with model_path.open("rb") as fh:
+                if fh.read(4) != b"glTF":
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB invalid magic: {model_path}")
+        resolved_actors.append({
+            "id": aid,
+            "label": str(raw_a.get("label") or entry.get("label") or aid),
+            "model": model_rel,
+            "slot": slot,
+            "scale": float(scale),
+            "yaw_deg": float(yaw_deg),
+            "voice": av,
+            "tier": entry.get("tier", "static_actor"),
+            "vrm_version": entry.get("vrm_version"),
+            "humanoid_bones": dict(entry.get("humanoid_bones") or {}),
+            "physics": _resolve_actor_physics(raw_a, sid),
+            "capabilities": list(entry.get("capabilities") or ["static_actor"]),
+            "animations": list(entry.get("animations") or []),
+            "morph_targets": list(entry.get("morph_targets") or []),
+        })
+
+    stage_ref = cs.get("stage", "neon-studio-stage")
+    stage_file: str | None = None
+    stage_id_resolved: str | None = None
+    if stage_ref is not None and str(stage_ref).strip():
+        try:
+            st_entry = resolve_stage_entry(str(stage_ref).strip())
+        except ActorCatalogError as exc:
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.stage: {exc}") from exc
+        stage_file = str(st_entry["file"])
+        stage_id_resolved = str(st_entry["id"])
+        if check_assets:
+            st_path = PUBLIC_DIR / stage_file
+            if not st_path.is_file() and st_entry.get("origin") == "starter-procedural":
+                ensure_starter_assets()
+            if not st_path.is_file():
+                raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB not found: {st_path}")
+            with st_path.open("rb") as fh:
+                if fh.read(4) != b"glTF":
+                    raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB invalid magic: {st_path}")
+
+    raw_turns = cs.get("turns")
+    if not isinstance(raw_turns, list) or not (1 <= len(raw_turns) <= 20):
+        raise DeckValidationError(f"Slide {sid}: cinema_stage.turns must be a list of 1..20 dialogue turns")
+    norm_turns: list[dict] = []
+    for t_idx, raw_t in enumerate(raw_turns):
+        if not isinstance(raw_t, dict):
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}] must be an object")
+        t_actor = str(raw_t.get("actor") or "").strip()
+        if t_actor not in seen_actor_ids:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.turns[{t_idx}].actor {t_actor!r} not in actors {sorted(seen_actor_ids)}"
+            )
+        t_text = " ".join(str(raw_t.get("text") or "").split())
+        if not t_text:
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}].text must be non-empty")
+        t_cam = str(raw_t.get("camera") or "auto")
+        if t_cam not in ALLOWED_STAGE_CAMERAS:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.turns[{t_idx}].camera must be one of {sorted(ALLOWED_STAGE_CAMERAS)}, got {t_cam!r}"
+            )
+        t_emo = str(raw_t.get("emotion") or "neutral")
+        if t_emo not in ALLOWED_STAGE_EMOTIONS:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.turns[{t_idx}].emotion must be one of {sorted(ALLOWED_STAGE_EMOTIONS)}, got {t_emo!r}"
+            )
+        t_gaze = str(raw_t.get("gaze") or "auto")
+        if t_gaze not in ALLOWED_STAGE_GAZE:
+            raise DeckValidationError(
+                f"Slide {sid}: cinema_stage.turns[{t_idx}].gaze must be one of {sorted(ALLOWED_STAGE_GAZE)}, got {t_gaze!r}"
+            )
+        norm_turns.append({
+            "actor": t_actor,
+            "text": t_text,
+            "camera": t_cam,
+            "emotion": t_emo,
+            "gaze": t_gaze,
+        })
+    for opt_key in ("headline", "caption"):
+        val = cs.get(opt_key)
+        if val is not None and (not isinstance(val, str) or not val.strip()):
+            raise DeckValidationError(f"Slide {sid}: cinema_stage.{opt_key} must be a non-empty string")
+    resolved_props = _resolve_cinema_props(cs.get("props"), sid, check_assets=check_assets)
+    slide["cinema_stage"] = {
+        **cs,
+        "stage": stage_id_resolved,
+        "stage_file": stage_file,
+        "lighting": lighting,
+        "actors": resolved_actors,
+        "turns": norm_turns,
+        "props": resolved_props,
+    }
+
+
+def _check_before_after_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    ba = slide.get("before_after")
+    if not isinstance(ba, dict):
+        raise DeckValidationError(f"Slide {sid}: before_after slide requires a before_after object")
+    if not str(ba.get("before_label") or "").strip() or not str(ba.get("after_label") or "").strip():
+        raise DeckValidationError(f"Slide {sid}: before_after requires non-empty before_label and after_label")
+    for img_key in ("before_image", "after_image"):
+        rel = ba.get(img_key)
+        if rel is not None:
+            clean_rel = _validate_safe_public_rel(rel, f"before_after.{img_key}", sid)
+            if check_assets and not (PUBLIC_DIR / clean_rel).is_file():
+                raise DeckValidationError(f"Slide {sid}: before_after.{img_key} not found: {PUBLIC_DIR / clean_rel}")
+    has_imgs = bool(ba.get("before_image") and ba.get("after_image"))
+    has_pts = bool(ba.get("before_points") or ba.get("after_points"))
+    if not has_imgs and not has_pts:
+        raise DeckValidationError(
+            f"Slide {sid}: before_after requires either before_image+after_image or before_points/after_points"
+        )
+
+
+def _check_universe_inside_3d_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    u3 = slide.get("universe3d")
+    if not isinstance(u3, dict):
+        raise DeckValidationError(f"Slide {sid}: universe_inside_3d requires a universe3d object")
+    u_scene = u3.get("scene")
+    if u_scene not in ALLOWED_UNIVERSE_3D_SCENES:
+        raise DeckValidationError(
+            f"Slide {sid}: universe3d.scene must be one of {sorted(ALLOWED_UNIVERSE_3D_SCENES)}"
+        )
+    u_badge = u3.get("badge")
+    if u_badge is not None and not isinstance(u_badge, str):
+        raise DeckValidationError(f"Slide {sid}: universe3d.badge must be a string")
+    u_mode = u3.get("overlay_mode")
+    if u_mode is not None and u_mode not in ("cinema_dominant", "spatial_3d"):
+        raise DeckValidationError(
+            f"Slide {sid}: universe3d.overlay_mode must be 'cinema_dominant' or 'spatial_3d'"
+        )
+    u_shots = u3.get("shots")
+    if not isinstance(u_shots, list) or not (1 <= len(u_shots) <= 2):
+        raise DeckValidationError(f"Slide {sid}: universe3d.shots must be a list of 1..2 video shots")
+    for sh_idx, sh in enumerate(u_shots):
+        if not isinstance(sh, dict):
+            raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}] must be an object")
+        sh_rel = _validate_safe_public_rel(sh.get("src"), f"universe3d.shots[{sh_idx}].src", sid)
+        if Path(sh_rel).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
+            raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src must be a video file")
+        if check_assets and not (PUBLIC_DIR / sh_rel).is_file():
+            raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src not found: {PUBLIC_DIR / sh_rel}")
+    g_frames = u3.get("gallery_frames")
+    if g_frames is not None:
+        if not isinstance(g_frames, list) or len(g_frames) > 4:
+            raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames must be a list of 0..4 image paths")
+        for g_idx, g_rel in enumerate(g_frames):
+            clean_g = _validate_safe_public_rel(g_rel, f"universe3d.gallery_frames[{g_idx}]", sid)
+            if Path(clean_g).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] must be an image")
+            if check_assets and not (PUBLIC_DIR / clean_g).is_file():
+                raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] not found: {PUBLIC_DIR / clean_g}")
+    deck_floor = u3.get("deck_floor")
+    if deck_floor is not None:
+        if deck_floor not in ALLOWED_DECK_FLOOR_STYLES:
+            raise DeckValidationError(
+                f"Slide {sid}: universe3d.deck_floor must be one of {sorted(ALLOWED_DECK_FLOOR_STYLES)}"
+            )
+        if deck_floor == "cinema_live":
+            floor_vid = u3.get("deck_floor_video")
+            if floor_vid is not None:
+                fv = _validate_safe_public_rel(floor_vid, "universe3d.deck_floor_video", sid)
+                if Path(fv).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
+                    raise DeckValidationError(
+                        f"Slide {sid}: universe3d.deck_floor_video must be a video file"
+                    )
+                if check_assets and not (PUBLIC_DIR / fv).is_file():
+                    raise DeckValidationError(
+                        f"Slide {sid}: universe3d.deck_floor_video not found: {PUBLIC_DIR / fv}"
+                    )
+            clip_sec = u3.get("deck_floor_clip_sec")
+            if clip_sec is not None and (
+                not _is_number(clip_sec) or not (1.0 <= float(clip_sec) <= 120.0)
+            ):
+                raise DeckValidationError(
+                    f"Slide {sid}: universe3d.deck_floor_clip_sec must be in 1..120"
+                )
+    mat_preset = u3.get("material_preset", "raw")
+    if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
+        raise DeckValidationError(
+            f"Slide {sid}: universe3d.material_preset must be "
+            "cyber_crystal|liquid_chrome|neon_glass|raw"
+        )
+    if check_assets and not (PUBLIC_DIR / "cinema" / "universe3d_skybox_360.jpg").is_file():
+        raise DeckValidationError(
+            f"Slide {sid}: universe_inside_3d requires public/cinema/universe3d_skybox_360.jpg"
+        )
+
+
+def _check_brain_graph_3d_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    brain = slide.get("brain")
+    if not isinstance(brain, dict):
+        raise DeckValidationError(f"Slide {sid}: brain_graph_3d requires a brain object")
+    hub_label = brain.get("hub_label")
+    if not isinstance(hub_label, str) or not hub_label.strip():
+        raise DeckValidationError(f"Slide {sid}: brain.hub_label must be a non-empty string")
+    nodes = brain.get("nodes")
+    if not isinstance(nodes, list) or not (4 <= len(nodes) <= 14):
+        raise DeckValidationError(f"Slide {sid}: brain.nodes must have 4..14 items")
+    n_ids: set[str] = set()
+    hub_count = 0
+    for n_idx, node in enumerate(nodes):
+        if not isinstance(node, dict):
+            raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] must be an object")
+        nid = node.get("id")
+        if not isinstance(nid, str) or not nid.strip() or nid in n_ids:
+            raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing or duplicate id")
+        n_ids.add(nid)
+        for req in ("label", "color"):
+            if not isinstance(node.get(req), str) or not str(node.get(req)).strip():
+                raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing {req!r}")
+        for axis in ("x", "y"):
+            if not _is_number(node.get(axis)) or not (0.0 <= float(node[axis]) <= 1.0):
+                raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].{axis} must be in [0,1]")
+        if node.get("z") is not None and (
+            not _is_number(node["z"]) or not (0.0 <= float(node["z"]) <= 1.0)
+        ):
+            raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].z must be in [0,1]")
+        role = node.get("role")
+        if role is not None and role not in ("hub", "cluster", "leaf"):
+            raise DeckValidationError(
+                f"Slide {sid}: brain.nodes[{n_idx}].role must be hub|cluster|leaf"
+            )
+        if role == "hub" or nid == "hub":
+            hub_count += 1
+    if hub_count < 1:
+        raise DeckValidationError(f"Slide {sid}: brain.nodes needs exactly one hub (role=hub or id=hub)")
+    edges = brain.get("edges")
+    if not isinstance(edges, list) or not (3 <= len(edges) <= 24):
+        raise DeckValidationError(f"Slide {sid}: brain.edges must have 3..24 items")
+    for e_idx, edge in enumerate(edges):
+        if not isinstance(edge, dict):
+            raise DeckValidationError(f"Slide {sid}: brain.edges[{e_idx}] must be an object")
+        fr, to = edge.get("from"), edge.get("to")
+        if fr not in n_ids or to not in n_ids:
+            raise DeckValidationError(
+                f"Slide {sid}: brain.edges[{e_idx}] endpoints must reference node ids"
+            )
+    ticker = brain.get("ticker_lines")
+    if not isinstance(ticker, list) or not (1 <= len(ticker) <= 8) or not all(
+        isinstance(x, str) and x.strip() for x in ticker
+    ):
+        raise DeckValidationError(f"Slide {sid}: brain.ticker_lines must be 1..8 non-empty strings")
+    if brain.get("focus_id") is not None and brain["focus_id"] not in n_ids:
+        raise DeckValidationError(f"Slide {sid}: brain.focus_id must match a node id")
+    if brain.get("particle_count") is not None:
+        pc = brain["particle_count"]
+        if isinstance(pc, bool) or not isinstance(pc, int) or not (200 <= pc <= 8000):
+            raise DeckValidationError(f"Slide {sid}: brain.particle_count must be int in 200..8000")
+    if brain.get("beam_palette") is not None:
+        bp = brain["beam_palette"]
+        if not isinstance(bp, list) or not (1 <= len(bp) <= 8) or not all(
+            isinstance(x, str) and x.strip() for x in bp
+        ):
+            raise DeckValidationError(f"Slide {sid}: brain.beam_palette must be 1..8 hex strings")
+    for opt_f, lo, hi in (
+        ("camera_orbit_deg_per_sec", 0.5, 40.0),
+        ("camera_radius", 4.0, 24.0),
+        ("aurora_intensity", 0.0, 2.0),
+        ("bloom_hint", 0.0, 3.0),
+    ):
+        if brain.get(opt_f) is not None:
+            fv = brain[opt_f]
+            if not _is_number(fv) or not (lo <= float(fv) <= hi):
+                raise DeckValidationError(f"Slide {sid}: brain.{opt_f} must be in [{lo}, {hi}]")
+    if brain.get("hub_color") is not None and (
+        not isinstance(brain["hub_color"], str) or not str(brain["hub_color"]).strip()
+    ):
+        raise DeckValidationError(f"Slide {sid}: brain.hub_color must be a non-empty string")
+
+
+def _check_silicon_inside_3d_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    silicon = slide.get("silicon")
+    if not isinstance(silicon, dict):
+        raise DeckValidationError(f"Slide {sid}: silicon_inside_3d requires a silicon object")
+    for req in ("stage_label", "chip_focus"):
+        if not isinstance(silicon.get(req), str) or not str(silicon.get(req)).strip():
+            raise DeckValidationError(f"Slide {sid}: silicon.{req} must be a non-empty string")
+    model = silicon.get("model") or "cinema/silicon_inside/motherboard.glb"
+    model_rel = _validate_safe_public_rel(model, "silicon.model", sid)
+    if Path(model_rel).suffix.lower() not in {".glb", ".gltf"}:
+        raise DeckValidationError(f"Slide {sid}: silicon.model must be .glb/.gltf")
+    if check_assets and not (PUBLIC_DIR / model_rel).is_file():
+        raise DeckValidationError(f"Slide {sid}: silicon.model not found: {PUBLIC_DIR / model_rel}")
+    silicon["model"] = model_rel
+    if silicon.get("plate") is not None:
+        plate_rel = _validate_safe_public_rel(silicon.get("plate"), "silicon.plate", sid)
+        if Path(plate_rel).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+            raise DeckValidationError(f"Slide {sid}: silicon.plate must be an image")
+        if check_assets and not (PUBLIC_DIR / plate_rel).is_file():
+            raise DeckValidationError(f"Slide {sid}: silicon.plate not found: {PUBLIC_DIR / plate_rel}")
+        silicon["plate"] = plate_rel
+    cam = silicon.get("camera_mode")
+    if cam is not None and cam not in ("fly", "macro", "top", "orbit"):
+        raise DeckValidationError(
+            f"Slide {sid}: silicon.camera_mode must be fly|macro|top|orbit"
+        )
+    ticks = silicon.get("ticker_lines")
+    if ticks is not None:
+        if not isinstance(ticks, list) or not (1 <= len(ticks) <= 8) or not all(
+            isinstance(x, str) and x.strip() for x in ticks
+        ):
+            raise DeckValidationError(f"Slide {sid}: silicon.ticker_lines must be 1..8 non-empty strings")
+    wrap_layers = silicon.get("wrap_layers")
+    if wrap_layers is not None:
+        if not isinstance(wrap_layers, list) or not (2 <= len(wrap_layers) <= 8):
+            raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers must be 2..8 layer objects")
+        for w_idx, layer in enumerate(wrap_layers):
+            if not isinstance(layer, dict):
+                raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers[{w_idx}] must be an object")
+            w_file = _validate_safe_public_rel(layer.get("file"), f"silicon.wrap_layers[{w_idx}].file", sid)
+            if Path(w_file).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+                raise DeckValidationError(
+                    f"Slide {sid}: silicon.wrap_layers[{w_idx}].file must be an image"
+                )
+            if check_assets and not (PUBLIC_DIR / w_file).is_file():
+                raise DeckValidationError(
+                    f"Slide {sid}: silicon.wrap_layers[{w_idx}].file not found: {PUBLIC_DIR / w_file}"
+                )
+            layer["file"] = w_file
+            if layer.get("at") is not None:
+                atv = layer["at"]
+                if not _is_number(atv) or not (0.0 <= float(atv) <= 1.0):
+                    raise DeckValidationError(
+                        f"Slide {sid}: silicon.wrap_layers[{w_idx}].at must be in [0,1]"
+                    )
+    if silicon.get("wrap_mask") is not None:
+        wm = _validate_safe_public_rel(silicon.get("wrap_mask"), "silicon.wrap_mask", sid)
+        if Path(wm).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
+            raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask must be an image")
+        if check_assets and not (PUBLIC_DIR / wm).is_file():
+            raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask not found: {PUBLIC_DIR / wm}")
+        silicon["wrap_mask"] = wm
+
+
+def _check_kpi_slide(slide: dict, sid: str, stype: str, *, deck: dict, check_assets: bool, lang: str, default_speaker: str) -> None:
+    kpis = slide.get("kpis") or []
+    if not (1 <= len(kpis) <= 4):
+        raise DeckValidationError(f"Slide {sid}: kpi needs 1..4 kpis, got {len(kpis)}")
+    for k in kpis:
+        if not isinstance(k, dict):
+            raise DeckValidationError(f"Slide {sid}: each kpi must be an object with value and label")
+        value = str(k.get("value", "")).strip()
+        label = str(k.get("label", "")).strip()
+        if not value or len(value) > 12 or not label:
+            raise DeckValidationError(f"Slide {sid}: each kpi needs value (1..12 chars) and label")
+
+
+
+# Per-type slide checks. Phase = position in _validate_and_annotate relative to the shared
+# per-slide checks, kept so the first error reported for a slide with several faults is unchanged.
+_SLIDE_TYPE_CHECKS: dict[str, tuple[int, Callable[..., None]]] = {
+    "screen_split": (0, _check_screen_split_slide),
+    "ui_recording": (0, _check_ui_recording_slide),
+    "arch_flow": (0, _check_arch_flow_slide),
+    "timeline": (0, _check_timeline_slide),
+    "terminal": (0, _check_terminal_slide),
+    "quote": (0, _check_quote_slide),
+    "ledger_layers": (0, _check_ledger_layers_slide),
+    "tx_journey": (0, _check_tx_journey_slide),
+    "mesh_network": (0, _check_mesh_network_slide),
+    "protocol_cosmos": (0, _check_protocol_cosmos_slide),
+    "versus_split": (0, _check_versus_split_slide),
+    "chart_story": (0, _check_chart_story_slide),
+    "stat_burst": (0, _check_stat_burst_slide),
+    "broll_cinematic": (0, _check_broll_cinematic_slide),
+    "cinema_clip": (0, _check_cinema_clip_slide),
+    "radar_arena": (0, _check_radar_arena_slide),
+    "radar_heart_3d": (0, _check_radar_heart_3d_slide),
+    "model_3d": (0, _check_model_3d_slide),
+    "bento_grid": (0, _check_bento_grid_slide),
+    "device_showcase": (0, _check_device_showcase_slide),
+    "animated_chart": (0, _check_animated_chart_slide),
+    "cinema_stage": (0, _check_cinema_stage_slide),
+    "before_after": (1, _check_before_after_slide),
+    "universe_inside_3d": (1, _check_universe_inside_3d_slide),
+    "brain_graph_3d": (1, _check_brain_graph_3d_slide),
+    "silicon_inside_3d": (1, _check_silicon_inside_3d_slide),
+    "kpi": (2, _check_kpi_slide),
+}
+
+
 def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
     """Fail-closed schema validation that also annotates `deck` in place. Internal: use prepare_deck/validate_deck."""
     if not isinstance(deck.get("slug"), str) or not deck["slug"].strip():
@@ -701,647 +1668,10 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
             and not has_live_audio
         ):
             raise DeckValidationError(f"Slide {sid}: missing voice_ssml, voice_text, voice_audio, or dialogue")
-        if stype == "screen_split":
-            screens = slide.get("screens") or []
-            if not screens:
-                raise DeckValidationError(f"Slide {sid}: screen_split requires at least one screen")
-            for sc in screens:
-                rel = sc.get("src", "")
-                full = PUBLIC_DIR / rel
-                if check_assets and not full.is_file():
-                    raise DeckValidationError(f"Slide {sid}: missing screen file {full}")
-        if stype == "ui_recording":
-            rec = slide.get("recording")
-            if not isinstance(rec, dict):
-                raise DeckValidationError(f"Slide {sid}: ui_recording requires a recording object")
-            src = rec.get("src")
-            # Strict shape: only ui_recordings/<slug>.mp4 under public/ (no traversal, no absolute paths).
-            if not isinstance(src, str) or not UI_RECORDING_SRC_RE.fullmatch(src):
-                raise DeckValidationError(
-                    f"Slide {sid}: recording.src must match ui_recordings/<slug>.mp4, got {src!r}"
-                )
-            if "caption" in rec and not isinstance(rec["caption"], str):
-                raise DeckValidationError(f"Slide {sid}: recording.caption must be a string")
-            if check_assets and not (PUBLIC_DIR / src).is_file():
-                raise DeckValidationError(f"Slide {sid}: missing recording file public/{src}")
-        if stype == "arch_flow":
-            arch = slide.get("arch") or {}
-            nodes = arch.get("nodes") or []
-            if not nodes:
-                raise DeckValidationError(f"Slide {sid}: arch_flow requires arch.nodes")
-            node_ids = {n.get("id") for n in nodes if n.get("id")}
-            for edge in arch.get("edges") or []:
-                if edge.get("from") not in node_ids or edge.get("to") not in node_ids:
-                    raise DeckValidationError(f"Slide {sid}: arch edge references unknown node {edge!r}")
-        if stype == "timeline":
-            steps = slide.get("bullets") or []
-            if not (2 <= len(steps) <= 6):
-                raise DeckValidationError(f"Slide {sid}: timeline needs 2..6 bullets (steps), got {len(steps)}")
-        if stype == "terminal":
-            code = slide.get("code") or {}
-            if not code.get("lines"):
-                raise DeckValidationError(f"Slide {sid}: terminal requires code.lines from a real symbol")
-        if stype == "quote":
-            quote = str(slide.get("title", "")).strip()
-            if not quote or len(quote) > QUOTE_MAX_CHARS:
-                raise DeckValidationError(f"Slide {sid}: quote title must be 1..{QUOTE_MAX_CHARS} chars")
-            if "subtitle" in slide and not isinstance(slide["subtitle"], str):
-                raise DeckValidationError(f"Slide {sid}: quote subtitle (attribution) must be a string")
-        if stype == "ledger_layers":
-            layers = slide.get("layers")
-            if not isinstance(layers, list) or not (3 <= len(layers) <= 6):
-                raise DeckValidationError(f"Slide {sid}: ledger_layers requires 3..6 layer objects")
-            layer_ids: set[str] = set()
-            for l_idx, layer in enumerate(layers):
-                if not isinstance(layer, dict):
-                    raise DeckValidationError(f"Slide {sid}: layer #{l_idx} must be an object")
-                lid = layer.get("id")
-                if not isinstance(lid, str) or not lid.strip() or lid in layer_ids:
-                    raise DeckValidationError(f"Slide {sid}: layer #{l_idx} has missing or duplicate id {lid!r}")
-                layer_ids.add(lid)
-                for req in ("name", "tech", "desc", "guarantee"):
-                    if not isinstance(layer.get(req), str) or not layer[req].strip():
-                        raise DeckValidationError(f"Slide {sid}: layer {lid!r} missing non-empty string {req!r}")
-        if stype == "tx_journey":
-            journey = slide.get("journey")
-            if not isinstance(journey, dict):
-                raise DeckValidationError(f"Slide {sid}: tx_journey requires a journey object")
-            for req in ("tx_label", "amount_label", "signature_label"):
-                if not isinstance(journey.get(req), str) or not journey[req].strip():
-                    raise DeckValidationError(f"Slide {sid}: journey missing non-empty string {req!r}")
-            blocks = journey.get("blocks")
-            if not isinstance(blocks, list) or not (3 <= len(blocks) <= 5):
-                raise DeckValidationError(f"Slide {sid}: journey.blocks must have 3..5 items")
-            for b_idx, blk in enumerate(blocks):
-                if not isinstance(blk, dict):
-                    raise DeckValidationError(f"Slide {sid}: journey.blocks[{b_idx}] must be an object")
-                for req in ("height", "hash", "tx_count"):
-                    if not isinstance(blk.get(req), str) or not blk[req].strip():
-                        raise DeckValidationError(f"Slide {sid}: journey.blocks[{b_idx}] missing {req!r}")
-            j_steps = journey.get("steps")
-            if not isinstance(j_steps, list) or not (3 <= len(j_steps) <= 5):
-                raise DeckValidationError(f"Slide {sid}: journey.steps must have 3..5 items")
-            for s_idx, st in enumerate(j_steps):
-                if not isinstance(st, dict):
-                    raise DeckValidationError(f"Slide {sid}: journey.steps[{s_idx}] must be an object")
-                for req in ("title", "badge", "detail"):
-                    if not isinstance(st.get(req), str) or not st[req].strip():
-                        raise DeckValidationError(f"Slide {sid}: journey.steps[{s_idx}] missing {req!r}")
-            leaves = journey.get("merkle_leaves")
-            if leaves is not None:
-                if not isinstance(leaves, list) or not (2 <= len(leaves) <= 4) or not all(
-                    isinstance(x, str) and x.strip() for x in leaves
-                ):
-                    raise DeckValidationError(f"Slide {sid}: journey.merkle_leaves must be 2..4 non-empty strings")
-        if stype == "mesh_network":
-            mesh = slide.get("mesh")
-            if not isinstance(mesh, dict):
-                raise DeckValidationError(f"Slide {sid}: mesh_network requires a mesh object")
-            for req in ("protocol_label", "chain_id", "probe_label"):
-                if not isinstance(mesh.get(req), str) or not mesh[req].strip():
-                    raise DeckValidationError(f"Slide {sid}: mesh missing non-empty string {req!r}")
-            m_nodes = mesh.get("nodes")
-            if not isinstance(m_nodes, list) or not (3 <= len(m_nodes) <= 4):
-                raise DeckValidationError(f"Slide {sid}: mesh.nodes must have 3..4 items")
-            m_ids: set[str] = set()
-            for n_idx, node in enumerate(m_nodes):
-                if not isinstance(node, dict):
-                    raise DeckValidationError(f"Slide {sid}: mesh.nodes[{n_idx}] must be an object")
-                nid = node.get("id")
-                if not isinstance(nid, str) or not nid.strip() or nid in m_ids:
-                    raise DeckValidationError(f"Slide {sid}: mesh.nodes[{n_idx}] missing or duplicate id {nid!r}")
-                m_ids.add(nid)
-                for req in ("role", "endpoint", "status"):
-                    if not isinstance(node.get(req), str) or not node[req].strip():
-                        raise DeckValidationError(f"Slide {sid}: mesh node {nid!r} missing {req!r}")
-            rec_steps = mesh.get("recovery_steps")
-            if not isinstance(rec_steps, list) or not (2 <= len(rec_steps) <= 3):
-                raise DeckValidationError(f"Slide {sid}: mesh.recovery_steps must have 2..3 items")
-            for r_idx, rs in enumerate(rec_steps):
-                if not isinstance(rs, dict) or not str(rs.get("title", "")).strip() or not str(rs.get("desc", "")).strip():
-                    raise DeckValidationError(f"Slide {sid}: mesh.recovery_steps[{r_idx}] needs title and desc")
-        if stype == "protocol_cosmos":
-            cosmos = slide.get("cosmos")
-            if not isinstance(cosmos, dict):
-                raise DeckValidationError(f"Slide {sid}: protocol_cosmos requires a cosmos object")
-            for req in ("core_title", "core_subtitle"):
-                if not isinstance(cosmos.get(req), str) or not cosmos[req].strip():
-                    raise DeckValidationError(f"Slide {sid}: cosmos missing non-empty string {req!r}")
-            c_badges = cosmos.get("core_badges")
-            if not isinstance(c_badges, list) or not (2 <= len(c_badges) <= 4) or not all(
-                isinstance(b, str) and b.strip() for b in c_badges
-            ):
-                raise DeckValidationError(f"Slide {sid}: cosmos.core_badges must be 2..4 non-empty strings")
-            stations = cosmos.get("stations")
-            if not isinstance(stations, list) or len(stations) != 6:
-                raise DeckValidationError(f"Slide {sid}: cosmos.stations must have exactly 6 items (3 left, 3 right)")
-            left_n = sum(1 for st in stations if isinstance(st, dict) and st.get("side") == "left")
-            right_n = sum(1 for st in stations if isinstance(st, dict) and st.get("side") == "right")
-            if left_n != 3 or right_n != 3:
-                raise DeckValidationError(f"Slide {sid}: cosmos.stations must have 3 'left' and 3 'right' items")
-            st_ids: set[str] = set()
-            for st_idx, st in enumerate(stations):
-                if not isinstance(st, dict):
-                    raise DeckValidationError(f"Slide {sid}: cosmos.stations[{st_idx}] must be an object")
-                stid = st.get("id")
-                if not isinstance(stid, str) or not stid.strip() or stid in st_ids:
-                    raise DeckValidationError(f"Slide {sid}: cosmos station #{st_idx} missing or duplicate id {stid!r}")
-                st_ids.add(stid)
-                for req in ("badge", "title", "detail", "metric", "color"):
-                    if not isinstance(st.get(req), str) or not st[req].strip():
-                        raise DeckValidationError(f"Slide {sid}: cosmos station {stid!r} missing {req!r}")
-        if stype == "versus_split":
-            vs = slide.get("versus")
-            if not isinstance(vs, dict):
-                raise DeckValidationError(f"Slide {sid}: versus_split requires a versus object")
-            for side_key in ("left", "right"):
-                side = vs.get(side_key)
-                if not isinstance(side, dict):
-                    raise DeckValidationError(f"Slide {sid}: versus.{side_key} must be an object")
-                if not isinstance(side.get("label"), str) or not side["label"].strip():
-                    raise DeckValidationError(f"Slide {sid}: versus.{side_key}.label must be a non-empty string")
-                pts = side.get("points")
-                if not isinstance(pts, list) or not (2 <= len(pts) <= 5) or not all(
-                    isinstance(p, str) and p.strip() for p in pts
-                ):
-                    raise DeckValidationError(f"Slide {sid}: versus.{side_key}.points must be 2..5 non-empty strings")
-        if stype == "chart_story":
-            ch = slide.get("chart")
-            if not isinstance(ch, dict):
-                raise DeckValidationError(f"Slide {sid}: chart_story requires a chart object")
-            if ch.get("kind") not in {"bar", "line", "donut"}:
-                raise DeckValidationError(f"Slide {sid}: chart.kind must be 'bar', 'line', or 'donut'")
-            _validate_render_mode(ch.get("render_mode"), f"Slide {sid}: chart")
-            series = ch.get("series")
-            if not isinstance(series, list) or not (2 <= len(series) <= 8):
-                raise DeckValidationError(f"Slide {sid}: chart.series must contain 2..8 items")
-            for c_idx, pt in enumerate(series):
-                if not isinstance(pt, dict) or not isinstance(pt.get("label"), str) or not pt["label"].strip():
-                    raise DeckValidationError(f"Slide {sid}: chart.series[{c_idx}] requires a non-empty label")
-                val = pt.get("value")
-                if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
-                    raise DeckValidationError(f"Slide {sid}: chart.series[{c_idx}].value must be a non-negative number")
-        if stype == "stat_burst":
-            sb = slide.get("stat_burst")
-            if not isinstance(sb, dict):
-                raise DeckValidationError(f"Slide {sid}: stat_burst requires a stat_burst object")
-            if not isinstance(sb.get("headline"), str) or not (1 <= len(sb["headline"].strip()) <= 24):
-                raise DeckValidationError(f"Slide {sid}: stat_burst.headline must be 1..24 chars")
-            if not isinstance(sb.get("caption"), str) or not sb["caption"].strip():
-                raise DeckValidationError(f"Slide {sid}: stat_burst.caption must be a non-empty string")
-            chips = sb.get("chips")
-            if chips is not None:
-                if not isinstance(chips, list) or len(chips) > 3:
-                    raise DeckValidationError(f"Slide {sid}: stat_burst.chips must have at most 3 items")
-        if stype == "broll_cinematic":
-            br = slide.get("broll")
-            if not isinstance(br, dict):
-                raise DeckValidationError(f"Slide {sid}: broll_cinematic requires a broll object")
-            img = br.get("image")
-            if img is not None:
-                if not isinstance(img, str) or not img.strip() or ".." in img:
-                    raise DeckValidationError(f"Slide {sid}: broll.image must be a safe relative path")
-            callouts = br.get("callouts")
-            if callouts is not None:
-                if not isinstance(callouts, list) or len(callouts) > 3 or not all(
-                    isinstance(c, str) and c.strip() for c in callouts
-                ):
-                    raise DeckValidationError(f"Slide {sid}: broll.callouts must be 0..3 non-empty strings")
-        if stype == "cinema_clip":
-            cc = slide.get("cinema")
-            if not isinstance(cc, dict):
-                raise DeckValidationError(f"Slide {sid}: cinema_clip requires a cinema object")
-            grade = cc.get("grade")
-            if grade is not None and grade not in ALLOWED_CINEMA_GRADES:
-                raise DeckValidationError(
-                    f"Slide {sid}: cinema.grade {grade!r} unsupported; allowed: {sorted(ALLOWED_CINEMA_GRADES)}"
-                )
-            if cc.get("crossfade_frames") is not None:
-                cf = cc["crossfade_frames"]
-                if isinstance(cf, bool) or not isinstance(cf, int) or not (0 <= cf <= 30):
-                    raise DeckValidationError(f"Slide {sid}: cinema.crossfade_frames must be an int in [0, 30]")
-            if cc.get("cut_style") is not None:
-                cs = str(cc["cut_style"]).strip().lower()
-                if cs not in {"hard", "dissolve", "beat_sync"}:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema.cut_style {cc['cut_style']!r} unsupported; allowed: ['beat_sync', 'dissolve', 'hard']"
-                    )
-                cc["cut_style"] = cs
-                if cc.get("crossfade_frames") is None and cs in {"hard", "beat_sync"}:
-                    cc["crossfade_frames"] = 0
-            if cc.get("letterbox") is not None and not isinstance(cc["letterbox"], bool):
-                raise DeckValidationError(f"Slide {sid}: cinema.letterbox must be a boolean")
-
-            src = cc.get("src")
-            shots = cc.get("shots")
-            if src is not None and shots is not None:
-                raise DeckValidationError(f"Slide {sid}: cinema_clip cannot set both cinema.src and cinema.shots")
-
-            if shots is not None:
-                if not isinstance(shots, list) or not (1 <= len(shots) <= 16):
-                    raise DeckValidationError(f"Slide {sid}: cinema.shots must contain 1..16 shot objects")
-                for sh_idx, sh in enumerate(shots):
-                    if not isinstance(sh, dict):
-                        raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}] must be an object")
-                    sh_src = _validate_safe_public_rel(sh.get("src"), f"cinema.shots[{sh_idx}].src", sid)
-                    ext = Path(sh_src).suffix.lower()
-                    if ext in ALLOWED_CINEMA_VIDEO_EXTS:
-                        inferred_kind = "video"
-                    elif ext in ALLOWED_CINEMA_IMAGE_EXTS:
-                        inferred_kind = "image"
-                    else:
-                        raise DeckValidationError(
-                            f"Slide {sid}: cinema.shots[{sh_idx}].src unsupported extension {ext!r}"
-                        )
-                    if sh.get("kind") is not None and sh["kind"] != inferred_kind:
-                        raise DeckValidationError(
-                            f"Slide {sid}: cinema.shots[{sh_idx}].kind={sh['kind']!r} conflicts with extension {ext!r}"
-                        )
-                    sh["kind"] = inferred_kind
-                    if sh.get("duration_sec") is not None:
-                        if not _is_number(sh["duration_sec"]) or float(sh["duration_sec"]) < 0.5:
-                            raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}].duration_sec must be >= 0.5")
-                    clip_path = PUBLIC_DIR / sh_src
-                    clip_dur: float | None = None
-                    if check_assets:
-                        if not clip_path.is_file():
-                            raise DeckValidationError(f"Slide {sid}: cinema.shots[{sh_idx}].src file not found: {clip_path}")
-                        if inferred_kind == "video":
-                            clip_dur = round(_media_duration_sec(clip_path), 2)
-                            sh["clip_duration_sec"] = clip_dur
-                    _validate_cinema_media_params(
-                        sh,
-                        f"cinema.shots[{sh_idx}]",
-                        sid,
-                        kind=inferred_kind,
-                        clip_dur=clip_dur,
-                        clip_path=clip_path if check_assets else None,
-                        check_assets=check_assets,
-                    )
-            elif src is not None:
-                clean_src = _validate_safe_public_rel(src, "cinema.src", sid)
-                ext = Path(clean_src).suffix.lower()
-                if ext in ALLOWED_CINEMA_IMAGE_EXTS:
-                    inferred_kind = "image"
-                elif ext in ALLOWED_CINEMA_VIDEO_EXTS:
-                    inferred_kind = "video"
-                else:
-                    raise DeckValidationError(f"Slide {sid}: cinema.src unsupported extension {ext!r}")
-                clip_path = PUBLIC_DIR / clean_src
-                clip_dur = None
-                if check_assets:
-                    if not clip_path.is_file():
-                        raise DeckValidationError(f"Slide {sid}: cinema.src file not found: {clip_path}")
-                    if inferred_kind == "video":
-                        clip_dur = round(_media_duration_sec(clip_path), 2)
-                        cc["clip_duration_sec"] = clip_dur
-                _validate_cinema_media_params(
-                    cc,
-                    "cinema",
-                    sid,
-                    kind=inferred_kind,
-                    clip_dur=clip_dur,
-                    clip_path=clip_path if check_assets else None,
-                    check_assets=check_assets,
-                )
-            elif not slide.get("background_query"):
-                raise DeckValidationError(f"Slide {sid}: cinema_clip requires cinema.src or background_query (or cinema.shots)")
-
-            # Plate contract (cinema_cosmos): hero must include at least one living video plate.
-            # Pure image / Ken Burns-only chapters are refused unless cinema.allow_still_hero=true.
-            preset = str(deck.get("director_preset") or "").strip()
-            if preset == "cinema_cosmos" and not bool(cc.get("allow_still_hero")):
-                kinds: list[str] = []
-                if isinstance(cc.get("shots"), list) and cc["shots"]:
-                    kinds = [str(sh.get("kind") or "") for sh in cc["shots"] if isinstance(sh, dict)]
-                elif cc.get("src"):
-                    ext = Path(str(cc["src"])).suffix.lower()
-                    kinds = ["image" if ext in ALLOWED_CINEMA_IMAGE_EXTS else "video"]
-                if kinds and all(k == "image" for k in kinds):
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_cosmos refuses still-only / Ken Burns hero "
-                        f"(all cinema shots are images). Use living .mp4 plates, or set "
-                        f"cinema.allow_still_hero=true for an explicit still chapter."
-                    )
-
-        if stype == "radar_arena":
-            ar = slide.get("arena")
-            if not isinstance(ar, dict):
-                raise DeckValidationError(f"Slide {sid}: radar_arena requires an arena object")
-            mode = ar.get("mode")
-            if mode not in ALLOWED_RADAR_ARENA_MODES:
-                raise DeckValidationError(
-                    f"Slide {sid}: arena.mode must be one of {sorted(ALLOWED_RADAR_ARENA_MODES)}"
-                )
-            for opt_key in ("badge", "headline", "subline", "footer_note"):
-                val = ar.get(opt_key)
-                if val is not None and (not isinstance(val, str) or not val.strip()):
-                    raise DeckValidationError(f"Slide {sid}: arena.{opt_key} must be a non-empty string")
-
-        if stype == "radar_heart_3d":
-            h3 = slide.get("heart3d")
-            if not isinstance(h3, dict):
-                raise DeckValidationError(f"Slide {sid}: radar_heart_3d requires a heart3d object")
-            scene = h3.get("scene")
-            if scene not in ALLOWED_RADAR_HEART_SCENES:
-                raise DeckValidationError(
-                    f"Slide {sid}: heart3d.scene must be one of {sorted(ALLOWED_RADAR_HEART_SCENES)}"
-                )
-            for opt_key in ("emblem_label", "headline", "repo_url", "repo_caption", "disclaimer", "bg_tint", "world_title"):
-                val = h3.get(opt_key)
-                if val is not None and (not isinstance(val, str) or not val.strip()):
-                    raise DeckValidationError(f"Slide {sid}: heart3d.{opt_key} must be a non-empty string")
-            bg_video = h3.get("bg_video")
-            if bg_video is not None:
-                if not isinstance(bg_video, str) or not bg_video.strip():
-                    raise DeckValidationError(f"Slide {sid}: heart3d.bg_video must be a non-empty string")
-                if bg_video.startswith("/") or bg_video.startswith("\\") or ".." in Path(bg_video).parts:
-                    raise DeckValidationError(f"Slide {sid}: heart3d.bg_video must be a safe relative path under public/")
-                if check_assets and not (PUBLIC_DIR / bg_video).is_file():
-                    raise DeckValidationError(f"Slide {sid}: heart3d.bg_video asset not found: {PUBLIC_DIR / bg_video}")
-            bg_opacity = h3.get("bg_opacity")
-            if bg_opacity is not None:
-                if not isinstance(bg_opacity, (int, float)) or isinstance(bg_opacity, bool) or not (0.1 <= float(bg_opacity) <= 1.0):
-                    raise DeckValidationError(f"Slide {sid}: heart3d.bg_opacity must be a number between 0.1 and 1.0")
-            chips = h3.get("chips")
-            if chips is not None:
-                if not isinstance(chips, list) or len(chips) > 4 or not all(isinstance(c, str) and c.strip() for c in chips):
-                    raise DeckValidationError(f"Slide {sid}: heart3d.chips must be 0..4 non-empty strings")
-
-        if stype == "model_3d":
-            m3 = slide.get("model3d")
-            if not isinstance(m3, dict):
-                raise DeckValidationError(f"Slide {sid}: model_3d requires a model3d object")
-            model_rel = _validate_safe_public_rel(m3.get("model"), "model3d.model", sid)
-            if Path(model_rel).suffix.lower() != ".glb":
-                raise DeckValidationError(f"Slide {sid}: model3d.model must be a .glb file")
-            if check_assets:
-                model_path = PUBLIC_DIR / model_rel
-                if not model_path.is_file():
-                    raise DeckValidationError(f"Slide {sid}: model3d.model asset not found: {model_path}")
-                with model_path.open("rb") as fh:
-                    if fh.read(4) != b"glTF":
-                        raise DeckValidationError(f"Slide {sid}: model3d.model is not a valid GLB (missing glTF magic)")
-            scale = m3.get("scale", 1.0)
-            if not _is_number(scale) or not (0.1 <= float(scale) <= 5.0):
-                raise DeckValidationError(f"Slide {sid}: model3d.scale must be a number between 0.1 and 5.0")
-            spin = m3.get("rotate_deg_per_sec", 20.0)
-            if not _is_number(spin) or not (-360.0 <= float(spin) <= 360.0):
-                raise DeckValidationError(f"Slide {sid}: model3d.rotate_deg_per_sec must be between -360 and 360")
-            for opt_key in ("headline", "caption"):
-                val = m3.get(opt_key)
-                if val is not None and (not isinstance(val, str) or not val.strip()):
-                    raise DeckValidationError(f"Slide {sid}: model3d.{opt_key} must be a non-empty string")
-            look = m3.get("look")
-            if look is not None and look not in ("studio", "cinema_nexus"):
-                raise DeckValidationError(
-                    f"Slide {sid}: model3d.look must be studio|cinema_nexus when set"
-                )
-            mat_preset = m3.get("material_preset", "raw")
-            if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
-                raise DeckValidationError(
-                    f"Slide {sid}: model3d.material_preset must be "
-                    "cyber_crystal|liquid_chrome|neon_glass|raw"
-                )
-
-        if stype == "bento_grid":
-            bg_cfg = slide.get("bento")
-            if not isinstance(bg_cfg, dict):
-                raise DeckValidationError(f"Slide {sid}: bento_grid requires a bento object")
-            cols = bg_cfg.get("columns")
-            if cols is not None and (isinstance(cols, bool) or cols not in (2, 3)):
-                raise DeckValidationError(f"Slide {sid}: bento.columns must be 2 or 3")
-            cards = bg_cfg.get("cards")
-            if not isinstance(cards, list) or not (2 <= len(cards) <= 6):
-                raise DeckValidationError(f"Slide {sid}: bento.cards must be a list of 2..6 cards")
-            for c_idx, card in enumerate(cards):
-                if not isinstance(card, dict) or not isinstance(card.get("title"), str) or not card["title"].strip():
-                    raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}] requires a non-empty title")
-                span = card.get("span")
-                if span is not None and (isinstance(span, bool) or span not in (1, 2)):
-                    raise DeckValidationError(f"Slide {sid}: bento.cards[{c_idx}].span must be 1 or 2")
-
-        if stype == "device_showcase":
-            dev = slide.get("device")
-            if not isinstance(dev, dict):
-                raise DeckValidationError(f"Slide {sid}: device_showcase requires a device object")
-            dkind = dev.get("kind")
-            if dkind not in {"laptop", "phone", "browser"}:
-                raise DeckValidationError(
-                    f"Slide {sid}: device.kind must be 'laptop', 'phone', or 'browser', got {dkind!r}"
-                )
-            media_rel = _validate_safe_public_rel(dev.get("media_src"), "device.media_src", sid)
-            ext = Path(media_rel).suffix.lower()
-            allowed_dev_exts = ALLOWED_CINEMA_IMAGE_EXTS | ALLOWED_CINEMA_VIDEO_EXTS
-            if ext not in allowed_dev_exts:
-                raise DeckValidationError(
-                    f"Slide {sid}: device.media_src unsupported extension {ext!r}; allowed: {sorted(allowed_dev_exts)}"
-                )
-            if check_assets:
-                m_path = PUBLIC_DIR / media_rel
-                if not m_path.is_file():
-                    raise DeckValidationError(f"Slide {sid}: device.media_src asset not found: {m_path}")
-            tilt = dev.get("tilt_deg")
-            if tilt is not None and (not _is_number(tilt) or not (-25.0 <= float(tilt) <= 25.0)):
-                raise DeckValidationError(f"Slide {sid}: device.tilt_deg must be a number in [-25, 25]")
-            callouts = dev.get("callouts")
-            if callouts is not None:
-                if not isinstance(callouts, list) or len(callouts) > 4:
-                    raise DeckValidationError(f"Slide {sid}: device.callouts must be a list of 0..4 items")
-                for c_idx, co in enumerate(callouts):
-                    if not isinstance(co, dict) or not isinstance(co.get("label"), str) or not co["label"].strip():
-                        raise DeckValidationError(f"Slide {sid}: device.callouts[{c_idx}] requires a non-empty label")
-
-        if stype == "animated_chart":
-            ac = slide.get("animated_chart")
-            if not isinstance(ac, dict):
-                raise DeckValidationError(f"Slide {sid}: animated_chart requires an animated_chart object")
-            akind = ac.get("kind")
-            if akind not in {"area", "grouped_bar"}:
-                raise DeckValidationError(
-                    f"Slide {sid}: animated_chart.kind must be 'area' or 'grouped_bar', got {akind!r}"
-                )
-            _validate_render_mode(ac.get("render_mode"), f"Slide {sid}: animated_chart")
-            x_labels = ac.get("x_labels")
-            if (
-                not isinstance(x_labels, list)
-                or not (2 <= len(x_labels) <= 10)
-                or not all(isinstance(x, str) and x.strip() for x in x_labels)
-            ):
-                raise DeckValidationError(f"Slide {sid}: animated_chart.x_labels must be 2..10 non-empty strings")
-            series = ac.get("series")
-            if not isinstance(series, list) or not (1 <= len(series) <= 4):
-                raise DeckValidationError(f"Slide {sid}: animated_chart.series must be a list of 1..4 series")
-            for s_idx, ser in enumerate(series):
-                if not isinstance(ser, dict) or not isinstance(ser.get("name"), str) or not ser["name"].strip():
-                    raise DeckValidationError(f"Slide {sid}: animated_chart.series[{s_idx}] requires a non-empty name")
-                vals = ser.get("values")
-                if not isinstance(vals, list) or len(vals) != len(x_labels) or not all(_is_number(v) for v in vals):
-                    raise DeckValidationError(
-                        f"Slide {sid}: animated_chart.series[{s_idx}].values must be {len(x_labels)} numbers matching x_labels"
-                    )
-            hi = ac.get("highlight_index")
-            if hi is not None:
-                if isinstance(hi, bool) or not isinstance(hi, int) or not (0 <= hi < len(x_labels)):
-                    raise DeckValidationError(
-                        f"Slide {sid}: animated_chart.highlight_index must be an int in [0, {len(x_labels) - 1}]"
-                    )
-
-        if stype == "cinema_stage":
-            cs = slide.get("cinema_stage")
-            if not isinstance(cs, dict):
-                raise DeckValidationError(f"Slide {sid}: cinema_stage requires a cinema_stage object")
-            lighting = str(cs.get("lighting") or "studio_3point")
-            if lighting not in ALLOWED_STAGE_LIGHTING:
-                raise DeckValidationError(
-                    f"Slide {sid}: cinema_stage.lighting must be one of {sorted(ALLOWED_STAGE_LIGHTING)}, got {lighting!r}"
-                )
-            raw_actors = cs.get("actors")
-            if not isinstance(raw_actors, list) or not (1 <= len(raw_actors) <= 3):
-                raise DeckValidationError(f"Slide {sid}: cinema_stage.actors must be a list of 1..3 actors")
-            default_slots = DEFAULT_SLOTS_BY_COUNT[len(raw_actors)]
-            seen_actor_ids: set[str] = set()
-            seen_slots: set[str] = set()
-            resolved_actors: list[dict] = []
-            for a_idx, raw_a in enumerate(raw_actors):
-                if not isinstance(raw_a, dict):
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] must be an object")
-                ref = str(raw_a.get("id") or raw_a.get("model") or "").strip()
-                if not ref:
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}] requires id or model")
-                try:
-                    entry = resolve_actor_entry(ref)
-                except ActorCatalogError as exc:
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}]: {exc}") from exc
-                aid = str(raw_a.get("id") or entry["id"]).strip()
-                if aid in seen_actor_ids:
-                    raise DeckValidationError(f"Slide {sid}: duplicate actor id {aid!r} in cinema_stage.actors")
-                seen_actor_ids.add(aid)
-                slot = str(raw_a.get("slot") or default_slots[a_idx])
-                if slot not in ALLOWED_STAGE_SLOTS:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.actors[{a_idx}].slot must be one of {sorted(ALLOWED_STAGE_SLOTS)}, got {slot!r}"
-                    )
-                if slot in seen_slots:
-                    raise DeckValidationError(f"Slide {sid}: duplicate slot {slot!r} in cinema_stage.actors")
-                seen_slots.add(slot)
-                scale = raw_a.get("scale", entry.get("default_scale", 1.0))
-                if not _is_number(scale) or not (0.3 <= float(scale) <= 3.0):
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.actors[{a_idx}].scale must be in [0.3, 3.0]")
-                yaw_deg = raw_a.get("yaw_deg", 0.0)
-                if not _is_number(yaw_deg) or not (-360.0 <= float(yaw_deg) <= 360.0):
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.actors[{a_idx}].yaw_deg must be in [-360, 360]"
-                    )
-                actor_voice = raw_a.get("voice")
-                if actor_voice is not None:
-                    av = str(actor_voice).strip()
-                    if not av or not _speaker_allowed(av, lang):
-                        raise DeckValidationError(
-                            f"Slide {sid}: cinema_stage.actors[{a_idx}].voice {av!r} is not supported for lang={lang!r}"
-                        )
-                else:
-                    default_key = "default_voice_en" if lang == "en" else "default_voice_ru"
-                    cand_v = str(entry.get(default_key) or "").strip()
-                    av = cand_v if (cand_v and _speaker_allowed(cand_v, lang)) else default_speaker
-                model_rel = str(entry["file"])
-                if check_assets:
-                    model_path = PUBLIC_DIR / model_rel
-                    if not model_path.is_file() and entry.get("origin") == "starter-procedural":
-                        ensure_starter_assets()
-                    if not model_path.is_file():
-                        raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB not found: {model_path}")
-                    with model_path.open("rb") as fh:
-                        if fh.read(4) != b"glTF":
-                            raise DeckValidationError(f"Slide {sid}: cinema_stage actor GLB invalid magic: {model_path}")
-                resolved_actors.append({
-                    "id": aid,
-                    "label": str(raw_a.get("label") or entry.get("label") or aid),
-                    "model": model_rel,
-                    "slot": slot,
-                    "scale": float(scale),
-                    "yaw_deg": float(yaw_deg),
-                    "voice": av,
-                    "tier": entry.get("tier", "static_actor"),
-                    "vrm_version": entry.get("vrm_version"),
-                    "humanoid_bones": dict(entry.get("humanoid_bones") or {}),
-                    "physics": _resolve_actor_physics(raw_a, sid),
-                    "capabilities": list(entry.get("capabilities") or ["static_actor"]),
-                    "animations": list(entry.get("animations") or []),
-                    "morph_targets": list(entry.get("morph_targets") or []),
-                })
-
-            stage_ref = cs.get("stage", "neon-studio-stage")
-            stage_file: str | None = None
-            stage_id_resolved: str | None = None
-            if stage_ref is not None and str(stage_ref).strip():
-                try:
-                    st_entry = resolve_stage_entry(str(stage_ref).strip())
-                except ActorCatalogError as exc:
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.stage: {exc}") from exc
-                stage_file = str(st_entry["file"])
-                stage_id_resolved = str(st_entry["id"])
-                if check_assets:
-                    st_path = PUBLIC_DIR / stage_file
-                    if not st_path.is_file() and st_entry.get("origin") == "starter-procedural":
-                        ensure_starter_assets()
-                    if not st_path.is_file():
-                        raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB not found: {st_path}")
-                    with st_path.open("rb") as fh:
-                        if fh.read(4) != b"glTF":
-                            raise DeckValidationError(f"Slide {sid}: cinema_stage stage GLB invalid magic: {st_path}")
-
-            raw_turns = cs.get("turns")
-            if not isinstance(raw_turns, list) or not (1 <= len(raw_turns) <= 20):
-                raise DeckValidationError(f"Slide {sid}: cinema_stage.turns must be a list of 1..20 dialogue turns")
-            norm_turns: list[dict] = []
-            for t_idx, raw_t in enumerate(raw_turns):
-                if not isinstance(raw_t, dict):
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}] must be an object")
-                t_actor = str(raw_t.get("actor") or "").strip()
-                if t_actor not in seen_actor_ids:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.turns[{t_idx}].actor {t_actor!r} not in actors {sorted(seen_actor_ids)}"
-                    )
-                t_text = " ".join(str(raw_t.get("text") or "").split())
-                if not t_text:
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.turns[{t_idx}].text must be non-empty")
-                t_cam = str(raw_t.get("camera") or "auto")
-                if t_cam not in ALLOWED_STAGE_CAMERAS:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.turns[{t_idx}].camera must be one of {sorted(ALLOWED_STAGE_CAMERAS)}, got {t_cam!r}"
-                    )
-                t_emo = str(raw_t.get("emotion") or "neutral")
-                if t_emo not in ALLOWED_STAGE_EMOTIONS:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.turns[{t_idx}].emotion must be one of {sorted(ALLOWED_STAGE_EMOTIONS)}, got {t_emo!r}"
-                    )
-                t_gaze = str(raw_t.get("gaze") or "auto")
-                if t_gaze not in ALLOWED_STAGE_GAZE:
-                    raise DeckValidationError(
-                        f"Slide {sid}: cinema_stage.turns[{t_idx}].gaze must be one of {sorted(ALLOWED_STAGE_GAZE)}, got {t_gaze!r}"
-                    )
-                norm_turns.append({
-                    "actor": t_actor,
-                    "text": t_text,
-                    "camera": t_cam,
-                    "emotion": t_emo,
-                    "gaze": t_gaze,
-                })
-            for opt_key in ("headline", "caption"):
-                val = cs.get(opt_key)
-                if val is not None and (not isinstance(val, str) or not val.strip()):
-                    raise DeckValidationError(f"Slide {sid}: cinema_stage.{opt_key} must be a non-empty string")
-            resolved_props = _resolve_cinema_props(cs.get("props"), sid, check_assets=check_assets)
-            slide["cinema_stage"] = {
-                **cs,
-                "stage": stage_id_resolved,
-                "stage_file": stage_file,
-                "lighting": lighting,
-                "actors": resolved_actors,
-                "turns": norm_turns,
-                "props": resolved_props,
-            }
+        type_phase, type_check = _SLIDE_TYPE_CHECKS.get(stype, (-1, None))
+        if type_phase == 0:
+            type_check(slide, sid, stype, deck=deck, check_assets=check_assets, lang=lang,
+                       default_speaker=default_speaker)
 
         # Audio-reactive overlay driven by the slide's own narration WAV (see src/composition/voiceBars.tsx).
         if slide.get("audio_viz") is not None and slide.get("audio_viz") not in ALLOWED_AUDIO_VIZ:
@@ -1354,242 +1684,9 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 f"Slide {sid}: transition must be one of {sorted(ALLOWED_TRANSITIONS)}, got {slide.get('transition')!r}"
             )
 
-        if stype == "before_after":
-            ba = slide.get("before_after")
-            if not isinstance(ba, dict):
-                raise DeckValidationError(f"Slide {sid}: before_after slide requires a before_after object")
-            if not str(ba.get("before_label") or "").strip() or not str(ba.get("after_label") or "").strip():
-                raise DeckValidationError(f"Slide {sid}: before_after requires non-empty before_label and after_label")
-            for img_key in ("before_image", "after_image"):
-                rel = ba.get(img_key)
-                if rel is not None:
-                    clean_rel = _validate_safe_public_rel(rel, f"before_after.{img_key}", sid)
-                    if check_assets and not (PUBLIC_DIR / clean_rel).is_file():
-                        raise DeckValidationError(f"Slide {sid}: before_after.{img_key} not found: {PUBLIC_DIR / clean_rel}")
-            has_imgs = bool(ba.get("before_image") and ba.get("after_image"))
-            has_pts = bool(ba.get("before_points") or ba.get("after_points"))
-            if not has_imgs and not has_pts:
-                raise DeckValidationError(
-                    f"Slide {sid}: before_after requires either before_image+after_image or before_points/after_points"
-                )
-
-        if stype == "universe_inside_3d":
-            u3 = slide.get("universe3d")
-            if not isinstance(u3, dict):
-                raise DeckValidationError(f"Slide {sid}: universe_inside_3d requires a universe3d object")
-            u_scene = u3.get("scene")
-            if u_scene not in ALLOWED_UNIVERSE_3D_SCENES:
-                raise DeckValidationError(
-                    f"Slide {sid}: universe3d.scene must be one of {sorted(ALLOWED_UNIVERSE_3D_SCENES)}"
-                )
-            u_badge = u3.get("badge")
-            if u_badge is not None and not isinstance(u_badge, str):
-                raise DeckValidationError(f"Slide {sid}: universe3d.badge must be a string")
-            u_mode = u3.get("overlay_mode")
-            if u_mode is not None and u_mode not in ("cinema_dominant", "spatial_3d"):
-                raise DeckValidationError(
-                    f"Slide {sid}: universe3d.overlay_mode must be 'cinema_dominant' or 'spatial_3d'"
-                )
-            u_shots = u3.get("shots")
-            if not isinstance(u_shots, list) or not (1 <= len(u_shots) <= 2):
-                raise DeckValidationError(f"Slide {sid}: universe3d.shots must be a list of 1..2 video shots")
-            for sh_idx, sh in enumerate(u_shots):
-                if not isinstance(sh, dict):
-                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}] must be an object")
-                sh_rel = _validate_safe_public_rel(sh.get("src"), f"universe3d.shots[{sh_idx}].src", sid)
-                if Path(sh_rel).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
-                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src must be a video file")
-                if check_assets and not (PUBLIC_DIR / sh_rel).is_file():
-                    raise DeckValidationError(f"Slide {sid}: universe3d.shots[{sh_idx}].src not found: {PUBLIC_DIR / sh_rel}")
-            g_frames = u3.get("gallery_frames")
-            if g_frames is not None:
-                if not isinstance(g_frames, list) or len(g_frames) > 4:
-                    raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames must be a list of 0..4 image paths")
-                for g_idx, g_rel in enumerate(g_frames):
-                    clean_g = _validate_safe_public_rel(g_rel, f"universe3d.gallery_frames[{g_idx}]", sid)
-                    if Path(clean_g).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
-                        raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] must be an image")
-                    if check_assets and not (PUBLIC_DIR / clean_g).is_file():
-                        raise DeckValidationError(f"Slide {sid}: universe3d.gallery_frames[{g_idx}] not found: {PUBLIC_DIR / clean_g}")
-            deck_floor = u3.get("deck_floor")
-            if deck_floor is not None:
-                if deck_floor not in ALLOWED_DECK_FLOOR_STYLES:
-                    raise DeckValidationError(
-                        f"Slide {sid}: universe3d.deck_floor must be one of {sorted(ALLOWED_DECK_FLOOR_STYLES)}"
-                    )
-                if deck_floor == "cinema_live":
-                    floor_vid = u3.get("deck_floor_video")
-                    if floor_vid is not None:
-                        fv = _validate_safe_public_rel(floor_vid, "universe3d.deck_floor_video", sid)
-                        if Path(fv).suffix.lower() not in ALLOWED_CINEMA_VIDEO_EXTS:
-                            raise DeckValidationError(
-                                f"Slide {sid}: universe3d.deck_floor_video must be a video file"
-                            )
-                        if check_assets and not (PUBLIC_DIR / fv).is_file():
-                            raise DeckValidationError(
-                                f"Slide {sid}: universe3d.deck_floor_video not found: {PUBLIC_DIR / fv}"
-                            )
-                    clip_sec = u3.get("deck_floor_clip_sec")
-                    if clip_sec is not None and (
-                        not _is_number(clip_sec) or not (1.0 <= float(clip_sec) <= 120.0)
-                    ):
-                        raise DeckValidationError(
-                            f"Slide {sid}: universe3d.deck_floor_clip_sec must be in 1..120"
-                        )
-            mat_preset = u3.get("material_preset", "raw")
-            if mat_preset not in ("cyber_crystal", "liquid_chrome", "neon_glass", "raw"):
-                raise DeckValidationError(
-                    f"Slide {sid}: universe3d.material_preset must be "
-                    "cyber_crystal|liquid_chrome|neon_glass|raw"
-                )
-            if check_assets and not (PUBLIC_DIR / "cinema" / "universe3d_skybox_360.jpg").is_file():
-                raise DeckValidationError(
-                    f"Slide {sid}: universe_inside_3d requires public/cinema/universe3d_skybox_360.jpg"
-                )
-
-        if stype == "brain_graph_3d":
-            brain = slide.get("brain")
-            if not isinstance(brain, dict):
-                raise DeckValidationError(f"Slide {sid}: brain_graph_3d requires a brain object")
-            hub_label = brain.get("hub_label")
-            if not isinstance(hub_label, str) or not hub_label.strip():
-                raise DeckValidationError(f"Slide {sid}: brain.hub_label must be a non-empty string")
-            nodes = brain.get("nodes")
-            if not isinstance(nodes, list) or not (4 <= len(nodes) <= 14):
-                raise DeckValidationError(f"Slide {sid}: brain.nodes must have 4..14 items")
-            n_ids: set[str] = set()
-            hub_count = 0
-            for n_idx, node in enumerate(nodes):
-                if not isinstance(node, dict):
-                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] must be an object")
-                nid = node.get("id")
-                if not isinstance(nid, str) or not nid.strip() or nid in n_ids:
-                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing or duplicate id")
-                n_ids.add(nid)
-                for req in ("label", "color"):
-                    if not isinstance(node.get(req), str) or not str(node.get(req)).strip():
-                        raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}] missing {req!r}")
-                for axis in ("x", "y"):
-                    if not _is_number(node.get(axis)) or not (0.0 <= float(node[axis]) <= 1.0):
-                        raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].{axis} must be in [0,1]")
-                if node.get("z") is not None and (
-                    not _is_number(node["z"]) or not (0.0 <= float(node["z"]) <= 1.0)
-                ):
-                    raise DeckValidationError(f"Slide {sid}: brain.nodes[{n_idx}].z must be in [0,1]")
-                role = node.get("role")
-                if role is not None and role not in ("hub", "cluster", "leaf"):
-                    raise DeckValidationError(
-                        f"Slide {sid}: brain.nodes[{n_idx}].role must be hub|cluster|leaf"
-                    )
-                if role == "hub" or nid == "hub":
-                    hub_count += 1
-            if hub_count < 1:
-                raise DeckValidationError(f"Slide {sid}: brain.nodes needs exactly one hub (role=hub or id=hub)")
-            edges = brain.get("edges")
-            if not isinstance(edges, list) or not (3 <= len(edges) <= 24):
-                raise DeckValidationError(f"Slide {sid}: brain.edges must have 3..24 items")
-            for e_idx, edge in enumerate(edges):
-                if not isinstance(edge, dict):
-                    raise DeckValidationError(f"Slide {sid}: brain.edges[{e_idx}] must be an object")
-                fr, to = edge.get("from"), edge.get("to")
-                if fr not in n_ids or to not in n_ids:
-                    raise DeckValidationError(
-                        f"Slide {sid}: brain.edges[{e_idx}] endpoints must reference node ids"
-                    )
-            ticker = brain.get("ticker_lines")
-            if not isinstance(ticker, list) or not (1 <= len(ticker) <= 8) or not all(
-                isinstance(x, str) and x.strip() for x in ticker
-            ):
-                raise DeckValidationError(f"Slide {sid}: brain.ticker_lines must be 1..8 non-empty strings")
-            if brain.get("focus_id") is not None and brain["focus_id"] not in n_ids:
-                raise DeckValidationError(f"Slide {sid}: brain.focus_id must match a node id")
-            if brain.get("particle_count") is not None:
-                pc = brain["particle_count"]
-                if isinstance(pc, bool) or not isinstance(pc, int) or not (200 <= pc <= 8000):
-                    raise DeckValidationError(f"Slide {sid}: brain.particle_count must be int in 200..8000")
-            if brain.get("beam_palette") is not None:
-                bp = brain["beam_palette"]
-                if not isinstance(bp, list) or not (1 <= len(bp) <= 8) or not all(
-                    isinstance(x, str) and x.strip() for x in bp
-                ):
-                    raise DeckValidationError(f"Slide {sid}: brain.beam_palette must be 1..8 hex strings")
-            for opt_f, lo, hi in (
-                ("camera_orbit_deg_per_sec", 0.5, 40.0),
-                ("camera_radius", 4.0, 24.0),
-                ("aurora_intensity", 0.0, 2.0),
-                ("bloom_hint", 0.0, 3.0),
-            ):
-                if brain.get(opt_f) is not None:
-                    fv = brain[opt_f]
-                    if not _is_number(fv) or not (lo <= float(fv) <= hi):
-                        raise DeckValidationError(f"Slide {sid}: brain.{opt_f} must be in [{lo}, {hi}]")
-            if brain.get("hub_color") is not None and (
-                not isinstance(brain["hub_color"], str) or not str(brain["hub_color"]).strip()
-            ):
-                raise DeckValidationError(f"Slide {sid}: brain.hub_color must be a non-empty string")
-
-        if stype == "silicon_inside_3d":
-            silicon = slide.get("silicon")
-            if not isinstance(silicon, dict):
-                raise DeckValidationError(f"Slide {sid}: silicon_inside_3d requires a silicon object")
-            for req in ("stage_label", "chip_focus"):
-                if not isinstance(silicon.get(req), str) or not str(silicon.get(req)).strip():
-                    raise DeckValidationError(f"Slide {sid}: silicon.{req} must be a non-empty string")
-            model = silicon.get("model") or "cinema/silicon_inside/motherboard.glb"
-            model_rel = _validate_safe_public_rel(model, "silicon.model", sid)
-            if Path(model_rel).suffix.lower() not in {".glb", ".gltf"}:
-                raise DeckValidationError(f"Slide {sid}: silicon.model must be .glb/.gltf")
-            if check_assets and not (PUBLIC_DIR / model_rel).is_file():
-                raise DeckValidationError(f"Slide {sid}: silicon.model not found: {PUBLIC_DIR / model_rel}")
-            silicon["model"] = model_rel
-            if silicon.get("plate") is not None:
-                plate_rel = _validate_safe_public_rel(silicon.get("plate"), "silicon.plate", sid)
-                if Path(plate_rel).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
-                    raise DeckValidationError(f"Slide {sid}: silicon.plate must be an image")
-                if check_assets and not (PUBLIC_DIR / plate_rel).is_file():
-                    raise DeckValidationError(f"Slide {sid}: silicon.plate not found: {PUBLIC_DIR / plate_rel}")
-                silicon["plate"] = plate_rel
-            cam = silicon.get("camera_mode")
-            if cam is not None and cam not in ("fly", "macro", "top", "orbit"):
-                raise DeckValidationError(
-                    f"Slide {sid}: silicon.camera_mode must be fly|macro|top|orbit"
-                )
-            ticks = silicon.get("ticker_lines")
-            if ticks is not None:
-                if not isinstance(ticks, list) or not (1 <= len(ticks) <= 8) or not all(
-                    isinstance(x, str) and x.strip() for x in ticks
-                ):
-                    raise DeckValidationError(f"Slide {sid}: silicon.ticker_lines must be 1..8 non-empty strings")
-            wrap_layers = silicon.get("wrap_layers")
-            if wrap_layers is not None:
-                if not isinstance(wrap_layers, list) or not (2 <= len(wrap_layers) <= 8):
-                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers must be 2..8 layer objects")
-                for w_idx, layer in enumerate(wrap_layers):
-                    if not isinstance(layer, dict):
-                        raise DeckValidationError(f"Slide {sid}: silicon.wrap_layers[{w_idx}] must be an object")
-                    w_file = _validate_safe_public_rel(layer.get("file"), f"silicon.wrap_layers[{w_idx}].file", sid)
-                    if Path(w_file).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
-                        raise DeckValidationError(
-                            f"Slide {sid}: silicon.wrap_layers[{w_idx}].file must be an image"
-                        )
-                    if check_assets and not (PUBLIC_DIR / w_file).is_file():
-                        raise DeckValidationError(
-                            f"Slide {sid}: silicon.wrap_layers[{w_idx}].file not found: {PUBLIC_DIR / w_file}"
-                        )
-                    layer["file"] = w_file
-                    if layer.get("at") is not None:
-                        atv = layer["at"]
-                        if not _is_number(atv) or not (0.0 <= float(atv) <= 1.0):
-                            raise DeckValidationError(
-                                f"Slide {sid}: silicon.wrap_layers[{w_idx}].at must be in [0,1]"
-                            )
-            if silicon.get("wrap_mask") is not None:
-                wm = _validate_safe_public_rel(silicon.get("wrap_mask"), "silicon.wrap_mask", sid)
-                if Path(wm).suffix.lower() not in ALLOWED_CINEMA_IMAGE_EXTS:
-                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask must be an image")
-                if check_assets and not (PUBLIC_DIR / wm).is_file():
-                    raise DeckValidationError(f"Slide {sid}: silicon.wrap_mask not found: {PUBLIC_DIR / wm}")
-                silicon["wrap_mask"] = wm
+        if type_phase == 1:
+            type_check(slide, sid, stype, deck=deck, check_assets=check_assets, lang=lang,
+                       default_speaker=default_speaker)
 
         for jl_key in ("audio_lead_sec", "audio_lag_sec"):
             if slide.get(jl_key) is not None:
@@ -1658,17 +1755,9 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True) -> None:
                 )
             except MusicDirectorError as exc:
                 raise DeckValidationError(str(exc)) from exc
-        if stype == "kpi":
-            kpis = slide.get("kpis") or []
-            if not (1 <= len(kpis) <= 4):
-                raise DeckValidationError(f"Slide {sid}: kpi needs 1..4 kpis, got {len(kpis)}")
-            for k in kpis:
-                if not isinstance(k, dict):
-                    raise DeckValidationError(f"Slide {sid}: each kpi must be an object with value and label")
-                value = str(k.get("value", "")).strip()
-                label = str(k.get("label", "")).strip()
-                if not value or len(value) > 12 or not label:
-                    raise DeckValidationError(f"Slide {sid}: each kpi needs value (1..12 chars) and label")
+        if type_phase == 2:
+            type_check(slide, sid, stype, deck=deck, check_assets=check_assets, lang=lang,
+                       default_speaker=default_speaker)
 
 
 def build_ambient_bed(duration_sec: int, sr: int) -> bytes:
