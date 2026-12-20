@@ -117,6 +117,23 @@ def _tasks_available() -> dict[str, str]:
     return out
 
 
+def _models_status() -> dict[str, Any]:
+    """Report which default models are active on this worker and why TRELLIS/FLUX may fall back."""
+    has_hf = bool((os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or "").strip())
+    trellis_st = _trellis_status()
+    triposr_ok = (TRIPOSR_DIR / "tsr").is_dir()
+    img3d = "TRELLIS-image-large" if trellis_st == "ok" else ("TripoSR" if triposr_ok else "none")
+    out: dict[str, Any] = {
+        "gen_2d": "FLUX.1-schnell" if has_hf else "SDXL-Turbo",
+        "flux_token_present": has_hf,
+        "gen_video": "LTX-Video",
+        "image_to_3d": img3d,
+    }
+    if trellis_st != "ok":
+        out["trellis_reason"] = trellis_st
+    return out
+
+
 @app.get("/health/live")
 def live() -> dict[str, Any]:
     return {"status": "LIVE"}
@@ -127,7 +144,7 @@ def ready(request: Request) -> JSONResponse:
     if not _authorized(request):
         return JSONResponse({"status": "UNAUTHORIZED"}, status_code=401)
     gpu = _gpu_info()
-    body = {**gpu, "tasks": _tasks_available(), "done": _STATE["done"], "failed": _STATE["failed"],
+    body = {**gpu, "tasks": _tasks_available(), "models": _models_status(), "done": _STATE["done"], "failed": _STATE["failed"],
             "uptime_sec": int(time.time() - _STATE["started"])}
     if not gpu["cuda"] and not ALLOW_CPU:
         return JSONResponse({**body, "status": "NOT_READY", "reason": gpu["reason"]}, status_code=503)

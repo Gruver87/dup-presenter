@@ -175,7 +175,7 @@ def probe_ready() -> dict[str, Any]:
     except SoftRefuse as exc:
         return {"state": exc.code, "reason": str(exc), "url": worker_url()}
     body = _json(raw)
-    out = {k: body[k] for k in ("gpu", "vram_free_mb", "vram_total_mb", "tasks", "done", "failed", "busy_sec") if k in body}
+    out = {k: body[k] for k in ("gpu", "vram_free_mb", "vram_total_mb", "tasks", "models", "done", "failed", "busy_sec") if k in body}
     out.update(url=worker_url(), latency_ms=int((time.time() - t0) * 1000))
     if status == 200 and body.get("status") == "READY":
         return {**out, "state": "READY"}

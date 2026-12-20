@@ -201,11 +201,14 @@
     const dot = $("tlWorkerDot");
     dot.textContent = W_STATE_RU[w.state] || w.state || "?";
     dot.className = "tl-w-dot " + (w.state === "READY" ? "ok" : w.state === "DISCONNECTED" ? "" : "bad");
+    const m = w.models || null;
+    const modelsLine = m ? `2D: ${m.gen_2d || "?"}${m.flux_token_present ? " (HF_TOKEN ✓)" : ""} · видео: ${m.gen_video || "?"} · 3D: ${m.image_to_3d || "нет"}${m.trellis_reason ? ` (TRELLIS: ${m.trellis_reason})` : ""}` : "";
+    if ($("tlWorkerBtn")) $("tlWorkerBtn").title = modelsLine ? `GPU-воркер · ${modelsLine}` : "GPU-воркер";
     if (!W.open) return;
     const loc = st.local || {};
     const tasks = w.tasks ? Object.entries(w.tasks).map(([k, v]) => `${k}: ${v === "ok" ? "✓" : v}`).join(" · ") : "";
     $("tlWorkerState").innerHTML = `<b>Этот компьютер:</b> CPU ${Math.round(loc.cpu_percent || 0)}% · память ${Math.round(loc.ram_percent || 0)}% · QuickSync ${loc.quicksync ? "✓" : "нет"} · удаление фона ${loc.rembg ? "✓" : "нет rembg"}<br>
-      <b>GPU-воркер:</b> ${esc(W_STATE_RU[w.state] || w.state)}${w.gpu ? ` · ${esc(w.gpu)}, свободно ${w.vram_free_mb} МБ` : ""}${w.latency_ms != null ? ` · ответ ${w.latency_ms} мс` : ""}${w.reason ? ` · ${esc(w.reason)}` : ""}${tasks ? `<br><span class="tl-hint" style="margin:0;">${esc(tasks)}</span>` : ""}<br>
+      <b>GPU-воркер:</b> ${esc(W_STATE_RU[w.state] || w.state)}${w.gpu ? ` · ${esc(w.gpu)}, свободно ${w.vram_free_mb} МБ` : ""}${w.latency_ms != null ? ` · ответ ${w.latency_ms} мс` : ""}${w.reason ? ` · ${esc(w.reason)}` : ""}${modelsLine ? `<br><span class="tl-hint" style="margin:0;">Модели: ${esc(modelsLine)}</span>` : ""}${tasks ? `<br><span class="tl-hint" style="margin:0;">${esc(tasks)}</span>` : ""}<br>
       <b>Платные сервисы:</b> ${st.paid && st.paid.state === "CONFIRM" ? "только с подтверждением цены" : "закрыты"}`;
     if (w.url && !$("tlWorkerUrl").value) $("tlWorkerUrl").value = w.url;
   }

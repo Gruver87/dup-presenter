@@ -215,6 +215,29 @@ class GpuWorkerModelRoutingTests(unittest.TestCase):
                 self.assertEqual(pipe_calls[-1]["num_frames"], sent, asked)
             self.assertEqual(gw._STATE["model"], "LTX-Video")
 
+    def test_models_status_reports_flux_token_and_trellis_reason(self) -> None:
+        with (
+            mock.patch.dict("os.environ", {"HF_TOKEN": "", "HUGGING_FACE_HUB_TOKEN": ""}, clear=False),
+            mock.patch.object(gw, "_trellis_status", return_value="нет kaolin"),
+            mock.patch.object(gw, "TRIPOSR_DIR", Path("/nonexistent-triposr")),
+        ):
+            m = gw._models_status()
+        self.assertEqual(m["gen_2d"], "SDXL-Turbo")
+        self.assertFalse(m["flux_token_present"])
+        self.assertEqual(m["gen_video"], "LTX-Video")
+        self.assertEqual(m["image_to_3d"], "none")
+        self.assertEqual(m["trellis_reason"], "нет kaolin")
+
+        with (
+            mock.patch.dict("os.environ", {"HF_TOKEN": "TEST_PLACEHOLDER_NOT_A_KEY"}, clear=False),
+            mock.patch.object(gw, "_trellis_status", return_value="ok"),
+        ):
+            m2 = gw._models_status()
+        self.assertEqual(m2["gen_2d"], "FLUX.1-schnell")
+        self.assertTrue(m2["flux_token_present"])
+        self.assertEqual(m2["image_to_3d"], "TRELLIS-image-large")
+        self.assertNotIn("trellis_reason", m2)
+
 
 if __name__ == "__main__":
     unittest.main()
