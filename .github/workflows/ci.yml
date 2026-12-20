@@ -68,6 +68,36 @@ jobs:
       - name: Remotion cinema_stage smoke (2 actors, studio stage, AnimationMixer + morph lip-sync + camera cut)
         run: python scripts/ci_cinema_stage_smoke.py
 
+  # pyproject.toml declares Python >=3.11 and lists 3.11-3.13: unit tests on the versions the main job does not use.
+  verify-python:
+    name: verify-python (${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install JS dependencies
+        run: npm ci
+      - name: Install Python test deps
+        run: python -m pip install -r requirements-dev.txt
+      - name: Install Playwright Chromium and ffmpeg
+        run: |
+          python -m playwright install --with-deps chromium
+          python -m playwright install ffmpeg
+      - name: Python syntax check
+        run: python -m py_compile scripts/*.py
+      - name: Unit tests
+        run: python -m unittest discover -s tests -q
+
   # Lean Windows gate: tsc + eslint + python unit tests (no Remotion GPU smoke).
   # macOS omitted for now: Remotion compositor-darwin ffmpeg on macos-latest
   # fails dyld (missing libavdevice.dylib) across media_qa/ffprobe tests.
