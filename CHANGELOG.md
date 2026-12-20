@@ -4,6 +4,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **GPU worker: TripoSR loads under transformers >= 5.** `gpu_worker_server._load_triposr()` falls back to a
+  manual load with checkpoint keys remapped (`encoder.layer.*.attention.attention.*` →
+  `layers.*.attention.*_proj`, `intermediate/output dense` → `mlp fc1/fc2`) when the standard load fails on
+  `state_dict` keys; TripoSR's own pin is transformers 4.35, whose CLIP layout the checkpoint still uses.
+  Verified live on a Secure RTX 4090 pod: strict load OK, image-to-3d produced a 1.9 MB GLB in 5.5 s.
+- **Install recipes: torchmcubes needs `--no-build-isolation`.** Pod bootstrap (`_start_gpu_worker.ps1`,
+  best-effort) and the Colab notebook now install `pybind11` + `scikit-build-core` and build torchmcubes
+  with `--no-build-isolation`; pip's isolated build env has no torch, so metadata generation failed before.
+
 ## [0.1.65] - 2026-12-20
 
 Target release: v0.1.65

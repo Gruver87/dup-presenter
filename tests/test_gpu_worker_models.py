@@ -239,5 +239,101 @@ class GpuWorkerModelRoutingTests(unittest.TestCase):
         self.assertNotIn("trellis_reason", m2)
 
 
+class TriposrRemapKeyTests(unittest.TestCase):
+    def test_remaps_transformers4_clip_names_to_transformers5(self) -> None:
+        cases = {
+            "image_tokenizer.model.encoder.layer.0.attention.attention.query.weight": (
+                "image_tokenizer.model.layers.0.attention.q_proj.weight"
+            ),
+            "image_tokenizer.model.encoder.layer.3.attention.attention.key.bias": (
+                "image_tokenizer.model.layers.3.attention.k_proj.bias"
+            ),
+            "image_tokenizer.model.encoder.layer.11.attention.attention.value.weight": (
+                "image_tokenizer.model.layers.11.attention.v_proj.weight"
+            ),
+            "image_tokenizer.model.encoder.layer.1.attention.output.dense.weight": (
+                "image_tokenizer.model.layers.1.attention.o_proj.weight"
+            ),
+            "image_tokenizer.model.encoder.layer.2.intermediate.dense.weight": (
+                "image_tokenizer.model.layers.2.mlp.fc1.weight"
+            ),
+            "image_tokenizer.model.encoder.layer.2.output.dense.bias": (
+                "image_tokenizer.model.layers.2.mlp.fc2.bias"
+            ),
+            "image_tokenizer.model.encoder.layer.4.layernorm_before.weight": (
+                "image_tokenizer.model.layers.4.layernorm_before.weight"
+            ),
+        }
+        for old, new in cases.items():
+            with self.subTest(old=old):
+                self.assertEqual(gw._triposr_remap_key(old), new)
+
+    def test_leaves_non_encoder_keys_unchanged(self) -> None:
+        for key in (
+            "image_tokenizer.model.embeddings.patch_embedding.weight",
+            "image_tokenizer.model.post_layernorm.weight",
+            "backbone.net.0.weight",
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(gw._triposr_remap_key(key), key)
+
+
+class TriposrLoadFallbackTests(unittest.TestCase):
+    def test_remapped_fallback_when_standard_load_fails_on_state_dict(self) -> None:
+        loaded: dict[str, object] = {}
+
+        class FakeTSR:
+            def __init__(self, cfg: object) -> None:
+                self.cfg = cfg
+
+            @classmethod
+            def from_pretrained(cls, *args: object, **kwargs: object) -> object:
+                raise RuntimeError("Error(s) in loading state_dict for TSR: Missing key(s)")
+
+            def load_state_dict(self, sd: dict, strict: bool = False) -> None:
+                loaded["sd"] = sd
+                loaded["strict"] = strict
+
+        fake_torch = _fake_torch()
+        fake_torch.load = lambda *a, **k: {  # type: ignore[attr-defined]
+            "image_tokenizer.model.encoder.layer.0.attention.attention.query.weight": "W",
+            "backbone.net.0.weight": "B",
+        }
+        fake_hub = types.ModuleType("huggingface_hub")
+        fake_hub.hf_hub_download = lambda repo, fn: f"/fake/{fn}"  # type: ignore[attr-defined]
+        fake_omegaconf = types.ModuleType("omegaconf")
+
+        class _OmegaConf:
+            @staticmethod
+            def load(path: str) -> dict:
+                return {"cfg_from": path}
+
+            @staticmethod
+            def resolve(cfg: object) -> None:
+                return None
+
+        fake_omegaconf.OmegaConf = _OmegaConf  # type: ignore[attr-defined]
+        with mock.patch.dict(sys.modules, {"torch": fake_torch, "huggingface_hub": fake_hub, "omegaconf": fake_omegaconf}):
+            model = gw._load_triposr(FakeTSR)
+        self.assertIsInstance(model, FakeTSR)
+        self.assertEqual(loaded["strict"], True)
+        self.assertEqual(
+            loaded["sd"],
+            {
+                "image_tokenizer.model.layers.0.attention.q_proj.weight": "W",
+                "backbone.net.0.weight": "B",
+            },
+        )
+
+    def test_non_state_dict_errors_propagate(self) -> None:
+        class FakeTSR:
+            @classmethod
+            def from_pretrained(cls, *args: object, **kwargs: object) -> object:
+                raise RuntimeError("network unreachable")
+
+        with self.assertRaisesRegex(RuntimeError, "network unreachable"):
+            gw._load_triposr(FakeTSR)
+
+
 if __name__ == "__main__":
     unittest.main()

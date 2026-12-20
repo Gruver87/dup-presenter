@@ -50,8 +50,8 @@ if INSTALL_VIDEO or INSTALL_TEXT_TO_IMAGE:
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 if INSTALL_3D:
     subprocess.run(["git", "clone", "-q", "--depth", "1", "https://github.com/VAST-AI-Research/TripoSR.git", "/content/TripoSR"], check=False)
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "omegaconf", "einops", "huggingface_hub", "imageio[ffmpeg]",
-                    "git+https://github.com/tatsy/torchmcubes.git"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-build-isolation", "omegaconf", "einops", "huggingface_hub", "imageio[ffmpeg]",
+                    "pybind11", "scikit-build-core", "git+https://github.com/tatsy/torchmcubes.git"], check=True)
 print("Установка закончена")
 """
 

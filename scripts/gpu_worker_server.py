@@ -253,6 +253,45 @@ def _trellis() -> Any:
     return _MODELS["trellis"]
 
 
+def _triposr_remap_key(key: str) -> str:
+    """Map a TripoSR checkpoint key (transformers 4.35 CLIP layout) to the transformers >= 5 layout.
+
+    transformers 5 renamed the CLIP vision encoder internals (encoder.layer.*.attention.attention.*
+    -> layers.*.attention.*_proj, intermediate/output dense -> mlp fc1/fc2). The stabilityai/TripoSR
+    checkpoint still ships the old names, so a strict load under transformers >= 5 fails with
+    missing/unexpected state_dict keys; renaming the keys makes it load (verified live on a 4090 pod).
+    Keys outside the vision encoder are returned unchanged.
+    """
+    key = key.replace(".model.encoder.layer.", ".model.layers.")
+    key = key.replace(".attention.attention.query.", ".attention.q_proj.")
+    key = key.replace(".attention.attention.key.", ".attention.k_proj.")
+    key = key.replace(".attention.attention.value.", ".attention.v_proj.")
+    key = key.replace(".attention.output.dense.", ".attention.o_proj.")
+    key = key.replace(".intermediate.dense.", ".mlp.fc1.")
+    key = key.replace(".output.dense.", ".mlp.fc2.")
+    return key
+
+
+def _load_triposr(TSR: Any) -> Any:
+    """Load TripoSR, remapping checkpoint keys when the installed transformers renamed CLIP modules."""
+    try:
+        return TSR.from_pretrained("stabilityai/TripoSR", config_name="config.yaml", weight_name="model.ckpt")
+    except RuntimeError as exc:
+        if "state_dict" not in str(exc):
+            raise
+    # Fallback mirrors TSR.from_pretrained (tsr/system.py) with remapped checkpoint keys.
+    import torch
+    from huggingface_hub import hf_hub_download
+    from omegaconf import OmegaConf
+
+    cfg = OmegaConf.load(hf_hub_download("stabilityai/TripoSR", "config.yaml"))
+    OmegaConf.resolve(cfg)
+    model = TSR(cfg)
+    ckpt = torch.load(hf_hub_download("stabilityai/TripoSR", "model.ckpt"), map_location="cpu")
+    model.load_state_dict({_triposr_remap_key(k): v for k, v in ckpt.items()}, strict=True)
+    return model
+
+
 def _triposr() -> Any:
     if "triposr" not in _MODELS:
         import sys
@@ -262,7 +301,7 @@ def _triposr() -> Any:
         sys.path.insert(0, str(TRIPOSR_DIR))
         from tsr.system import TSR
 
-        model = TSR.from_pretrained("stabilityai/TripoSR", config_name="config.yaml", weight_name="model.ckpt")
+        model = _load_triposr(TSR)
         model.renderer.set_chunk_size(8192)
         _MODELS["triposr"] = model.to(_device())
     return _MODELS["triposr"]
