@@ -8,7 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.63
 
-CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50589435381
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50590322237
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50589933695
+Tagged at `df6c0ef`, published to PyPI (`dup-presenter==0.1.63`) via OIDC Trusted Publishing.
 
 - **Fix: GPU worker requests carry a `User-Agent`** (`worker_mesh`): the Runpod proxy (Cloudflare error 1010)
   answers HTTP 403 to urllib's default `Python-urllib` User-Agent, so `probe_ready` and every task via a
