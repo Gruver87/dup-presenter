@@ -44,11 +44,9 @@ def _shipped_sources() -> list[Path]:
         rel = p.relative_to(ROOT).as_posix()
         if p.suffix not in {".py", ".mjs"} or rel.startswith(("scripts/_", "scripts/experiments/")):
             continue
-        if p.name == "env_registry.py":
-            continue
         out.append(p)
     out.extend(sorted((ROOT / "dup_presenter").rglob("*.py")))
-    return out
+    return [p for p in out if p.name != "env_registry.py"]
 
 
 def _scan() -> tuple[set[str], set[str], str]:

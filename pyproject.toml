@@ -68,7 +68,7 @@ select = ["F", "E9", "W6", "B"]
 ignore = ["B904", "B905"]
 
 [tool.coverage.run]
-source = ["scripts"]
+source = ["scripts", "dup_presenter/engine"]
 # Not measurable in unit tests: Blender-only scripts (import bpy, run inside Blender) and
 # one-off audit runners. Host-side Blender code (blender_stage_export, blender_master) stays measured.
 omit = [

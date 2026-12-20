@@ -48,10 +48,10 @@ jobs:
           python -m playwright install ffmpeg
 
       - name: Python syntax check
-        run: python -m py_compile scripts/*.py
+        run: python -m py_compile scripts/*.py dup_presenter/*.py dup_presenter/engine/*.py
 
       - name: "Python lint (rules from pyproject.toml [tool.ruff.lint])"
-        run: python -m ruff check scripts tests
+        run: python -m ruff check scripts tests dup_presenter
 
       - name: Run presenter gate tests (with coverage)
         run: python -m coverage run -m unittest discover -s tests -v
@@ -94,7 +94,7 @@ jobs:
           python -m playwright install --with-deps chromium
           python -m playwright install ffmpeg
       - name: Python syntax check
-        run: python -m py_compile scripts/*.py
+        run: python -m py_compile scripts/*.py dup_presenter/*.py dup_presenter/engine/*.py
       - name: Unit tests
         run: python -m unittest discover -s tests -q
 
@@ -136,6 +136,6 @@ jobs:
           python -m playwright install chromium
           python -m playwright install ffmpeg
       - name: Python lint
-        run: python -m ruff check scripts tests
+        run: python -m ruff check scripts tests dup_presenter
       - name: Unit tests
         run: python -m unittest discover -s tests -q
