@@ -16,8 +16,6 @@ import json
 import os
 import re
 import sys
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -31,6 +29,7 @@ from archive_sources import (  # noqa: E402
     search_openverse,
     search_wikimedia,
 )
+from llm_client import LLMError, chat_completion  # noqa: E402
 from secret_guard import EgressApprovalRequired, install_egress_guard  # noqa: E402
 from stock_media import StockMediaError, search_stock_items, validate_query  # noqa: E402
 from visual_sourcing import (  # noqa: E402
@@ -239,35 +238,23 @@ def _default_llm_call(system_prompt: str, user_prompt: str) -> dict[str, Any]:
         or os.environ.get("DEEPSEEK_MODEL")
         or ("gpt-4o-mini" if is_openai else "deepseek-chat")
     )
-    payload = {
-        "model": model,
-        "max_tokens": 1024,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
-    req = urllib.request.Request(
-        f"{base}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SEC) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except EgressApprovalRequired:
-        raise
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
-        raise RealMediaError(f"real-media LLM request failed: {type(exc).__name__}: {exc}") from exc
-    choices = data.get("choices") or []
-    content = ((choices[0].get("message") or {}).get("content")) if choices else ""
+        res = chat_completion(
+            base_url=base,
+            api_key=api_key,
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_tokens=1024,
+            json_object=True,
+            timeout=LLM_TIMEOUT_SEC,
+        )
+    except LLMError as exc:
+        raise RealMediaError(f"real-media LLM request failed: {exc.kind}: {exc}") from exc
     try:
-        return _extract_json_object(content)
+        return _extract_json_object(res.content)
     except IdeaEngineError as exc:
         raise RealMediaError(f"real-media LLM returned invalid JSON: {exc}") from exc
 

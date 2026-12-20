@@ -38,6 +38,7 @@ from secret_guard import (
     install_egress_guard,
     redact_secrets,
 )
+from llm_client import LLMError, chat_completion
 from web_search import WebSearchError, configured_provider as web_search_provider, search_snippets
 
 install_egress_guard()
@@ -428,35 +429,23 @@ def _synthesize_with_llm(question: str, evidence: list[dict[str, Any]], sources:
     principles = load_working_principles()
     system_text, user_text = build_synthesis_messages(question, evidence, sources, principles)
     assert_no_secrets_in_text(system_text + user_text, context="LLM research prompt")
-    payload = json.dumps(
-        {
-            "model": model,
-            "messages": [
+    try:
+        res = chat_completion(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            messages=[
                 {"role": "system", "content": system_text},
                 {"role": "user", "content": user_text},
             ],
-            "temperature": 0.1,
-            "max_tokens": 700,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        f"{base_url}/chat/completions",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "DUP-Presenter-Research/1.0",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30.0) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        return redact_secrets(str(data["choices"][0]["message"]["content"]).strip())
-    except (OutboundThreatError, SecretLeakError):
-        raise
-    except Exception:
+            temperature=0.1,
+            max_tokens=700,
+            timeout=30.0,
+            user_agent="DUP-Presenter-Research/1.0",
+        )
+    except LLMError:
         return None
+    return redact_secrets(res.content.strip()) or None
 
 
 def _deterministic_answer(question: str, evidence: list[dict[str, Any]], check: dict[str, Any]) -> str:

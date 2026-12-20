@@ -7,8 +7,6 @@ import logging
 import os
 import re
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +23,7 @@ from urllib.parse import parse_qs
 
 from asset_store import AssetStoreError, PUBLIC_DIR as ASSETS_PUBLIC_DIR, inspect_asset, search_free_archives  # noqa: E402
 from cloud_llm import cloud_llm_config  # noqa: E402
+from llm_client import LLMError, chat_completion  # noqa: E402
 from console_system import (  # noqa: E402
     _load_user_env_into_os,
     _valid_slug,
@@ -583,32 +582,25 @@ def dispatch_get(h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> Non
                 srv._sync_internet_approvals(True)
                 api_key, base_url, cloud_model = cloud
                 try:
-                    req_body = json.dumps(
-                        {
-                            "model": cloud_model,
-                            "temperature": 0.0,
-                            "max_tokens": 30,
-                            "messages": [
-                                {
-                                    "role": "system",
-                                    "content": "Translate the user's Russian image search request into 2-4 concise English keywords for Wikimedia/NASA/Openverse. Output ONLY the English keywords, no quotes, no punctuation.",
-                                },
-                                {"role": "user", "content": q},
-                            ],
-                        }
-                    ).encode("utf-8")
-                    req = urllib.request.Request(
-                        f"{base_url}/chat/completions",
-                        data=req_body,
-                        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                        method="POST",
+                    res = chat_completion(
+                        base_url=base_url,
+                        api_key=api_key,
+                        model=cloud_model,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": "Translate the user's Russian image search request into 2-4 concise English keywords for Wikimedia/NASA/Openverse. Output ONLY the English keywords, no quotes, no punctuation.",
+                            },
+                            {"role": "user", "content": q},
+                        ],
+                        temperature=0.0,
+                        max_tokens=30,
+                        timeout=12.0,
                     )
-                    with urllib.request.urlopen(req, timeout=12.0) as resp:
-                        raw = json.loads(resp.read().decode("utf-8", errors="replace"))
-                    cand = str((((raw.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip().strip('"\'.,')
+                    cand = res.content.strip().strip('"\'.,')
                     if cand and len(cand) <= 80:
                         translated_q = cand
-                except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
+                except LLMError as exc:
                     translate_warning = f"{type(exc).__name__}: {exc}"
                     logging.getLogger(__name__).warning(
                         "Archive search query translation failed; using original query: %s",

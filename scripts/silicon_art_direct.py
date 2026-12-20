@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.request
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from llm_client import LLMError, chat_completion, strip_code_fences  # noqa: E402
 OUT = ROOT / "work" / "silicon_inside_storyboard.json"
 
 PROMPT = """
@@ -42,30 +45,25 @@ def main() -> None:
         or "https://api.deepseek.com/v1"
     ).rstrip("/")
     model = os.environ.get("DEEPSEEK_MODEL") or os.environ.get("DUP_LLM_MODEL") or "deepseek-chat"
-    body = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": "Return only a JSON object. No markdown."},
-            {"role": "user", "content": PROMPT},
-        ],
-        "temperature": 0.85,
-        "max_tokens": 2200,
-    }
-    req = urllib.request.Request(
-        base + "/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        raw = json.loads(resp.read().decode("utf-8"))
-    text = raw["choices"][0]["message"]["content"].strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[1]
-        text = text.rsplit("```", 1)[0].strip()
-        if text.lower().startswith("json"):
-            text = text[4:].strip()
-    obj = json.loads(text)
+    try:
+        res = chat_completion(
+            base_url=base,
+            api_key=key,
+            model=model,
+            messages=[
+                {"role": "system", "content": "Return only a JSON object. No markdown."},
+                {"role": "user", "content": PROMPT},
+            ],
+            temperature=0.85,
+            max_tokens=2200,
+            timeout=120,
+        )
+    except LLMError as exc:
+        raise SystemExit(f"DeepSeek request failed: {exc}") from None
+    try:
+        obj = json.loads(strip_code_fences(res.content))
+    except ValueError:
+        raise SystemExit("DeepSeek returned text that is not a JSON object") from None
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {OUT}")

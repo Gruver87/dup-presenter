@@ -27,8 +27,6 @@ import math
 import os
 import re
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
@@ -41,6 +39,7 @@ from build_deck import (  # noqa: E402
 )
 from deck_constants import DEFAULT_SPEAKER_BY_LANG  # noqa: E402
 from idea_engine import SLUG_RE, slugify_topic  # noqa: E402
+from llm_client import LLMError, chat_completion  # noqa: E402
 from stock_media import StockMediaError, validate_query  # noqa: E402
 
 DECKS_DIR = ROOT / "decks"
@@ -106,40 +105,35 @@ def _llm_config() -> tuple[str, str, str]:
     return api_key, base, model
 
 
+_DIRECTOR_LLM_ERRORS = {
+    "config": "DeepSeek configuration refused: {detail}",
+    "http": "DeepSeek HTTP {status}: request refused, no fallback is used",
+    "network": "DeepSeek network error ({detail}): no fallback is used",
+    "invalid_json": "DeepSeek returned a non-JSON HTTP body",
+    "no_choices": "DeepSeek response has no choices",
+}
+
+
 def chat_json(messages: list[dict[str, str]]) -> dict[str, Any]:
     """One DeepSeek chat call that must return a single JSON object. Fail-closed on every error."""
     api_key, base, model = _llm_config()
-    payload = {
-        "model": model,
-        "messages": messages,
-        "max_tokens": LLM_MAX_TOKENS,
-        "temperature": LLM_TEMPERATURE,
-        "response_format": {"type": "json_object"},
-    }
-    req = urllib.request.Request(
-        f"{base}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SEC) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise DirectorScriptError(f"DeepSeek HTTP {exc.code}: request refused, no fallback is used") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise DirectorScriptError(
-            f"DeepSeek network error ({type(exc).__name__}): no fallback is used"
-        ) from None
-    except ValueError:
-        raise DirectorScriptError("DeepSeek returned a non-JSON HTTP body") from None
-
-    choices = data.get("choices") if isinstance(data, dict) else None
-    if not choices or not isinstance(choices, list) or not isinstance(choices[0], dict):
-        raise DirectorScriptError("DeepSeek response has no choices")
-    if choices[0].get("finish_reason") == "length":
+        res = chat_completion(
+            base_url=base,
+            api_key=api_key,
+            model=model,
+            messages=messages,
+            max_tokens=LLM_MAX_TOKENS,
+            temperature=LLM_TEMPERATURE,
+            json_object=True,
+            timeout=LLM_TIMEOUT_SEC,
+        )
+    except LLMError as exc:
+        raise DirectorScriptError(_DIRECTOR_LLM_ERRORS.get(exc.kind, "DeepSeek request failed").format(
+            status=exc.status, detail=exc)) from None
+    if res.finish_reason == "length":
         raise DirectorScriptError("DeepSeek response was truncated (finish_reason=length); shorten the act")
-    content = ((choices[0].get("message") or {}).get("content")) or ""
+    content = res.content
     try:
         parsed = json.loads(content)
     except (json.JSONDecodeError, TypeError) as exc:

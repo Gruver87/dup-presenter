@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from analyze_project import read_lines, redact_line  # noqa: E402
+from llm_client import LLMError, chat_completion  # noqa: E402
 from stock_media import StockMediaError, validate_query  # noqa: E402
 from ru_speech import LATIN_RU  # noqa: E402
 
@@ -246,25 +247,18 @@ def openai_compatible_chat(messages: list[dict], model_override: str = "") -> st
         raise PlanError("Cloud provider is not configured: set DUP_LLM_BASE_URL, DUP_LLM_MODEL and DUP_LLM_API_KEY.")
     if not base.startswith("https://"):
         raise PlanError("DUP_LLM_BASE_URL must use https:// (TLS verification is always on).")
-    body = json.dumps({
-        "model": model,
-        "messages": messages,
-        "temperature": 0.2,
-        "response_format": {"type": "json_object"},
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        f"{base}/chat/completions",
-        data=body,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=600) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise PlanError(f"Cloud provider returned HTTP {exc.code}") from exc
-    except urllib.error.URLError as exc:
-        raise PlanError(f"Cloud provider unreachable: {exc.reason}") from exc
-    return payload["choices"][0]["message"]["content"]
+        res = chat_completion(
+            base_url=base, api_key=key, model=model, messages=messages,
+            temperature=0.2, json_object=True, timeout=600,
+        )
+    except LLMError as exc:
+        if exc.kind == "http":
+            raise PlanError(f"Cloud provider returned HTTP {exc.status}") from exc
+        if exc.kind == "network":
+            raise PlanError(f"Cloud provider {exc}") from exc
+        raise PlanError(f"Cloud provider response refused: {exc}") from exc
+    return res.content
 
 
 def ollama_chat(model: str, messages: list[dict], host: str) -> str:

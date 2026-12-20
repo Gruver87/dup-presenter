@@ -168,47 +168,35 @@ def _post_art_stock_search(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: d
             if cloud:
                 api_key, base_url, cloud_model = cloud
                 try:
-                    import urllib.request as _ur
+                    from llm_client import LLMError, chat_completion
 
-                    req_body = json.dumps(
-                        {
-                            "model": cloud_model,
-                            "temperature": 0.0,
-                            "max_tokens": 40,
-                            "messages": [
-                                {
-                                    "role": "system",
-                                    "content": (
-                                        "Translate the user's Russian stock-photo request into "
-                                        "2-5 concise English keywords for Pexels/Pixabay. "
-                                        "Output ONLY the English keywords, no quotes."
-                                    ),
-                                },
-                                {"role": "user", "content": query},
-                            ],
-                        }
-                    ).encode("utf-8")
-                    req = _ur.Request(
-                        f"{base_url.rstrip('/')}/chat/completions",
-                        data=req_body,
-                        headers={
-                            "Authorization": f"Bearer {api_key}",
-                            "Content-Type": "application/json",
-                        },
-                        method="POST",
+                    res = chat_completion(
+                        base_url=base_url,
+                        api_key=api_key,
+                        model=cloud_model,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Translate the user's Russian stock-photo request into "
+                                    "2-5 concise English keywords for Pexels/Pixabay. "
+                                    "Output ONLY the English keywords, no quotes."
+                                ),
+                            },
+                            {"role": "user", "content": query},
+                        ],
+                        temperature=0.0,
+                        max_tokens=40,
+                        timeout=15.0,
                     )
-                    with _ur.urlopen(req, timeout=15.0) as resp:
-                        raw = json.loads(resp.read().decode("utf-8", errors="replace"))
-                    cand = str(
-                        (((raw.get("choices") or [{}])[0].get("message") or {}).get("content")) or ""
-                    ).strip().strip("\"'.,")
+                    cand = res.content.strip().strip("\"'.,")
                     # Keep only latin words for validate_query.
                     cand_clean = re.sub(r"[^A-Za-z \-]+", " ", cand).strip()
                     cand_clean = re.sub(r"\s+", " ", cand_clean)
                     if len(cand_clean) >= 2:
                         search_q = cand_clean[:60]
                         translated_q = search_q
-                except Exception:  # noqa: BLE001
+                except (LLMError, SecretLeakError):
                     # Fail-closed fallback for common RU intents (no silent wrong cloud).
                     low = query.lower()
                     if "четч" in low or "резк" in low or "ясн" in low:

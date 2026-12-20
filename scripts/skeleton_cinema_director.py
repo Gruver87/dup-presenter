@@ -184,25 +184,26 @@ def chat_deepseek(prompt: str) -> tuple[str, str]:
     if not cfg:
         raise DirectorError("missing DUP_LLM_API_KEY / DEEPSEEK_API_KEY / OPENAI_API_KEY")
     key, base, model = cfg
-    body = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": prompt},
-        ],
-        "temperature": 0.75,
-        "max_tokens": 3500,
-    }
-    req = urllib.request.Request(
-        base + "/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        raw = json.loads(resp.read().decode("utf-8"))
-    content = raw["choices"][0]["message"]["content"]
-    return content, model
+    from llm_client import LLMError, chat_completion
+
+    try:
+        res = chat_completion(
+            base_url=base,
+            api_key=key,
+            model=model,
+            messages=[
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.75,
+            max_tokens=3500,
+            timeout=120,
+        )
+    except LLMError as exc:
+        raise DirectorError(f"cloud LLM request failed: {exc}") from exc
+    if not res.content.strip():
+        raise DirectorError("cloud LLM returned empty content")
+    return res.content, model
 
 
 def _control_pack() -> dict[str, Any]:

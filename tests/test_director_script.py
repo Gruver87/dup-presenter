@@ -290,7 +290,7 @@ class ChatTransportTests(unittest.TestCase):
 
     def test_successful_call_parses_json(self) -> None:
         payload = {"title": "x"}
-        with mock.patch("director_script.urllib.request.urlopen", return_value=_FakeResponse(_chat_body(json.dumps(payload)))) as up:
+        with mock.patch("llm_client.urllib.request.urlopen", return_value=_FakeResponse(_chat_body(json.dumps(payload)))) as up:
             self.assertEqual(ds.chat_json([{"role": "user", "content": "hi"}]), payload)
         req = up.call_args.args[0]
         self.assertTrue(req.full_url.startswith("https://api.deepseek.com/v1/"))
@@ -298,7 +298,7 @@ class ChatTransportTests(unittest.TestCase):
 
     def test_missing_key_fails_closed_without_network(self) -> None:
         with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": "", "DUP_LLM_API_KEY": ""}):
-            with mock.patch("director_script.urllib.request.urlopen") as up:
+            with mock.patch("llm_client.urllib.request.urlopen") as up:
                 with self.assertRaisesRegex(ds.DirectorScriptError, "key missing"):
                     ds.chat_json([])
                 up.assert_not_called()
@@ -310,25 +310,25 @@ class ChatTransportTests(unittest.TestCase):
 
     def test_http_error_is_fail_closed_and_never_leaks_key(self) -> None:
         err = urllib.error.HTTPError("https://api.deepseek.com/v1/chat/completions", 401, "Unauthorized", None, io.BytesIO(b""))
-        with mock.patch("director_script.urllib.request.urlopen", side_effect=err):
+        with mock.patch("llm_client.urllib.request.urlopen", side_effect=err):
             with self.assertRaises(ds.DirectorScriptError) as ctx:
                 ds.chat_json([])
         self.assertIn("HTTP 401", str(ctx.exception))
         self.assertNotIn(FAKE_KEY, str(ctx.exception))
 
     def test_network_error_is_fail_closed(self) -> None:
-        with mock.patch("director_script.urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
+        with mock.patch("llm_client.urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
             with self.assertRaisesRegex(ds.DirectorScriptError, "network error"):
                 ds.chat_json([])
 
     def test_truncated_response_is_refused(self) -> None:
         body = _chat_body('{"scenes": []}', finish_reason="length")
-        with mock.patch("director_script.urllib.request.urlopen", return_value=_FakeResponse(body)):
+        with mock.patch("llm_client.urllib.request.urlopen", return_value=_FakeResponse(body)):
             with self.assertRaisesRegex(ds.DirectorScriptError, "truncated"):
                 ds.chat_json([])
 
     def test_non_json_content_is_refused(self) -> None:
-        with mock.patch("director_script.urllib.request.urlopen", return_value=_FakeResponse(_chat_body("Sure! Here is your script"))):
+        with mock.patch("llm_client.urllib.request.urlopen", return_value=_FakeResponse(_chat_body("Sure! Here is your script"))):
             with self.assertRaisesRegex(ds.DirectorScriptError, "not valid JSON"):
                 ds.chat_json([])
 

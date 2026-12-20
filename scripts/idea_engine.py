@@ -34,6 +34,8 @@ from deck_constants import (  # noqa: E402
     ALLOWED_CAPTION_STYLES as CAPTION_STYLES,
     ASPECT_DIMS,
 )
+from llm_client import LLMError, chat_completion  # noqa: E402
+from secret_guard import SecretLeakError  # noqa: E402
 from theme_catalog import THEME_IDS  # noqa: E402
 
 DECKS_DIR = ROOT / "decks"
@@ -744,6 +746,28 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
     return parsed
 
 
+def _cloud_chat_content(
+    label: str, base_url: str, api_key: str, model: str, system_prompt: str, user_prompt: str, max_tokens: int,
+) -> str:
+    """One cloud chat call; every failure (egress-guard refusals included) becomes IdeaEngineError."""
+    try:
+        res = chat_completion(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_tokens=max_tokens,
+            json_object=True,
+            timeout=OLLAMA_TIMEOUT_SEC,
+        )
+    except (LLMError, SecretLeakError) as exc:
+        raise IdeaEngineError(f"{label} request failed: {exc}") from exc
+    return res.content
+
+
 def call_llm_json(
     provider: str,
     system_prompt: str,
@@ -809,32 +833,9 @@ def call_llm_json(
         ds_model = model or os.environ.get("DEEPSEEK_MODEL") or os.environ.get("DUP_LLM_MODEL") or "deepseek-chat"
         if not api_key:
             raise IdeaEngineError("DeepSeek mode requires DEEPSEEK_API_KEY (or DUP_LLM_API_KEY)")
-        payload = {
-            "model": ds_model,
-            "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        req = urllib.request.Request(
-            f"{base_url}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
+        return _extract_json_object(
+            _cloud_chat_content("DeepSeek", base_url, api_key, ds_model, system_prompt, user_prompt, max_tokens)
         )
-        try:
-            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise IdeaEngineError(f"DeepSeek request failed: {exc}") from exc
-        choices = data.get("choices") or []
-        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
-        return _extract_json_object(content)
 
     if mode == "openai":
         api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("DUP_LLM_API_KEY") or ""
@@ -842,32 +843,9 @@ def call_llm_json(
         oa_model = model or os.environ.get("DUP_LLM_MODEL") or "gpt-4o-mini"
         if not api_key:
             raise IdeaEngineError("OpenAI provider requires OPENAI_API_KEY (or DUP_LLM_API_KEY)")
-        payload = {
-            "model": oa_model,
-            "max_tokens": max_tokens,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        req = urllib.request.Request(
-            f"{base_url}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
+        return _extract_json_object(
+            _cloud_chat_content("OpenAI", base_url, api_key, oa_model, system_prompt, user_prompt, max_tokens)
         )
-        try:
-            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except Exception as exc:
-            raise IdeaEngineError(f"OpenAI request failed: {exc}") from exc
-        choices = data.get("choices") or []
-        content = ((choices[0].get("message") or {}).get("content")) if choices else ""
-        return _extract_json_object(content)
 
     raise IdeaEngineError(
         f"Unsupported LLM provider {provider!r}; expected 'deepseek', 'openai', or 'ollama'"
