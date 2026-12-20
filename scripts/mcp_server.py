@@ -1217,7 +1217,7 @@ TOOLS = [
     },
     {
         "name": "studio_image_to_3d",
-        "description": "Turn one picture of a 07 project into a GLB 3D model (TripoSR) on the connected GPU worker and add it to the project media bin. GPU-only: no local fallback — refuses (isError) when the worker is not READY or power mode is local. Same picture again → result cache hit (no worker call) unless fresh=true. Give media (id from the bin) or image (repo-relative path; it is imported first). Next step: studio_run_recipe photo_3d_orbit or the 07 UI 3D tab. When-not: not for text-to-3D or deck slides (export_blender_stage).",
+        "description": "Turn one picture of a 07 project into a GLB 3D model (TRELLIS when installed on the worker, else TripoSR) on the connected GPU worker and add it to the project media bin. GPU-only: no local fallback — refuses (isError) when the worker is not READY or power mode is local. Same picture again → result cache hit (no worker call) unless fresh=true. Give media (id from the bin) or image (repo-relative path; it is imported first). Next step: studio_run_recipe photo_3d_orbit or the 07 UI 3D tab. When-not: not for text-to-3D or deck slides (export_blender_stage).",
         "annotations": {
             "title": "Studio Image → 3D",
             "readOnlyHint": False,
@@ -1265,7 +1265,7 @@ TOOLS = [
     },
     {
         "name": "studio_run_graph",
-        "description": "Run a 07 studio node graph (schema dup-presenter.studio-graph.v1) in topological order and write the result into the project. Give workflow (name of workflows/<name>.studio.json, e.g. default-photo-to-3d, photo-widescreen) or graph (inline object with nodes [{id,type,in,params}]). Node types: input, remove-bg, upscale, outpaint, image-to-3d, gen-video, gen-2d (text to picture: GPU worker SDXL-Turbo or the free FLUX.1-schnell Hugging Face Space), model-to-clip, smooth, tts, timeline; params may use $1..$n (media ids), $text, $voice. The whole graph is validated first (cycles, dangling links, input kinds, GPU worker) and refuses before any work; each step reuses the SHA-256 result cache. apply=false returns the plan only. When-not: deck slides (render_deck) or final MP4 export (07 UI Export).",
+        "description": "Run a 07 studio node graph (schema dup-presenter.studio-graph.v1) in topological order and write the result into the project. Give workflow (name of workflows/<name>.studio.json, e.g. default-photo-to-3d, photo-widescreen) or graph (inline object with nodes [{id,type,in,params}]). Node types: input, remove-bg, upscale, outpaint, image-to-3d, gen-video, gen-2d (text to picture: GPU worker FLUX.1-schnell with HF_TOKEN else SDXL-Turbo, or the free FLUX.1-schnell Hugging Face Space), model-to-clip, smooth, tts, timeline; params may use $1..$n (media ids), $text, $voice. The whole graph is validated first (cycles, dangling links, input kinds, GPU worker) and refuses before any work; each step reuses the SHA-256 result cache. apply=false returns the plan only. When-not: deck slides (render_deck) or final MP4 export (07 UI Export).",
         "annotations": {
             "title": "Studio Run Graph",
             "readOnlyHint": False,

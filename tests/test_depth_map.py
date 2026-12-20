@@ -116,5 +116,65 @@ class DepthMapUnitTests(unittest.TestCase):
         self.assertIn("auto-depth failed", str(ctx.exception))
 
 
+@unittest.skipUnless(shutil.which("ffmpeg") or shutil.which("ffprobe"), "ffmpeg not on PATH")
+class StudioDepthParallaxTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import timeline_studio as tl
+
+        self.tl = tl
+        self._td = tempfile.TemporaryDirectory()
+        base = Path(self._td.name)
+        self._orig = (tl.TL_ROOT, tl.result_cache.CACHE_ROOT)
+        tl.TL_ROOT, tl.result_cache.CACHE_ROOT = base / "timeline", base / "cache"
+
+    def tearDown(self) -> None:
+        self.tl.TL_ROOT, self.tl.result_cache.CACHE_ROOT = self._orig
+        self._td.cleanup()
+
+    def test_parallax_button_builds_clip_offline_and_caches(self) -> None:
+        import io
+
+        tl = self.tl
+        buf = io.BytesIO()
+        Image.new("RGB", (320, 180), (70, 120, 170)).save(buf, format="PNG")
+        tl.load_project("par1", create=True)
+        m = tl.import_media_bytes("par1", "city.png", buf.getvalue())
+        calls: list[bool] = []
+
+        def fake_depth(src: Path, out: Path, *, allow_download: bool = True, **_: object) -> Path:
+            calls.append(allow_download)
+            Image.fromarray(np.tile(np.linspace(0, 255, 320, dtype=np.uint8), (180, 1)), mode="L").save(out)
+            return out
+
+        with mock.patch.object(depth_map, "estimate_depth", side_effect=fake_depth), \
+                mock.patch.object(tl.power_mode, "get_mode", return_value="local"), \
+                mock.patch.object(nexus, "log"), mock.patch("builtins.print"):
+            first = tl.fx_depth_parallax("par1", m["id"], seconds=2)
+            second = tl.fx_depth_parallax("par1", m["id"], seconds=2)
+        self.assertEqual(calls, [False])
+        self.assertEqual(first["kind"], "video")
+        self.assertEqual((first["width"], first["height"]), (1920, 1080))
+        self.assertAlmostEqual(first["duration"], 2.0, delta=0.15)
+        self.assertEqual(first["source_model"], "Depth Anything V2 Small")
+        self.assertEqual(first["cache"], "stored")
+        self.assertEqual(second["cache"], "hit")
+        media_dir = tl.TL_ROOT / "par1" / "media"
+        self.assertEqual(list(media_dir.glob("*_depth.png")), [])
+
+    def test_parallax_refuses_honestly_without_model(self) -> None:
+        import io
+
+        tl = self.tl
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 36), (1, 2, 3)).save(buf, format="PNG")
+        tl.load_project("par2", create=True)
+        m = tl.import_media_bytes("par2", "a.png", buf.getvalue())
+        with mock.patch.object(depth_map, "estimate_depth", side_effect=depth_map.DepthMapError("модель не скачана")):
+            with self.assertRaises(tl.TimelineError) as ctx:
+                tl.fx_depth_parallax("par2", m["id"])
+        self.assertIn("Карта глубины не построена", str(ctx.exception))
+        self.assertEqual(len(tl.load_project("par2")["media"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

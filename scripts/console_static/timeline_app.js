@@ -1495,12 +1495,13 @@
     $("tlFxBg").disabled = !img;
     $("tlFx3d").disabled = !img;
     $("tlFxAnimate").disabled = !img;
+    $("tlFxParallax").disabled = !img;
     $("tlFxSmooth").disabled = !vid;
   }
   async function runFx(body, label, path = "/api/tl/fx") {
     const { m, clip } = fxTarget();
     if (!m) return;
-    const btns = ["tlFxRemove", "tlFxOutpaint", "tlFxUpscale", "tlFxSmooth", "tlFxBg", "tlFx3d", "tlFxAnimate", "tlMaskApply"].map($);
+    const btns = ["tlFxRemove", "tlFxOutpaint", "tlFxUpscale", "tlFxSmooth", "tlFxBg", "tlFx3d", "tlFxAnimate", "tlFxParallax", "tlMaskApply"].map($);
     btns.forEach((b) => { b.disabled = true; });
     setMsg("tlFxMsg", `${label}…`);
     try {
@@ -1533,8 +1534,9 @@
   $("tlFxUpscale").onclick = () => gpuFx("upscale", "Увеличиваю", { scale: 2 });
   $("tlFxBg").onclick = () => gpuFx("remove-bg", "Убираю фон");
   $("tlFx3d").onclick = () => gpuFx("image-to-3d", "Строю 3D-модель");
-  $("tlFxAnimate").onclick = () => gpuFx("gen-video", "Оживляю фото");
+  $("tlFxAnimate").onclick = () => gpuFx("gen-video", "Оживляю фото", { prompt: $("tlFxAnimatePrompt").value.trim() });
   $("tlFxSmooth").onclick = () => runFx({ op: "smooth", mode: $("tlFxSmoothMode").value }, "Считаю плавность");
+  $("tlFxParallax").onclick = () => runFx({ op: "parallax", seconds: Number($("tlFxParallaxSec").value) || 5 }, "Строю параллакс по глубине");
   $("tlGenRun").onclick = async () => {
     const prompt = $("tlGenPrompt").value.trim();
     if (prompt.length < 3) { setMsg("tlGenMsg", "Опиши картинку хотя бы парой слов", "err"); return; }

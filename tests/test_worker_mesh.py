@@ -195,6 +195,32 @@ class WorkerServerTests(unittest.TestCase):
         finally:
             tl.TL_ROOT, tl.result_cache.CACHE_ROOT = orig
 
+    def test_animate_sends_ltx_params_and_labels_the_real_model(self) -> None:
+        worker_mesh.configure(self.url, TOKEN)
+        base = Path(self._td.name)
+        orig = (tl.TL_ROOT, tl.result_cache.CACHE_ROOT)
+        tl.TL_ROOT, tl.result_cache.CACHE_ROOT = base / "timeline", base / "cache"
+        calls: list[dict] = []
+
+        def fake_gen_video(raw: bytes, params: dict) -> tuple[bytes, str]:
+            calls.append(params)
+            self.gws._STATE["model"] = "LTX-Video"
+            return b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64, "video/mp4"
+
+        avail = {t: "ok" for t in worker_mesh.TASKS}
+        try:
+            m = tl.import_media_bytes("gpu2", "a.png", _png())
+            with mock.patch.dict(self.gws.TASKS, {"gen-video": fake_gen_video}), \
+                    mock.patch.object(self.gws, "_tasks_available", return_value=avail), \
+                    mock.patch.object(tl, "_register_media", side_effect=lambda slug, dst, name, **kw: {"id": "v1", "name": name, "file": f"media/{dst.name}"}):
+                out = tl.fx_gpu("gpu2", m["id"], "gen-video", route="worker",
+                                params={"frames": 50, "prompt": "  slow   push in ", "motion": 200})
+        finally:
+            tl.TL_ROOT, tl.result_cache.CACHE_ROOT = orig
+        self.assertEqual(calls, [{"frames": "49", "fps": "24", "prompt": "slow push in"}])
+        self.assertIn("LTX-Video", out["fx_method"])
+        self.assertRegex(out["fx_method"], r"LTX-Video · \d+\.\d с$")
+
 
 class ValidationAndEgressTests(unittest.TestCase):
     def test_url_rules(self) -> None:

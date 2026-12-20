@@ -4,6 +4,36 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **GPU worker TRELLIS 3D + gated FLUX handling:** `POST /task/image-to-3d` now supports TRELLIS
+  (`microsoft/TRELLIS-image-large`, MIT) via `?model=auto|trellis|triposr`. Auto picks TRELLIS only when it
+  really imports (cached probe: `kaolin`, `open3d`/`libEGL`, and `flash_attn` or `xformers` for sparse attention),
+  otherwise TripoSR, and `/health/ready` reports the import failure instead of a raw 500 on the first task.
+  `POST /task/gen-2d` now defaults to `?model=auto`
+  (`flux` when `HF_TOKEN`/`HUGGING_FACE_HUB_TOKEN` is set, otherwise `sdxl`), and explicit `?model=flux`
+  without `HF_TOKEN` fails closed with HTTP 501 instead of a raw 500 `GatedRepoError` (live Runpod RTX 4090
+  testing showed `black-forest-labs/FLUX.1-schnell` is gated on Hugging Face, while SDXL-Turbo and LTX-Video
+  ran token-free). Rebuilt `scripts/colab_worker.ipynb`; mocked routing tests pass (`tests/test_gpu_worker_models.py`,
+  4/4). Live GPU inference for TRELLIS was attempted on Runpod `runpod-torch-v280` (PyTorch 2.8.0 / CUDA 12.8)
+  and stopped at `kaolin` (upstream `microsoft/TRELLIS` `setup.sh` ships wheels up to PyTorch 2.4.0 / `cu121`),
+  so live TRELLIS inference requires a PyTorch 2.4 image and is not yet proven; token-authenticated FLUX also
+  requires a Hugging Face token with gated-repo access enabled and license accepted.
+- **Worker reports the real model; 07 labels it honestly:** every task response carries `X-Worker-Model`
+  (`FLUX.1-schnell`, `SDXL-Turbo`, `LTX-Video`, `SVD-XT`, `TRELLIS-image-large`, `TripoSR`), and 07 «Картинка по
+  тексту» / GPU effects show it in the media label instead of a hard-coded «SDXL-Turbo». Fixed: `worker_mesh.run_task`
+  now normalises header case, because uvicorn sends lowercase `x-worker-seconds` and 07 never showed worker time.
+  LTX-Video frame counts snap to 8n+1 (the VAE truncates other counts).
+- **07 «Оживить фото» speaks LTX-Video:** sends frames 9–121 (default 49) at 24 fps plus an optional camera-motion
+  prompt (new field in the UI) instead of the old SVD `motion` / 8–25 frames; result-cache key bumped to v2.
+  UI titles, recipe/graph descriptions, MCP tool descriptions, translations and the Colab notebook intro now
+  name the current models (Colab installs `sentencepiece`, `protobuf`, `imageio[ffmpeg]` that LTX/FLUX need).
+- **07 «🌊 Параллакс по глубине» (offline):** new local effect for a picture — Depth Anything V2 depth map on the
+  CPU, then the `nexus_depth_parallax` displace bake into a 16:9 clip (4/5/8 s) in the media bin, with the result
+  cache. In «Локально» mode only an already cached model is used (no download). Tested with real ffmpeg and a
+  stubbed depth estimator (`tests/test_depth_map.py`).
+- **Safety:** `bake_shadow_ring_plates.py` and `city_box_video.py` no longer start work on `--help` or any
+  argument (earlier `--help` re-baked and overwrote the untracked Shadow Ring plates); `city_box_video.py` fails
+  with a clear message instead of `StopIteration` when `deck_resolved.json` belongs to another deck.
+
 ## [0.1.61] - 2026-12-20
 
 Target release: v0.1.61

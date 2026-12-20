@@ -15,7 +15,7 @@ Progress = Callable[[float, str], None]
 RECIPES: dict[str, dict[str, Any]] = {
     "photo_3d_orbit": {
         "title": "Фото → 3D-облёт с озвучкой",
-        "desc": "Картинка → 3D-модель на GPU-воркере (TripoSR) → облёт камерой в Blender → голос Silero и субтитр.",
+        "desc": "Картинка → 3D-модель на GPU-воркере (TRELLIS или TripoSR) → облёт камерой в Blender → голос Silero и субтитр.",
         "images": (1, 1), "text": "optional", "needs_worker": True,
     },
     "cutout_over_bg": {

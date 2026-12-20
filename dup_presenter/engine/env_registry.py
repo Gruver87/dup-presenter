@@ -148,6 +148,9 @@ REGISTRY: tuple[EnvVar, ...] = (
           on={"1"}, off={"0"}, case_insensitive=False),
     EnvVar("WORKER_WEIGHTS", "path", "worker", "GPU worker weights cache directory"),
     EnvVar("TRIPOSR_DIR", "path", "worker", "TripoSR checkout on the GPU worker"),
+    EnvVar("ATTN_BACKEND", "text", "worker", "TRELLIS dense attention backend on the GPU worker (default flash_attn or xformers)"),
+    EnvVar("SPARSE_ATTN_BACKEND", "text", "worker", "TRELLIS sparse attention backend on the GPU worker (flash_attn or xformers)"),
+    EnvVar("SPCONV_ALGO", "text", "worker", "TRELLIS spconv algorithm on the GPU worker (default native)"),
     # TikTok
     _secret("TIKTOK_CLIENT_KEY", "tiktok", "TikTok app client key"),
     _secret("TIKTOK_CLIENT_SECRET", "tiktok", "TikTok app client secret"),

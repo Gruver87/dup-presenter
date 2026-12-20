@@ -346,7 +346,7 @@ def default_workflows() -> dict[str, dict[str, Any]]:
         },
         "text-to-picture": {
             "schema": SCHEMA, "title": "Картинка по тексту → кадр", "images": 0, "text": True,
-            "desc": "Текст → картинка 16:9 (SDXL-Turbo на GPU-воркере или бесплатный Hugging Face Space FLUX.1-schnell) → таймлайн на 4 с.",
+            "desc": "Текст → картинка 16:9 (FLUX.1-schnell или SDXL-Turbo на GPU-воркере, либо бесплатный Hugging Face Space FLUX.1-schnell) → таймлайн на 4 с.",
             "nodes": [
                 {"id": "pic", "type": "gen-2d", "params": {"prompt": "$text", "aspect": "16:9"}},
                 {"id": "out", "type": "timeline", "in": ["pic"], "params": {"image_seconds": 4}},

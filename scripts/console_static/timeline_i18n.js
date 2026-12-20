@@ -94,8 +94,8 @@
     "GPU-воркер": "GPU worker",
     "▶ Запустить рецепт": "▶ Run recipe",
     "Фото → 3D-облёт с озвучкой": "Photo → 3D orbit with voice-over",
-    "Картинка → 3D-модель на GPU-воркере (TripoSR) → облёт камерой в Blender → голос Silero и субтитр.":
-      "Image → 3D model on the GPU worker (TripoSR) → Blender camera orbit → Silero voice and subtitle.",
+    "Картинка → 3D-модель на GPU-воркере (TRELLIS или TripoSR) → облёт камерой в Blender → голос Silero и субтитр.":
+      "Image → 3D model on the GPU worker (TRELLIS or TripoSR) → Blender camera orbit → Silero voice and subtitle.",
     "Объект без фона поверх фона": "Cut-out object over a background",
     "Первая выделенная картинка — объект (фон вырежется), вторая — новый фон. Объект ложится сверху с лёгким наездом.":
       "The first selected image is the object (its background is removed), the second is the new background. The object goes on top with a gentle push-in.",
@@ -110,15 +110,15 @@
       "Image → 3D model on the GPU worker → Blender camera orbit → Silero voice → timeline with a subtitle.",
     "Граф выполнен": "Graph finished",
     "Картинка по тексту → кадр": "Text to picture → shot",
-    "Текст → картинка 16:9 (SDXL-Turbo на GPU-воркере или бесплатный Hugging Face Space FLUX.1-schnell) → таймлайн на 4 с.":
-      "Text → 16:9 picture (SDXL-Turbo on the GPU worker or the free Hugging Face Space FLUX.1-schnell) → timeline for 4 s.",
+    "Текст → картинка 16:9 (FLUX.1-schnell или SDXL-Turbo на GPU-воркере, либо бесплатный Hugging Face Space FLUX.1-schnell) → таймлайн на 4 с.":
+      "Text → 16:9 picture (FLUX.1-schnell or SDXL-Turbo on the GPU worker, or the free Hugging Face Space FLUX.1-schnell) → timeline for 4 s.",
     // text to picture
     "Картинка по тексту": "Text to picture",
     "Например: cinematic crystal city at dawn, volumetric light, 35mm": "For example: cinematic crystal city at dawn, volumetric light, 35mm",
     "Вариант": "Variant",
     "Где рисовать": "Where to draw",
     "Авто: GPU-воркер, если готов, иначе Hugging Face Space": "Auto: GPU worker if ready, otherwise Hugging Face Space",
-    "Только GPU-воркер (SDXL-Turbo)": "GPU worker only (SDXL-Turbo)",
+    "Только GPU-воркер (FLUX.1-schnell с HF_TOKEN, иначе SDXL-Turbo)": "GPU worker only (FLUX.1-schnell with HF_TOKEN, otherwise SDXL-Turbo)",
     "Только Hugging Face Space (FLUX.1-schnell)": "Hugging Face Space only (FLUX.1-schnell)",
     "Новая картинка в медиатеку. Тот же текст и вариант — тот же результат из кэша":
       "A new picture in the media bin. Same text and variant — same result from cache",
@@ -144,13 +144,19 @@
     "🧽 Убрать объект (кисть)": "🧽 Remove object (brush)",
     "Расширить картинку до формата без обрезки": "Extend the image to the format without cropping",
     "↔ Дорисовать края до": "↔ Extend edges to",
+    "Depth Anything V2: карта глубины на этом компьютере → ролик 16:9 с объёмным сдвигом планов (ffmpeg). Модель ~95 МБ скачивается один раз":
+      "Depth Anything V2: a depth map on this computer → a 16:9 clip with layered parallax motion (ffmpeg). The ~95 MB model downloads once",
+    "🌊 Параллакс по глубине": "🌊 Depth parallax",
+    "Строю параллакс по глубине": "Building depth parallax",
     "Real-ESRGAN ×2: на GPU-воркере или на компьютере (ncnn), иначе Lanczos": "Real-ESRGAN ×2: GPU worker or local (ncnn), otherwise Lanczos",
     "🔍 Увеличить чётче ×2 ☁": "🔍 Upscale ×2 ☁",
     "Только на GPU-воркере ☁": "GPU worker only ☁",
-    "TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D":
-      "TripoSR: a .glb 3D model from one image (best: object on a plain background). Appears in the media bin, then use the 3D tab",
+    "TRELLIS, если установлен на воркере, иначе TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D":
+      "TRELLIS when installed on the worker, otherwise TripoSR: a .glb 3D model from one image (best: object on a plain background). Appears in the media bin, then use the 3D tab",
     "🧊 Фото → 3D-модель ☁": "🧊 Photo → 3D model ☁",
-    "Stable Video Diffusion: ролик ~2 с из картинки. На T4 — несколько минут": "Stable Video Diffusion: a ~2 s clip from an image. A few minutes on a T4",
+    "Движение камеры (необязательно): slow push in, orbit left…": "Camera motion (optional): slow push in, orbit left…",
+    "LTX-Video: ролик ~2 с (49 кадров, 24 к/с) из картинки по описанию движения. Проверено: 25 кадров на RTX 4090 — 33 с":
+      "LTX-Video: a ~2 s clip (49 frames, 24 fps) from an image, guided by the motion text. Measured: 25 frames on an RTX 4090 took 33 s",
     "🎬 Оживить фото (ИИ-видео) ☁": "🎬 Animate photo (AI video) ☁",
     "Видео": "Video",
     "Дорисовать промежуточные кадры (ffmpeg minterpolate)": "Interpolate in-between frames (ffmpeg minterpolate)",

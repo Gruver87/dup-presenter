@@ -22,9 +22,9 @@ INTRO = """# DUP Presenter — бесплатный GPU-воркер (Google Col
 |---|---|---|
 | Убрать фон | вырезает объект, PNG с прозрачностью | rembg isnet-general-use |
 | Увеличить ×2 / ×4 | детальное увеличение | Real-ESRGAN x4plus |
-| Фото → 3D | 3D-модель .glb из одной картинки | TripoSR |
-| Оживить фото | короткий ролик 2–3 с из картинки | Stable Video Diffusion XT |
-| Картинка по тексту | кадр 16:9 / 9:16 / 1:1 по описанию (лучше по-английски) | SDXL-Turbo, 4 шага |
+| Фото → 3D | 3D-модель .glb из одной картинки | TripoSR (TRELLIS — если установлен отдельно) |
+| Оживить фото | ролик ~2 с из картинки по описанию движения камеры | LTX-Video (без HF-токена) |
+| Картинка по тексту | кадр 16:9 / 9:16 / 1:1 по описанию (лучше по-английски) | FLUX.1-schnell с HF_TOKEN, иначе SDXL-Turbo, 4 шага |
 
 **Как запустить:** Среда выполнения → Сменить среду выполнения → **T4 GPU**, потом «Выполнить всё».
 В конце появятся две строки — `WORKER_URL` и `WORKER_TOKEN`. Вставь их в 07 → «☁ GPU-воркер» → «Подключить».
@@ -32,9 +32,10 @@ INTRO = """# DUP Presenter — бесплатный GPU-воркер (Google Col
 **Честно о бесплатном Colab:**
 - сессия живёт ограниченное время и обрывается при простое — после этого ссылка перестаёт работать, нужно запустить заново (будет новый токен);
 - правила Colab ограничивают использование бесплатного тарифа как веб-сервиса; держи воркер только пока монтируешь;
-- «Оживить фото» требует HF-токен (Colab → 🔑 Secrets → `HF_TOKEN`) и принятую лицензию модели на huggingface.co,
-  а на T4 считает несколько минут на один ролик.
-- «Картинка по тексту» (SDXL-Turbo) скачивает около 7 ГБ весов при первом запуске; лицензия модели — Stability AI Community License.
+- «Оживить фото» (LTX-Video) работает без HF-токена; проверено на RTX 4090 (25 кадров — 33 с), на T4 скорость не проверялась.
+- «Картинка по тексту»: FLUX.1-schnell — закрытый (gated) репозиторий, нужен `HF_TOKEN` (Colab → 🔑 Secrets) с доступом
+  к public gated repos и принятой лицензией на huggingface.co; без токена воркер сам берёт SDXL-Turbo
+  (около 7 ГБ весов при первом запуске; лицензия — Stability AI Community License).
 """
 
 INSTALL = """#@title 1. Проверка GPU и установка (3–8 минут)
@@ -45,7 +46,7 @@ import subprocess, sys
 print(subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,memory.used", "--format=csv"], capture_output=True, text=True).stdout or "GPU не найден — включи T4 GPU в настройках среды")
 pkgs = ["fastapi", "uvicorn", "rembg[gpu]", "spandrel", "trimesh"]
 if INSTALL_VIDEO or INSTALL_TEXT_TO_IMAGE:
-    pkgs += ["diffusers", "transformers", "accelerate"]
+    pkgs += ["diffusers>=0.32", "transformers", "accelerate", "sentencepiece", "protobuf", "imageio[ffmpeg]"]
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 if INSTALL_3D:
     subprocess.run(["git", "clone", "-q", "--depth", "1", "https://github.com/VAST-AI-Research/TripoSR.git", "/content/TripoSR"], check=False)

@@ -850,6 +850,55 @@ def fx_upscale(slug: str, media_id: str, *, fresh: bool = False) -> dict[str, An
     return _cache_put(slug, key, "fx_upscale", entry)
 
 
+def fx_depth_parallax(slug: str, media_id: str, progress: Callable[[float, str], None] | None = None,
+                      *, seconds: Any = 5, fresh: bool = False) -> dict[str, Any]:
+    """2.5D parallax clip (16:9) from one picture: local Depth Anything V2 depth map + ffmpeg displace, on the CPU.
+
+    The ~95 MB ONNX model is downloaded once from Hugging Face; in «Локально» mode only a cached model is used.
+    """
+    import depth_map
+    import nexus_depth_parallax
+
+    m, src = _media_entry(slug, media_id, {"image"})
+    secs = round(_num(seconds, 5.0, 2.0, 12.0), 1)
+    key = result_cache.make_key("fx_depth_parallax", {"v": 1, "seconds": secs}, [src])
+    if not fresh and (hit := _cache_hit(slug, key, progress)):
+        return hit
+    d = _project_dir(slug) / "media"
+    d.mkdir(parents=True, exist_ok=True)
+    stem = f"{_safe_name(Path(m['file']).stem)[:40]}_parallax_{secrets.token_hex(3)}"
+    dst = d / f"{stem}.mp4"
+    depth_png = d / f"{stem}_depth.png"
+    t0 = time.time()
+    with heavy_section(progress):
+        if progress:
+            progress(0.1, "Строю карту глубины (Depth Anything V2, на этом компьютере)…")
+        try:
+            depth_map.estimate_depth(src, depth_png, allow_download=power_mode.get_mode() != "local")
+        except depth_map.DepthMapError as exc:
+            raise TimelineError(f"Карта глубины не построена: {exc}. Модель скачивается один раз (~95 МБ) "
+                                "в режиме «Бесплатно», дальше работает без интернета") from exc
+        _check_cancel()
+        if progress:
+            progress(0.45, f"Собираю параллакс {secs:g} с (ffmpeg displace)…")
+        try:
+            nexus_depth_parallax.main(["--plate", str(src), "--depth", str(depth_png), "--out", str(dst),
+                                       "--seconds", f"{secs:g}"])
+        except SystemExit as exc:
+            dst.unlink(missing_ok=True)
+            raise TimelineError(f"Параллакс не собран: {exc}") from exc
+        finally:
+            depth_png.unlink(missing_ok=True)
+    try:
+        entry = _register_media(slug, dst, f"{m['name'][:60]} · параллакс по глубине", source_model="Depth Anything V2 Small")
+    except TimelineError:
+        dst.unlink(missing_ok=True)
+        raise
+    entry["fx_method"] = f"Depth Anything V2 + ffmpeg displace · этот компьютер · {time.time() - t0:.1f} с"
+    entry["where"] = "local"
+    return _cache_put(slug, key, "fx_depth_parallax", entry)
+
+
 def fx_smooth(slug: str, media_id: str, mode: str, progress: Callable[[float, str], None] | None = None,
               *, fresh: bool = False) -> dict[str, Any]:
     """Motion-interpolate a video (ffmpeg minterpolate, motion-compensated): smoother fps or smooth slow motion."""
@@ -1011,8 +1060,11 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
     if task == "upscale":
         clean["scale"] = "4" if str((params or {}).get("scale")) == "4" else "2"
     if task == "gen-video":
-        clean["frames"] = int(_num((params or {}).get("frames"), 14, 8, 25))
-        clean["motion"] = int(_num((params or {}).get("motion"), 127, 1, 255))
+        clean["frames"] = (int(_num((params or {}).get("frames"), 49, 9, 121)) - 1) // 8 * 8 + 1
+        clean["fps"] = 24
+        prompt = " ".join(str((params or {}).get("prompt") or "").split())[:400]
+        if prompt:
+            clean["prompt"] = prompt
     local_fns = {"upscale": lambda: fx_upscale(slug, media_id, fresh=fresh), "remove-bg": lambda: fx_remove_bg(slug, media_id, fresh=fresh)}
 
     def _local(reason: str) -> dict[str, Any]:
@@ -1033,7 +1085,7 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
         raise TimelineError(str(exc)) from exc
     if decision["where"] == "local":
         return _local(decision["reason"])
-    key = result_cache.make_key(f"gpu_{task}", {"v": 1, **clean}, [src])
+    key = result_cache.make_key(f"gpu_{task}", {"v": 2, **clean}, [src])
     if not fresh and (hit := _cache_hit(slug, key, progress)):
         hit["where"] = "worker"
         return hit
@@ -1062,7 +1114,8 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
         dst.unlink(missing_ok=True)
         raise
     secs = headers.get("X-Worker-Seconds") or f"{time.time() - t0:.1f}"
-    entry["fx_method"] = f"воркер · {gpu} · {secs} с"
+    used = headers.get("X-Worker-Model") or ""
+    entry["fx_method"] = f"воркер · {gpu} · {used + ' · ' if used else ''}{secs} с"
     entry["where"] = "worker"
     return _cache_put(slug, key, f"gpu_{task}", entry, worker="free_net")
 
@@ -1073,7 +1126,7 @@ GEN2D_ROUTES = ("auto", "worker", "space")
 
 def gen_image(slug: str, prompt: str, *, aspect: str = "16:9", seed: int = 0, route: str = "auto",
               progress: Callable[[float, str], None] | None = None, fresh: bool = False) -> dict[str, Any]:
-    """Text to picture: SDXL-Turbo on the user's GPU worker, else the free FLUX.1-schnell Hugging Face Space.
+    """Text to picture: the user's GPU worker (FLUX.1-schnell with HF_TOKEN, else SDXL-Turbo), else the free FLUX.1-schnell Space.
 
     There is no local generator on an Intel laptop, so «Локально» refuses instead of faking a picture.
     """
@@ -1102,8 +1155,8 @@ def gen_image(slug: str, prompt: str, *, aspect: str = "16:9", seed: int = 0, ro
             why_space = ready.get("reason") or (f"на воркере: {task_state}" if task_state else ready["state"])
             if route == "worker":
                 raise TimelineError(f"GPU-воркер не готов: {why_space}")
-    model = "SDXL-Turbo" if engine == "worker" else worker_mesh.SPACE_MODEL
-    key = result_cache.make_key("gen_2d", {"v": 1, "prompt": prompt, "aspect": aspect, "seed": seed, "model": model})
+    model = "GPU-воркер" if engine == "worker" else worker_mesh.SPACE_MODEL
+    key = result_cache.make_key("gen_2d", {"v": 2, "prompt": prompt, "aspect": aspect, "seed": seed, "model": model})
     if not fresh and (hit := _cache_hit(slug, key, progress)):
         hit["where"] = engine
         return hit
@@ -1111,12 +1164,13 @@ def gen_image(slug: str, prompt: str, *, aspect: str = "16:9", seed: int = 0, ro
     if engine == "worker":
         gpu = (ready.get("gpu") or "GPU")
         if progress:
-            progress(0.1, f"Картинка по тексту: рисую на воркере ({gpu}, {model})…")
+            progress(0.1, f"Картинка по тексту: рисую на воркере ({gpu})…")
         try:
             data, headers = worker_mesh.run_task("gen-2d", json.dumps({"prompt": prompt}).encode("utf-8"),
                                                  {"aspect": aspect, "seed": str(seed), "steps": "4"}, ctype="application/json")
         except worker_mesh.SoftRefuse as exc:
             raise TimelineError(str(exc)) from exc
+        model = headers.get("X-Worker-Model") or "модель не указана воркером"
         method = f"воркер · {gpu} · {model} · {headers.get('X-Worker-Seconds') or f'{time.time() - t0:.1f}'} с"
     else:
         if progress:

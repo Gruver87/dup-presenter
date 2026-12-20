@@ -57,7 +57,10 @@ def main() -> dict:
         if not p.is_file():
             raise SystemExit(f"missing input: {p} (render the stills / synthesize the deck first)")
     deck = json.loads(RESOLVED.read_text(encoding="utf-8"))
-    slide = next(s for s in deck["slides"] if s.get("id") == "cs1")
+    slide = next((s for s in deck.get("slides") or [] if s.get("id") == "cs1"), None)
+    if slide is None:
+        raise SystemExit(f"{RESOLVED.relative_to(ROOT).as_posix()} is from another deck (no slide cs1): "
+                         "rebuild the cinema-stage-city-box deck first, then run this script")
     turns = (slide.get("cinema_stage") or {}).get("resolved_turns") or []
     if len(turns) < 4:
         raise SystemExit("resolved deck has no 4 turn timings — run prepare+synthesize first")
@@ -153,4 +156,7 @@ def main() -> dict:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print(__doc__)
+        raise SystemExit(0 if sys.argv[1] in {"-h", "--help"} else 2)
     print(main())

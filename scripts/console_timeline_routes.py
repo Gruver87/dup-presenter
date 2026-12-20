@@ -65,6 +65,12 @@ def handle_timeline_post(h: Any, path: str, body: dict[str, Any]) -> None:
                 def _fx(progress):
                     progress(0.01, "Считаю промежуточные кадры…")
                     return {"media": tl.fx_smooth(slug, mid, mode, progress, fresh=fresh)}
+            elif op == "parallax":
+                seconds = body.get("seconds", 5)
+
+                def _fx(progress):
+                    progress(0.02, "Параллакс по глубине…")
+                    return {"media": tl.fx_depth_parallax(slug, mid, progress, seconds=seconds, fresh=fresh)}
             else:
                 raise tl.TimelineError("Неизвестная операция")
             h._json(200, {"ok": True, "job": tl.start_job("fx", _fx)})

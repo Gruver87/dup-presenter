@@ -95,7 +95,7 @@ class GpuWorkerModelRoutingTests(unittest.TestCase):
                 gw.task_gen_video(_png_bytes(), {"model": "unknown"})
             self.assertEqual(bad.exception.status, 400)
 
-    def test_gen_2d_routes_to_flux_by_default_and_supports_sdxl_fallback(self) -> None:
+    def test_gen_2d_auto_uses_flux_with_token_and_sdxl_without(self) -> None:
         flux_calls: list[dict[str, object]] = []
         sdxl_calls: list[dict[str, object]] = []
 
@@ -113,20 +113,107 @@ class GpuWorkerModelRoutingTests(unittest.TestCase):
             mock.patch.object(gw, "_flux_schnell", return_value=fake_flux),
             mock.patch.object(gw, "_sdxl_turbo", return_value=fake_sdxl),
         ):
-            png1, ctype1 = gw.task_gen_2d(payload, {"aspect": "16:9", "steps": "4", "seed": "7"})
-            self.assertEqual(ctype1, "image/png")
-            self.assertTrue(png1.startswith(b"\x89PNG"))
-            self.assertEqual(len(flux_calls), 1)
-            self.assertEqual(flux_calls[0]["max_sequence_length"], 256)
+            with mock.patch.dict("os.environ", {"HF_TOKEN": "TEST_PLACEHOLDER_NOT_A_KEY", "HUGGING_FACE_HUB_TOKEN": ""}, clear=False):
+                png1, ctype1 = gw.task_gen_2d(payload, {"aspect": "16:9", "steps": "4", "seed": "7"})
+                self.assertEqual(ctype1, "image/png")
+                self.assertTrue(png1.startswith(b"\x89PNG"))
+                self.assertEqual(len(flux_calls), 1)
+                self.assertEqual(flux_calls[0]["max_sequence_length"], 256)
 
-            png2, ctype2 = gw.task_gen_2d(payload, {"model": "sdxl", "aspect": "1:1"})
-            self.assertEqual(ctype2, "image/png")
-            self.assertTrue(png2.startswith(b"\x89PNG"))
-            self.assertEqual(len(sdxl_calls), 1)
+            with mock.patch.dict("os.environ", {"HF_TOKEN": "", "HUGGING_FACE_HUB_TOKEN": ""}, clear=False):
+                png2, ctype2 = gw.task_gen_2d(payload, {"aspect": "1:1"})
+                self.assertEqual(ctype2, "image/png")
+                self.assertTrue(png2.startswith(b"\x89PNG"))
+                self.assertEqual(len(sdxl_calls), 1)
+
+                with self.assertRaises(gw.TaskError) as need_tok:
+                    gw.task_gen_2d(payload, {"model": "flux"})
+                self.assertEqual(need_tok.exception.status, 501)
 
             with self.assertRaises(gw.TaskError) as bad:
                 gw.task_gen_2d(payload, {"model": "bogus"})
             self.assertEqual(bad.exception.status, 400)
+
+    def test_image_to_3d_routes_to_trellis_and_validates_model(self) -> None:
+        trellis_calls: list[dict[str, object]] = []
+
+        class _FakeGlb:
+            def export(self, out_path: str) -> None:
+                Path(out_path).write_bytes(b"glTF\x02\x00\x00\x00FAKETRELLIS")
+
+        class _FakePipe:
+            def run(self, img: object, seed: int = 1) -> dict[str, list[object]]:
+                trellis_calls.append({"size": getattr(img, "size", None), "seed": seed})
+                return {"gaussian": ["g0"], "mesh": ["m0"]}
+
+        fake_trellis = types.ModuleType("trellis")
+        fake_utils = types.ModuleType("trellis.utils")
+        fake_pp = types.ModuleType("trellis.utils.postprocessing_utils")
+        fake_pp.to_glb = lambda g, m, simplify=0.95, texture_size=1024: _FakeGlb()  # type: ignore[attr-defined]
+        fake_utils.postprocessing_utils = fake_pp  # type: ignore[attr-defined]
+        fake_trellis.utils = fake_utils  # type: ignore[attr-defined]
+
+        with (
+            mock.patch.dict(
+                sys.modules,
+                {"trellis": fake_trellis, "trellis.utils": fake_utils, "trellis.utils.postprocessing_utils": fake_pp},
+            ),
+            mock.patch.object(gw, "_trellis", return_value=_FakePipe()),
+        ):
+            data, ctype = gw.task_image_to_3d(_png_bytes(64, 64), {"model": "trellis", "seed": "9"})
+            self.assertEqual(ctype, "model/gltf-binary")
+            self.assertIn(b"FAKETRELLIS", data)
+            self.assertEqual(trellis_calls[0]["seed"], 9)
+
+            with self.assertRaises(gw.TaskError) as bad:
+                gw.task_image_to_3d(_png_bytes(), {"model": "unknown3d"})
+            self.assertEqual(bad.exception.status, 400)
+
+    def test_broken_trellis_install_falls_back_to_triposr_in_auto(self) -> None:
+        broken = "trellis не импортируется: ModuleNotFoundError: No module named 'kaolin'"
+        fake_rembg = types.ModuleType("rembg")
+        fake_rembg.remove = lambda img, session=None: img  # type: ignore[attr-defined]
+        with (
+            mock.patch.dict(sys.modules, {"torch": _fake_torch(), "rembg": fake_rembg}),
+            mock.patch.object(gw, "_trellis_status", return_value=broken),
+            mock.patch.object(gw, "_trellis", side_effect=AssertionError("TRELLIS used while broken")),
+            mock.patch.object(gw, "_triposr", side_effect=gw.TaskError(501, "TripoSR не установлен")),
+        ):
+            with self.assertRaises(gw.TaskError) as auto:
+                gw.task_image_to_3d(_png_bytes(), {})
+            self.assertIn("TripoSR", str(auto.exception))
+        gw._TRELLIS_PROBE.clear()
+        with (
+            mock.patch.object(gw, "_trellis_status", return_value=broken),
+            mock.patch.object(gw, "TRIPOSR_DIR", Path("/nonexistent-triposr")),
+            mock.patch("importlib.util.find_spec", return_value=object()),
+        ):
+            self.assertNotEqual(gw._tasks_available()["image-to-3d"], "ok")
+            with self.assertRaises(gw.TaskError) as forced:
+                gw._MODELS.pop("trellis", None)
+                gw._trellis()
+            self.assertEqual(forced.exception.status, 501)
+            self.assertIn("kaolin", str(forced.exception))
+
+    def test_ltx_frames_snap_to_8n_plus_1(self) -> None:
+        pipe_calls: list[dict[str, object]] = []
+
+        def fake_ltx(**kwargs: object) -> object:
+            pipe_calls.append(kwargs)
+            return types.SimpleNamespace(frames=[[Image.new("RGB", (32, 32))]])
+
+        fake_diffusers = types.ModuleType("diffusers")
+        fake_utils = _fake_diffusers_utils([])
+        fake_diffusers.utils = fake_utils  # type: ignore[attr-defined]
+        with (
+            mock.patch.dict(sys.modules, {"torch": _fake_torch(), "diffusers": fake_diffusers, "diffusers.utils": fake_utils}),
+            mock.patch.object(gw, "_tasks_available", return_value={"gen-video": "ok"}),
+            mock.patch.object(gw, "_ltx_video", return_value=fake_ltx),
+        ):
+            for asked, sent in (("14", 9), ("49", 49), ("50", 49), ("121", 121)):
+                gw.task_gen_video(_png_bytes(), {"frames": asked})
+                self.assertEqual(pipe_calls[-1]["num_frames"], sent, asked)
+            self.assertEqual(gw._STATE["model"], "LTX-Video")
 
 
 if __name__ == "__main__":

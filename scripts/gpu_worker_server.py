@@ -6,10 +6,11 @@ Contract used by the montage studio (scripts/worker_mesh.py):
                                   503 {"status": "NOT_READY" | "BUSY", "reason": ...} otherwise
   POST /task/remove-bg         raw image bytes -> PNG with alpha (rembg, isnet-general-use)
   POST /task/upscale?scale=2|4 raw image bytes -> PNG (Real-ESRGAN x4plus via spandrel)
-  POST /task/image-to-3d       raw image bytes -> GLB (TripoSR)
+  POST /task/image-to-3d?model=auto|trellis|triposr  raw image bytes -> GLB (TRELLIS MIT when installed, else TripoSR)
   POST /task/gen-video?model=ltx|svd&frames=49&fps=24&prompt=...  raw image bytes -> MP4 (LTX-Video default, Apache-2.0; svd fallback)
-  POST /task/gen-2d?model=flux|sdxl&aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (FLUX.1-schnell default, Apache-2.0; sdxl fallback)
+  POST /task/gen-2d?model=auto|flux|sdxl&aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (auto: FLUX.1-schnell if HF_TOKEN set, else SDXL-Turbo)
 Every route except /health/live requires "Authorization: Bearer <WORKER_TOKEN>".
+Task responses carry "X-Worker-Model" with the model that actually produced the result.
 One GPU task at a time: a second request gets 503 BUSY instead of queueing on a 15 GB card.
 
 Run: WORKER_TOKEN=... uvicorn gpu_worker_server:app --host 127.0.0.1 --port 8000
@@ -41,7 +42,8 @@ ESRGAN_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/Re
 app = FastAPI(title="DUP GPU worker", version="1")
 _GPU_LOCK = threading.Lock()
 _MODELS: dict[str, Any] = {}
-_STATE: dict[str, Any] = {"task": "", "since": 0.0, "done": 0, "failed": 0, "started": time.time()}
+_STATE: dict[str, Any] = {"task": "", "since": 0.0, "done": 0, "failed": 0, "started": time.time(), "model": ""}
+_TRELLIS_PROBE: dict[str, str] = {}
 
 
 class TaskError(Exception):
@@ -76,13 +78,39 @@ def _device() -> str:
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 
+def _trellis_status() -> str:
+    """'ok' only when TRELLIS really imports: the package alone is not enough (kaolin, open3d/libEGL, attention backend)."""
+    if "status" in _TRELLIS_PROBE:
+        return _TRELLIS_PROBE["status"]
+    import importlib.util as iu
+
+    if not iu.find_spec("trellis"):
+        status = "пакет trellis не установлен"
+    elif not (iu.find_spec("flash_attn") or iu.find_spec("xformers")):
+        status = "для TRELLIS нужен flash_attn или xformers (разреженное внимание)"
+    else:
+        os.environ.setdefault("ATTN_BACKEND", "flash_attn" if iu.find_spec("flash_attn") else "xformers")
+        os.environ.setdefault("SPARSE_ATTN_BACKEND", os.environ["ATTN_BACKEND"])
+        os.environ.setdefault("SPCONV_ALGO", "native")
+        try:
+            import trellis.pipelines  # noqa: F401
+            from trellis.utils import postprocessing_utils  # noqa: F401
+
+            status = "ok"
+        except Exception as exc:
+            status = f"trellis не импортируется: {type(exc).__name__}: {exc}"[:300]
+    _TRELLIS_PROBE["status"] = status
+    return status
+
+
 def _tasks_available() -> dict[str, str]:
     import importlib.util as iu
 
+    has_3d = (TRIPOSR_DIR / "tsr").is_dir() or (iu.find_spec("trellis") is not None and _trellis_status() == "ok")
     out = {
         "remove-bg": "ok" if iu.find_spec("rembg") else "нет пакета rembg",
         "upscale": "ok" if iu.find_spec("spandrel") else "нет пакета spandrel",
-        "image-to-3d": "ok" if (TRIPOSR_DIR / "tsr").is_dir() else f"TripoSR не установлен в {TRIPOSR_DIR}",
+        "image-to-3d": "ok" if has_3d else f"нет рабочего TRELLIS и TripoSR в {TRIPOSR_DIR}",
         "gen-video": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
         "gen-2d": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
     }
@@ -194,6 +222,20 @@ def task_upscale(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     return _png(res_img), "image/png"
 
 
+def _trellis() -> Any:
+    if "trellis" not in _MODELS:
+        status = _trellis_status()
+        if status != "ok":
+            raise TaskError(501, f"TRELLIS недоступен: {status}")
+        from trellis.pipelines import TrellisImageTo3DPipeline
+
+        pipe = TrellisImageTo3DPipeline.from_pretrained("microsoft/TRELLIS-image-large")
+        if _device() == "cuda":
+            pipe.cuda()
+        _MODELS["trellis"] = pipe
+    return _MODELS["trellis"]
+
+
 def _triposr() -> Any:
     if "triposr" not in _MODELS:
         import sys
@@ -210,6 +252,31 @@ def _triposr() -> Any:
 
 
 def task_image_to_3d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
+    backend = (params.get("model") or "auto").strip().lower()
+    if backend not in ("auto", "trellis", "triposr"):
+        raise TaskError(400, "model: auto, trellis или triposr")
+    if backend == "auto":
+        backend = "trellis" if _trellis_status() == "ok" else "triposr"
+
+    if backend == "trellis":
+        pipe = _trellis()
+        from trellis.utils import postprocessing_utils
+
+        _STATE["model"] = "TRELLIS-image-large"
+        img = _open_image(raw, "RGB")
+        seed = _int_param(params, "seed", 1, 0, 2**31 - 1)
+        outputs = pipe.run(img, seed=seed)
+        glb = postprocessing_utils.to_glb(
+            outputs["gaussian"][0],
+            outputs["mesh"][0],
+            simplify=0.95,
+            texture_size=1024,
+        )
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "model.glb"
+            glb.export(str(out))
+            return out.read_bytes(), "model/gltf-binary"
+
     import numpy as np
     import torch
     from PIL import Image
@@ -218,13 +285,13 @@ def task_image_to_3d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     model = _triposr()
     from tsr.utils import resize_foreground
 
+    _STATE["model"] = "TripoSR"
     img = remove(_open_image(raw, "RGBA"), session=_rembg_session())
     img = resize_foreground(img, 0.85)
     arr = np.asarray(img).astype(np.float32) / 255.0
     arr = arr[:, :, :3] * arr[:, :, 3:4] + (1 - arr[:, :, 3:4]) * 0.5
     img = Image.fromarray((arr * 255.0).astype(np.uint8))
-    resolution = int(params.get("resolution") or 256)
-    resolution = 320 if resolution > 320 else max(128, resolution)
+    resolution = _int_param(params, "resolution", 256, 128, 320)
     with torch.no_grad():
         codes = model([img], device=_device())
     mesh = model.extract_mesh(codes, True, resolution=resolution)[0]
@@ -290,8 +357,10 @@ def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
             noise_aug_strength=0.02,
             generator=torch.manual_seed(seed),
         ).frames[0]
+        _STATE["model"] = "SVD-XT"
     else:
-        frames_n = _int_param(params, "frames", 49, 9, 121)
+        # LTX-Video decodes 8n+1 frames; other counts are silently truncated by the VAE.
+        frames_n = (_int_param(params, "frames", 49, 9, 121) - 1) // 8 * 8 + 1
         fps = _int_param(params, "fps", 24, 8, 30)
         steps = _int_param(params, "steps", 30, 8, 50)
         prompt = " ".join(str(params.get("prompt") or "smooth cinematic camera motion, high detail").split())
@@ -307,6 +376,7 @@ def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
             num_inference_steps=steps,
             generator=torch.Generator("cpu").manual_seed(seed),
         ).frames[0]
+        _STATE["model"] = "LTX-Video"
 
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "clip.mp4"
@@ -373,9 +443,14 @@ def task_gen_2d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     aspect = params.get("aspect") or "16:9"
     if aspect not in GEN2D_SIZES:
         raise TaskError(400, "aspect: 16:9, 9:16 или 1:1")
-    model = (params.get("model") or (body.get("model") if isinstance(body, dict) else None) or "flux").strip().lower()
-    if model not in ("flux", "sdxl"):
-        raise TaskError(400, "model: flux или sdxl")
+    model = (params.get("model") or (body.get("model") if isinstance(body, dict) else None) or "auto").strip().lower()
+    if model not in ("auto", "flux", "sdxl"):
+        raise TaskError(400, "model: auto, flux или sdxl")
+    has_hf = bool((os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or "").strip())
+    if model == "auto":
+        model = "flux" if has_hf else "sdxl"
+    elif model == "flux" and not has_hf:
+        raise TaskError(501, "для FLUX.1-schnell нужен HF_TOKEN и принятая лицензия на huggingface.co/black-forest-labs/FLUX.1-schnell (или ?model=sdxl)")
     w, h = GEN2D_SIZES[aspect]
     steps = _int_param(params, "steps", 4, 1, 4)
     seed = _int_param(params, "seed", 0, 0, 2**31 - 1)
@@ -385,9 +460,11 @@ def task_gen_2d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     if model == "sdxl":
         img = _sdxl_turbo()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
                             generator=gen).images[0]
+        _STATE["model"] = "SDXL-Turbo"
     else:
         img = _flux_schnell()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
                               max_sequence_length=256, generator=gen).images[0]
+        _STATE["model"] = "FLUX.1-schnell"
     return _png(img), "image/png"
 
 
@@ -407,11 +484,14 @@ async def run_task(name: str, request: Request) -> Response:
         return JSONResponse({"error": "пустой файл или больше 30 МБ"}, status_code=413)
     if not _GPU_LOCK.acquire(blocking=False):
         return JSONResponse({"status": "BUSY", "error": f"воркер занят задачей {_STATE['task']}"}, status_code=503)
-    _STATE.update(task=name, since=time.time())
+    _STATE.update(task=name, since=time.time(), model="")
     try:
         data, ctype = await run_in_threadpool(fn, raw, dict(request.query_params))
         _STATE["done"] += 1
-        return Response(content=data, media_type=ctype, headers={"X-Worker-Seconds": f"{time.time() - _STATE['since']:.1f}"})
+        headers = {"X-Worker-Seconds": f"{time.time() - _STATE['since']:.1f}"}
+        if _STATE["model"]:
+            headers["X-Worker-Model"] = str(_STATE["model"])
+        return Response(content=data, media_type=ctype, headers=headers)
     except TaskError as exc:
         _STATE["failed"] += 1
         return JSONResponse({"error": str(exc)}, status_code=exc.status)

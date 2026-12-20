@@ -154,8 +154,9 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"FAIL: ffmpeg exit {proc.returncode}: {err}")
     if not out.is_file() or out.stat().st_size < 1000:
         raise SystemExit(f"FAIL: empty output {out}")
-    log(f"OK {out.relative_to(ROOT).as_posix()} ({out.stat().st_size} B)")
-    print(out.relative_to(ROOT).as_posix())
+    shown = out.relative_to(ROOT).as_posix() if out.is_relative_to(ROOT) else str(out)
+    log(f"OK {shown} ({out.stat().st_size} B)")
+    print(shown)
     return 0
 
 

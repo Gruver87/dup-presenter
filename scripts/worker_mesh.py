@@ -209,7 +209,7 @@ def run_task(task: str, payload: bytes, params: dict[str, Any] | None = None, ct
         raise ValueError(f"нет задачи {task}")
     status, raw, headers = _request("POST", f"/task/{task}", data=payload, timeout=TASK_TIMEOUT[task], params=params, ctype=ctype)
     if status == 200:
-        return raw, headers
+        return raw, {"-".join(p.capitalize() for p in str(k).split("-")): v for k, v in headers.items()}
     body = _json(raw)
     msg = str(body.get("error") or body.get("reason") or f"ответ {status}")
     if status in (503, 429):

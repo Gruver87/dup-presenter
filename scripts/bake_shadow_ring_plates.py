@@ -118,4 +118,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) > 1:
+        print(__doc__)
+        print("Overwrites every plate in public/cinema/shadow_ring/ (not in git). Run without arguments to bake.")
+        raise SystemExit(0 if sys.argv[1] in {"-h", "--help"} else 2)
     raise SystemExit(main())

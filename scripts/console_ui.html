@@ -1661,10 +1661,15 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
                   <button class="tl-btn" id="tlFxOutpaint" type="button" title="Расширить картинку до формата без обрезки">↔ Дорисовать края до</button>
                   <select id="tlFxAspect"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select>
                 </div>
+                <div class="tl-row">
+                  <button class="tl-btn" id="tlFxParallax" type="button" title="Depth Anything V2: карта глубины на этом компьютере → ролик 16:9 с объёмным сдвигом планов (ffmpeg). Модель ~95 МБ скачивается один раз">🌊 Параллакс по глубине</button>
+                  <select id="tlFxParallaxSec"><option value="4">4 с</option><option value="5" selected>5 с</option><option value="8">8 с</option></select>
+                </div>
                 <button class="tl-btn" id="tlFxUpscale" type="button" title="Real-ESRGAN ×2: на GPU-воркере или на компьютере (ncnn), иначе Lanczos">🔍 Увеличить чётче ×2 ☁</button>
                 <div class="tl-sub">Только на GPU-воркере ☁</div>
-                <button class="tl-btn" id="tlFx3d" type="button" title="TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D">🧊 Фото → 3D-модель ☁</button>
-                <button class="tl-btn" id="tlFxAnimate" type="button" title="Stable Video Diffusion: ролик ~2 с из картинки. На T4 — несколько минут">🎬 Оживить фото (ИИ-видео) ☁</button>
+                <button class="tl-btn" id="tlFx3d" type="button" title="TRELLIS, если установлен на воркере, иначе TripoSR: 3D-модель .glb из одной картинки (лучше объект на простом фоне). Появится в медиатеке, оттуда — во вкладку 3D">🧊 Фото → 3D-модель ☁</button>
+                <input id="tlFxAnimatePrompt" class="tl-block" type="text" maxlength="400" placeholder="Движение камеры (необязательно): slow push in, orbit left…"/>
+                <button class="tl-btn" id="tlFxAnimate" type="button" title="LTX-Video: ролик ~2 с (49 кадров, 24 к/с) из картинки по описанию движения. Проверено: 25 кадров на RTX 4090 — 33 с">🎬 Оживить фото (ИИ-видео) ☁</button>
                 <div class="tl-sub">Картинка по тексту ☁</div>
                 <textarea id="tlGenPrompt" class="tl-block" rows="2" maxlength="1000" placeholder="Например: cinematic crystal city at dawn, volumetric light, 35mm"></textarea>
                 <div class="tl-row">
@@ -1674,7 +1679,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
                 <label class="tl-field">Где рисовать
                   <select id="tlGenRoute">
                     <option value="auto">Авто: GPU-воркер, если готов, иначе Hugging Face Space</option>
-                    <option value="worker">Только GPU-воркер (SDXL-Turbo)</option>
+                    <option value="worker">Только GPU-воркер (FLUX.1-schnell с HF_TOKEN, иначе SDXL-Turbo)</option>
                     <option value="space">Только Hugging Face Space (FLUX.1-schnell)</option>
                   </select></label>
                 <button class="tl-btn" id="tlGenRun" type="button" title="Новая картинка в медиатеку. Тот же текст и вариант — тот же результат из кэша">🎨 Нарисовать картинку ☁</button>

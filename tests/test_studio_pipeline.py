@@ -209,6 +209,7 @@ class WorkerReadyAndGen2dTests(_Sandbox):
 
         def fake_gen(raw: bytes, params: dict) -> tuple[bytes, str]:
             calls.append((json.loads(raw)["prompt"], params))
+            self.gws._STATE["model"] = "SDXL-Turbo"
             return _png(1024, 576), "image/png"
 
         tl.load_project("pipe1", create=True)
