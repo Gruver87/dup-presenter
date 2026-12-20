@@ -40,6 +40,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--depth",
         default=str(ROOT / "public" / "uploads" / "nexus_depth.png"),
+        help="Path to grayscale depth PNG, or 'auto' to estimate locally via Depth Anything V2 ONNX",
+    )
+    p.add_argument(
+        "--auto-depth",
+        action="store_true",
+        help="Estimate depth map locally via Depth Anything V2 Small (ONNX) instead of reading --depth",
+    )
+    p.add_argument(
+        "--depth-model",
+        default=None,
+        help="Optional path to a local Depth Anything V2 ONNX file (used with --auto-depth)",
     )
     p.add_argument(
         "--out",
@@ -71,7 +82,18 @@ def main(argv: list[str] | None = None) -> int:
         out = out.resolve()
     if not plate.is_file():
         raise SystemExit(f"FAIL: missing plate {plate}")
-    if not depth.is_file():
+    use_auto_depth = bool(args.auto_depth) or str(args.depth).strip().lower() == "auto"
+    if use_auto_depth:
+        import depth_map
+
+        depth = out.with_name(f"{out.stem}_depth.png")
+        model_path = Path(args.depth_model) if args.depth_model else None
+        log(f"estimating depth locally -> {depth.name}")
+        try:
+            depth_map.estimate_depth(plate, depth, model_path=model_path)
+        except depth_map.DepthMapError as exc:
+            raise SystemExit(f"FAIL: auto-depth failed ({exc})") from exc
+    elif not depth.is_file():
         raise SystemExit(f"FAIL: missing depth {depth}")
     if args.seconds <= 0:
         raise SystemExit("FAIL: --seconds must be > 0")
