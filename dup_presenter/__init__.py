@@ -1,3 +1,3 @@
 """DUP Presenter — installable package wrapper for CLI, web console, and MCP stdio server."""
 
-__version__ = "0.1.61"
+__version__ = "0.1.62"

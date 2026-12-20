@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.62] - 2026-12-20
+
+Target release: v0.1.62
+
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50585339254
+
 - **GPU worker TRELLIS 3D + gated FLUX handling:** `POST /task/image-to-3d` now supports TRELLIS
   (`microsoft/TRELLIS-image-large`, MIT) via `?model=auto|trellis|triposr`. Auto picks TRELLIS only when it
   really imports (cached probe: `kaolin`, `open3d`/`libEGL`, and `flash_attn` or `xformers` for sparse attention),
