@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Reproducible build benchmark for dup-presenter.
 
-Runs `scripts/build_deck.py` on a real deck, measures wall-clock duration,
+Runs `scripts/build_deck.py --render` on a real deck, measures wall-clock duration,
 collects host metadata (Python, CPU count, hw_accel) and reads the Media QA
-report produced on disk. Writes a JSON summary to `work/bench/`.
+report written by this run (an older report on disk is refused as stale).
+Writes a JSON summary to `work/bench/`.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# File mtimes come from a coarser clock than time.time() (NTFS: ~16 ms tick).
+MTIME_SLACK_SEC = 2.0
 
 
 def run_benchmark(
@@ -34,6 +37,7 @@ def run_benchmark(
         sys.executable,
         str(ROOT / "scripts" / "build_deck.py"),
         str(deck),
+        "--render",
         "--hw-accel",
         hw_accel,
         "--concurrency",
@@ -44,6 +48,7 @@ def run_benchmark(
     if offline_only:
         cmd.append("--offline-only")
 
+    started_wall = time.time()
     t0 = time.perf_counter()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
     elapsed = round(time.perf_counter() - t0, 3)
@@ -51,7 +56,12 @@ def run_benchmark(
     slug = deck.stem
     qa_path = ROOT / "out" / (f"{slug}_draft_qa.json" if draft else f"{slug}_qa.json")
     qa_summary: dict | None = None
-    if qa_path.is_file():
+    qa_error = ""
+    if not qa_path.is_file():
+        qa_error = f"no Media QA report at {qa_path.name}"
+    elif qa_path.stat().st_mtime < started_wall - MTIME_SLACK_SEC:
+        qa_error = f"{qa_path.name} predates this run (stale report from an earlier build)"
+    else:
         try:
             qa = json.loads(qa_path.read_text(encoding="utf-8"))
             qa_summary = {
@@ -61,8 +71,8 @@ def run_benchmark(
                 "bytes": qa.get("bytes"),
                 "integrated_lufs": (qa.get("audio") or {}).get("integrated_lufs"),
             }
-        except (OSError, json.JSONDecodeError):
-            qa_summary = None
+        except (OSError, json.JSONDecodeError) as exc:
+            qa_error = f"Media QA report unreadable: {type(exc).__name__}"
 
     report = {
         "schema": "dup-presenter.bench.v1",
@@ -81,7 +91,11 @@ def run_benchmark(
             "cpu_count": os.cpu_count(),
         },
         "qa": qa_summary,
+        "qa_error": qa_error,
+        "ok": proc.returncode == 0 and qa_summary is not None and qa_summary.get("ok") is True,
     }
+    if proc.returncode != 0:
+        report["stderr_tail"] = proc.stderr[-2000:]
 
     target_dir = out_dir or (ROOT / "work" / "bench")
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -116,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         offline_only=not args.online,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if report["returncode"] == 0 else 1
+    return 0 if report["ok"] else 1
 
 
 if __name__ == "__main__":
