@@ -8,7 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.60
 
-CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50565480250
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50566651773
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50566105518
+Tagged at `988f537`, published to PyPI (`dup-presenter==0.1.60`) via OIDC Trusted Publishing.
 
 - **Fix: refused uploads reset the connection on Windows.** Routes that answered 400/413 before reading the body
   closed the socket with unread bytes, so the client got a TCP reset instead of the answer. `do_POST` now drains the
