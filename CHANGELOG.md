@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.61] - 2026-12-20
+
+Target release: v0.1.61
+
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50577615037
+
 - **Local depth maps (Depth Anything V2, ONNX):** new `depth_map` engine module estimates an 8-bit grayscale
   depth PNG from any still on CPU via `onnxruntime` (`onnx-community/depth-anything-v2-small`, Apache-2.0,
   94.5 MB cached locally, no torch/CUDA). `nexus_depth_parallax --auto-depth` (or `--depth auto`) now builds
