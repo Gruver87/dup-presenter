@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.63] - 2026-12-20
+
+Target release: v0.1.63
+
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50589435381
+
 - **Fix: GPU worker requests carry a `User-Agent`** (`worker_mesh`): the Runpod proxy (Cloudflare error 1010)
   answers HTTP 403 to urllib's default `Python-urllib` User-Agent, so `probe_ready` and every task via a
   `*.proxy.runpod.net` worker failed while direct clients worked — found and fixed during the v0.1.62 live run
