@@ -8,6 +8,8 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.64
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50596366007
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/50595874679
 CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/50595230165
 
 - **GPU worker `/health/ready` model diagnostics + 07 UI tooltip:** `GET /health/ready` now includes a `models`
