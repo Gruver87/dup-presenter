@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.60] - 2026-12-20
+
+Target release: v0.1.60
+
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50565480250
+
 - **Fix: refused uploads reset the connection on Windows.** Routes that answered 400/413 before reading the body
   closed the socket with unread bytes, so the client got a TCP reset instead of the answer. `do_POST` now drains the
   rest of the declared body (up to 8 MB, else closes the connection). `tests/test_console_upload_drain.py`: 20 errors
