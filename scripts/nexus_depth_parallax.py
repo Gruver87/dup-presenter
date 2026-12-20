@@ -10,6 +10,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from ken_burns import zoom_filter
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -76,8 +78,8 @@ def main(argv: list[str] | None = None) -> int:
 
     ff = find_ffmpeg()
     out.parent.mkdir(parents=True, exist_ok=True)
-    # 128 = no move; brighter depth (near) shifts more. Mild zoompan after displace.
-    # T is seconds in geq.
+    # 128 = no move; brighter depth (near) shifts more. Mild push-in after displace, one output frame per
+    # displaced frame (zoompan d=N froze the parallax on the first frame). T is seconds in geq.
     ax = float(args.amp_x)
     ay = float(args.amp_y)
     period = max(args.seconds, 0.1)
@@ -87,10 +89,9 @@ def main(argv: list[str] | None = None) -> int:
         f"[1:v]{prep},format=gray,setsar=1,split=2[d1][d2];"
         f"[d1]geq=lum='128+{ax}*sin(2*PI*T/{period})*(lum(X,Y)/255)':cb=128:cr=128[mx];"
         f"[d2]geq=lum='128+{ay}*cos(2*PI*T/{period})*(lum(X,Y)/255)':cb=128:cr=128[my];"
-        f"[src][mx][my]displace=edge=mirror,"
-        f"zoompan=z='min(zoom+0.00055,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-        f":d={int(args.seconds * args.fps)}:s=1920x1080:fps={args.fps},"
-        f"format=yuv420p[v]"
+        f"[src][mx][my]displace=edge=mirror,fps={args.fps},"
+        + zoom_filter("min(1+0.00055*(in+1)\\,1.08)")
+        + ",format=yuv420p[v]"
     )
     cmd = [
         ff,

@@ -20,6 +20,7 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from ken_burns import push_in, zoom_filter  # noqa: E402
 from merge_videos import find_bin  # noqa: E402
 import sequence_studio as seq  # noqa: E402
 
@@ -76,23 +77,19 @@ def main() -> dict:
         im.crop((385, 20, 1535, 667)).save(shot3)
 
     shots = [MAGE_STILL, WIDE_STILL, shot3]
-    zooms = [
-        "1+0.12*on/{n}",
-        "max(1.10-0.10*on/{n},1.0)",
-        "1+0.15*on/{n}",
-    ]
+    zooms = [(1.0, 1.12), (1.10, 1.0), (1.0, 1.15)]
     seg_files: list[Path] = []
-    for i, (shot, dur, zexpr) in enumerate(zip(shots, durations, zooms), start=1):
+    for i, (shot, dur, (z_from, z_to)) in enumerate(zip(shots, durations, zooms), start=1):
         n = max(1, int(round(dur * FPS)))
-        z = zexpr.format(n=n)
         vf = (
-            f"zoompan=z='{z}':d={n}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=30,"
-            "scale=1280:720,setsar=1,format=yuv420p,"
+            "scale=1280:720,setsar=1,"
+            + zoom_filter(push_in(z_from, z_to, n))
+            + ",format=yuv420p,"
             f"fade=t=in:st=0:d=0.25,fade=t=out:st={max(0.0, dur - 0.25):.2f}:d=0.25"
         )
         seg = WORK / f"seg{i}.mp4"
         _run([
-            find_bin("ffmpeg"), "-y", "-v", "error", "-i", str(shot),
+            find_bin("ffmpeg"), "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(shot),
             "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast",
             "-pix_fmt", "yuv420p", str(seg),
         ])

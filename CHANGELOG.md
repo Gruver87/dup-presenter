@@ -8,6 +8,14 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
   closed the socket with unread bytes, so the client got a TCP reset instead of the answer. `do_POST` now drains the
   rest of the declared body (up to 8 MB, else closes the connection). `tests/test_console_upload_drain.py`: 20 errors
   without the fix, OK with it.
+- **Fix: shaking Ken Burns zoom.** ffmpeg `zoompan` places its crop on whole pixels, so slow push-ins stepped by
+  1 px (measured on tracked dots: 0.50 px RMS frame-to-frame jitter, 1.35 px max). `ken_burns.zoom_filter` drives
+  `perspective` with cubic interpolation per frame instead: 0.026 px RMS, 0.09 px max, same sharpness. Used in tab 07
+  clips, stop-motion slideshow zoom, city-box, depth parallax and the Shadow Ring plate bake (all 22 plates rebaked).
+  Two more bugs went with it: the slideshow zoom stretched non-16:9 stills to 1280x720 (a 1:2 portrait came out
+  16:9), and the depth-parallax `zoompan d=N` froze the displacement on its first frame (zero X parallax). The
+  parallax now animates, so a 5 s render takes about 9 s instead of about 3 s. `tests/test_ken_burns.py` fails on
+  the old filter for all three.
 - **One LLM client (`llm_client`):** all nine cloud chat-completions callers (idea engine, plan_deck, director,
   research agent, real-media sourcing, archive and stock search translation, silicon art direction, skeleton cinema
   director) use one call: https only (http for loopback), typed `LLMError` (config/http/network/invalid_json/

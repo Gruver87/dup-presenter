@@ -32,6 +32,7 @@ from typing import Any, Callable, Iterator
 
 import power_mode
 import result_cache
+from ken_burns import push_in, zoom_filter
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
@@ -1692,10 +1693,7 @@ def build_render_plan(proj: dict[str, Any], slug: str, render_dir: Path) -> tupl
                 f.append(f"scale={fw}:{fh}:flags=lanczos")
             if abs(c["kb_from"] - 1) > 1e-3 or abs(c["kb_to"] - 1) > 1e-3:
                 n_frames = max(1, int(round(vis_len * fps)))
-                z = f"{c['kb_from']:.4f}+({c['kb_to'] - c['kb_from']:.4f})*min(1\\,on/{n_frames})"
-                f.append(
-                    f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={fw}x{fh}:fps={fps}"
-                )
+                f.append(zoom_filter(push_in(c["kb_from"], c["kb_to"], n_frames)))
                 f.append("format=rgba")
             if abs(c["scale"] - 1) > 1e-3:
                 f.append(f"scale={_even(fw * c['scale'])}:{_even(fh * c['scale'])}:flags=lanczos")

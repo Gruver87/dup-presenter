@@ -9,6 +9,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from ken_burns import zoom_filter
+
 ROOT = Path(__file__).resolve().parent.parent
 EMB = ROOT / "public" / "cinema" / "product_emblems"
 CARDS = EMB
@@ -55,24 +57,18 @@ def bake_still(src: Path, dest: Path, *, mode: str, ff: Path, seconds: float = 1
     """Ken Burns / push / drift — new motion language for Shadow Ring."""
     if not src.is_file():
         raise FileNotFoundError(src)
-    # zoompan: different motion per mode
+    # Different motion per mode; dx/dy shift the window centre in source pixels.
     if mode == "push":
-        z = "min(zoom+0.0009,1.18)"
-        x = "iw/2-(iw/zoom/2)"
-        y = "ih/2-(ih/zoom/2)"
+        motion = zoom_filter("min(1+0.0009*(in+1)\\,1.18)")
     elif mode == "drift":
-        z = "1.08"
-        x = "iw/2-(iw/zoom/2)+20*sin(on/40)"
-        y = "ih/2-(ih/zoom/2)+12*cos(on/55)"
+        motion = zoom_filter("1.08", dx="20*sin(in/40)", dy="12*cos(in/55)")
     else:  # orbit-ish diagonal
-        z = "min(zoom+0.0007,1.15)"
-        x = "iw/2-(iw/zoom/2)-15*sin(on/50)"
-        y = "ih/2-(ih/zoom/2)+10*cos(on/45)"
+        motion = zoom_filter("min(1+0.0007*(in+1)\\,1.15)", dx="-15*sin(in/50)", dy="10*cos(in/45)")
 
     vf = (
         f"scale=1920:1080:force_original_aspect_ratio=increase,"
-        f"crop=1920:1080,"
-        f"zoompan=z='{z}':x='{x}':y='{y}':d={int(seconds * 30)}:s=1920x1080:fps=30,"
+        f"crop=1920:1080,fps=30,"
+        f"{motion},"
         f"eq=contrast=1.06:saturation=1.12:brightness=-0.02,"
         f"colorbalance=rs=0.02:bs=-0.04,"
         f"format=yuv420p"

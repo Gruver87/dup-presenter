@@ -26,6 +26,8 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from ken_burns import push_in, zoom_filter  # noqa: E402
+
 SEQ_ROOT = ROOT / "work" / "sequence"
 OUT_DIR = ROOT / "out"
 MODELS_DIR = ROOT / "public" / "models3d"
@@ -206,11 +208,7 @@ def build_slideshow(slug: str, *, seconds_per_frame: float = 1.0, zoom: bool = F
             raise SequenceError(f"Файл кадра потерян: {img.name}")
         vf = pad
         if zoom:
-            vf = (
-                f"zoompan=z='1+0.12*on/{nframes}':d={nframes}:"
-                "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=30,"
-                + pad
-            )
+            vf = pad + "," + zoom_filter(push_in(1.0, 1.12, nframes))
         vf += ",setsar=1,fps=30,format=yuv420p"
         if sec > 0.7:
             vf += f",fade=t=in:st=0:d=0.25,fade=t=out:st={max(0.0, sec - 0.25):.2f}:d=0.25"
