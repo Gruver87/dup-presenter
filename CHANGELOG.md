@@ -8,7 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.62
 
-CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50585339254
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50586311877
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50585811520
+Tagged at `54ab369`, published to PyPI (`dup-presenter==0.1.62`) via OIDC Trusted Publishing.
 
 - **GPU worker TRELLIS 3D + gated FLUX handling:** `POST /task/image-to-3d` now supports TRELLIS
   (`microsoft/TRELLIS-image-large`, MIT) via `?model=auto|trellis|triposr`. Auto picks TRELLIS only when it
