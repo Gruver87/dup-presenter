@@ -67,6 +67,33 @@ target-version = "py312"
 select = ["F", "E9", "W6", "B"]
 ignore = ["B904", "B905"]
 
+[tool.coverage.run]
+source = ["scripts"]
+# Not measurable in unit tests: Blender-only scripts (import bpy, run inside Blender) and
+# one-off audit runners. Host-side Blender code (blender_stage_export, blender_master) stays measured.
+omit = [
+  "scripts/experiments/*",
+  "scripts/_*.py",
+  "scripts/blender_capture_preview.py",
+  "scripts/blender_crystal_render.py",
+  "scripts/blender_depth_export.py",
+  "scripts/blender_film_displace_hero.py",
+  "scripts/blender_fpv_scene.py",
+  "scripts/blender_product_emblems.py",
+  "scripts/blender_sculpture_preview.py",
+  "scripts/blender_silicon_control_passes.py",
+  "scripts/blender_silicon_layer_passes.py",
+  "scripts/blender_silicon_motherboard.py",
+  "scripts/blender_silicon_neon_stock.py",
+  "scripts/blender_vr360_insert.py",
+]
+
+[tool.coverage.report]
+skip_empty = true
+precision = 1
+# Local full suite measured 55.6%; CI skips more environment-bound tests, so the floor keeps headroom.
+fail_under = 52
+
 [tool.pytest.ini_options]
 pythonpath = ["scripts"]
 testpaths = ["tests"]

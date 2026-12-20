@@ -6,6 +6,9 @@ public/sfx/*.wav
 public/sfx/library/
 src/generated/deck_resolved.json
 src/generated/resolved/
+.coverage
+.coverage.*
+htmlcov/
 .env
 secrets/
 *.log
