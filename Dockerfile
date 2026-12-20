@@ -43,6 +43,9 @@ RUN pip install -r /app/requirements.txt
 RUN useradd --create-home --uid 10001 mcp
 
 COPY scripts/ /app/scripts/
+# Engine package: scripts/ shims (engine_bridge) import dup_presenter.engine.* from the tree
+# next to scripts/; without this copy every aliased module fails with ModuleNotFoundError.
+COPY dup_presenter/ /app/dup_presenter/
 COPY docs/DECK_SCHEMA.md /app/docs/DECK_SCHEMA.md
 COPY --chown=mcp:mcp decks/ /app/decks/
 COPY --chown=mcp:mcp config/ /app/config/

@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Docker/GHCR: engine package missing from the image (regression since v0.1.60).** The `Dockerfile` copied
+  only `scripts/` into the image, but the `scripts/` shims import `dup_presenter.engine.*` from the tree next
+  to `scripts/` (`engine_bridge`), so the GHCR smoke test died with `ModuleNotFoundError: No module named
+  'dup_presenter'` and no image was published for v0.1.60–v0.1.64. The image now also copies `dup_presenter/`
+  to `/app/dup_presenter/`; `tests/test_docker_image_layout.py` guards the layout in unit CI.
+
 ## [0.1.64] - 2026-12-20
 
 Target release: v0.1.64
