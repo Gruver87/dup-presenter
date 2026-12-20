@@ -4,6 +4,15 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **GPU worker `/health/ready` model diagnostics + 07 UI tooltip:** `GET /health/ready` now includes a `models`
+  object (`gen_2d`, `flux_token_present`, `gen_video`, `image_to_3d`, and `trellis_reason` when TRELLIS is
+  unavailable). `worker_mesh.probe_ready()` forwards it to the 07 Montage Studio GPU badge tooltip and worker
+  status panel so active models (FLUX vs SDXL, TRELLIS vs TripoSR) are visible before running a task.
+- **Security: Pillow pin 11.3.0 → 13.0.0** in `requirements.txt` / `requirements-dev.txt` (used by the
+  `Dockerfile` / GHCR image and `first_run.ps1`); `pip-audit` reported 76 known vulnerabilities in 11.3.0 with the
+  fix in 13.0.0. `pyproject.toml` floor raised to `pillow>=13.0.0`. Dev tooling pins bumped past advisories:
+  `pytest` 9.0.2 → 9.2.0, `setuptools` 82.0.0 → 84.2.1.
+
 ## [0.1.63] - 2026-12-20
 
 Target release: v0.1.63

@@ -5,14 +5,14 @@ numpy==2.2.6
 scipy==1.17.1
 httpx==0.28.1
 playwright==1.58.0
-pillow==11.3.0
+pillow==13.0.0
 imageio-ffmpeg==0.6.0
 opencv-python-headless==4.12.0.88
 jsonschema==4.26.0
-pytest==9.0.2
+pytest==9.2.0
 ruff==0.17.6
 coverage==7.13.4
-setuptools==82.0.0
+setuptools==84.2.1
 # GPU worker contract tests (scripts/gpu_worker_server.py served on loopback by tests/test_worker_mesh.py)
 fastapi==0.135.1
 uvicorn==0.41.0
