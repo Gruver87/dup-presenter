@@ -8,7 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.61
 
-CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50577615037
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50578587053
+CI verify: https://github.com/Gruver87/dup-presenter/actions/runs/50578108335
+Tagged at `3994de7`, published to PyPI (`dup-presenter==0.1.61`) via OIDC Trusted Publishing.
 
 - **Local depth maps (Depth Anything V2, ONNX):** new `depth_map` engine module estimates an 8-bit grayscale
   depth PNG from any still on CPU via `onnxruntime` (`onnx-community/depth-anything-v2-small`, Apache-2.0,
