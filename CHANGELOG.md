@@ -4,6 +4,41 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Fix: refused uploads reset the connection on Windows.** Routes that answered 400/413 before reading the body
+  closed the socket with unread bytes, so the client got a TCP reset instead of the answer. `do_POST` now drains the
+  rest of the declared body (up to 8 MB, else closes the connection). `tests/test_console_upload_drain.py`: 20 errors
+  without the fix, OK with it.
+- **One LLM client (`llm_client`):** all nine cloud chat-completions callers (idea engine, plan_deck, director,
+  research agent, real-media sourcing, archive and stock search translation, silicon art direction, skeleton cinema
+  director) use one call: https only (http for loopback), typed `LLMError` (config/http/network/invalid_json/
+  no_choices), key masked in network errors, egress-guard refusals pass through. Caller-facing error texts kept.
+- **Console GET routes split** into `console_get_<group>.py` (system, deck, qa, media, art, timeline, files), an
+  exact-path table plus ordered file-serving patterns, like the POST side. An 82-request snapshot of every GET route
+  (status, content type, body fingerprint, incl. a 60 MB video and a Range 206) matched before and after, except
+  live worker/job stats that also differ between two baseline runs.
+- **Environment registry (`env_registry`):** the 79 variables shipped code reads, each with kind, purpose and
+  whether a bad value is refused or silently ignored. Checks URLs, numbers, flags as each module really parses them
+  (`WORKER_ALLOW_CPU=true` is reported as ignored), choices, paths, secret paste mistakes (quotes, whitespace,
+  placeholders), cross-checks and unknown `DUP_*` names with typo hints. Reports names and states only, never
+  values. Runs at console start (before `idea_engine` parses `DUP_IDEA_TIMEOUT_SEC` on import), at
+  `GET /api/env/check` and as `python scripts/env_registry.py [--all] [--json]` (exit 1 on errors). A test scans
+  shipped `.py`/`.mjs`, so a new unregistered variable fails CI.
+- **`dup_presenter.engine` package, first batch:** `llm_client`, `cloud_llm`, `env_registry`, `hw_accel`,
+  `credstore` moved; old names stay importable as the same module object via `scripts/engine_bridge.py`, which
+  refuses a `dup_presenter` from another tree. The built wheel imports them from site-packages.
+- **Packaging:** `scripts/_*` (audit runners, local verify scripts) and `scripts/experiments/` no longer ship in the
+  wheel or sdist (built: 0 such files in either).
+- **Per-slug resolved decks:** `src/generated/resolved/<slug>.json`; `/api/preview/resolved?slug=` and OTIO export
+  read the deck they were asked for instead of the last build.
+- **Dependencies:** all `@remotion/*` 4.0.550, `semver` override 7.8.6; `npm audit`: 0 vulnerabilities.
+- **CI and tests:** ruff runs the pyproject rule set (F, E9, W6, B) instead of `--select F`; coverage measured with
+  listed omissions (Blender-only and one-off scripts) and a 52% floor (local: 56.7%); unit tests also on Python 3.11
+  and 3.13; headless browser smoke over all 8 console tabs in RU and EN; tests for the skeleton cinema director, the
+  GET route table, the engine bridge and the wheel exclusions. Full local suite: 1549 tests OK, 11 skipped.
+- **Dev tools:** `scripts/run_fast_tests.py` (121 tests, ~11 s) and `scripts/bench_build.py`. The bench now passes
+  `--render` and rejects a Media QA report older than the run: without `--render` `build_deck.py` does not render,
+  and earlier 1–2 s "builds" had read a stale report. A real benchmark render: 48.5 s, QA ok.
+
 ## [0.1.59] - 2026-12-20
 
 Target release: v0.1.59
