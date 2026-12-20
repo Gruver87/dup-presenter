@@ -7,8 +7,8 @@ Contract used by the montage studio (scripts/worker_mesh.py):
   POST /task/remove-bg         raw image bytes -> PNG with alpha (rembg, isnet-general-use)
   POST /task/upscale?scale=2|4 raw image bytes -> PNG (Real-ESRGAN x4plus via spandrel)
   POST /task/image-to-3d       raw image bytes -> GLB (TripoSR)
-  POST /task/gen-video?frames=14&fps=7  raw image bytes -> MP4 (Stable Video Diffusion XT, needs HF_TOKEN + license)
-  POST /task/gen-2d?aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (SDXL-Turbo, text to picture)
+  POST /task/gen-video?model=ltx|svd&frames=49&fps=24&prompt=...  raw image bytes -> MP4 (LTX-Video default, Apache-2.0; svd fallback)
+  POST /task/gen-2d?model=flux|sdxl&aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (FLUX.1-schnell default, Apache-2.0; sdxl fallback)
 Every route except /health/live requires "Authorization: Bearer <WORKER_TOKEN>".
 One GPU task at a time: a second request gets 503 BUSY instead of queueing on a 15 GB card.
 
@@ -86,8 +86,6 @@ def _tasks_available() -> dict[str, str]:
         "gen-video": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
         "gen-2d": "ok" if iu.find_spec("diffusers") else "нет пакета diffusers",
     }
-    if out["gen-video"] == "ok" and not (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")):
-        out["gen-video"] = "нужен HF_TOKEN и принятая лицензия stable-video-diffusion-img2vid-xt"
     return out
 
 
@@ -248,19 +246,68 @@ def _svd() -> Any:
     return _MODELS["svd"]
 
 
+def _ltx_video() -> Any:
+    if "ltx_video" not in _MODELS:
+        import torch
+        from diffusers import LTXImageToVideoPipeline
+
+        cuda = _device() == "cuda"
+        pipe = LTXImageToVideoPipeline.from_pretrained(
+            "Lightricks/LTX-Video",
+            torch_dtype=torch.bfloat16 if cuda else torch.float32,
+        )
+        if cuda:
+            pipe.enable_model_cpu_offload()
+        _MODELS["ltx_video"] = pipe
+    return _MODELS["ltx_video"]
+
+
 def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     import torch
     from diffusers.utils import export_to_video
 
     if _tasks_available()["gen-video"] != "ok":
         raise TaskError(501, _tasks_available()["gen-video"])
-    frames_n = min(25, max(8, int(params.get("frames") or 14)))
-    fps = min(12, max(4, int(params.get("fps") or 7)))
+    model = (params.get("model") or "ltx").strip().lower()
+    if model not in ("ltx", "svd"):
+        raise TaskError(400, "model: ltx или svd")
+
     img = _open_image(raw)
-    w, h = (1024, 576) if img.width >= img.height else (576, 1024)
-    img = img.resize((w, h))
-    frames = _svd()(img, decode_chunk_size=2, num_frames=frames_n, motion_bucket_id=int(params.get("motion") or 127),
-                    noise_aug_strength=0.02, generator=torch.manual_seed(int(params.get("seed") or 42))).frames[0]
+    seed = _int_param(params, "seed", 42, 0, 2**31 - 1)
+
+    if model == "svd":
+        if not (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")):
+            raise TaskError(501, "для model=svd нужен HF_TOKEN и принятая лицензия stable-video-diffusion-img2vid-xt")
+        frames_n = _int_param(params, "frames", 14, 8, 25)
+        fps = _int_param(params, "fps", 7, 4, 12)
+        w, h = (1024, 576) if img.width >= img.height else (576, 1024)
+        img = img.resize((w, h))
+        frames = _svd()(
+            img,
+            decode_chunk_size=2,
+            num_frames=frames_n,
+            motion_bucket_id=_int_param(params, "motion", 127, 1, 255),
+            noise_aug_strength=0.02,
+            generator=torch.manual_seed(seed),
+        ).frames[0]
+    else:
+        frames_n = _int_param(params, "frames", 49, 9, 121)
+        fps = _int_param(params, "fps", 24, 8, 30)
+        steps = _int_param(params, "steps", 30, 8, 50)
+        prompt = " ".join(str(params.get("prompt") or "smooth cinematic camera motion, high detail").split())
+        w, h = (768, 512) if img.width >= img.height else (512, 768)
+        img = img.resize((w, h))
+        frames = _ltx_video()(
+            image=img,
+            prompt=prompt,
+            negative_prompt="worst quality, inconsistent motion, blurry, jittery, distorted",
+            width=w,
+            height=h,
+            num_frames=frames_n,
+            num_inference_steps=steps,
+            generator=torch.Generator("cpu").manual_seed(seed),
+        ).frames[0]
+
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "clip.mp4"
         export_to_video(frames, str(out), fps=fps)
@@ -281,6 +328,22 @@ def _int_param(params: dict[str, str], key: str, default: int, lo: int, hi: int)
     if not lo <= val <= hi:
         raise TaskError(400, f"{key}: от {lo} до {hi}")
     return val
+
+
+def _flux_schnell() -> Any:
+    if "flux_schnell" not in _MODELS:
+        import torch
+        from diffusers import FluxPipeline
+
+        cuda = _device() == "cuda"
+        pipe = FluxPipeline.from_pretrained(
+            "black-forest-labs/FLUX.1-schnell",
+            torch_dtype=torch.bfloat16 if cuda else torch.float32,
+        )
+        if cuda:
+            pipe.enable_model_cpu_offload()
+        _MODELS["flux_schnell"] = pipe
+    return _MODELS["flux_schnell"]
 
 
 def _sdxl_turbo() -> Any:
@@ -310,13 +373,21 @@ def task_gen_2d(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     aspect = params.get("aspect") or "16:9"
     if aspect not in GEN2D_SIZES:
         raise TaskError(400, "aspect: 16:9, 9:16 или 1:1")
+    model = (params.get("model") or (body.get("model") if isinstance(body, dict) else None) or "flux").strip().lower()
+    if model not in ("flux", "sdxl"):
+        raise TaskError(400, "model: flux или sdxl")
     w, h = GEN2D_SIZES[aspect]
     steps = _int_param(params, "steps", 4, 1, 4)
     seed = _int_param(params, "seed", 0, 0, 2**31 - 1)
     import torch
 
-    img = _sdxl_turbo()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
-                        generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    gen = torch.Generator("cpu").manual_seed(seed)
+    if model == "sdxl":
+        img = _sdxl_turbo()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
+                            generator=gen).images[0]
+    else:
+        img = _flux_schnell()(prompt=prompt, width=w, height=h, num_inference_steps=steps, guidance_scale=0.0,
+                              max_sequence_length=256, generator=gen).images[0]
     return _png(img), "image/png"
 
 
