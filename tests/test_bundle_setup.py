@@ -42,7 +42,13 @@ class BundleEntriesTests(unittest.TestCase):
         self._write("decks/draft_local.json", "{}\n")  # untracked deck: must not ship
         self._write("config/local_keys.json", "{}\n")  # ignored config: must not ship
         self._write("config/actor.json", "{}\n")
-        self._git("add", ".gitignore", "scripts/tracked.py", "decks/tracked.json", "config/actor.json")
+        self._write("scripts/_run_some_audit.py", "a = 1\n")  # tracked maintainer tool: must not ship
+        self._write("scripts/experiments/render_x.py", "b = 1\n")  # tracked experiment: must not ship
+        self._write("scripts/run_fast_tests_helper.py", "c = 1\n")  # underscore inside the name: ships
+        self._git(
+            "add", ".gitignore", "scripts/tracked.py", "decks/tracked.json", "config/actor.json",
+            "scripts/_run_some_audit.py", "scripts/experiments/render_x.py", "scripts/run_fast_tests_helper.py",
+        )
         self.setup_mod.ROOT = self.tmp
 
     def _git(self, *args: str) -> None:
@@ -71,6 +77,18 @@ class BundleEntriesTests(unittest.TestCase):
         self.assertTrue((dest / "scripts" / "new_module.py").is_file())
         self.assertFalse((dest / "decks" / "draft_local.json").exists())
         self.assertFalse((dest / "scripts" / "ignored_local.py").exists())
+
+    def test_maintainer_tools_and_experiments_do_not_ship(self) -> None:
+        entries = self.setup_mod._bundle_entries()
+        self.assertNotIn("scripts/_run_some_audit.py", entries)
+        self.assertNotIn("scripts/experiments/render_x.py", entries)
+        self.assertIn("scripts/run_fast_tests_helper.py", entries)
+        dest = self.tmp / "_build2"
+        for rel in ("scripts/_run_some_audit.py", "scripts/experiments/render_x.py", "scripts/run_fast_tests_helper.py"):
+            self.setup_mod._copy_entry(rel, dest)
+        self.assertFalse((dest / "scripts" / "_run_some_audit.py").exists())
+        self.assertFalse((dest / "scripts" / "experiments").exists())
+        self.assertTrue((dest / "scripts" / "run_fast_tests_helper.py").is_file())
 
 
 class SdistFilterTests(unittest.TestCase):

@@ -9,4 +9,6 @@ recursive-include config *
 recursive-include skills *.md
 include docs/DECK_SCHEMA.md
 prune scripts/__pycache__
+prune scripts/experiments
+exclude scripts/_*
 global-exclude *.pyc __pycache__
