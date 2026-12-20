@@ -246,6 +246,38 @@ class ValidationAndEgressTests(unittest.TestCase):
                 secret_guard.inspect_outbound_request(evil)
             self.assertNotIsInstance(ctx.exception, secret_guard.EgressApprovalRequired)
 
+    def test_worker_requests_carry_user_agent(self) -> None:
+        # Runpod proxy (Cloudflare 1010) answers HTTP 403 to urllib's default Python-urllib UA (live-verified).
+        import urllib.request
+
+        captured: list[urllib.request.Request] = []
+
+        class _Resp:
+            status = 200
+            headers: dict[str, str] = {}
+
+            def read(self, _n: int = -1) -> bytes:
+                return b'{"status": "READY"}'
+
+            def __enter__(self) -> "_Resp":
+                return self
+
+            def __exit__(self, *exc: object) -> None:
+                return None
+
+        def fake_urlopen(req: urllib.request.Request, timeout: float = 0) -> _Resp:
+            captured.append(req)
+            return _Resp()
+
+        with mock.patch.dict("os.environ", {"DUP_WORKER_URL": "https://abc.proxy.runpod.net",
+                                            "DUP_WORKER_TOKEN": TOKEN}), \
+                mock.patch("urllib.request.urlopen", fake_urlopen):
+            status, raw, _h = worker_mesh._request("GET", "/health/ready")
+        self.assertEqual(status, 200)
+        self.assertEqual(raw, b'{"status": "READY"}')
+        self.assertEqual(captured[0].get_header("User-agent"), worker_mesh.USER_AGENT)
+        self.assertEqual(captured[0].get_header("Authorization"), f"Bearer {TOKEN}")
+
 
 class NotebookTests(unittest.TestCase):
     def test_notebook_embeds_current_server(self) -> None:

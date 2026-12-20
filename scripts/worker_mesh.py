@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = ROOT / "work" / "studio_workers.json"
 TOKEN_ENV = "DUP_WORKER_TOKEN"
 URL_ENV = "DUP_WORKER_URL"
+# Runpod proxy (Cloudflare error 1010) refuses urllib's default Python-urllib User-Agent with HTTP 403.
+USER_AGENT = "DUP-Presenter (GPU worker client)"
 READY_TIMEOUT = 3.0
 TASKS = ("remove-bg", "upscale", "image-to-3d", "gen-video", "gen-2d")
 TASK_TIMEOUT = {"remove-bg": 180, "upscale": 300, "image-to-3d": 900, "gen-video": 1800, "gen-2d": 900}
@@ -135,7 +137,8 @@ def _request(method: str, path: str, *, data: bytes | None = None, timeout: floa
     if not tok:
         raise SoftRefuse("NO_TOKEN", "Нет токена воркера — подключи воркер заново")
     full = url + path + ("?" + urllib.parse.urlencode(params) if params else "")
-    req = urllib.request.Request(full, data=data, method=method, headers={"Authorization": f"Bearer {tok}"})
+    req = urllib.request.Request(full, data=data, method=method,
+                                 headers={"Authorization": f"Bearer {tok}", "User-Agent": USER_AGENT})
     if data is not None:
         req.add_header("Content-Type", ctype)
     try:
@@ -249,7 +252,8 @@ def _space_auth() -> dict[str, str]:
 
 
 def _space_fn_index(api_name: str) -> int:
-    with urllib.request.urlopen(f"https://{SPACE_HOST}/config", timeout=20) as resp:
+    req = urllib.request.Request(f"https://{SPACE_HOST}/config", headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=20) as resp:
         cfg = _json(resp.read())
     for dep in cfg.get("dependencies") or []:
         if isinstance(dep, dict) and dep.get("api_name") == api_name and isinstance(dep.get("id"), int):
@@ -274,12 +278,13 @@ def space_gen_2d(prompt: str, width: int, height: int, seed: int, steps: int = 4
         body = json.dumps({"data": [prompt, int(seed), False, int(width), int(height), int(steps)], "event_data": None,
                            "fn_index": _space_fn_index("infer"), "trigger_id": None, "session_hash": session}).encode("utf-8")
         req = urllib.request.Request(f"{base}/queue/join", data=body, method="POST",
-                                     headers={"Content-Type": "application/json", **auth})
+                                     headers={"Content-Type": "application/json", "User-Agent": USER_AGENT, **auth})
         with urllib.request.urlopen(req, timeout=30) as resp:
             event_id = str(_json(resp.read()).get("event_id") or "")
         if not event_id:
             raise SoftRefuse("SPACE_FAILED", "Hugging Face Space не принял задачу (нет event_id)")
-        data_req = urllib.request.Request(f"{base}/queue/data?session_hash={session}", headers=auth)
+        data_req = urllib.request.Request(f"{base}/queue/data?session_hash={session}",
+                                          headers={"User-Agent": USER_AGENT, **auth})
         with urllib.request.urlopen(data_req, timeout=SPACE_TIMEOUT) as resp:
             res = _space_result(resp, event_id)
         if not res["success"]:
@@ -294,7 +299,8 @@ def space_gen_2d(prompt: str, width: int, height: int, seed: int, steps: int = 4
         p = urllib.parse.urlparse(url)
         if p.scheme != "https" or (p.hostname or "").lower() != SPACE_HOST:
             raise SoftRefuse("SPACE_FAILED", "Hugging Face Space вернул ссылку на чужой сайт — не скачиваю")
-        with urllib.request.urlopen(url, timeout=60) as resp:
+        img_req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(img_req, timeout=60) as resp:
             img = resp.read(SPACE_MAX_BYTES + 1)
     except urllib.error.HTTPError as exc:
         raise SoftRefuse(f"SPACE_HTTP_{exc.code}", f"Hugging Face Space ответил {exc.code}: {exc.reason}") from exc
