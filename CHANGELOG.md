@@ -8,6 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.65
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/50608561169
+GHCR Docker publish run: https://github.com/Gruver87/dup-presenter/actions/runs/50608561123
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/50607954271
 CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/50597708616
 
 - **Docker/GHCR: engine package missing from the image (regression since v0.1.60).** The `Dockerfile` copied
