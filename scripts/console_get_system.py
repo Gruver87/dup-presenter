@@ -23,6 +23,7 @@ from console_system import (  # noqa: E402
     provider_info,
 )
 from director_presets import PRESET_CATALOG  # noqa: E402
+from env_registry import check_environment  # noqa: E402
 from idea_engine import GENRE_CATALOG  # noqa: E402
 from studio_3d import configured_provider as studio_3d_provider, list_models as studio_3d_list  # noqa: E402
 from actor_catalog import ActorCatalogError, list_catalog_with_status as actors_catalog_list  # noqa: E402
@@ -145,6 +146,12 @@ def _get_power(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], s
     h._json(200, payload)
 
 
+def _get_env_check(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
+    """GET /api/env/check — registry check of environment settings (names and states only, never values)."""
+    ctx.load_user_env_into_os()
+    h._json(200, check_environment())
+
+
 def _get_avatar_lab(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
     """GET /api/avatar/lab"""
     try:
@@ -260,6 +267,7 @@ ROUTES: dict[str, Callable[[ConsoleCtx, Any, Any, dict, Any], None]] = {
     "/api/state": _get_state,
     "/api/internet": _get_internet,
     "/api/power": _get_power,
+    "/api/env/check": _get_env_check,
     "/api/avatar/lab": _get_avatar_lab,
     "/api/vendor/schema": _get_vendor_schema,
     "/api/cinema/budget": _get_cinema_budget,

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -14,7 +17,7 @@ import console_get_files  # noqa: E402
 import console_get_routes  # noqa: E402
 
 EXACT = {
-    "/api/live", "/api/health", "/api/scratch", "/api/studio/status", "/api/state", "/api/internet", "/api/power",
+    "/api/live", "/api/health", "/api/scratch", "/api/studio/status", "/api/state", "/api/internet", "/api/power", "/api/env/check",
     "/api/avatar/lab", "/api/vendor/schema", "/api/cinema/budget", "/api/brands", "/api/pronunciation",
     "/api/actors/catalog", "/api/3d/models", "/api/3d/export-fbx",
     "/api/deck", "/api/storyboard", "/api/preview/resolved", "/api/sequence",
@@ -79,6 +82,21 @@ class GetRouteTableTests(unittest.TestCase):
         h = _FakeHandler()
         console_get_routes.dispatch_get(h, SimpleNamespace(path="/api/nope", query=""), {}, None)
         self.assertEqual(h.sent, [(404, {"ok": False, "error": "Not found"})])
+
+    def test_env_check_route_reports_without_values(self) -> None:
+        h = _FakeHandler()
+        calls = []
+        ctx = SimpleNamespace(load_user_env_into_os=lambda: calls.append(1))
+        env = {"DUP_IDEA_TIMEOUT_SEC": "VALUE-NOT-ECHOED", "FAL_KEY": "abcdef123456"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            console_get_routes._EXACT_GET_ROUTES["/api/env/check"](ctx, h, SimpleNamespace(path="/api/env/check", query=""), {}, None)
+        self.assertEqual(calls, [1])
+        status, payload = h.sent[0]
+        self.assertEqual(status, 200)
+        self.assertFalse(payload["ok"])
+        self.assertEqual([i["name"] for i in payload["issues"]], ["DUP_IDEA_TIMEOUT_SEC"])
+        self.assertNotIn("VALUE-NOT-ECHOED", json.dumps(payload))
+        self.assertNotIn("abcdef123456", json.dumps(payload))
 
     def test_duplicate_routes_are_rejected(self) -> None:
         def handler(*_a):

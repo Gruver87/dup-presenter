@@ -72,6 +72,13 @@ CONSOLE_GIT_HEAD = _git_head_short()
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from env_registry import check_environment, format_report  # noqa: E402
+
+if __name__ == "__main__":
+    _startup_env = check_environment()
+    if _startup_env["issues"]:
+        print(format_report(_startup_env), file=sys.stderr, flush=True)
+
 from asset_store import PUBLIC_DIR as ASSETS_PUBLIC_DIR  # noqa: E402, F401
 from cloud_llm import cloud_llm_config  # noqa: E402
 from console_assets import StaticAsset, resolve_static_asset  # noqa: E402
