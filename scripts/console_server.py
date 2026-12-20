@@ -3,8 +3,9 @@
 Thin HTTP entrypoint. Responsibilities are split across:
   - ``console_assets.py``       whitelisted static assets (HTML, JS, Remotion Player bundle, local Three.js)
   - ``console_system.py``       decks, videos, timeline/waveform, Ollama/system status, JobRunner
-  - ``console_get_routes.py``   GET API routes (state, decks, storyboard, archive search, /public/ media)
-  - ``console_post_routes.py``  POST API routes (build, edit, merge, AI studio, 3D Studio, approvals)
+  - ``console_get_routes.py``   GET dispatcher; handlers in ``console_get_<group>.py``
+                                (system, deck, qa, media, art, timeline, files)
+  - ``console_post_routes.py``  POST dispatcher; handlers in ``console_routes_<group>.py``
 
 Security:
   - binds strictly to 127.0.0.1 (never 0.0.0.0);
