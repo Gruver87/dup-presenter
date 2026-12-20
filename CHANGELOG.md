@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.66] - 2026-12-20
+
+Target release: v0.1.66
+
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/50611483559
+
 - **GPU worker: TripoSR loads under transformers >= 5.** `gpu_worker_server._load_triposr()` falls back to a
   manual load with checkpoint keys remapped (`encoder.layer.*.attention.attention.*` →
   `layers.*.attention.*_proj`, `intermediate/output dense` → `mlp fc1/fc2`) when the standard load fails on
