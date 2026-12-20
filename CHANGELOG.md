@@ -4,6 +4,17 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Local depth maps (Depth Anything V2, ONNX):** new `depth_map` engine module estimates an 8-bit grayscale
+  depth PNG from any still on CPU via `onnxruntime` (`onnx-community/depth-anything-v2-small`, Apache-2.0,
+  94.5 MB cached locally, no torch/CUDA). `nexus_depth_parallax --auto-depth` (or `--depth auto`) now builds
+  the depth map itself before the displace pass; measured 0.78 s for 1280x720 on an Intel Core 5 220H.
+  `tests/test_depth_map.py` (7 tests, no network or model download).
+- **GPU worker model defaults:** `POST /task/gen-video` now defaults to LTX-Video (`Lightricks/LTX-Video`,
+  Apache-2.0, prompt-driven camera motion, up to 121 frames at 24 fps; `?model=svd` keeps the gated SVD-XT
+  fallback), and `POST /task/gen-2d` now defaults to FLUX.1-schnell (`black-forest-labs/FLUX.1-schnell`,
+  Apache-2.0, 4 steps; `?model=sdxl` keeps SDXL-Turbo). The defaults need no `HF_TOKEN`; the rebuilt
+  `colab_worker.ipynb` embeds the updated server. Live GPU inference with the new defaults is not yet run.
+
 ## [0.1.60] - 2026-12-20
 
 Target release: v0.1.60
