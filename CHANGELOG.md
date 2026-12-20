@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.64] - 2026-12-20
+
+Target release: v0.1.64
+
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/50595230165
+
 - **GPU worker `/health/ready` model diagnostics + 07 UI tooltip:** `GET /health/ready` now includes a `models`
   object (`gen_2d`, `flux_token_present`, `gen_video`, `image_to_3d`, and `trellis_reason` when TRELLIS is
   unavailable). `worker_mesh.probe_ready()` forwards it to the 07 Montage Studio GPU badge tooltip and worker
