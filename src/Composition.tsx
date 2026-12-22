@@ -12,7 +12,7 @@ import { TransitionSeries, linearTiming, TransitionPresentation } from "@remotio
 import { fade } from "@remotion/transitions/fade";
 import { slide as slideTransition } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
-import { QuantumWarpBackdrop } from "./CosmosBackdrop";
+import { IllustratedBackdrop } from "./composition/illustratedBackdrop";
 import { LedgerLayersSlide, MeshNetworkSlide, ProtocolCosmosSlide, TxJourneySlide } from "./StorySlides";
 import { RadarArenaSlide } from "./RadarArenaSlides";
 import { RadarHeart3DSlide } from "./RadarHeart3D";
@@ -23,7 +23,6 @@ import { BRollCinematicSlide, ChartStorySlide, CinemaClipSlide, StatBurstSlide, 
 import { AnimatedChartSlide, BentoGridSlide, DeviceShowcaseSlide } from "./ShowcaseSlides";
 import { BeforeAfterSlide, LowerThirdOverlay } from "./BeforeAfterSlide";
 import { ResolvedDeck, ResolvedSlide } from "./types";
-import { Aurora3DBackdrop } from "./composition/aurora3d";
 import { CaptionOverlay, ProgressBar } from "./composition/captions";
 import {
   DEFAULT_DECK,
@@ -200,9 +199,7 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     DECK,
     DURATION,
     FPS,
-    HEIGHT,
     IS_PORTRAIT,
-    IS_QUANTUM,
     THEME,
     TRANSITION_FRAMES,
     TRANSITION_STYLE,
@@ -317,8 +314,10 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
         slide.type === "bento_grid" ||
         slide.type === "animated_chart");
     const slideSfxCues = slide.sfx ?? [];
+    const slideIndex = Math.max(0, DECK.slides.findIndex((item) => item.id === slide.id));
     return (
       <>
+        <IllustratedBackdrop slideIndex={slideIndex} />
         {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" || slide.type === "universe_inside_3d" || slide.type === "brain_graph_3d" || slide.type === "silicon_inside_3d" ? (
           renderSlideBody(slide, durationInFrames)
         ) : (
@@ -385,7 +384,6 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
   return (
     <DeckProvider value={rt}>
       <AbsoluteFill style={{ backgroundColor: BG }}>
-        {IS_QUANTUM ? <QuantumWarpBackdrop width={WIDTH} height={HEIGHT} /> : <Aurora3DBackdrop />}
         <Audio
           src={staticFile(DECK.ambient_file)}
           volume={(f) => (DECK.voice?.ambient_volume ?? 0.16) * computeDuckFactor(f, Math.max(0.55, duckRatio))}
@@ -459,8 +457,8 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             <div
               style={{
                 position: "absolute",
-                right: 28,
-                bottom: 24,
+                right: IS_PORTRAIT ? 148 : 28,
+                bottom: IS_PORTRAIT ? 220 : 24,
                 maxWidth: IS_PORTRAIT ? WIDTH - 56 : Math.round(WIDTH * 0.48),
                 padding: "8px 14px",
                 borderRadius: 8,

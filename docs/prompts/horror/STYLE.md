@@ -4,7 +4,7 @@
 
 | Lever | Value |
 |-------|-------|
-| `theme` | `mono_graphite` (alt `deep_ocean`) |
+| `theme` | `mono_graphite` (alt `ember_ink`, `deep_ocean`) |
 | `director_preset` | `documentary` |
 | `aspect` | `16:9` |
 | `transition_style` | `flash-cut` |

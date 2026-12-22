@@ -122,6 +122,7 @@ from music_director import (  # noqa: E402
     render_music_score,
 )
 from actor_catalog import compute_lip_envelope  # noqa: E402
+from world_plates import attach_world_plate  # noqa: E402
 from viseme_engine import compute_viseme_tracks, shift_viseme_tracks
 from spring_bones import (  # noqa: E402
     SpringBoneError,
@@ -1297,12 +1298,17 @@ def _synthesize_deck_with(
         pacing_spec = None
     fps = int(deck.get("fps", 30))
     transition = deck.get("transition") or {}
-    tr_style = str(transition.get("style", "fade"))
+    tr_style = str(transition.get("style", deck.get("transition_style", "fade")))
     total_slides = len(deck["slides"])
-    tr_frames = 0 if (tr_style == "none" or total_slides < 2) else int(transition.get("frames", 12))
+    tr_frames = 0 if (tr_style == "none" or total_slides < 2) else int(
+        transition.get("frames", deck.get("transition_frames", 12))
+    )
     sfx_cfg = deck.get("sfx") or {}
-    sfx_enabled = bool(sfx_cfg.get("enabled", True))
-    sfx_volume = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
+    sfx_enabled = bool(sfx_cfg["enabled"]) if "enabled" in sfx_cfg else bool(deck.get("sfx_enabled", True))
+    sfx_volume = effective_sfx_volume(
+        sfx_cfg,
+        float(sfx_cfg.get("volume", deck.get("sfx_volume", 0.22))),
+    )
     sfx_files = ensure_sfx_files(SR) if sfx_enabled else {}
 
     ctx = _VoiceCtx(
@@ -2194,6 +2200,7 @@ def _resolve_with_tts(args: argparse.Namespace, deck: dict, raw_deck_sha: str) -
         except OSError as exc:
             print(f"[credits] WARNING: could not write {deck['slug']}_visual_credits.txt: {exc}", file=sys.stderr)
     bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
+    attach_world_plate(resolved)
     _write_resolved_json(resolved)
     return resolved
 
@@ -2223,12 +2230,32 @@ def _resolve_from_previous(args: argparse.Namespace, deck: dict, raw_deck_sha: s
     tr = deck.get("transition") or {}
     if tr:
         resolved["transition_style"] = tr.get("style", resolved.get("transition_style", "fade"))
-        resolved["transition_frames"] = 0 if resolved["transition_style"] == "none" else int(tr.get("frames", 12))
+        resolved["transition_frames"] = (
+            0
+            if resolved["transition_style"] == "none"
+            else int(tr.get("frames", deck.get("transition_frames", 12)))
+        )
+    elif "transition_style" in deck or "transition_frames" in deck:
+        resolved["transition_style"] = deck.get("transition_style", resolved.get("transition_style", "fade"))
+        resolved["transition_frames"] = (
+            0
+            if resolved["transition_style"] == "none"
+            else int(deck.get("transition_frames", resolved.get("transition_frames", 12)))
+        )
     sfx_cfg = deck.get("sfx") or {}
     if sfx_cfg:
         resolved["sfx_enabled"] = bool(sfx_cfg.get("enabled", True))
         resolved["sfx_volume"] = effective_sfx_volume(sfx_cfg, float(sfx_cfg.get("volume", 0.22)))
         if resolved["sfx_enabled"]:
+            sf = ensure_sfx_files(SR)
+            resolved["sfx_transition_file"] = sf["transition"]
+            resolved["sfx_pop_file"] = sf["pop"]
+    elif "sfx_enabled" in deck or "sfx_volume" in deck:
+        if "sfx_enabled" in deck:
+            resolved["sfx_enabled"] = bool(deck["sfx_enabled"])
+        if "sfx_volume" in deck:
+            resolved["sfx_volume"] = effective_sfx_volume({}, float(deck["sfx_volume"]))
+        if resolved.get("sfx_enabled"):
             sf = ensure_sfx_files(SR)
             resolved["sfx_transition_file"] = sf["transition"]
             resolved["sfx_pop_file"] = sf["pop"]
@@ -2238,6 +2265,7 @@ def _resolve_from_previous(args: argparse.Namespace, deck: dict, raw_deck_sha: s
     else:
         resolved.pop("music_file", None)
     bind_resolved_to_deck(resolved, raw_deck_sha, only_slide=args.only_slide)
+    attach_world_plate(resolved)
     _write_resolved_json(resolved)
     write_subtitles(resolved)
     return resolved

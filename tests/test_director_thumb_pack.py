@@ -27,6 +27,12 @@ class DirectorThumbPackTests(unittest.TestCase):
         base = self._sample_deck()
         self.assertIn("saas_product", DIRECTOR_PRESETS)
         self.assertIn("creator_clean", DIRECTOR_PRESETS)
+        self.assertIn("atelier_gold", DIRECTOR_PRESETS)
+        self.assertIn("signal_reel", DIRECTOR_PRESETS)
+        self.assertIn("editorial_porcelain", DIRECTOR_PRESETS)
+        self.assertIn("sage_brief", DIRECTOR_PRESETS)
+        self.assertIn("ember_editorial", DIRECTOR_PRESETS)
+        self.assertIn("matcha_brief", DIRECTOR_PRESETS)
         for preset_id in DIRECTOR_PRESETS:
             applied = apply_director_preset(base, preset_id)
             validate_deck(applied)

@@ -1,0 +1,52 @@
+{
+  "slug": "style-motion-atelier",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "atelier_gold",
+  "theme": "obsidian_gold",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "caption_style": "minimal",
+  "transition_style": "light-leak",
+  "transition_frames": 16,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "rate": "95%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "СТИЛЬ",
+      "type": "hero_3d",
+      "title": "Свет на склейке",
+      "subtitle": "Минимальные субтитры и light-leak",
+      "voice_text": "Склейка держит тёплый свет между кадрами."
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра на кадре",
+      "voice_text": "Цвет гаммы виден образцом, не только кодом.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#090806", "subtitle": "обсидиан"},
+          {"title": "Акцент", "value": "#e4c27a", "subtitle": "шампань"}
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Стиль проверен",
+      "voice_text": "Короткий ролик закрывает проверку стиля.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "style-motion-atelier"
+    }
+  ]
+}

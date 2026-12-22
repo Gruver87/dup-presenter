@@ -1,4 +1,5 @@
 import React from "react";
+import { FONT_SANS, FONT_SERIF, SERIF_THEMES } from "../fonts";
 import { resolveTheme } from "../themes";
 import { ResolvedDeck } from "../types";
 import rawDeck from "../generated/deck_resolved.json";
@@ -28,6 +29,7 @@ export interface DeckRuntime {
   IS_COSMIC: boolean;
   IS_QUANTUM: boolean;
   IS_LIGHT: boolean;
+  FONT_DISPLAY: string;
   GRADIENT_TITLE: React.CSSProperties;
 }
 
@@ -98,8 +100,8 @@ export function deriveDeckRuntime(deck: ResolvedDeck): DeckRuntime {
   const MUTED = THEME.muted;
   const IS_COSMIC = THEME.id === "cosmic_radar";
   const IS_QUANTUM = THEME.id === "quantum_ledger";
-  const IS_LIGHT =
-    THEME.id === "minimal_light" || THEME.id === "paper_warm" || THEME.id === "corporate_blue";
+  const IS_LIGHT = THEME.mode === "light";
+  const FONT_DISPLAY = SERIF_THEMES.has(THEME.id) ? FONT_SERIF : FONT_SANS;
   const GRADIENT_TITLE: React.CSSProperties = {
     background: IS_COSMIC
       ? `linear-gradient(100deg, #ffffff 0%, ${CYAN} 32%, ${BLUE} 68%, ${VIOLET} 100%)`
@@ -131,6 +133,7 @@ export function deriveDeckRuntime(deck: ResolvedDeck): DeckRuntime {
     IS_COSMIC,
     IS_QUANTUM,
     IS_LIGHT,
+    FONT_DISPLAY,
     GRADIENT_TITLE,
   };
 }

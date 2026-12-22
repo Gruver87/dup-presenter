@@ -1,0 +1,17 @@
+{
+  "id": "signal-reel",
+  "name": "Ice Signal Reel",
+  "description": "Vertical ice kit: glacier_signal, 9:16, bold captions, slide transitions.",
+  "brand": "DUP LABS",
+  "theme": "glacier_signal",
+  "aspect": "9:16",
+  "caption_style": "bold",
+  "burn_captions": true,
+  "transition": { "style": "slide", "frames": 9 },
+  "sfx": { "enabled": true, "volume": 0.16 },
+  "music": { "enabled": false, "volume": 0.10, "duck_db": -10.0 },
+  "voice": {
+    "en": { "engine": "kokoro_v1", "lang": "en", "speaker": "af_bella", "rate": "104%", "ambient_volume": 0.08, "mode": "single" },
+    "ru": { "engine": "silero_v5_ru", "lang": "ru", "speaker": "xenia", "rate": "104%", "ambient_volume": 0.08, "mode": "single", "fallback_speaker": "baya" }
+  }
+}

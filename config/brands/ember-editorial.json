@@ -1,0 +1,17 @@
+{
+  "id": "ember-editorial",
+  "name": "Ember Editorial",
+  "description": "Warm editorial kit: ember_ink, karaoke captions, fade.",
+  "brand": "DUP LABS",
+  "theme": "ember_ink",
+  "aspect": "16:9",
+  "caption_style": "karaoke",
+  "burn_captions": true,
+  "transition": { "style": "fade", "frames": 14 },
+  "sfx": { "enabled": true, "volume": 0.10 },
+  "music": { "enabled": false, "volume": 0.07, "duck_db": -11.5 },
+  "voice": {
+    "en": { "engine": "kokoro_v1", "lang": "en", "speaker": "am_michael", "rate": "98%", "ambient_volume": 0.07, "mode": "single" },
+    "ru": { "engine": "silero_v5_ru", "lang": "ru", "speaker": "aidar", "rate": "98%", "ambient_volume": 0.07, "mode": "single", "fallback_speaker": "eugene" }
+  }
+}

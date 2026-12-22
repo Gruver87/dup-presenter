@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-glacier-signal",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "glacier_signal",
+  "director_preset": "signal_reel",
+  "aspect": "9:16",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "xenia",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "СИГНАЛ",
+      "type": "hero_3d",
+      "title": "Ледяной сигнал",
+      "subtitle": "Вертикальный кадр с холодным светом",
+      "voice_text": "Ледяной сигнал собирает короткий вертикальный кадр.",
+      "pills": ["glacier_signal", "signal_reel", "slide"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра льда",
+      "subtitle": "Сигнал на тёмном поле",
+      "voice_text": "Лёд, белый текст и бирюзовый сигнал держат короткий ритм.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#041018", "subtitle": "ночное поле", "badge": "bg"},
+          {"title": "Текст", "value": "#f4fbff", "subtitle": "холодный белый", "badge": "text"},
+          {"title": "Сигнал", "value": "#7ee7ff", "subtitle": "ледяной акцент", "badge": "ice"},
+          {"title": "Мята", "value": "#5eead4", "subtitle": "второй акцент", "badge": "mint"}
+        ],
+        "footnote": "signal_reel · 9:16 · bold"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Сигнал принят",
+      "voice_text": "Вертикальный шаблон ледяного сигнала закрыт.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "signal_reel"
+    }
+  ]
+}

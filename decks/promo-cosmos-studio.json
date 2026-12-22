@@ -1,0 +1,145 @@
+{
+  "slug": "promo-cosmos-studio",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "cinema_cosmos",
+  "theme": "quantum_ledger",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": false,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.14,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-epic-emotional-640150.mp3",
+    "volume": 0.09,
+    "duck_db": -10.5
+  },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "rate": "96%",
+    "ambient_volume": 0.1,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "COSMOS",
+      "type": "hero_3d",
+      "title": "Студия в космосе",
+      "subtitle": "DUP Presenter · колода как кино",
+      "voice_text": "Космическая колода становится кинокадром.",
+      "pills": [
+        { "name": "quantum", "color": "#7dd3fc" },
+        { "name": "3D", "color": "#fbbf24" },
+        { "name": "karaoke", "color": "#e2e8f0" }
+      ],
+      "cube_faces": ["DECK", "VOICE", "LIGHT", "CAM", "QA", "FILM"]
+    },
+    {
+      "id": "s2",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Маяк студии",
+      "voice_text": "Новый маяк держит свет студии.",
+      "model3d": {
+        "model": "models3d/atelier-city-beacon.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "cinema_nexus",
+        "material_preset": "raw",
+        "headline": "МАЯК",
+        "caption": "Башня, галерея и лампа"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Призма",
+      "voice_text": "Призма проверяет свет кадра.",
+      "model3d": {
+        "model": "models3d/atelier-qa-prism.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 16,
+        "look": "cinema_nexus",
+        "material_preset": "raw",
+        "headline": "ПРИЗМА",
+        "caption": "Стекло контроля"
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Свет",
+      "voice_text": "Френель ставит ключевой свет.",
+      "model3d": {
+        "model": "models3d/atelier-studio-fresnel.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 12,
+        "look": "cinema_nexus",
+        "material_preset": "raw",
+        "headline": "СВЕТ",
+        "caption": "Студийный френель"
+      }
+    },
+    {
+      "id": "s5",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Волна",
+      "voice_text": "Волна показывает голос дорожки.",
+      "model3d": {
+        "model": "models3d/atelier-waveform.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 10,
+        "look": "cinema_nexus",
+        "material_preset": "raw",
+        "headline": "ВОЛНА",
+        "caption": "Скульптура звука"
+      }
+    },
+    {
+      "id": "s6",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Подвес",
+      "voice_text": "Подвес держит камеру ровно.",
+      "model3d": {
+        "model": "models3d/atelier-camera-gimbal.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "cinema_nexus",
+        "material_preset": "raw",
+        "headline": "ПОДВЕС",
+        "caption": "Три кольца камеры"
+      }
+    },
+    {
+      "id": "s7",
+      "tag": "OUT",
+      "type": "outro_3d",
+      "title": "Кино из колоды",
+      "subtitle": "космос · 16:9 · локальный голос",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/promo-cosmos-studio.json",
+      "badges": [
+        { "name": "quantum", "color": "#7dd3fc" },
+        { "name": "brain 3D", "color": "#fbbf24" },
+        { "name": "−16 LUFS", "color": "#34d399" }
+      ],
+      "cube_faces": ["HUB", "JSON", "TTS", "3D", "QA", "OUT"],
+      "voice_text": "Remotion сводит голос и титры."
+    }
+  ]
+}

@@ -86,6 +86,8 @@ omit = [
   "scripts/blender_silicon_motherboard.py",
   "scripts/blender_silicon_neon_stock.py",
   "scripts/blender_vr360_insert.py",
+  "scripts/build_world_plates.py",
+  "scripts/build_presenter_atelier_models.py",
 ]
 
 [tool.coverage.report]

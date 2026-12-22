@@ -1,0 +1,17 @@
+{
+  "id": "atelier-gold",
+  "name": "Gold Atelier",
+  "description": "Dark gold hall kit: obsidian_gold, minimal captions, slow fade, quiet mix.",
+  "brand": "DUP LABS",
+  "theme": "obsidian_gold",
+  "aspect": "16:9",
+  "caption_style": "minimal",
+  "burn_captions": true,
+  "transition": { "style": "fade", "frames": 18 },
+  "sfx": { "enabled": true, "volume": 0.07 },
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.5 },
+  "voice": {
+    "en": { "engine": "kokoro_v1", "lang": "en", "speaker": "bm_george", "rate": "95%", "ambient_volume": 0.06, "mode": "single" },
+    "ru": { "engine": "silero_v5_ru", "lang": "ru", "speaker": "aidar", "rate": "95%", "ambient_volume": 0.06, "mode": "single", "fallback_speaker": "eugene" }
+  }
+}

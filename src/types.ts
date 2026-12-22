@@ -662,7 +662,7 @@ export interface ResolvedDeck {
   total_frames?: number;
   /** Optional on-screen CC BY / CC BY-SA attribution lines rendered on the closing 4 seconds. */
   credits_lines?: string[];
-  transition_style?: "fade" | "slide" | "wipe" | "none";
+  transition_style?: "fade" | "slide" | "wipe" | "none" | "whip-pan" | "light-leak" | "zoom-blur" | "flash-cut" | "glitch-cut";
   transition_frames?: number;
   ambient_file: string;
   music_file?: string;
@@ -672,6 +672,9 @@ export interface ResolvedDeck {
   sfx_volume?: number;
   sfx_transition_file?: string;
   sfx_pop_file?: string;
+  /** Local Cycles still used as the slide world when the PNG is on disk. */
+  world_plate?: string;
+  world_plate_kind?: "cycles_still";
   bg_code_streams?: string[][];
   voice: {
     engine: string;

@@ -4,7 +4,7 @@
 
 | Lever | Value |
 |-------|-------|
-| `theme` | `deep_ocean` (alt `paper_warm`) |
+| `theme` | `deep_ocean` (alt `ember_ink`, `paper_warm`) |
 | `director_preset` | `documentary` |
 | `aspect` | `16:9` |
 | `transition_style` | `fade` |

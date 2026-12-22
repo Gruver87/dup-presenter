@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-sage-studio",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "sage_studio",
+  "director_preset": "sage_brief",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "baya",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "СТУДИЯ",
+      "type": "hero_3d",
+      "title": "Шалфейная студия",
+      "subtitle": "Светлый бриф с садовым светом",
+      "voice_text": "Шалфейная студия держит спокойный светлый бриф.",
+      "pills": ["sage_studio", "sage_brief", "box"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра студии",
+      "subtitle": "Шалфей, дерево и хвоя",
+      "voice_text": "Светлая студия держит шалфей, дерево и тёмную хвою.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#f3f6f1", "subtitle": "светлый сад", "badge": "bg"},
+          {"title": "Текст", "value": "#1c2418", "subtitle": "тёмная хвоя", "badge": "text"},
+          {"title": "Шалфей", "value": "#3f6b4a", "subtitle": "главный акцент", "badge": "sage"},
+          {"title": "Дерево", "value": "#8a5a32", "subtitle": "тёплый блик", "badge": "wood"}
+        ],
+        "footnote": "sage_brief · 16:9 · box"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Студия закрыта",
+      "voice_text": "Светлый шаблон шалфейной студии закрыт.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "sage_brief"
+    }
+  ]
+}

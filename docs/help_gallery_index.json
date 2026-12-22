@@ -1,14 +1,14 @@
 {
   "schema": "dup-presenter.help_gallery.v1",
-  "generated_utc": "2026-12-18T22:26:16Z",
+  "generated_utc": "2026-12-22T15:29:38Z",
   "version_note": "Index is regenerated from disk catalogs",
   "counts": {
     "allowed_types": 30,
-    "themes": 13,
-    "director_presets": 7,
+    "themes": 19,
+    "director_presets": 13,
     "mood_packs": 10,
     "shot_recipes": 5,
-    "decks": 110,
+    "decks": 120,
     "mcp_core": 18,
     "mcp_full": 49
   },
@@ -308,15 +308,51 @@
       "id": "neural_desk",
       "label": "Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер)",
       "mode": "dark"
+    },
+    {
+      "id": "obsidian_gold",
+      "label": "Obsidian Gold (чёрный зал, шампань)",
+      "mode": "dark"
+    },
+    {
+      "id": "glacier_signal",
+      "label": "Glacier Signal (лёд, сигнал)",
+      "mode": "dark"
+    },
+    {
+      "id": "ember_ink",
+      "label": "Ember Ink (тушь и уголь)",
+      "mode": "dark"
+    },
+    {
+      "id": "matcha_noir",
+      "label": "Matcha Noir (тёмная матча)",
+      "mode": "dark"
+    },
+    {
+      "id": "porcelain_ink",
+      "label": "Porcelain Ink (фарфор, светлая)",
+      "mode": "light"
+    },
+    {
+      "id": "sage_studio",
+      "label": "Sage Studio (шалфей, светлая)",
+      "mode": "light"
     }
   ],
   "director_presets": [
+    "atelier_gold",
     "cinema_cosmos",
     "creator_clean",
     "documentary",
+    "editorial_porcelain",
+    "ember_editorial",
     "fast_shorts",
+    "matcha_brief",
     "news_flash",
     "saas_product",
+    "sage_brief",
+    "signal_reel",
     "tech_pitch"
   ],
   "mood_packs": [
@@ -524,21 +560,33 @@
         "cosmic_radar",
         "cyber_magenta",
         "deep_ocean",
+        "ember_ink",
+        "glacier_signal",
+        "matcha_noir",
         "minimal_light",
         "mono_graphite",
         "neon_cyber",
         "neural_desk",
+        "obsidian_gold",
         "paper_warm",
+        "porcelain_ink",
         "quantum_ledger",
+        "sage_studio",
         "sunset_orange",
         "terminal_green"
       ],
       "themes_unused": [],
       "presets_used": [
+        "atelier_gold",
         "cinema_cosmos",
         "creator_clean",
+        "editorial_porcelain",
+        "ember_editorial",
         "fast_shorts",
+        "matcha_brief",
         "saas_product",
+        "sage_brief",
+        "signal_reel",
         "tech_pitch"
       ],
       "presets_unused": [

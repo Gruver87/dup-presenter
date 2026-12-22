@@ -4,7 +4,7 @@
 
 | Lever | Value |
 |-------|-------|
-| `theme` | `deep_ocean` (alt `aurora_purple`) |
+| `theme` | `deep_ocean` (alt `matcha_noir`, `sage_studio`) |
 | `director_preset` | `documentary` |
 | `aspect` | `16:9` |
 | `transition_style` | `fade` |

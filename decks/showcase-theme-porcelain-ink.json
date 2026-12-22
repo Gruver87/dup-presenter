@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-porcelain-ink",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "porcelain_ink",
+  "director_preset": "editorial_porcelain",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "baya",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "ГАЛЕРЕЯ",
+      "type": "hero_3d",
+      "title": "Фарфоровый зал",
+      "subtitle": "Светлая редакция с синей тушью",
+      "voice_text": "Фарфоровая редакция держит светлый разбор и синюю тушь.",
+      "pills": ["porcelain_ink", "editorial_porcelain", "box"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра фарфора",
+      "subtitle": "Бумага, тушь и охра",
+      "voice_text": "Светлый фарфор держит тёмную тушь и синий акцент.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#f7f4ef", "subtitle": "фарфор", "badge": "bg"},
+          {"title": "Тушь", "value": "#161412", "subtitle": "тёмный текст", "badge": "ink"},
+          {"title": "Синий", "value": "#1d4ed8", "subtitle": "редакционный акцент", "badge": "blue"},
+          {"title": "Охра", "value": "#b45309", "subtitle": "тёплый блик", "badge": "ochre"}
+        ],
+        "footnote": "editorial_porcelain · 16:9 · box"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Зал закрыт",
+      "voice_text": "Светлый редакционный шаблон фарфора закрыт.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "editorial_porcelain"
+    }
+  ]
+}

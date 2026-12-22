@@ -4,7 +4,7 @@
 
 | Lever | Value |
 |-------|-------|
-| `theme` | `sunset_orange` (alt `paper_warm`) |
+| `theme` | `sunset_orange` (alt `porcelain_ink`, `paper_warm`) |
 | `director_preset` | `documentary` |
 | `aspect` | `16:9` |
 | `transition_style` | `fade` |

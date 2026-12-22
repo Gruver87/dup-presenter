@@ -6,11 +6,15 @@ import { CaptionCue } from "../types";
 import { FONT_MONO, FONT_SANS } from "../fonts";
 import { useDeck } from "./deckContext";
 
+/** 9:16 inset keeps burned captions above the short-form bottom bar and left of the action rail. */
+export const PORTRAIT_CAPTION_BOTTOM = 220;
+export const PORTRAIT_CAPTION_RIGHT = 148;
+
 export const captionWrapStyle = (isPortrait: boolean): React.CSSProperties => ({
   position: "absolute",
-  left: isPortrait ? 40 : 120,
-  right: isPortrait ? 40 : 120,
-  bottom: isPortrait ? 48 : 26,
+  left: isPortrait ? 48 : 120,
+  right: isPortrait ? PORTRAIT_CAPTION_RIGHT : 120,
+  bottom: isPortrait ? PORTRAIT_CAPTION_BOTTOM : 26,
   display: "flex",
   justifyContent: "center",
   pointerEvents: "none",
@@ -252,9 +256,9 @@ export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ capti
     <div
       style={{
         position: "absolute",
-        left: IS_PORTRAIT ? 40 : 120,
-        right: IS_PORTRAIT ? 40 : 120,
-        bottom: IS_PORTRAIT ? 48 : 26,
+        left: IS_PORTRAIT ? 48 : 120,
+        right: IS_PORTRAIT ? PORTRAIT_CAPTION_RIGHT : 120,
+        bottom: IS_PORTRAIT ? PORTRAIT_CAPTION_BOTTOM : 26,
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",

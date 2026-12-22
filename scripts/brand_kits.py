@@ -30,8 +30,10 @@ from theme_catalog import THEME_IDS  # noqa: E402
 BRANDS_DIR = ROOT / "config" / "brands"
 BRAND_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,48}$")
 ALLOWED_ASPECTS = frozenset({"16:9", "9:16", "1:1"})
-ALLOWED_CAPTION_STYLES = frozenset({"box", "karaoke", "bold"})
-ALLOWED_TRANSITIONS = frozenset({"none", "fade", "slide", "wipe", "zoom"})
+ALLOWED_CAPTION_STYLES = frozenset({"box", "karaoke", "bold", "minimal", "highlight"})
+ALLOWED_TRANSITIONS = frozenset(
+    {"none", "fade", "slide", "wipe", "zoom", "whip-pan", "light-leak", "zoom-blur", "flash-cut", "glitch-cut"}
+)
 ALLOWED_KIT_KEYS = frozenset(
     {
         "id",

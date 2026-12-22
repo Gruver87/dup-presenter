@@ -25,6 +25,12 @@ THEME_CATALOG: list[dict[str, str]] = [
     {"id": "corporate_blue", "label": "Corporate Blue (деловая, светлая)", "mode": "light"},
     {"id": "quantum_ledger", "label": "Quantum Ledger (космическая 3D-воронка + свет транзакций)", "mode": "dark"},
     {"id": "neural_desk", "label": "Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер)", "mode": "dark"},
+    {"id": "obsidian_gold", "label": "Obsidian Gold (чёрный зал, шампань)", "mode": "dark"},
+    {"id": "glacier_signal", "label": "Glacier Signal (лёд, сигнал)", "mode": "dark"},
+    {"id": "ember_ink", "label": "Ember Ink (тушь и уголь)", "mode": "dark"},
+    {"id": "matcha_noir", "label": "Matcha Noir (тёмная матча)", "mode": "dark"},
+    {"id": "porcelain_ink", "label": "Porcelain Ink (фарфор, светлая)", "mode": "light"},
+    {"id": "sage_studio", "label": "Sage Studio (шалфей, светлая)", "mode": "light"},
 ]
 
 THEME_IDS: tuple[str, ...] = tuple(t["id"] for t in THEME_CATALOG)

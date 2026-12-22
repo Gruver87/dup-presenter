@@ -1,0 +1,17 @@
+{
+  "id": "porcelain-editorial",
+  "name": "Porcelain Editorial",
+  "description": "Light editorial kit: porcelain_ink, box captions, calm fade.",
+  "brand": "DUP LABS",
+  "theme": "porcelain_ink",
+  "aspect": "16:9",
+  "caption_style": "box",
+  "burn_captions": true,
+  "transition": { "style": "fade", "frames": 16 },
+  "sfx": { "enabled": true, "volume": 0.06 },
+  "music": { "enabled": false, "volume": 0.05, "duck_db": -13.0 },
+  "voice": {
+    "en": { "engine": "kokoro_v1", "lang": "en", "speaker": "bm_george", "rate": "96%", "ambient_volume": 0.06, "mode": "single" },
+    "ru": { "engine": "silero_v5_ru", "lang": "ru", "speaker": "baya", "rate": "96%", "ambient_volume": 0.06, "mode": "single", "fallback_speaker": "eugene" }
+  }
+}

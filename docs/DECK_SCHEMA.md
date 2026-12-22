@@ -10,10 +10,10 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 |-------|------|----------|-------------|
 | `slug` | `string` | Yes | Output identifier (`out/<slug>.mp4`, `_qa.json`, `.srt`, `.vtt`, etc.) |
 | `lang` | `"ru" \| "en"` | Yes | Narration and UI label language (`ГАРАНТИЯ:` vs `GUARANTEE:`) |
-| `theme` | `ThemeId` | Yes | One of the 12 themes in `scripts/theme_catalog.py` / `src/themes.ts` |
+| `theme` | `ThemeId` | Yes | One of the 19 themes in `scripts/theme_catalog.py` / `src/themes.ts` |
 | `aspect` | `"16:9" \| "9:16"` | No | Video aspect ratio (default `"16:9"`, `1920×1080`; `"9:16"` = `1080×1920`) |
 | `brand` | `string` | No | Top-left brand badge text (e.g. `"DUP LABS"`) |
-| `brand_kit` | `string` | No | Reusable Brand Kit profile ID from `config/brands/<id>.json` (built-in: `dup-labs`, `investor-clean`, `dev-launch`; see `scripts/brand_kits.py`). Applied by `build_deck.py` before `director_preset` with `override_existing=False`: explicit deck keys always win. Unknown kit = fail-closed error. |
+| `brand_kit` | `string` | No | Reusable Brand Kit profile ID from `config/brands/<id>.json` (built-in: `dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`, `atelier-gold`, `signal-reel`, `porcelain-editorial`, `sage-studio`, `ember-editorial`, `matcha-brief`; see `scripts/brand_kits.py`). Applied by `build_deck.py` before `director_preset` with `override_existing=False`: explicit deck keys always win. Unknown kit = fail-closed error. |
 | `burn_captions` | `boolean` | No | Enable burned-in captions (default `true`) |
 | `caption_style` | `"box" \| "karaoke" \| "bold" \| "minimal" \| "highlight"` | No | Caption preset (`"box"` default, `"karaoke"` word highlight, `"bold"` vertical, `"minimal"` translucent broadcast strip, `"highlight"` viral active-word pill) |
 | `transition_style` | `"fade" \| "slide" \| "wipe" \| "none" \| "whip-pan" \| "light-leak" \| "zoom-blur" \| "flash-cut" \| "glitch-cut"` | No | Remotion `TransitionSeries` style (cinematic styles auto-pair with procedural SFX) |
@@ -22,13 +22,16 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 | `sfx_volume` | `number` | No | SFX gain (`0.0–1.0`, e.g. `0.16`) |
 | `music` | `object` | No | `{ "enabled": true, "file": "track.mp3", "volume": 0.1, "duck_db": -10.5 }` |
 | `voice` | `object` | Yes | `{ "engine": "edge_tts" \| "kokoro_v1" \| "silero_v5_ru", "lang": "ru" \| "en", "speaker": "...", "speaker_b": "..." (podcast only), "rate": "96%", "mode": "single" \| "podcast" }`. `mode: "podcast"` = two-voice dialogue (`speaker` = A, `speaker_b` = B, optional per-slide `dialogue: [{ speaker: "A" \| "B", text }]`). Any other value falls back to single-voice narration. |
-| `director_preset` | `string` | No | One of `cinema_cosmos`, `fast_shorts`, `documentary`, `news_flash`, `tech_pitch` (see `scripts/director_presets.py`). Applied by `build_deck.py` before validation with `override_existing=False`: explicit deck keys always win. Unknown preset = fail-closed error. |
+| `director_preset` | `string` | No | One of `cinema_cosmos`, `fast_shorts`, `documentary`, `news_flash`, `tech_pitch`, `saas_product`, `creator_clean`, `atelier_gold`, `signal_reel`, `editorial_porcelain`, `sage_brief`, `ember_editorial`, `matcha_brief` (see `scripts/director_presets.py`). Applied by `build_deck.py` before validation with `override_existing=False`: explicit deck keys always win. Unknown preset = fail-closed error. |
 | `slides` | `Slide[]` | Yes | Ordered array of slide objects |
 
 ## Supported Themes (`theme`)
 
-- **Dark:** `neon_cyber` (default), `quantum_ledger` (concave 3D warp + transaction light beams + inflated 3D shelves), `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`
-- **Light:** `minimal_light`, `paper_warm`, `corporate_blue`
+- **Dark:** `neon_cyber` (default), `quantum_ledger`, `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`, `neural_desk`, `obsidian_gold`, `glacier_signal`, `ember_ink`, `matcha_noir`
+- **Backdrop:** each theme keeps one illustrated world on every slide. 16:9 uses the landscape scene. 9:16 uses a vertical scene for that same world. The old shared aurora grid is no longer the deck background.
+- **Cycles plate:** `obsidian_gold` uses `public/visual/worlds/gold_hall_landscape.png` when that file is on disk. `build_deck.py` then sets `world_plate`. The PNG is a local path-traced plate, not a photograph. A missing file falls back to the illustrated world. Build plates with `blender --background --python scripts/build_world_plates.py`.
+- **9:16 safe area:** burned captions sit 220 px above the bottom and 148 px in from the right. Slide chrome keeps 300 px clear at the bottom so titles stay above that band.
+- **Light:** `minimal_light`, `paper_warm`, `corporate_blue`, `porcelain_ink`, `sage_studio`
 
 ## Supported Slide Types (`slide.type`)
 

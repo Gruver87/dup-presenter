@@ -1,17 +1,17 @@
 # DUP Presenter — Help Gallery
 
-_Generated `2026-12-18T22:26:16Z` from live catalogs._
+_Generated `2026-12-22T15:29:38Z` from live catalogs._
 
 ## Snapshot
 
 | Surface | Count |
 |---------|------:|
 | Slide types | 30 |
-| Themes | 13 |
-| Director presets | 7 |
+| Themes | 19 |
+| Director presets | 13 |
 | Mood packs | 10 |
 | Shot recipes | 5 |
-| Decks in corpus | 110 |
+| Decks in corpus | 120 |
 | MCP core / full | 18 / 49 |
 
 ## Product notes
@@ -107,10 +107,16 @@ Path: [`config/shot_recipes/index.json`](../config/shot_recipes/index.json).
 | `corporate_blue` | Corporate Blue (деловая, светлая) | light |
 | `quantum_ledger` | Quantum Ledger (космическая 3D-воронка + свет транзакций) | dark |
 | `neural_desk` | Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер) | dark |
+| `obsidian_gold` | Obsidian Gold (чёрный зал, шампань) | dark |
+| `glacier_signal` | Glacier Signal (лёд, сигнал) | dark |
+| `ember_ink` | Ember Ink (тушь и уголь) | dark |
+| `matcha_noir` | Matcha Noir (тёмная матча) | dark |
+| `porcelain_ink` | Porcelain Ink (фарфор, светлая) | light |
+| `sage_studio` | Sage Studio (шалфей, светлая) | light |
 
 ## Director presets
 
-`cinema_cosmos`, `creator_clean`, `documentary`, `fast_shorts`, `news_flash`, `saas_product`, `tech_pitch`
+`atelier_gold`, `cinema_cosmos`, `creator_clean`, `documentary`, `editorial_porcelain`, `ember_editorial`, `fast_shorts`, `matcha_brief`, `news_flash`, `saas_product`, `sage_brief`, `signal_reel`, `tech_pitch`
 
 ## Mood packs
 

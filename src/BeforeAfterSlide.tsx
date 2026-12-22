@@ -23,8 +23,8 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
     <div
       style={{
         position: "absolute",
-        left: IS_PORTRAIT ? 36 : 72,
-        bottom: IS_PORTRAIT ? 180 : 108,
+        left: IS_PORTRAIT ? 48 : 72,
+        bottom: IS_PORTRAIT ? 300 : 108,
         zIndex: 35,
         opacity,
         transform: `translateX(${tx}px)`,

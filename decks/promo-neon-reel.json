@@ -1,0 +1,132 @@
+{
+  "slug": "promo-neon-reel",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "fast_shorts",
+  "theme": "cyber_magenta",
+  "aspect": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "burn_captions": false,
+  "caption_style": "bold",
+  "transition_style": "slide",
+  "transition_frames": 8,
+  "sfx_enabled": true,
+  "sfx_volume": 0.2,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-breaking-news-639615.mp3",
+    "volume": 0.11,
+    "duck_db": -9.5
+  },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "xenia",
+    "rate": "104%",
+    "ambient_volume": 0.08,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "NEON",
+      "type": "stat_burst",
+      "title": "JSON в эфир",
+      "voice_text": "DUP Presenter собирает вертикальный ролик из JSON.",
+      "stat_burst": {
+        "kicker": "DUP PRESENTER",
+        "headline": "JSON В ЭФИР",
+        "caption": "Вертикальный неон · колода как код",
+        "chips": [
+          { "label": "9:16", "color": "#ff2bd6" },
+          { "label": "Silero", "color": "#00f0ff" },
+          { "label": "Remotion", "color": "#f8fafc" }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Диафрагма",
+      "voice_text": "Новая диафрагма открывает кадр.",
+      "model3d": {
+        "model": "models3d/atelier-presenter-iris.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 16,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ДИАФРАГМА",
+        "caption": "Латунное кольцо и стекло"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Голос",
+      "voice_text": "Капсула держит голос студии.",
+      "model3d": {
+        "model": "models3d/atelier-voice-capsule.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ГОЛОС",
+        "caption": "Студийная капсула"
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Камера",
+      "voice_text": "Камера собирает кадр целиком.",
+      "model3d": {
+        "model": "models3d/atelier-cinema-camera.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "КАМЕРА",
+        "caption": "Корпус и объектив"
+      }
+    },
+    {
+      "id": "s5",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Хлопушка",
+      "voice_text": "Хлопушка отмечает начало дубля.",
+      "model3d": {
+        "model": "models3d/atelier-clapper.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 12,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ДУБЛЬ",
+        "caption": "Хлопушка колоды"
+      }
+    },
+    {
+      "id": "s6",
+      "tag": "OUT",
+      "type": "outro_3d",
+      "title": "Пятнадцать секунд",
+      "subtitle": "неон · вертикаль · без платного gen",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/promo-neon-reel.json",
+      "badges": [
+        { "name": "9:16", "color": "#ff2bd6" },
+        { "name": "Silero", "color": "#00f0ff" },
+        { "name": "fail-closed", "color": "#f8fafc" }
+      ],
+      "cube_faces": ["JSON", "TTS", "3D", "QA", "MP4", "FREE"],
+      "voice_text": "Короткий неоновый эфир готов."
+    }
+  ]
+}

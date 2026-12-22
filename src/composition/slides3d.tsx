@@ -12,6 +12,14 @@ import { FONT_MONO } from "../fonts";
 import { useDeck } from "./deckContext";
 import { AnimatedKpiValue, BulletItem, CodeWindow3D, EmbossedTitle, ScreenWindow3D, TerminalWindow } from "./primitives";
 
+const STUDIO_CUBE_FACES = ["DUP", "LAB", "DECK", "FRAME", "VOICE", "SEAL"];
+
+const cubeFacesForTheme = (themeId: string, cosmic: boolean, faces?: string[]): string[] | undefined => {
+  if (faces && faces.length > 0) return faces;
+  if (cosmic || themeId === "cosmic_radar" || themeId === "quantum_ledger") return undefined;
+  return STUDIO_CUBE_FACES;
+};
+
 export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   const { CYAN, IS_COSMIC, IS_LIGHT, IS_PORTRAIT, TEXT, THEME } = useDeck();
   const frame = useCurrentFrame();
@@ -20,14 +28,26 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", alignItems: "center", gap: IS_PORTRAIT ? 56 : 70 }}>
       <div style={{ flex: 1.25, display: "flex", flexDirection: "column", gap: 24, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 84 : 112} lineHeight={1.04} opacity={s}>
-          {slide.title}
-        </EmbossedTitle>
-        {slide.subtitle && (
-          <div style={{ fontSize: IS_PORTRAIT ? 30 : 34, color: TEXT, lineHeight: 1.32, textShadow: IS_LIGHT ? "none" : "0 2px 14px rgba(0,0,0,0.85)" }}>
-            {slide.subtitle}
-          </div>
-        )}
+        <div
+          style={{
+            alignSelf: "flex-start",
+            maxWidth: "100%",
+            padding: IS_PORTRAIT ? "18px 22px 20px" : "22px 32px 24px",
+            borderRadius: 24,
+            background: THEME.cardBg,
+            border: `1px solid ${THEME.cardBorder}`,
+            boxShadow: IS_LIGHT ? "0 16px 36px rgba(15,23,42,0.10)" : "0 18px 40px rgba(0,0,0,0.45)",
+          }}
+        >
+          <EmbossedTitle fontSize={IS_PORTRAIT ? 72 : 92} lineHeight={1.04} opacity={s}>
+            {slide.title}
+          </EmbossedTitle>
+          {slide.subtitle && (
+            <div style={{ marginTop: 14, fontSize: IS_PORTRAIT ? 28 : 32, color: TEXT, lineHeight: 1.32 }}>
+              {slide.subtitle}
+            </div>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 16, marginTop: 8, flexWrap: "wrap" }}>
           {(slide.pills ?? []).map((p, idx) => {
             const cs = spring({ frame: frame - (14 + idx * 7), fps, config: { damping: 180 } });
@@ -79,8 +99,16 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
           </div>
         )}
       </div>
-      <div style={{ flex: 0.75, display: "flex", justifyContent: "center" }}>
-        <Cube3D size={IS_PORTRAIT ? 200 : 230} faces={slide.cube_faces} />
+      <div
+        style={{
+          flex: IS_PORTRAIT ? undefined : "0 0 280px",
+          width: IS_PORTRAIT ? "100%" : 280,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Cube3D size={IS_PORTRAIT ? 156 : 168} faces={cubeFacesForTheme(THEME.id, IS_COSMIC, slide.cube_faces)} />
       </div>
     </div>
   );
@@ -703,8 +731,22 @@ export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", alignItems: "center", justifyContent: "space-between", gap: IS_PORTRAIT ? 48 : 60, opacity: s }}>
       <div style={{ flex: 1.2, display: "flex", flexDirection: "column", gap: 22, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 68 : 92} lineHeight={1.05}>{slide.title}</EmbossedTitle>
-        {slide.url && <div style={{ fontSize: IS_PORTRAIT ? 34 : 46, fontWeight: 700, color: TEXT, wordBreak: "break-all" }}>{slide.url}</div>}
+        <div
+          style={{
+            alignSelf: "flex-start",
+            maxWidth: "100%",
+            padding: IS_PORTRAIT ? "16px 20px 18px" : "20px 28px 22px",
+            borderRadius: 22,
+            background: THEME.cardBg,
+            border: `1px solid ${THEME.cardBorder}`,
+            boxShadow: THEME.mode === "light" ? "0 16px 36px rgba(15,23,42,0.10)" : "0 18px 40px rgba(0,0,0,0.45)",
+          }}
+        >
+          <EmbossedTitle fontSize={IS_PORTRAIT ? 60 : 80} lineHeight={1.05}>{slide.title}</EmbossedTitle>
+          {slide.url && (
+            <div style={{ marginTop: 12, fontSize: IS_PORTRAIT ? 30 : 40, fontWeight: 700, color: TEXT, wordBreak: "break-all" }}>{slide.url}</div>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 6 }}>
           {(slide.badges ?? []).map((repo) => (
             <div key={repo.name} style={{ padding: "11px 20px", borderRadius: 12, background: THEME.cardBg, border: `1px solid ${repo.color}`, color: repo.color, fontSize: 22, fontFamily: FONT_MONO, fontWeight: 700 }}>
@@ -714,8 +756,19 @@ export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
         </div>
         {slide.tagline && <div style={{ fontSize: 26, color: MUTED, marginTop: 8 }}>{slide.tagline}</div>}
       </div>
-      <div style={{ flex: 0.7, display: "flex", justifyContent: "center" }}>
-        <Cube3D size={IS_PORTRAIT ? 190 : 210} faces={slide.cube_faces} />
+      <div
+        style={{
+          flex: IS_PORTRAIT ? undefined : "0 0 260px",
+          width: IS_PORTRAIT ? "100%" : 260,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Cube3D
+          size={IS_PORTRAIT ? 148 : 160}
+          faces={cubeFacesForTheme(THEME.id, THEME.id === "cosmic_radar" || THEME.id === "quantum_ledger", slide.cube_faces)}
+        />
       </div>
     </div>
   );

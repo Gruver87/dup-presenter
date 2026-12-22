@@ -1,0 +1,171 @@
+{
+  "slug": "promo-paper-brief",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "director_preset": "tech_pitch",
+  "theme": "paper_warm",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": false,
+  "caption_style": "box",
+  "transition_style": "fade",
+  "transition_frames": 14,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": {
+    "enabled": true,
+    "file": "atlasaudio-corporate-epic-639618.mp3",
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "background": { "enabled": false, "provider": "pixabay" },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "baya",
+    "rate": "97%",
+    "ambient_volume": 0.06,
+    "mode": "single",
+    "fallback_speaker": "eugene"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "BRIEF",
+      "type": "quote",
+      "title": "Сначала проверка, потом кадр.",
+      "subtitle": "Светлый деловой разбор DUP Presenter",
+      "voice_text": "Сначала проверка колоды, потом кадр."
+    },
+    {
+      "id": "s2",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Фолио колоды",
+      "voice_text": "Фолио держит колоду как книгу.",
+      "model3d": {
+        "model": "models3d/atelier-deck-folio.glb",
+        "scale": 1.05,
+        "rotate_deg_per_sec": 12,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ФОЛИО",
+        "caption": "Обложка, листы и золотой корешок"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Кристалл",
+      "voice_text": "Кристалл держит свет бумаги.",
+      "model3d": {
+        "model": "models3d/atelier-paper-crystal.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "КРИСТАЛЛ",
+        "caption": "Грани на подставке"
+      }
+    },
+    {
+      "id": "s4",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Печать",
+      "voice_text": "Печать закрывает проверенный лист.",
+      "model3d": {
+        "model": "models3d/atelier-proof-seal.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 12,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ПЕЧАТЬ",
+        "caption": "Воск и золотой знак"
+      }
+    },
+    {
+      "id": "s5",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Раскадровка",
+      "voice_text": "Мольберт держит четыре кадра.",
+      "model3d": {
+        "model": "models3d/atelier-storyboard-easel.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 10,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "КАДРЫ",
+        "caption": "Мольберт раскадровки"
+      }
+    },
+    {
+      "id": "s6",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Палитра",
+      "voice_text": "Палитра задаёт цвет колоды.",
+      "model3d": {
+        "model": "models3d/atelier-color-palette.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 12,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ЦВЕТ",
+        "caption": "Палитра студии"
+      }
+    },
+    {
+      "id": "s7",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Арка",
+      "voice_text": "Арка открывает вход в студию.",
+      "model3d": {
+        "model": "models3d/atelier-studio-arch.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 10,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "АРКА",
+        "caption": "Камень и золотая вкладка"
+      }
+    },
+    {
+      "id": "s8",
+      "tag": "MODEL",
+      "type": "model_3d",
+      "title": "Бобина",
+      "voice_text": "Бобина держит ленту времени.",
+      "model3d": {
+        "model": "models3d/atelier-timeline-reel.glb",
+        "scale": 1.0,
+        "rotate_deg_per_sec": 14,
+        "look": "studio",
+        "material_preset": "raw",
+        "headline": "ЛЕНТА",
+        "caption": "Бобина с окнами"
+      }
+    },
+    {
+      "id": "s9",
+      "tag": "OUT",
+      "type": "outro_3d",
+      "title": "Колода прошла врача",
+      "subtitle": "бумага · деловой тон · локальный голос",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "decks/promo-paper-brief.json",
+      "badges": [
+        { "name": "paper_warm", "color": "#92400e" },
+        { "name": "Deck Doctor", "color": "#1f2937" },
+        { "name": "Silero", "color": "#b45309" }
+      ],
+      "cube_faces": ["CHECK", "THEME", "CHART", "VOICE", "QA", "MP4"],
+      "voice_text": "Doctor останавливает сломанный файл."
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { ScreenFocus } from "../types";
-import { FONT_MONO, FONT_SANS } from "../fonts";
+import { FONT_MONO } from "../fonts";
 import { useDeck } from "./deckContext";
 
 export const EmbossedTitle: React.FC<{
@@ -20,7 +20,7 @@ export const EmbossedTitle: React.FC<{
   lineHeight?: number;
   opacity?: number;
 }> = ({ children, fontSize, lineHeight = 1.06, opacity = 1 }) => {
-  const { CYAN, GRADIENT_TITLE, IS_LIGHT } = useDeck();
+  const { CYAN, FONT_DISPLAY, GRADIENT_TITLE, IS_LIGHT } = useDeck();
   const depthShadow = IS_LIGHT
     ? "0 2px 0 rgba(15,23,42,0.14), 0 8px 18px rgba(15,23,42,0.16)"
     : `0 1px 0 #0a2540, 0 2px 0 #091d38, 0 3px 0 #07162e, 0 4px 0 #050e22, 0 6px 0 #030714, 0 14px 28px rgba(0,0,0,0.88), 0 0 28px ${CYAN}55`;
@@ -34,6 +34,7 @@ export const EmbossedTitle: React.FC<{
           fontWeight: 900,
           lineHeight,
           letterSpacing: "-0.015em",
+          fontFamily: FONT_DISPLAY,
           color: "transparent",
           textShadow: depthShadow,
           userSelect: "none",
@@ -50,6 +51,7 @@ export const EmbossedTitle: React.FC<{
           fontWeight: 900,
           lineHeight,
           letterSpacing: "-0.015em",
+          fontFamily: FONT_DISPLAY,
           ...GRADIENT_TITLE,
           filter: IS_LIGHT ? "none" : `drop-shadow(0 0 12px ${CYAN}40)`,
         }}
@@ -100,7 +102,7 @@ export const SlideChrome: React.FC<{
   hasTransition?: boolean;
   children: React.ReactNode;
 }> = ({ brand, num, tag, dur, hasTransition = false, children }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, TEXT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, FONT_DISPLAY, IS_PORTRAIT, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const fadeIn = hasTransition ? 1 : interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
   const fadeOut = hasTransition
@@ -108,14 +110,14 @@ export const SlideChrome: React.FC<{
     : interpolate(frame, [dur - 14, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const slideX = interpolate(frame, [0, 14], [hasTransition ? 14 : 28, 0], { extrapolateRight: "clamp" });
   const opacity = Math.min(fadeIn, fadeOut);
-  const pad = IS_PORTRAIT ? "48px 54px 160px 54px" : "40px 78px 110px 78px";
+  const pad = IS_PORTRAIT ? "56px 72px 300px 48px" : "40px 78px 110px 78px";
 
   return (
     <AbsoluteFill
       style={{
         opacity,
         transform: `translateX(${slideX}px)`,
-        fontFamily: FONT_SANS,
+        fontFamily: FONT_DISPLAY,
         padding: pad,
         display: "flex",
         flexDirection: "column",

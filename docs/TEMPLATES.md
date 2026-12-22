@@ -1,10 +1,10 @@
 # Slide templates & themes
 
-Catalog moved off the main README. Validator source of truth: `ALLOWED_TYPES` in `scripts/build_deck.py` (**30** types). Themes: `src/themes.ts` (**13** palettes).
+Catalog moved off the main README. Validator source of truth: `ALLOWED_TYPES` in `scripts/build_deck.py` (**30** types). Themes: `src/themes.ts` (**19** palettes).
 
 ## Themes
 
-`neon_cyber`, `cosmic_radar`, `minimal_light`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`, `paper_warm`, `corporate_blue`, `quantum_ledger`, `neural_desk`.
+`neon_cyber`, `cosmic_radar`, `minimal_light`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`, `paper_warm`, `corporate_blue`, `quantum_ledger`, `neural_desk`, `obsidian_gold`, `glacier_signal`, `ember_ink`, `matcha_noir`, `porcelain_ink`, `sage_studio`.
 
 ## Slide types (`type`)
 

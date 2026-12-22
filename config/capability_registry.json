@@ -1,11 +1,11 @@
 {
   "schema": "dup-presenter.capability_registry.v1",
-  "generated_utc": "2026-12-16T16:22:05Z",
+  "generated_utc": "2026-12-22T15:29:37Z",
   "ready": false,
   "counts": {
     "types": 30,
-    "themes": 13,
-    "presets": 7,
+    "themes": 19,
+    "presets": 13,
     "moods": 10,
     "aspects": 2
   },
@@ -106,15 +106,51 @@
       "id": "neural_desk",
       "label": "Neural Desk (Brain-стиль: хаб, лучи, кластеры, тикер)",
       "mode": "dark"
+    },
+    {
+      "id": "obsidian_gold",
+      "label": "Obsidian Gold (чёрный зал, шампань)",
+      "mode": "dark"
+    },
+    {
+      "id": "glacier_signal",
+      "label": "Glacier Signal (лёд, сигнал)",
+      "mode": "dark"
+    },
+    {
+      "id": "ember_ink",
+      "label": "Ember Ink (тушь и уголь)",
+      "mode": "dark"
+    },
+    {
+      "id": "matcha_noir",
+      "label": "Matcha Noir (тёмная матча)",
+      "mode": "dark"
+    },
+    {
+      "id": "porcelain_ink",
+      "label": "Porcelain Ink (фарфор, светлая)",
+      "mode": "light"
+    },
+    {
+      "id": "sage_studio",
+      "label": "Sage Studio (шалфей, светлая)",
+      "mode": "light"
     }
   ],
   "presets": [
+    "atelier_gold",
     "cinema_cosmos",
     "creator_clean",
     "documentary",
+    "editorial_porcelain",
+    "ember_editorial",
     "fast_shorts",
+    "matcha_brief",
     "news_flash",
     "saas_product",
+    "sage_brief",
+    "signal_reel",
     "tech_pitch"
   ],
   "moods": [
@@ -131,33 +167,49 @@
   ],
   "mood_theme_hints": {
     "action": [
+      "cyber_magenta",
       "neon_cyber"
     ],
     "city": [
+      "glacier_signal",
+      "mono_graphite",
       "neon_cyber"
     ],
     "comedy": [
-      "cyber_magenta"
+      "cyber_magenta",
+      "sunset_orange"
     ],
     "dacha": [
-      "paper_warm"
+      "paper_warm",
+      "sage_studio",
+      "sunset_orange"
     ],
     "drama": [
-      "deep_ocean"
+      "deep_ocean",
+      "ember_ink",
+      "paper_warm"
     ],
     "fantasy": [
-      "aurora_purple"
+      "aurora_purple",
+      "quantum_ledger"
     ],
     "horror": [
+      "deep_ocean",
+      "ember_ink",
       "mono_graphite"
     ],
     "nature": [
-      "deep_ocean"
+      "deep_ocean",
+      "matcha_noir",
+      "sage_studio"
     ],
     "retro": [
+      "paper_warm",
+      "porcelain_ink",
       "sunset_orange"
     ],
     "space": [
+      "cosmic_radar",
       "quantum_ledger"
     ]
   },
@@ -468,7 +520,22 @@
     },
     {
       "mood": "action",
+      "theme": "cyber_magenta",
+      "tier": "supported"
+    },
+    {
+      "mood": "action",
       "theme": "neon_cyber",
+      "tier": "supported"
+    },
+    {
+      "mood": "city",
+      "theme": "glacier_signal",
+      "tier": "supported"
+    },
+    {
+      "mood": "city",
+      "theme": "mono_graphite",
       "tier": "supported"
     },
     {
@@ -482,8 +549,23 @@
       "tier": "supported"
     },
     {
+      "mood": "comedy",
+      "theme": "sunset_orange",
+      "tier": "supported"
+    },
+    {
       "mood": "dacha",
       "theme": "paper_warm",
+      "tier": "supported"
+    },
+    {
+      "mood": "dacha",
+      "theme": "sage_studio",
+      "tier": "supported"
+    },
+    {
+      "mood": "dacha",
+      "theme": "sunset_orange",
       "tier": "supported"
     },
     {
@@ -492,8 +574,33 @@
       "tier": "supported"
     },
     {
+      "mood": "drama",
+      "theme": "ember_ink",
+      "tier": "supported"
+    },
+    {
+      "mood": "drama",
+      "theme": "paper_warm",
+      "tier": "supported"
+    },
+    {
       "mood": "fantasy",
       "theme": "aurora_purple",
+      "tier": "supported"
+    },
+    {
+      "mood": "fantasy",
+      "theme": "quantum_ledger",
+      "tier": "supported"
+    },
+    {
+      "mood": "horror",
+      "theme": "deep_ocean",
+      "tier": "supported"
+    },
+    {
+      "mood": "horror",
+      "theme": "ember_ink",
       "tier": "supported"
     },
     {
@@ -507,8 +614,33 @@
       "tier": "supported"
     },
     {
+      "mood": "nature",
+      "theme": "matcha_noir",
+      "tier": "supported"
+    },
+    {
+      "mood": "nature",
+      "theme": "sage_studio",
+      "tier": "supported"
+    },
+    {
+      "mood": "retro",
+      "theme": "paper_warm",
+      "tier": "supported"
+    },
+    {
+      "mood": "retro",
+      "theme": "porcelain_ink",
+      "tier": "supported"
+    },
+    {
       "mood": "retro",
       "theme": "sunset_orange",
+      "tier": "supported"
+    },
+    {
+      "mood": "space",
+      "theme": "cosmic_radar",
       "tier": "supported"
     },
     {

@@ -65,7 +65,7 @@ def _mood_theme_hints() -> dict[str, list[str]]:
             continue
         text = style.read_text(encoding="utf-8")
         themes: list[str] = []
-        for m in re.finditer(r"\|\s*`theme`\s*\|\s*`([^`]+)`", text):
+        for m in re.finditer(r"\|\s*`theme`\s*\|\s*([^|]+)\|", text):
             raw = m.group(1)
             # e.g. paper_warm (alt sunset_orange)
             for tok in re.findall(r"[a-z][a-z0-9_]+", raw):

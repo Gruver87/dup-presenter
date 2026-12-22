@@ -27,8 +27,8 @@ class TestDeckSchemaExport(unittest.TestCase):
         self.assertIn("slides", schema["properties"])
         meta = schema["x-dup-presenter"]
         self.assertEqual(meta["allowed_types_count"], 30)
-        self.assertEqual(meta["themes_count"], 13)
-        self.assertEqual(meta["director_presets_count"], 7)
+        self.assertEqual(meta["themes_count"], 19)
+        self.assertEqual(meta["director_presets_count"], 13)
 
     def test_write_and_check(self) -> None:
         with tempfile.TemporaryDirectory() as td:

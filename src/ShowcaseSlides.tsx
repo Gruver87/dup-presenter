@@ -212,6 +212,18 @@ export const BentoGridSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme
               </div>
 
               <div style={{ marginTop: 10 }}>
+                {card.value && /^#[0-9a-fA-F]{6}$/.test(card.value) && (
+                  <div
+                    style={{
+                      height: isPortrait ? 28 : 36,
+                      borderRadius: 10,
+                      marginBottom: 12,
+                      background: card.value,
+                      border: `1px solid ${theme.cardBorder}`,
+                      boxShadow: `inset 0 0 0 1px ${theme.mode === "light" ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.08)"}`,
+                    }}
+                  />
+                )}
                 {card.value && (
                   <div
                     style={{

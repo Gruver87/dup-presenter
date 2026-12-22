@@ -4,7 +4,7 @@
 
 | Lever | Value |
 |-------|-------|
-| `theme` | `neon_cyber` (alt `mono_graphite`) |
+| `theme` | `neon_cyber` (alt `glacier_signal`, `mono_graphite`) |
 | `director_preset` | `news_flash` |
 | `aspect` | `16:9` |
 | `transition_style` | `wipe` |

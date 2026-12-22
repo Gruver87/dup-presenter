@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-matcha-noir",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "matcha_noir",
+  "director_preset": "matcha_brief",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "baya",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "ДВОР",
+      "type": "hero_3d",
+      "title": "Тёмная матча",
+      "subtitle": "Тихий двор для студийного брифа",
+      "voice_text": "Тёмная матча держит тихий студийный тон.",
+      "pills": ["matcha_noir", "matcha_brief", "minimal"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра двора",
+      "subtitle": "Хвоя, чай и латунь",
+      "voice_text": "Тёмный двор держит чайный лист и латунный блик.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#07110c", "subtitle": "ночной двор", "badge": "bg"},
+          {"title": "Текст", "value": "#f3f7ef", "subtitle": "чайный свет", "badge": "text"},
+          {"title": "Лист", "value": "#c5dc96", "subtitle": "матча", "badge": "leaf"},
+          {"title": "Латунь", "value": "#d6a15c", "subtitle": "тёплый блик", "badge": "brass"}
+        ],
+        "footnote": "matcha_brief · 16:9 · minimal"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Бриф закрыт",
+      "voice_text": "Шаблон тёмной матчи закрыт.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "matcha_brief"
+    }
+  ]
+}

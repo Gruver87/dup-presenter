@@ -152,7 +152,7 @@ def lint_corpus(decks_dir: Path = DECKS_DIR, *, strict: bool = False) -> dict[st
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Lint decks/*.json corpus structurally")
     parser.add_argument("--json", action="store_true", help="Print full JSON report")
-    parser.add_argument("--strict", action="store_true", help="Require lang/theme on all decks + 13/13 theme coverage")
+    parser.add_argument("--strict", action="store_true", help="Require lang/theme on all decks + full theme coverage")
     parser.add_argument("--decks", type=Path, default=DECKS_DIR)
     args = parser.parse_args(argv)
     report = lint_corpus(args.decks, strict=args.strict)

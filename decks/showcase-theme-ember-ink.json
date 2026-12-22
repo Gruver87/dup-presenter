@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-ember-ink",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "ember_ink",
+  "director_preset": "ember_editorial",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "РЕДАКЦИЯ",
+      "type": "hero_3d",
+      "title": "Угольная тушь",
+      "subtitle": "Тёплый контраст для редакционного кадра",
+      "voice_text": "Угольная редакция держит тёплый контраст и тихий огонь.",
+      "pills": ["ember_ink", "ember_editorial", "karaoke"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра угля",
+      "subtitle": "Тушь, бумага и уголёк",
+      "voice_text": "Тёмный фон, светлая бумага и коралловый уголь стоят рядом.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#10080a", "subtitle": "угольная комната", "badge": "bg"},
+          {"title": "Текст", "value": "#fff5f2", "subtitle": "тёплая бумага", "badge": "text"},
+          {"title": "Уголь", "value": "#ff6b4a", "subtitle": "главный акцент", "badge": "ember"},
+          {"title": "Латунь", "value": "#f4d6a0", "subtitle": "тихий блик", "badge": "brass"}
+        ],
+        "footnote": "ember_editorial · 16:9 · karaoke"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Лист закрыт",
+      "voice_text": "Редакционный шаблон угольной туши закрыт.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "ember_editorial"
+    }
+  ]
+}

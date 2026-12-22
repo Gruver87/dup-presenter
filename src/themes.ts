@@ -11,11 +11,18 @@ export type ThemeId =
   | "paper_warm"
   | "corporate_blue"
   | "quantum_ledger"
-  | "neural_desk";
+  | "neural_desk"
+  | "obsidian_gold"
+  | "glacier_signal"
+  | "ember_ink"
+  | "matcha_noir"
+  | "porcelain_ink"
+  | "sage_studio";
 
 export interface ThemePalette {
   id: ThemeId;
   name: string;
+  mode: "dark" | "light";
   bg: string;
   text: string;
   muted: string;
@@ -40,6 +47,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   neon_cyber: {
     id: "neon_cyber",
     name: "Neon Cyber",
+    mode: "dark",
     bg: "#050714",
     text: "#f8fafc",
     muted: "#cbd5e1",
@@ -62,6 +70,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   cosmic_radar: {
     id: "cosmic_radar",
     name: "Cosmic Radar",
+    mode: "dark",
     bg: "#03071a",
     text: "#ffffff",
     muted: "#dbeafe",
@@ -84,6 +93,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   minimal_light: {
     id: "minimal_light",
     name: "Minimal Light",
+    mode: "light",
     bg: "#f4f7fb",
     text: "#0f172a",
     muted: "#475569",
@@ -106,6 +116,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   terminal_green: {
     id: "terminal_green",
     name: "Terminal Green",
+    mode: "dark",
     bg: "#030b06",
     text: "#dcfce7",
     muted: "#86efac",
@@ -128,6 +139,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   deep_ocean: {
     id: "deep_ocean",
     name: "Deep Ocean",
+    mode: "dark",
     bg: "#030d1c",
     text: "#e0f2fe",
     muted: "#93c5fd",
@@ -150,6 +162,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   sunset_orange: {
     id: "sunset_orange",
     name: "Sunset Orange",
+    mode: "dark",
     bg: "#140804",
     text: "#fff7ed",
     muted: "#fdba74",
@@ -172,6 +185,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   cyber_magenta: {
     id: "cyber_magenta",
     name: "Cyber Magenta",
+    mode: "dark",
     bg: "#0a0410",
     text: "#fdf4ff",
     muted: "#f0abfc",
@@ -194,6 +208,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   aurora_purple: {
     id: "aurora_purple",
     name: "Aurora Purple",
+    mode: "dark",
     bg: "#070714",
     text: "#eef2ff",
     muted: "#a5b4fc",
@@ -216,6 +231,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   mono_graphite: {
     id: "mono_graphite",
     name: "Mono Graphite",
+    mode: "dark",
     bg: "#101113",
     text: "#f4f4f5",
     muted: "#a1a1aa",
@@ -238,6 +254,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   paper_warm: {
     id: "paper_warm",
     name: "Paper Warm",
+    mode: "light",
     bg: "#fbf6ec",
     text: "#2a1f14",
     muted: "#6b5a45",
@@ -260,6 +277,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   corporate_blue: {
     id: "corporate_blue",
     name: "Corporate Blue",
+    mode: "light",
     bg: "#f1f5f9",
     text: "#0b1f3a",
     muted: "#475569",
@@ -282,6 +300,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   quantum_ledger: {
     id: "quantum_ledger",
     name: "Quantum Ledger",
+    mode: "dark",
     bg: "#020512",
     text: "#f8fafc",
     muted: "#bfd6f6",
@@ -304,6 +323,7 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   neural_desk: {
     id: "neural_desk",
     name: "Neural Desk",
+    mode: "dark",
     bg: "#010105",
     text: "#f8fafc",
     muted: "#94a3b8",
@@ -322,6 +342,144 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     glow3: "rgba(232,121,249,0.16)",
     captionBg: "rgba(0,0,0,0.86)",
     captionText: "#f8fafc",
+  },
+  obsidian_gold: {
+    id: "obsidian_gold",
+    name: "Obsidian Gold",
+    mode: "dark",
+    bg: "#090806",
+    text: "#f7f1e4",
+    muted: "#d4c4a4",
+    accent1: "#e4c27a",
+    accent2: "#f6ead0",
+    accent3: "#c9843a",
+    accent4: "#f3efe6",
+    cardBg: "rgba(22,18,12,0.88)",
+    cardBorder: "rgba(228,194,122,0.34)",
+    codeBg: "#0c0a07",
+    codeHeaderBg: "rgba(42,34,22,0.94)",
+    grid1: "rgba(228,194,122,0.18)",
+    grid2: "rgba(201,132,58,0.14)",
+    glow1: "rgba(228,194,122,0.20)",
+    glow2: "rgba(246,234,208,0.12)",
+    glow3: "rgba(201,132,58,0.14)",
+    captionBg: "rgba(9,8,6,0.90)",
+    captionText: "#f7f1e4",
+  },
+  glacier_signal: {
+    id: "glacier_signal",
+    name: "Glacier Signal",
+    mode: "dark",
+    bg: "#041018",
+    text: "#f4fbff",
+    muted: "#b7d4e4",
+    accent1: "#7ee7ff",
+    accent2: "#e8f7ff",
+    accent3: "#5eead4",
+    accent4: "#93c5fd",
+    cardBg: "rgba(8,24,36,0.86)",
+    cardBorder: "rgba(126,231,255,0.30)",
+    codeBg: "#06141c",
+    codeHeaderBg: "rgba(12,36,50,0.94)",
+    grid1: "rgba(126,231,255,0.20)",
+    grid2: "rgba(94,234,212,0.14)",
+    glow1: "rgba(126,231,255,0.22)",
+    glow2: "rgba(94,234,212,0.16)",
+    glow3: "rgba(147,197,253,0.14)",
+    captionBg: "rgba(4,16,24,0.90)",
+    captionText: "#f4fbff",
+  },
+  ember_ink: {
+    id: "ember_ink",
+    name: "Ember Ink",
+    mode: "dark",
+    bg: "#10080a",
+    text: "#fff5f2",
+    muted: "#e7b7ad",
+    accent1: "#ff6b4a",
+    accent2: "#ffd2c4",
+    accent3: "#f4d6a0",
+    accent4: "#fb7185",
+    cardBg: "rgba(32,14,16,0.88)",
+    cardBorder: "rgba(255,107,74,0.30)",
+    codeBg: "#14090b",
+    codeHeaderBg: "rgba(52,20,22,0.94)",
+    grid1: "rgba(255,107,74,0.18)",
+    grid2: "rgba(244,214,160,0.12)",
+    glow1: "rgba(255,107,74,0.22)",
+    glow2: "rgba(244,214,160,0.14)",
+    glow3: "rgba(251,113,133,0.14)",
+    captionBg: "rgba(16,8,10,0.90)",
+    captionText: "#fff5f2",
+  },
+  matcha_noir: {
+    id: "matcha_noir",
+    name: "Matcha Noir",
+    mode: "dark",
+    bg: "#07110c",
+    text: "#f3f7ef",
+    muted: "#c5d6bc",
+    accent1: "#c5dc96",
+    accent2: "#eef5d8",
+    accent3: "#d6a15c",
+    accent4: "#8fbf9f",
+    cardBg: "rgba(12,26,18,0.88)",
+    cardBorder: "rgba(197,220,150,0.28)",
+    codeBg: "#08140e",
+    codeHeaderBg: "rgba(18,38,26,0.94)",
+    grid1: "rgba(197,220,150,0.16)",
+    grid2: "rgba(214,161,92,0.12)",
+    glow1: "rgba(197,220,150,0.18)",
+    glow2: "rgba(143,191,159,0.14)",
+    glow3: "rgba(214,161,92,0.12)",
+    captionBg: "rgba(7,17,12,0.90)",
+    captionText: "#f3f7ef",
+  },
+  porcelain_ink: {
+    id: "porcelain_ink",
+    name: "Porcelain Ink",
+    mode: "light",
+    bg: "#f7f4ef",
+    text: "#161412",
+    muted: "#5c564e",
+    accent1: "#1d4ed8",
+    accent2: "#0f172a",
+    accent3: "#b45309",
+    accent4: "#9f1239",
+    cardBg: "rgba(255,253,249,0.94)",
+    cardBorder: "rgba(22,20,18,0.12)",
+    codeBg: "#161412",
+    codeHeaderBg: "#2a2622",
+    grid1: "rgba(29,78,216,0.10)",
+    grid2: "rgba(180,83,9,0.08)",
+    glow1: "rgba(29,78,216,0.10)",
+    glow2: "rgba(15,23,42,0.08)",
+    glow3: "rgba(159,18,57,0.07)",
+    captionBg: "rgba(22,20,18,0.90)",
+    captionText: "#f7f4ef",
+  },
+  sage_studio: {
+    id: "sage_studio",
+    name: "Sage Studio",
+    mode: "light",
+    bg: "#f3f6f1",
+    text: "#1c2418",
+    muted: "#526056",
+    accent1: "#3f6b4a",
+    accent2: "#8a5a32",
+    accent3: "#1f4d45",
+    accent4: "#9a3412",
+    cardBg: "rgba(252,253,250,0.94)",
+    cardBorder: "rgba(63,107,74,0.18)",
+    codeBg: "#1c2418",
+    codeHeaderBg: "#2c3828",
+    grid1: "rgba(63,107,74,0.12)",
+    grid2: "rgba(138,90,50,0.08)",
+    glow1: "rgba(63,107,74,0.10)",
+    glow2: "rgba(31,77,69,0.08)",
+    glow3: "rgba(154,52,18,0.07)",
+    captionBg: "rgba(28,36,24,0.90)",
+    captionText: "#f3f6f1",
   },
 };
 

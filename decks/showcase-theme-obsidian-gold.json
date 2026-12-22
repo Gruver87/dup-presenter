@@ -1,0 +1,54 @@
+{
+  "slug": "showcase-theme-obsidian-gold",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "obsidian_gold",
+  "director_preset": "atelier_gold",
+  "aspect": "16:9",
+  "burn_captions": true,
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "aidar",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "АТЕЛЬЕ",
+      "type": "hero_3d",
+      "title": "Золотой зал",
+      "subtitle": "Спокойный кадр для дорогого разбора",
+      "voice_text": "Золотой зал держит спокойный кадр и тёплый свет.",
+      "pills": ["obsidian_gold", "atelier_gold", "fade"]
+    },
+    {
+      "id": "s2",
+      "tag": "ГАММА",
+      "type": "bento_grid",
+      "title": "Палитра шампани",
+      "subtitle": "Четыре роли одного зала",
+      "voice_text": "Фон, текст, шампань и карточка собраны в одну гамму.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#090806", "subtitle": "обсидиан", "badge": "bg"},
+          {"title": "Текст", "value": "#f7f1e4", "subtitle": "тёплый свет", "badge": "text"},
+          {"title": "Акцент", "value": "#e4c27a", "subtitle": "шампань", "badge": "gold"},
+          {"title": "Карточка", "value": "тёмная", "subtitle": "золотая кромка", "badge": "card"}
+        ],
+        "footnote": "atelier_gold · 16:9 · minimal"
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Зал закрыт",
+      "voice_text": "Шаблон золотого ателье готов к спокойному разбору.",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "atelier_gold"
+    }
+  ]
+}

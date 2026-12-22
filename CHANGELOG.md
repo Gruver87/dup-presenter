@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Theme worlds stay pinned.** Each of the 19 themes keeps one illustrated world on every slide. 9:16 draws a vertical scene for that world.
+- **Style kits.** Brand kits `atelier-gold`, `signal-reel`, `porcelain-editorial`, `sage-studio`, `ember-editorial`, and `matcha-brief` ship with the new palettes. Caption styles `minimal` and `highlight` are valid on a brand kit.
+- **Editorial type.** Themes `obsidian_gold`, `porcelain_ink`, `ember_ink`, `paper_warm`, and `sage_studio` set titles in bundled Literata. Other themes stay on Inter.
+- **Cycles world plates.** `obsidian_gold` can use the local Blender still `public/visual/worlds/gold_hall_landscape.png` when that file exists. The still is path-traced, not a photograph. Other atelier Cycles stills stay off the slides until a still is accepted. A missing file keeps the illustrated world.
+- **9:16 safe area.** Burned captions sit 220 px above the bottom edge and 148 px in from the right. Slide chrome keeps 300 px clear at the bottom.
+- **Sage studio frame.** The sofa and table sit left of the hero cube column.
+
 ## [0.1.67] - 2026-12-22
 
 Target release: v0.1.67

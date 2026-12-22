@@ -41,7 +41,13 @@
         "paper_warm",
         "corporate_blue",
         "quantum_ledger",
-        "neural_desk"
+        "neural_desk",
+        "obsidian_gold",
+        "glacier_signal",
+        "ember_ink",
+        "matcha_noir",
+        "porcelain_ink",
+        "sage_studio"
       ]
     },
     "aspect": {
@@ -60,12 +66,18 @@
     "director_preset": {
       "type": "string",
       "enum": [
+        "atelier_gold",
         "cinema_cosmos",
         "creator_clean",
         "documentary",
+        "editorial_porcelain",
+        "ember_editorial",
         "fast_shorts",
+        "matcha_brief",
         "news_flash",
         "saas_product",
+        "sage_brief",
+        "signal_reel",
         "tech_pitch"
       ]
     },
@@ -227,8 +239,8 @@
   "x-dup-presenter": {
     "schema_version": "1",
     "allowed_types_count": 30,
-    "themes_count": 13,
-    "director_presets_count": 7,
+    "themes_count": 19,
+    "director_presets_count": 13,
     "honesty": "Schema export; validate_deck remains authority"
   }
 }

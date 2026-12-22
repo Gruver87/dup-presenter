@@ -1,0 +1,17 @@
+{
+  "id": "sage-studio",
+  "name": "Sage Studio",
+  "description": "Light garden kit: sage_studio, box captions, calm fade.",
+  "brand": "DUP LABS",
+  "theme": "sage_studio",
+  "aspect": "16:9",
+  "caption_style": "box",
+  "burn_captions": true,
+  "transition": { "style": "fade", "frames": 15 },
+  "sfx": { "enabled": true, "volume": 0.07 },
+  "music": { "enabled": false, "volume": 0.06, "duck_db": -12.5 },
+  "voice": {
+    "en": { "engine": "kokoro_v1", "lang": "en", "speaker": "bm_george", "rate": "97%", "ambient_volume": 0.06, "mode": "single" },
+    "ru": { "engine": "silero_v5_ru", "lang": "ru", "speaker": "baya", "rate": "97%", "ambient_volume": 0.06, "mode": "single", "fallback_speaker": "eugene" }
+  }
+}
