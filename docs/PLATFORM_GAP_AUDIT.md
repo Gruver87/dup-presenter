@@ -1,6 +1,6 @@
 ﻿# DUP Presenter — platform & technical gap audit
 
-**Date:** 2026-12-11 · **Tip / PyPI:** `v0.1.43` / `dup-presenter==0.1.43`  
+**Date:** 2026-12-22 · Counts below are the live catalogs on disk, not a PASS or soak claim.
 **Scope:** [Gruver87/dup-presenter](https://github.com/Gruver87/dup-presenter) only (not L1 / Market Radar).  
 **Honesty:** Prior defect write-up: [`EXPERT_AUDIT_2026-12-02.md`](EXPERT_AUDIT_2026-12-02.md) (several “still open” rows there are **superseded** — see below).  
 **Avatar story:** default = stylized [`CINEMA_STAGE_HOSTS.md`](CINEMA_STAGE_HOSTS.md); HeyGen BYO pack [`heygen_status_endpoint.json`](evidence/vendor_schema/heygen_status_endpoint.json) has `verified_live=true` (2026-12-10 lab, not SaaS SLA). Phase 3: lab DX + Stage look remaster Release `showreel-cinema-stage-look-p3` + VRM/RPM import docs.
@@ -11,8 +11,10 @@
 |---------|--------|
 | Slide types (`ALLOWED_TYPES`) | **30** (incl. `universe_inside_3d`, `cinema_stage`, `brain_graph_3d`, `silicon_inside_3d`) |
 | MCP tools | **49** (stdio + HTTP; includes `avatar_lab_status`, `studio_*`) |
-| Director presets | **7** (`cinema_cosmos` … `saas_product`, `creator_clean`) |
-| Brand kits | **4** (`dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`) + optional `enforce` |
+| Director presets | **13** (`cinema_cosmos` … `matcha_brief`) |
+| Brand kits | **10** JSON kits in `config/brands/` + optional `enforce` |
+| Aspects | **16:9**, **9:16**, **1:1** |
+| Console product panel | `/api/product/status` inventory; `ready=false` |
 | Translate langs | en/ru + de/es/fr/pt/zh (Edge; no Silero twin for long-tail) |
 | Cinema providers | ComfyUI, Runway, fal, Kling, Luma, Veo via `cinema_router` |
 | Oneshot | `cinema_oneshot` + mandatory `--budget`, async JobRunner **202**, `plan_source` **llm** (default) \| script \| template (opt-in); optional `claim_identity_lock` |
@@ -70,6 +72,8 @@
 | 0.1.39 | Onboarding: Docker console `:8787`, `first_run -OfflineDemo`, short happy path (no .exe) | **DONE** |
 | 0.1.40 | GHCR prebuilt `lite`/`full` images + compose/docs prefer pull | **DONE** |
 | 0.1.43 | Phase 1–3 avatars + Fal FLF live + Kling mid honesty + CredMan Kling | **DONE** |
+| 0.1.68 | Pinned theme worlds, 9:16 caption inset, Literata, style kits | **DONE** |
+| next | 9:16 card clearance 400 px, 1:1 decks, photo plate only when the file exists, console product inventory | **this checkout** |
 
 ## Still open (ordered backlog)
 

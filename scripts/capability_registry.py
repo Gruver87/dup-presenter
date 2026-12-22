@@ -24,7 +24,7 @@ OUT = ROOT / "config" / "capability_registry.json"
 SCHEMA = ROOT / "schemas" / "deck.v1.schema.json"
 GALLERY = ROOT / "docs" / "help_gallery_index.json"
 PROMPTS = ROOT / "docs" / "prompts"
-ASPECTS = ("16:9", "9:16")
+ASPECTS = ("16:9", "9:16", "1:1")
 REG_SCHEMA = "dup-presenter.capability_registry.v1"
 
 

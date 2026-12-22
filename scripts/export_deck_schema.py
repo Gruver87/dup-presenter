@@ -50,7 +50,7 @@ def build_schema() -> dict:
             },
             "lang": {"type": "string", "enum": ["ru", "en"]},
             "theme": {"type": "string", "enum": themes},
-            "aspect": {"type": "string", "enum": ["16:9", "9:16"]},
+            "aspect": {"type": "string", "enum": ["16:9", "9:16", "1:1"]},
             "brand": {"type": "string"},
             "brand_kit": {"type": "string"},
             "director_preset": {"type": "string", "enum": presets},

@@ -21,29 +21,29 @@ const cubeFacesForTheme = (themeId: string, cosmic: boolean, faces?: string[]): 
 };
 
 export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { CYAN, IS_COSMIC, IS_LIGHT, IS_PORTRAIT, TEXT, THEME } = useDeck();
+  const { CYAN, IS_COSMIC, IS_LIGHT, IS_NARROW, TEXT, THEME } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame, fps, config: { damping: 180 } });
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", alignItems: "center", gap: IS_PORTRAIT ? 56 : 70 }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", alignItems: "center", gap: IS_NARROW ? 56 : 70 }}>
       <div style={{ flex: 1.25, display: "flex", flexDirection: "column", gap: 24, width: "100%" }}>
         <div
           style={{
             alignSelf: "flex-start",
             maxWidth: "100%",
-            padding: IS_PORTRAIT ? "18px 22px 20px" : "22px 32px 24px",
+            padding: IS_NARROW ? "18px 22px 20px" : "22px 32px 24px",
             borderRadius: 24,
             background: THEME.cardBg,
             border: `1px solid ${THEME.cardBorder}`,
             boxShadow: IS_LIGHT ? "0 16px 36px rgba(15,23,42,0.10)" : "0 18px 40px rgba(0,0,0,0.45)",
           }}
         >
-          <EmbossedTitle fontSize={IS_PORTRAIT ? 72 : 92} lineHeight={1.04} opacity={s}>
+          <EmbossedTitle fontSize={IS_NARROW ? 72 : 92} lineHeight={1.04} opacity={s}>
             {slide.title}
           </EmbossedTitle>
           {slide.subtitle && (
-            <div style={{ marginTop: 14, fontSize: IS_PORTRAIT ? 28 : 32, color: TEXT, lineHeight: 1.32 }}>
+            <div style={{ marginTop: 14, fontSize: IS_NARROW ? 28 : 32, color: TEXT, lineHeight: 1.32 }}>
               {slide.subtitle}
             </div>
           )}
@@ -84,7 +84,7 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
               alignItems: "center",
               justifyContent: "space-between",
               gap: 20,
-              maxWidth: IS_PORTRAIT ? "100%" : 660,
+              maxWidth: IS_NARROW ? "100%" : 660,
             }}
           >
             <div>
@@ -101,25 +101,25 @@ export const Hero3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       </div>
       <div
         style={{
-          flex: IS_PORTRAIT ? undefined : "0 0 280px",
-          width: IS_PORTRAIT ? "100%" : 280,
+          flex: IS_NARROW ? undefined : "0 0 280px",
+          width: IS_NARROW ? "100%" : 280,
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
         }}
       >
-        <Cube3D size={IS_PORTRAIT ? 156 : 168} faces={cubeFacesForTheme(THEME.id, IS_COSMIC, slide.cube_faces)} />
+        <Cube3D size={IS_NARROW ? 156 : 168} faces={cubeFacesForTheme(THEME.id, IS_COSMIC, slide.cube_faces)} />
       </div>
     </div>
   );
 };
 
 export const CodeSplitSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, VIOLET } = useDeck();
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", gap: IS_NARROW ? 32 : 52, alignItems: "center" }}>
       <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        <EmbossedTitle fontSize={IS_NARROW ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
         {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
         {(slide.bullets ?? []).map((b, idx) => (
           <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
@@ -135,7 +135,7 @@ export const CodeSplitSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) =>
 /* Timeline: ordered steps from real facts (bullets), a line that draws itself and numbered nodes. */
 
 export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, TEXT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const steps = slide.bullets ?? [];
@@ -144,8 +144,8 @@ export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
     extrapolateRight: "clamp",
   });
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: IS_PORTRAIT ? 28 : 22 }}>
-      <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: IS_NARROW ? 28 : 22 }}>
+      <EmbossedTitle fontSize={IS_NARROW ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
       {slide.subtitle && <div style={{ fontSize: 24, color: MUTED }}>{slide.subtitle}</div>}
       <div style={{ position: "relative", paddingLeft: 56, display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ position: "absolute", left: 27, top: 18, bottom: 18, width: 4, borderRadius: 4, background: "rgba(255,255,255,0.10)" }}>
@@ -172,7 +172,7 @@ export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
                 background: THEME.cardBg,
                 border: `1px solid ${THEME.cardBorder}`,
                 borderRadius: 16,
-                padding: IS_PORTRAIT ? "14px 18px" : "16px 24px",
+                padding: IS_NARROW ? "14px 18px" : "16px 24px",
               }}
             >
               <div
@@ -195,8 +195,8 @@ export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
               >
                 {String(i + 1).padStart(2, "0")}
               </div>
-              <div style={{ fontSize: IS_PORTRAIT ? 28 : 30, fontWeight: 800, color: accent }}>{b.title}</div>
-              <div style={{ fontSize: IS_PORTRAIT ? 22 : 24, color: TEXT, marginTop: 6, lineHeight: 1.35 }}>{b.desc}</div>
+              <div style={{ fontSize: IS_NARROW ? 28 : 30, fontWeight: 800, color: accent }}>{b.title}</div>
+              <div style={{ fontSize: IS_NARROW ? 22 : 24, color: TEXT, marginTop: 6, lineHeight: 1.35 }}>{b.desc}</div>
             </div>
           );
         })}
@@ -209,30 +209,30 @@ export const TimelineSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
 /* Quote: one statement on screen with an attribution line. title = quote text, subtitle = author. */
 
 export const QuoteSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { CYAN, IS_PORTRAIT, IS_QUANTUM, MUTED, TEXT, THEME, VIOLET } = useDeck();
+  const { CYAN, IS_NARROW, IS_QUANTUM, MUTED, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - 8, fps, config: { damping: 200 } });
   const rule = interpolate(frame, [18, 48], [0, 100], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 24, opacity: s, transform: `translateY(${(1 - s) * 22}px)` }}>
-      <div style={{ fontSize: IS_PORTRAIT ? 130 : 150, lineHeight: 0.6, color: CYAN, fontWeight: 900, fontFamily: "Georgia, serif", textShadow: `0 0 30px ${CYAN}88` }}>
+      <div style={{ fontSize: IS_NARROW ? 130 : 150, lineHeight: 0.6, color: CYAN, fontWeight: 900, fontFamily: "Georgia, serif", textShadow: `0 0 30px ${CYAN}88` }}>
         “
       </div>
       <div
         style={{
-          maxWidth: IS_PORTRAIT ? "100%" : 1120,
+          maxWidth: IS_NARROW ? "100%" : 1120,
           background: IS_QUANTUM
             ? `radial-gradient(ellipse at 50% -10%, rgba(255,255,255,0.20) 0%, transparent 52%), radial-gradient(ellipse at 50% 120%, ${CYAN}30 0%, transparent 60%), linear-gradient(155deg, rgba(10,22,56,0.94) 0%, rgba(4,10,28,0.96) 100%)`
             : THEME.cardBg,
           border: `2px solid ${CYAN}${IS_QUANTUM ? "bb" : "55"}`,
           borderTop: `2.5px solid ${CYAN}`,
           borderRadius: 24,
-          padding: IS_PORTRAIT ? "22px 24px" : "30px 38px",
+          padding: IS_NARROW ? "22px 24px" : "30px 38px",
           boxShadow: IS_QUANTUM
             ? `0 10px 0 rgba(3,8,22,0.96), 0 14px 0 ${CYAN}55, 0 32px 68px rgba(0,0,0,0.82), 0 0 48px ${CYAN}40, inset 0 2px 4px rgba(255,255,255,0.30)`
             : "0 20px 48px rgba(0,0,0,0.6)",
-          fontSize: IS_PORTRAIT ? 46 : 52,
+          fontSize: IS_NARROW ? 46 : 52,
           fontWeight: 900,
           lineHeight: 1.22,
           color: IS_QUANTUM ? "#ffffff" : TEXT,
@@ -248,20 +248,20 @@ export const QuoteSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
 };
 
 export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_LIGHT, IS_PORTRAIT, IS_QUANTUM, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_LIGHT, IS_NARROW, IS_QUANTUM, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const kpis = slide.kpis ?? [];
-  const cols = IS_PORTRAIT ? 1 : Math.min(Math.max(kpis.length, 1), 2);
+  const cols = IS_NARROW ? 1 : Math.min(Math.max(kpis.length, 1), 2);
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: IS_PORTRAIT ? 28 : 22 }}>
-      <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: IS_NARROW ? 28 : 22 }}>
+      <EmbossedTitle fontSize={IS_NARROW ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
       {slide.subtitle && <div style={{ fontSize: 24, color: MUTED }}>{slide.subtitle}</div>}
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 26, marginTop: 10, perspective: 1700 }}>
         {kpis.map((k, i) => {
           const s = spring({ frame: frame - (10 + i * 10), fps, config: { damping: 180 } });
           const accent = [CYAN, BLUE, VIOLET, PINK][i % 4];
-          const tiltY = IS_QUANTUM && !IS_PORTRAIT && cols === 2 ? (i % 2 === 0 ? 6 : -6) : 0;
+          const tiltY = IS_QUANTUM && !IS_NARROW && cols === 2 ? (i % 2 === 0 ? 6 : -6) : 0;
           const numLiftShadow = IS_LIGHT
             ? `0 2px 0 rgba(15,23,42,0.18), 0 8px 18px rgba(15,23,42,0.16)`
             : IS_QUANTUM
@@ -280,7 +280,7 @@ export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
                 border: `${IS_QUANTUM ? 2 : 1.5}px solid ${accent}${IS_QUANTUM ? "bb" : "55"}`,
                 borderTop: `2.5px solid ${accent}`,
                 borderRadius: 24,
-                padding: IS_PORTRAIT ? "20px 22px" : "26px 30px",
+                padding: IS_NARROW ? "20px 22px" : "26px 30px",
                 boxShadow: IS_LIGHT
                   ? `0 12px 28px rgba(15,23,42,0.10)`
                   : IS_QUANTUM
@@ -295,7 +295,7 @@ export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, transformStyle: "preserve-3d" }}>
                 <div
                   style={{
-                    fontSize: IS_PORTRAIT ? 68 : 92,
+                    fontSize: IS_NARROW ? 68 : 92,
                     fontWeight: 900,
                     lineHeight: 0.96,
                     letterSpacing: "-0.02em",
@@ -306,9 +306,9 @@ export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
                 >
                   <AnimatedKpiValue value={k.value} startFrame={10 + i * 10 + 6} />
                 </div>
-                <CryptoMiniChart seed={i + 2} accent={accent} width={IS_PORTRAIT ? 150 : 175} height={54} bars={12} />
+                <CryptoMiniChart seed={i + 2} accent={accent} width={IS_NARROW ? 150 : 175} height={54} bars={12} />
               </div>
-              <div style={{ fontSize: IS_PORTRAIT ? 24 : 25, fontWeight: 600, color: TEXT, lineHeight: 1.3 }}>{k.label}</div>
+              <div style={{ fontSize: IS_NARROW ? 24 : 25, fontWeight: 600, color: TEXT, lineHeight: 1.3 }}>{k.label}</div>
             </div>
           );
         })}
@@ -320,11 +320,11 @@ export const KpiSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
 /* Terminal: the real code excerpt is typed out character by character, with a blinking cursor. */
 
 export const TerminalSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, VIOLET } = useDeck();
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 52, alignItems: "center" }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", gap: IS_NARROW ? 32 : 52, alignItems: "center" }}>
       <div style={{ flex: 0.95, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        <EmbossedTitle fontSize={IS_NARROW ? 52 : 58} lineHeight={1.08}>{slide.title}</EmbossedTitle>
         {slide.subtitle && <div style={{ fontSize: 24, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
         {(slide.bullets ?? []).map((b, idx) => (
           <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
@@ -338,7 +338,7 @@ export const TerminalSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
 };
 
 export const ScreenSplitSlide: React.FC<{ slide: ResolvedSlide; dur: number }> = ({ slide, dur }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const screens = slide.screens ?? [];
   const sliceLen = Math.max(1, Math.floor(dur / Math.max(1, screens.length)));
@@ -346,9 +346,9 @@ export const ScreenSplitSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
   const active = screens[activeIdx];
 
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 48, alignItems: "center" }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", gap: IS_NARROW ? 32 : 48, alignItems: "center" }}>
       <div style={{ flex: 0.88, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 48 : 54} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        <EmbossedTitle fontSize={IS_NARROW ? 48 : 54} lineHeight={1.08}>{slide.title}</EmbossedTitle>
         {slide.subtitle && <div style={{ fontSize: 23, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
         {(slide.bullets ?? []).map((b, idx) => (
           <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
@@ -362,13 +362,13 @@ export const ScreenSplitSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
 };
 
 export const UiRecordingSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, VIOLET } = useDeck();
   const rec = slide.recording;
   if (!rec) return null;
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", gap: IS_PORTRAIT ? 32 : 48, alignItems: "center" }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", gap: IS_NARROW ? 32 : 48, alignItems: "center" }}>
       <div style={{ flex: 0.88, display: "flex", flexDirection: "column", gap: 16, width: "100%" }}>
-        <EmbossedTitle fontSize={IS_PORTRAIT ? 48 : 54} lineHeight={1.08}>{slide.title}</EmbossedTitle>
+        <EmbossedTitle fontSize={IS_NARROW ? 48 : 54} lineHeight={1.08}>{slide.title}</EmbossedTitle>
         {slide.subtitle && <div style={{ fontSize: 23, color: MUTED, marginBottom: 4 }}>{slide.subtitle}</div>}
         {(slide.bullets ?? []).map((b, idx) => (
           <BulletItem key={b.title} title={b.title} desc={b.desc} delay={10 + idx * 10} accent={b.accent ?? [CYAN, BLUE, VIOLET][idx % 3]} />
@@ -389,7 +389,7 @@ export const UiRecordingSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) 
 };
 
 export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, MUTED, PINK, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const nodes = slide.arch?.nodes ?? [];
@@ -399,7 +399,7 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
   // Sequential active spotlight sweeping across modules so the mechanism feels alive
   const activeStep = nodes.length > 0 ? Math.floor(frame / 42) % nodes.length : 0;
 
-  if (IS_PORTRAIT) {
+  if (IS_NARROW) {
     return (
       <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 22 }}>
         <div>
@@ -724,27 +724,27 @@ export const ArchFlowSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => 
 };
 
 export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
-  const { IS_PORTRAIT, MUTED, TEXT, THEME } = useDeck();
+  const { IS_NARROW, MUTED, TEXT, THEME } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame, fps, config: { damping: 180 } });
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: IS_PORTRAIT ? "column" : "row", alignItems: "center", justifyContent: "space-between", gap: IS_PORTRAIT ? 48 : 60, opacity: s }}>
+    <div style={{ width: "100%", display: "flex", flexDirection: IS_NARROW ? "column" : "row", alignItems: "center", justifyContent: "space-between", gap: IS_NARROW ? 48 : 60, opacity: s }}>
       <div style={{ flex: 1.2, display: "flex", flexDirection: "column", gap: 22, width: "100%" }}>
         <div
           style={{
             alignSelf: "flex-start",
             maxWidth: "100%",
-            padding: IS_PORTRAIT ? "16px 20px 18px" : "20px 28px 22px",
+            padding: IS_NARROW ? "16px 20px 18px" : "20px 28px 22px",
             borderRadius: 22,
             background: THEME.cardBg,
             border: `1px solid ${THEME.cardBorder}`,
             boxShadow: THEME.mode === "light" ? "0 16px 36px rgba(15,23,42,0.10)" : "0 18px 40px rgba(0,0,0,0.45)",
           }}
         >
-          <EmbossedTitle fontSize={IS_PORTRAIT ? 60 : 80} lineHeight={1.05}>{slide.title}</EmbossedTitle>
+          <EmbossedTitle fontSize={IS_NARROW ? 60 : 80} lineHeight={1.05}>{slide.title}</EmbossedTitle>
           {slide.url && (
-            <div style={{ marginTop: 12, fontSize: IS_PORTRAIT ? 30 : 40, fontWeight: 700, color: TEXT, wordBreak: "break-all" }}>{slide.url}</div>
+            <div style={{ marginTop: 12, fontSize: IS_NARROW ? 30 : 40, fontWeight: 700, color: TEXT, wordBreak: "break-all" }}>{slide.url}</div>
           )}
         </div>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 6 }}>
@@ -758,15 +758,15 @@ export const Outro3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       </div>
       <div
         style={{
-          flex: IS_PORTRAIT ? undefined : "0 0 260px",
-          width: IS_PORTRAIT ? "100%" : 260,
+          flex: IS_NARROW ? undefined : "0 0 260px",
+          width: IS_NARROW ? "100%" : 260,
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
         }}
       >
         <Cube3D
-          size={IS_PORTRAIT ? 148 : 160}
+          size={IS_NARROW ? 148 : 160}
           faces={cubeFacesForTheme(THEME.id, THEME.id === "cosmic_radar" || THEME.id === "quantum_ledger", slide.cube_faces)}
         />
       </div>

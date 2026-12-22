@@ -11,7 +11,7 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 | `slug` | `string` | Yes | Output identifier (`out/<slug>.mp4`, `_qa.json`, `.srt`, `.vtt`, etc.) |
 | `lang` | `"ru" \| "en"` | Yes | Narration and UI label language (`ГАРАНТИЯ:` vs `GUARANTEE:`) |
 | `theme` | `ThemeId` | Yes | One of the 19 themes in `scripts/theme_catalog.py` / `src/themes.ts` |
-| `aspect` | `"16:9" \| "9:16"` | No | Video aspect ratio (default `"16:9"`, `1920×1080`; `"9:16"` = `1080×1920`) |
+| `aspect` | `"16:9" \| "9:16" \| "1:1"` | No | Video aspect ratio (default `"16:9"`, `1920×1080`; `"9:16"` = `1080×1920`; `"1:1"` = `1080×1080`) |
 | `brand` | `string` | No | Top-left brand badge text (e.g. `"DUP LABS"`) |
 | `brand_kit` | `string` | No | Reusable Brand Kit profile ID from `config/brands/<id>.json` (built-in: `dup-labs`, `investor-clean`, `dev-launch`, `saas-clean`, `atelier-gold`, `signal-reel`, `porcelain-editorial`, `sage-studio`, `ember-editorial`, `matcha-brief`; see `scripts/brand_kits.py`). Applied by `build_deck.py` before `director_preset` with `override_existing=False`: explicit deck keys always win. Unknown kit = fail-closed error. |
 | `burn_captions` | `boolean` | No | Enable burned-in captions (default `true`) |
@@ -28,9 +28,11 @@ Every presentation in DUP Presenter is defined by a declarative JSON deck valida
 ## Supported Themes (`theme`)
 
 - **Dark:** `neon_cyber` (default), `quantum_ledger`, `cosmic_radar`, `terminal_green`, `deep_ocean`, `sunset_orange`, `cyber_magenta`, `aurora_purple`, `mono_graphite`, `neural_desk`, `obsidian_gold`, `glacier_signal`, `ember_ink`, `matcha_noir`
-- **Backdrop:** each theme keeps one illustrated world on every slide. 16:9 uses the landscape scene. 9:16 uses a vertical scene for that same world. The old shared aurora grid is no longer the deck background.
-- **Cycles plate:** `obsidian_gold` uses `public/visual/worlds/gold_hall_landscape.png` when that file is on disk. `build_deck.py` then sets `world_plate`. The PNG is a local path-traced plate, not a photograph. A missing file falls back to the illustrated world. Build plates with `blender --background --python scripts/build_world_plates.py`.
-- **9:16 safe area:** burned captions sit 220 px above the bottom and 148 px in from the right. Slide chrome keeps 300 px clear at the bottom so titles stay above that band.
+- **Backdrop:** each theme keeps one illustrated world on every slide. 16:9 uses the landscape scene. 9:16 uses a vertical scene for that same world. 1:1 cover-crops the landscape scene. The old shared aurora grid is no longer the deck background.
+- **Photo plate:** if `public/visual/photos/<world>_<landscape|portrait|square>.jpg` (or png/webp) is on disk, `build_deck.py` sets `world_plate` and `world_plate_kind: photo`. A missing file does not invent a photograph.
+- **Cycles plate:** `obsidian_gold` uses `public/visual/worlds/gold_hall_landscape.png` when that file is on disk and no photo plate won. The PNG is a local path-traced plate, not a photograph. A missing file falls back to the illustrated world. Build plates with `blender --background --python scripts/build_world_plates.py`.
+- **9:16 safe area:** burned captions sit 220 px above the bottom and 148 px in from the right. Slide chrome and showcase cards keep 400 px clear at the bottom so bold captions stay off the cards.
+- **1:1:** square decks use the narrow column layout. Captions sit 72 px above the bottom.
 - **Light:** `minimal_light`, `paper_warm`, `corporate_blue`, `porcelain_ink`, `sage_studio`
 
 ## Supported Slide Types (`slide.type`)

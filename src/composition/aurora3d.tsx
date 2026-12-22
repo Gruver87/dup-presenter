@@ -8,7 +8,7 @@ import { FONT_MONO } from "../fonts";
 import { useDeck } from "./deckContext";
 
 export const Aurora3DBackdrop: React.FC = () => {
-  const { BG, BLUE, CYAN, DECK, HEIGHT, IS_COSMIC, IS_PORTRAIT, PINK, THEME, VIOLET, WIDTH } = useDeck();
+  const { BG, BLUE, CYAN, DECK, HEIGHT, IS_COSMIC, IS_NARROW, PINK, THEME, VIOLET, WIDTH } = useDeck();
   const frame = useCurrentFrame();
   const gridShift = (frame * 2.6) % 80;
   const radarAngle = (frame * 1.35) % 360;
@@ -174,8 +174,8 @@ export const Aurora3DBackdrop: React.FC = () => {
         >
           <div
             style={{
-              width: IS_PORTRAIT ? 760 : 1080,
-              height: IS_PORTRAIT ? 760 : 1080,
+              width: IS_NARROW ? 760 : 1080,
+              height: IS_NARROW ? 760 : 1080,
               position: "relative",
               transformStyle: "preserve-3d",
               transform: `rotateX(64deg) rotateY(${Math.sin(frame / 90) * 10}deg) rotateZ(${frame * 0.18}deg)`,
@@ -253,7 +253,7 @@ export const Aurora3DBackdrop: React.FC = () => {
               bottom: 60,
               left: isLeft ? 28 : undefined,
               right: isLeft ? undefined : 28,
-              width: IS_PORTRAIT ? 340 : 540,
+              width: IS_NARROW ? 340 : 540,
               perspective: 1100,
               overflow: "hidden",
               pointerEvents: "none",

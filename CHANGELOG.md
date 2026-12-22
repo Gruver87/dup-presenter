@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **9:16 card clearance.** Showcase cards and slide chrome keep 400 px clear at the bottom so bold captions no longer cover the lower cards. Burned captions stay 220 px above the bottom and 148 px in from the right.
+- **Square decks.** Aspect `1:1` renders 1080×1080 with the narrow column layout. Captions sit 72 px above the bottom.
+- **Portrait worlds.** Vertical scenes for the weaker themes now include floor, architecture, and a second depth layer. They stay illustrations, not photographs.
+- **Photo plates.** A local file in `public/visual/photos/` attaches only when that file exists and is labeled `photo`. A missing file does not invent a photograph. The gold Cycles still stays a path-traced plate.
+- **Console inventory.** The new-video tab shows `/api/product/status`: formats, caption clearance, plate files, and which vendor packs are live. `ready` stays false.
+
 ## [0.1.68] - 2026-12-22
 
 Target release: v0.1.68

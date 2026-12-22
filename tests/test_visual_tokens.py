@@ -46,6 +46,7 @@ class FormatTests(unittest.TestCase):
     def test_formats_match_deck_builder(self) -> None:
         self.assertEqual(vt.FORMATS["16:9"], build_deck.ASPECT_DIMS["16:9"])
         self.assertEqual(vt.FORMATS["9:16"], build_deck.ASPECT_DIMS["9:16"])
+        self.assertEqual(vt.FORMATS["1:1"], build_deck.ASPECT_DIMS["1:1"])
 
 
 class OutroTemplateTests(unittest.TestCase):

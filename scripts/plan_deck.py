@@ -48,7 +48,7 @@ UI_RECORDING_SRC_RE = re.compile(r"ui_recordings/[a-z0-9][a-z0-9_-]{0,60}\.mp4")
 UI_RECORDING_CAPTION_MAX = 120
 CODE_TYPES = {"code_split", "terminal"}
 from theme_catalog import THEME_IDS as THEMES  # noqa: E402
-ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
+ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
 VOICE_BLOCK_RU = {
     "engine": "edge_tts", "lang": "ru", "speaker": "dmitry", "fallback_speaker": "eugene",
     "rate": "95%", "ambient_volume": 0.16,

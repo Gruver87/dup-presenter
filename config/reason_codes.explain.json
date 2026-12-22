@@ -19,8 +19,8 @@
       "doc": "docs/COOKBOOK.md"
     },
     "LQ_ASPECT": {
-      "cause": "Deck aspect not in 16:9|9:16",
-      "fix": "Set aspect to 16:9 or 9:16; python scripts/layout_qa.py decks/<deck>.json",
+      "cause": "Deck aspect not in 16:9|9:16|1:1",
+      "fix": "Set aspect to 16:9, 9:16, or 1:1; python scripts/layout_qa.py decks/<deck>.json",
       "doc": "docs/COOKBOOK.md"
     },
     "LQ_CPS": {

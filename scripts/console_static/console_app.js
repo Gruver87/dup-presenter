@@ -5338,6 +5338,53 @@ loadStudioStatus();
 loadMusicCatalog();
 loadQaVideos();
 
+async function loadProductStatus() {
+  const body = $("productStatusBody");
+  if (!body) return;
+  try {
+    const r = await fetch("/api/product/status");
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      body.textContent = d.error || "Статус продукта недоступен";
+      return;
+    }
+    const aspects = (d.aspects || []).map((a) => `${a.id} ${a.width}×${a.height}`).join(" · ");
+    const live = (d.vendors_live || []).join(", ") || "нет";
+    const unverified = (d.vendors_unverified || []).join(", ") || "нет";
+    const plates = d.plates || {};
+    const open = (d.open || []).map((line) => `<li>${esc(line)}</li>`).join("");
+    body.innerHTML = [
+      `<div><b>Версия</b> ${esc(d.version || "")} · ready=false</div>`,
+      `<div><b>Форматы</b> ${esc(aspects)}</div>`,
+      `<div><b>Темы</b> ${esc(String(d.themes))} · <b>пресеты</b> ${esc(String(d.director_presets))} · <b>бренд-киты</b> ${esc(String(d.brand_kits))}</div>`,
+      `<div><b>Субтитры 9:16</b> низ ${esc(String((d.caption_clearance || {}).portrait_caption_bottom))} px, контент ${esc(String((d.caption_clearance || {}).portrait_content_bottom))} px</div>`,
+      `<div><b>Пластины</b> фото на темах: ${esc(String(plates.themes_with_photo || 0))}, Cycles: ${esc(String(plates.themes_with_cycles || 0))}. ${esc(plates.note || "")}</div>`,
+      `<div><b>Vendor live</b> ${esc(live)}</div>`,
+      `<div><b>Vendor без live-пакета</b> ${esc(unverified)}</div>`,
+      `<div><b>Открыто</b><ul style="margin:6px 0 0 1.1rem;">${open}</ul></div>`,
+      `<div>${esc(d.honesty || "")}</div>`,
+    ].join("");
+  } catch (err) {
+    body.textContent = String(err);
+  }
+}
+
+function refreshSafeZoneHint() {
+  const hint = $("safeZoneHint");
+  const aspect = $("editAspectSelect") ? $("editAspectSelect").value : "";
+  if (!hint) return;
+  if (aspect === "9:16") {
+    hint.textContent = "9:16: субтитры на 220 px от низа и 148 px от правого края. Карточки держат 400 px снизу.";
+  } else if (aspect === "1:1") {
+    hint.textContent = "1:1: квадрат 1080×1080, узкая раскладка, субтитры на 72 px от низа.";
+  } else {
+    hint.textContent = "16:9: обычная горизонтальная раскладка.";
+  }
+}
+if ($("editAspectSelect")) $("editAspectSelect").addEventListener("change", refreshSafeZoneHint);
+refreshSafeZoneHint();
+loadProductStatus();
+
 applyUiLang();
 poll();
 setInterval(poll, 2500);

@@ -17,7 +17,7 @@ import console_get_files  # noqa: E402
 import console_get_routes  # noqa: E402
 
 EXACT = {
-    "/api/live", "/api/health", "/api/scratch", "/api/studio/status", "/api/state", "/api/internet", "/api/power", "/api/env/check",
+    "/api/live", "/api/health", "/api/product/status", "/api/scratch", "/api/studio/status", "/api/state", "/api/internet", "/api/power", "/api/env/check",
     "/api/avatar/lab", "/api/vendor/schema", "/api/cinema/budget", "/api/brands", "/api/pronunciation",
     "/api/actors/catalog", "/api/3d/models", "/api/3d/export-fbx",
     "/api/deck", "/api/storyboard", "/api/preview/resolved", "/api/sequence",

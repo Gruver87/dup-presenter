@@ -180,7 +180,13 @@ def _dims_ok(
             return "too_small"
         if max(w, h) > IMAGE_MAX_LONG:
             return "too_large"  # decode/memory cost in the renderer; Ken Burns does not need more
-        ratio_bounds = IMAGE_RATIO_9_16 if target_aspect == "9:16" else IMAGE_RATIO
+        ratio_bounds = (
+            IMAGE_RATIO_9_16
+            if target_aspect == "9:16"
+            else (0.85, 1.18)
+            if target_aspect == "1:1"
+            else IMAGE_RATIO
+        )
         if not (ratio_bounds[0] <= ratio <= ratio_bounds[1]):
             return "aspect"
     else:

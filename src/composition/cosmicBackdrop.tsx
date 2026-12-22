@@ -199,7 +199,7 @@ export const ExchangeFlowLayer: React.FC<{ cx: number; cy: number }> = ({ cx, cy
 // KPI values like "4 488", "~150 мс", "0 float" count up from zero. Values with decimals or ranges stay static.
 
 export const CosmicEarthRadarLayer: React.FC = () => {
-  const { BLUE, CYAN, HEIGHT, IS_PORTRAIT, VIOLET, WIDTH } = useDeck();
+  const { BLUE, CYAN, HEIGHT, IS_NARROW, VIOLET, WIDTH } = useDeck();
   const frame = useCurrentFrame();
   const cosmicStars = React.useMemo(
     () =>
@@ -213,9 +213,9 @@ export const CosmicEarthRadarLayer: React.FC = () => {
       })),
     [WIDTH, HEIGHT],
   );
-  const cx = IS_PORTRAIT ? WIDTH * 0.5 : WIDTH * 0.52;
-  const cy = IS_PORTRAIT ? HEIGHT * 0.50 : HEIGHT * 0.52;
-  const R = IS_PORTRAIT ? 215 : 270;
+  const cx = IS_NARROW ? WIDTH * 0.5 : WIDTH * 0.52;
+  const cy = IS_NARROW ? HEIGHT * 0.50 : HEIGHT * 0.52;
+  const R = IS_NARROW ? 215 : 270;
   const spin = frame * 0.011;
   const sweepDeg = (frame * 1.9) % 360;
 
@@ -267,7 +267,7 @@ export const CosmicEarthRadarLayer: React.FC = () => {
   const frontCoins = projectedCoins.filter((c) => c.z >= 0);
 
   // Background holographic candlestick wave along lower third
-  const bgBars = IS_PORTRAIT ? 28 : 48;
+  const bgBars = IS_NARROW ? 28 : 48;
   const bgStep = WIDTH / bgBars;
   const bgCandles = Array.from({ length: bgBars }, (_, i) => {
     const t = i * 0.38 + frame * 0.025;
@@ -279,8 +279,8 @@ export const CosmicEarthRadarLayer: React.FC = () => {
     const l = Math.min(o, c) - 0.07;
     return { i, o, c, h, l, up: c >= o };
   });
-  const chartTop = HEIGHT - (IS_PORTRAIT ? 340 : 250);
-  const chartH = IS_PORTRAIT ? 180 : 155;
+  const chartTop = HEIGHT - (IS_NARROW ? 340 : 250);
+  const chartH = IS_NARROW ? 180 : 155;
 
   const renderCoin = (c: (typeof projectedCoins)[number]) => (
     <div

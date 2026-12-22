@@ -14,6 +14,14 @@ import { SceneVideo } from "./composition/sceneVideo";
 import { FONT_MONO } from "./fonts";
 import type { ThemePalette } from "./themes";
 import type { ResolvedSlide } from "./types";
+import { frameKind } from "./composition/frameSafe";
+
+const showcasePad = (width: number, height: number, portrait: string, square: string, landscape: string): string => {
+  const kind = frameKind(width, height);
+  if (kind === "portrait") return portrait;
+  if (kind === "square") return square;
+  return landscape;
+};
 
 interface ShowcaseSlideProps {
   slide: ResolvedSlide;
@@ -104,7 +112,7 @@ const ShowcaseHeader: React.FC<{
  * ============================================================================ */
 export const BentoGridSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme, isPortrait }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const bento = slide.bento;
   if (!bento || !bento.cards.length) return null;
 
@@ -122,7 +130,7 @@ export const BentoGridSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme
   return (
     <AbsoluteFill
       style={{
-        padding: isPortrait ? "92px 44px 160px" : "82px 86px 118px",
+        padding: showcasePad(width, height, "92px 44px 400px", "56px 36px 180px", "82px 86px 118px"),
         display: "flex",
         flexDirection: "column",
         gap: isPortrait ? 22 : 28,
@@ -288,7 +296,7 @@ export const BentoGridSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme
  * ============================================================================ */
 export const DeviceShowcaseSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme, isPortrait }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const dev = slide.device;
   if (!dev) return null;
 
@@ -492,7 +500,7 @@ export const DeviceShowcaseSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, 
   return (
     <AbsoluteFill
       style={{
-        padding: isPortrait ? "88px 42px 156px" : "76px 84px 114px",
+        padding: showcasePad(width, height, "88px 42px 400px", "56px 36px 180px", "76px 84px 114px"),
         display: "flex",
         flexDirection: "column",
         gap: isPortrait ? 24 : 26,
@@ -594,7 +602,7 @@ export const DeviceShowcaseSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, 
  * ============================================================================ */
 export const AnimatedChartSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, theme, isPortrait }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const cfg = slide.animated_chart;
   if (!cfg || !cfg.series.length || !cfg.x_labels.length) return null;
 
@@ -628,7 +636,7 @@ export const AnimatedChartSlide: React.FC<ShowcaseSlideProps> = ({ slide, dur, t
   return (
     <AbsoluteFill
       style={{
-        padding: isPortrait ? "88px 44px 156px" : "78px 84px 116px",
+        padding: showcasePad(width, height, "88px 44px 400px", "56px 36px 180px", "78px 84px 116px"),
         display: "flex",
         flexDirection: "column",
         gap: 20,

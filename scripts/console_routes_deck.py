@@ -271,7 +271,9 @@ def _post_generate(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> 
     if theme not in ALLOWED_THEMES:
         h._json(400, {"ok": False, "error": f"Неизвестная тема: {theme}"})
         return
-    aspect = "9:16" if body.get("aspect") == "9:16" else "16:9"
+    aspect = str(body.get("aspect") or "16:9")
+    if aspect not in ASPECT_DIMS:
+        aspect = "16:9"
     voice_mode = "podcast" if body.get("voice_mode") == "podcast" else "single"
     burn_captions = body.get("burn_captions", True) is not False
     model = str(body.get("model") or "").strip()
@@ -329,7 +331,9 @@ def _post_feedback(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> 
     lang = "en" if body.get("lang") == "en" else "ru"
     speaker = str(body.get("speaker") or "").strip()
     theme = str(body.get("theme") or "neon_cyber").strip()
-    aspect = "9:16" if body.get("aspect") == "9:16" else "16:9"
+    aspect = str(body.get("aspect") or "16:9")
+    if aspect not in ASPECT_DIMS:
+        aspect = "16:9"
     voice_mode = "podcast" if body.get("voice_mode") == "podcast" else "single"
     burn_captions = body.get("burn_captions", True) is not False
     model = str(body.get("model") or "").strip()

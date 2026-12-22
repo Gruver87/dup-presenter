@@ -879,67 +879,99 @@ const PortraitWorld: React.FC<{ world: WorldId; frame: number }> = ({ world, fra
       )}
       {world === "night_city" && (
         <g>
+          <circle cx="820" cy="260" r="54" fill="#f8fafc" opacity="0.35" />
           {[40, 220, 400, 600, 800].map((x, i) => (
-            <rect key={x} x={x} y={780 + (i % 2) * 80} width="150" height="1140" fill="#10162c" />
+            <g key={x}>
+              <rect x={x} y={720 + (i % 2) * 80} width="150" height="1200" fill="#10162c" />
+              {[0, 1, 2, 3, 4].map((row) => (
+                <rect key={row} x={x + 28} y={780 + (i % 2) * 80 + row * 90} width="28" height="36" fill="#7dd3fc" opacity="0.35" />
+              ))}
+            </g>
           ))}
+          <rect x="0" y="1680" width="1080" height="240" fill="#070b16" />
         </g>
       )}
       {world === "deep_tide" && (
         <g>
-          <path d={`M0 ${980 + drift} C 280 860, 620 1100, 1080 940 L 1080 1920 L 0 1920 Z`} fill="#0b3a48" />
+          <circle cx="780" cy="280" r="48" fill="#dbeafe" opacity="0.28" />
+          <path d={`M0 ${860 + drift} C 280 760, 620 980, 1080 820 L 1080 1920 L 0 1920 Z`} fill="#0b3a48" />
+          <path d={`M0 ${1120 + drift} C 300 1020, 680 1240, 1080 1080 L 1080 1920 L 0 1920 Z`} fill="#082f3c" opacity="0.85" />
+          <ellipse cx="540" cy="1560" rx="420" ry="28" fill="#67e8f9" opacity="0.18" />
         </g>
       )}
       {world === "dune_dusk" && (
         <g>
           <circle cx="760" cy="320" r="70" fill="#f6c453" opacity="0.8" />
-          <path d="M0 1180 C 280 980, 640 1280, 1080 1080 L 1080 1920 L 0 1920 Z" fill="#6b3a22" />
+          <path d="M0 1040 C 260 900, 620 1160, 1080 980 L 1080 1920 L 0 1920 Z" fill="#8a4a2a" />
+          <path d="M0 1280 C 300 1120, 700 1400, 1080 1220 L 1080 1920 L 0 1920 Z" fill="#6b3a22" />
+          <ellipse cx="280" cy="1500" rx="180" ry="26" fill="#f6c453" opacity="0.16" />
         </g>
       )}
       {world === "pine_ridge" && (
         <g>
-          {[80, 280, 500, 740, 940].map((x) => (
-            <polygon key={x} points={`${x},1280 ${x + 70},780 ${x + 140},1280`} fill="#1c3324" />
+          <circle cx="200" cy="300" r="46" fill="#fde68a" opacity="0.35" />
+          {[40, 220, 420, 640, 860].map((x, i) => (
+            <polygon key={x} points={`${x},1360 ${x + 80},${860 + (i % 2) * 70} ${x + 160},1360`} fill="#1c3324" />
           ))}
+          <rect x="0" y="1340" width="1080" height="580" fill="#142418" />
         </g>
       )}
       {world === "observatory" && (
         <g>
-          <circle cx="540" cy="420" r="90" fill="#dbeafe" opacity="0.35" />
-          <path d="M220 1280 Q 540 860 860 1280" fill="none" stroke="#93c5fd" strokeWidth="8" />
+          <circle cx="540" cy="360" r="70" fill="#dbeafe" opacity="0.4" />
+          <rect x="250" y="980" width="580" height="420" fill="#0f172a" stroke="#93c5fd" strokeWidth="6" />
+          <path d="M220 980 Q 540 620 860 980" fill="none" stroke="#93c5fd" strokeWidth="10" />
+          <rect x="500" y="860" width="80" height="140" fill="#1e293b" />
+          <rect x="0" y="1480" width="1080" height="440" fill="#070b18" />
         </g>
       )}
       {world === "blueprint" && (
-        <g stroke="#34d399" strokeWidth="2" opacity="0.35">
+        <g stroke="#34d399" strokeWidth="2" opacity="0.45">
           {Array.from({ length: 10 }, (_, i) => (
             <line key={`v-${i}`} x1={i * 120} y1="0" x2={i * 120} y2="1920" />
           ))}
-          <rect x="160" y="620" width="760" height="520" fill="none" />
+          {Array.from({ length: 16 }, (_, i) => (
+            <line key={`h-${i}`} x1="0" y1={i * 120} x2="1080" y2={i * 120} />
+          ))}
+          <rect x="140" y="560" width="800" height="620" fill="none" strokeWidth="4" />
+          <rect x="220" y="680" width="280" height="180" fill="none" />
+          <circle cx="740" cy="860" r="90" fill="none" />
         </g>
       )}
       {world === "paper_atelier" && (
         <g>
-          <rect x="140" y="560" width="520" height="340" fill="#fffaf3" stroke="#cbb79f" />
+          <rect x="90" y="420" width="420" height="520" fill="#fffaf3" stroke="#cbb79f" strokeWidth="8" />
+          <rect x="560" y="520" width="380" height="280" fill="#f6efe4" stroke="#cbb79f" strokeWidth="8" />
+          <rect x="160" y="1080" width="760" height="28" fill="#c4a484" />
           <rect x="0" y="1460" width="1080" height="460" fill="#d9c4a8" />
         </g>
       )}
       {world === "glass_atrium" && (
         <g>
-          {[80, 360, 640].map((x) => (
-            <path key={x} d={`M${x} 1500 V 520 Q ${x + 120} 340 ${x + 240} 520 V 1500`} fill="none" stroke="#94a3b8" strokeWidth="10" />
+          {[60, 300, 540, 780].map((x) => (
+            <path key={x} d={`M${x} 1560 V 480 Q ${x + 90} 280 ${x + 180} 480 V 1560`} fill="none" stroke="#94a3b8" strokeWidth="10" />
           ))}
+          <rect x="0" y="1540" width="1080" height="380" fill="#dbe4ee" />
         </g>
       )}
       {world === "morning_terrace" && (
         <g>
           <circle cx="240" cy="280" r="70" fill="#f6c453" />
+          <rect x="80" y="860" width="520" height="28" fill="#c4a484" />
+          <rect x="120" y="888" width="18" height="220" fill="#a88462" />
+          <rect x="520" y="888" width="18" height="220" fill="#a88462" />
           <rect x="0" y="1320" width="1080" height="600" fill="#e7d3b0" />
         </g>
       )}
       {world === "linen_gallery" && (
         <g>
-          {[80, 400, 720].map((x) => (
-            <rect key={x} x={x} y="420" width="260" height="360" fill="#fffdf9" stroke="#8d735c" strokeWidth="12" />
+          {[70, 390, 710].map((x) => (
+            <g key={x}>
+              <rect x={x} y="420" width="280" height="420" fill="#fffdf9" stroke="#8d735c" strokeWidth="12" />
+              <rect x={x + 36} y="470" width="208" height="280" fill="#efe4d4" />
+            </g>
           ))}
+          <rect x="0" y="1500" width="1080" height="420" fill="#e7dccb" />
         </g>
       )}
       {world === "magenta_lane" && (
@@ -956,22 +988,42 @@ const PortraitWorld: React.FC<{ world: WorldId; frame: number }> = ({ world, fra
       )}
       {world === "ledger_hall" && (
         <g>
+          {[160, 420, 680].map((x) => (
+            <rect key={x} x={x} y="520" width="220" height="760" fill="#0b1224" stroke="#38bdf8" strokeWidth="3" opacity="0.8" />
+          ))}
           <circle cx="540" cy="860" r="80" fill="#7dd3fc" opacity="0.4" />
           <ellipse cx="540" cy="900" rx="360" ry="180" fill="none" stroke="#38bdf8" strokeWidth="3" opacity="0.4" />
+          <rect x="0" y="1500" width="1080" height="420" fill="#040814" />
         </g>
       )}
       {world === "graphite_room" && (
         <g>
-          <rect x="140" y="560" width="800" height="460" fill="#1c1f24" stroke="#6b7280" strokeWidth="2" />
+          <rect x="90" y="420" width="900" height="620" fill="#1c1f24" stroke="#6b7280" strokeWidth="3" />
+          <rect x="140" y="480" width="360" height="240" fill="#111827" />
+          <rect x="540" y="480" width="390" height="240" fill="#171b22" />
+          <rect x="180" y="1120" width="720" height="36" fill="#374151" />
+          <rect x="0" y="1480" width="1080" height="440" fill="#0b0d10" />
         </g>
       )}
       {world === "neural_loft" && (
         <g>
-          <circle cx="280" cy="520" r="18" fill="#22d3ee" />
-          <circle cx="760" cy="420" r="18" fill="#22d3ee" />
-          <circle cx="540" cy="860" r="18" fill="#22d3ee" />
-          <line x1="280" y1="520" x2="760" y2="420" stroke="#67e8f9" strokeWidth="2" opacity="0.4" />
-          <line x1="760" y1="420" x2="540" y2="860" stroke="#67e8f9" strokeWidth="2" opacity="0.4" />
+          {[
+            [220, 480],
+            [540, 360],
+            [860, 520],
+            [340, 820],
+            [760, 900],
+            [540, 1180],
+          ].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="16" fill="#22d3ee" />
+          ))}
+          <line x1="220" y1="480" x2="540" y2="360" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <line x1="540" y1="360" x2="860" y2="520" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <line x1="220" y1="480" x2="340" y2="820" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <line x1="860" y1="520" x2="760" y2="900" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <line x1="340" y1="820" x2="540" y2="1180" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <line x1="760" y1="900" x2="540" y2="1180" stroke="#67e8f9" strokeWidth="2" opacity="0.45" />
+          <rect x="0" y="1560" width="1080" height="360" fill="#041018" />
         </g>
       )}
       <rect x="0" y="1680" width="1080" height="240" fill="#000000" opacity="0.18" />

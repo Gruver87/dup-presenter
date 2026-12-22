@@ -28,9 +28,9 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
    ▼  4. Deterministic 3D Video Render (Remotion 4 + Rspack)
       scripts/remotion_runner.mjs · src/Root.tsx · src/Composition.tsx · src/fonts.ts · src/themes.ts
       - Single-bundle, single-browser runner via @remotion/bundler (Rspack) + @remotion/renderer
-      - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
+      - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono + @fontsource/literata)
       - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1 for 1080p / High@5.1 for UHD, GOP 60, +faststart)
-      - TransitionSeries (fade / slide / wipe / none / whip-pan / light-leak / zoom-blur / flash-cut / glitch-cut), 16:9 (1920x1080) or 9:16 (1080x1920)
+      - TransitionSeries (fade / slide / wipe / none / whip-pan / light-leak / zoom-blur / flash-cut / glitch-cut), 16:9 (1920x1080), 9:16 (1080x1920), or 1:1 (1080x1080)
       - 30 slide templates (core + radar + showcase + `cinema_stage` + `universe_inside_3d`) + 19 themes + broadcast `LowerThirdOverlay`
       - Caption presets: box | karaoke (word-by-word highlight) | bold | minimal | highlight
    │

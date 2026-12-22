@@ -69,13 +69,13 @@ def analyze_layout(deck: dict[str, Any]) -> dict[str, Any]:
     base = analyze_deck(deck)
     checks: list[dict[str, Any]] = list(base.get("checks") or [])
     aspect = str(deck.get("aspect") or "16:9")
-    if aspect not in ("16:9", "9:16"):
+    if aspect not in ("16:9", "9:16", "1:1"):
         checks.append(
             {
                 "code": "LQ_ASPECT",
                 "ok": False,
                 "severity": "hard",
-                "detail": f"aspect {aspect!r} not in 16:9|9:16",
+                "detail": f"aspect {aspect!r} not in 16:9|9:16|1:1",
             }
         )
     preset = deck.get("director_preset")

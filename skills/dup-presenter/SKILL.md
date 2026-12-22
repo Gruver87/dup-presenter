@@ -1,6 +1,6 @@
 ---
 name: dup-presenter
-description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9 and 9:16 Shorts) with DUP Presenter through its 48-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
+description: Create, validate, edit, audit, render, export (.otio / Blender Cycles & EEVEE / Multi-Lang Batch Factory), and publish narrated 3D slide videos (16:9, 9:16 Shorts, and 1:1) with DUP Presenter through its 49-tool MCP server (stdio & Streamable HTTP). Default for "make a video from a brief": Agent Video Factory (rules/agent-video-factory.md → draft_from_prompt → deck_doctor → render_deck → run_media_qa). Use when working with deck JSON/Markdown, product demos, pitches, changelogs, Shorts, Media QA, or NLE handoffs. Prefer docs/MCP_TOOL_MAP.md for plan_video_pack vs build_publish_pack vs run_batch_factory.
 ---
 
 # DUP Presenter — Agent Skill

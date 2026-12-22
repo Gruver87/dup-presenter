@@ -19,7 +19,7 @@ Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
 
 - Собирает презентацию из `decks/<slug>.json` (или Markdown → deck).
 - Генерирует голос (Edge / Silero / Kokoro), word-level субтитры, музыку с ducking.
-- Рендерит Remotion 4 (16:9 и 9:16), темы и 30 шаблонов слайдов.
+- Рендерит Remotion 4 (16:9, 9:16 и 1:1), темы и 30 шаблонов слайдов.
 - Мастерит аудио до **−16 LUFS**, гоняет Media QA Gate, кладёт Publish Pack (`srt`/`vtt`/chapters/metadata).
 
 ## Быстрый старт

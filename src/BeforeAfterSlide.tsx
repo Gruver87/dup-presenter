@@ -3,10 +3,11 @@ import { Img, interpolate, spring, staticFile, useCurrentFrame } from "remotion"
 import { FONT_MONO, FONT_SANS } from "./fonts";
 import { LowerThirdData, ResolvedSlide } from "./types";
 import { useDeck } from "./composition/deckContext";
+import { PORTRAIT_CONTENT_BOTTOM, SQUARE_CONTENT_BOTTOM } from "./composition/frameSafe";
 
 /** Broadcast speaker Lower Third chyron overlay (slides in smoothly, holds, exits cleanly). */
 export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> = ({ data, dur }) => {
-  const { CYAN, FPS, IS_PORTRAIT, THEME } = useDeck();
+  const { CYAN, FPS, IS_NARROW, IS_PORTRAIT, IS_SQUARE, THEME } = useDeck();
   const frame = useCurrentFrame();
   const startF = Math.max(0, Math.round((data.start_sec ?? 0.45) * FPS));
   const holdDur = Math.max(1.5, data.duration_sec ?? 5.0);
@@ -23,8 +24,8 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
     <div
       style={{
         position: "absolute",
-        left: IS_PORTRAIT ? 48 : 72,
-        bottom: IS_PORTRAIT ? 300 : 108,
+        left: IS_NARROW ? 48 : 72,
+        bottom: IS_PORTRAIT ? PORTRAIT_CONTENT_BOTTOM : IS_SQUARE ? SQUARE_CONTENT_BOTTOM : 108,
         zIndex: 35,
         opacity,
         transform: `translateX(${tx}px)`,
@@ -50,12 +51,12 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
             boxShadow: `0 0 18px ${accent}`,
           }}
         />
-        <div style={{ padding: IS_PORTRAIT ? "12px 18px" : "10px 20px" }}>
+        <div style={{ padding: IS_NARROW ? "12px 18px" : "10px 20px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span
               style={{
                 fontFamily: FONT_SANS,
-                fontSize: IS_PORTRAIT ? 28 : 26,
+                fontSize: IS_NARROW ? 28 : 26,
                 fontWeight: 800,
                 color: "#f8fafc",
                 letterSpacing: "-0.01em",
@@ -67,7 +68,7 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
               <span
                 style={{
                   fontFamily: FONT_MONO,
-                  fontSize: IS_PORTRAIT ? 14 : 13,
+                  fontSize: IS_NARROW ? 14 : 13,
                   fontWeight: 700,
                   color: accent,
                   background: `${accent}22`,
@@ -85,7 +86,7 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
             <div
               style={{
                 fontFamily: FONT_SANS,
-                fontSize: IS_PORTRAIT ? 20 : 18,
+                fontSize: IS_NARROW ? 20 : 18,
                 fontWeight: 500,
                 color: "#94a3b8",
                 marginTop: 3,
@@ -102,7 +103,7 @@ export const LowerThirdOverlay: React.FC<{ data: LowerThirdData; dur: number }> 
 
 /** Split-Screen Before/After slide with animated wipe divider (images or structured bullet cards). */
 export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> = ({ slide, dur }) => {
-  const { CYAN, FPS, IS_PORTRAIT, PINK, THEME } = useDeck();
+  const { CYAN, FPS, IS_NARROW, PINK, THEME } = useDeck();
   const frame = useCurrentFrame();
   const ba = slide.before_after;
   if (!ba) return null;
@@ -124,8 +125,8 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        gap: IS_PORTRAIT ? 18 : 22,
-        paddingBottom: slide.lower_third ? (IS_PORTRAIT ? 140 : 108) : 12,
+        gap: IS_NARROW ? 18 : 22,
+        paddingBottom: slide.lower_third ? (IS_NARROW ? 140 : 108) : 12,
         boxSizing: "border-box",
         opacity: cardEnter,
       }}
@@ -134,7 +135,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
         <div
           style={{
             fontFamily: FONT_SANS,
-            fontSize: IS_PORTRAIT ? 44 : 46,
+            fontSize: IS_NARROW ? 44 : 46,
             fontWeight: 800,
             color: THEME.text,
             lineHeight: 1.12,
@@ -143,7 +144,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
           {slide.title}
         </div>
         {slide.subtitle && (
-          <div style={{ fontFamily: FONT_SANS, fontSize: IS_PORTRAIT ? 24 : 22, color: THEME.muted, marginTop: 6 }}>
+          <div style={{ fontFamily: FONT_SANS, fontSize: IS_NARROW ? 24 : 22, color: THEME.muted, marginTop: 6 }}>
             {slide.subtitle}
           </div>
         )}
@@ -229,7 +230,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
           style={{
             display: "grid",
             width: "100%",
-            gridTemplateColumns: IS_PORTRAIT ? "1fr" : "1fr 1fr",
+            gridTemplateColumns: IS_NARROW ? "1fr" : "1fr 1fr",
             gap: 28,
             flex: 1,
             alignContent: "stretch",
@@ -245,7 +246,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
                 background: THEME.cardBg,
                 border: `1px solid ${side.color}66`,
                 borderRadius: 18,
-                padding: IS_PORTRAIT ? "24px 26px" : "30px 36px",
+                padding: IS_NARROW ? "24px 26px" : "30px 36px",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "center",
@@ -269,7 +270,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
                   key={pIdx}
                   style={{
                     fontFamily: FONT_SANS,
-                    fontSize: IS_PORTRAIT ? 25 : 28,
+                    fontSize: IS_NARROW ? 25 : 28,
                     color: THEME.text,
                     lineHeight: 1.38,
                     paddingLeft: 16,
@@ -289,7 +290,7 @@ export const BeforeAfterSlide: React.FC<{ slide: ResolvedSlide; dur: number }> =
           style={{
             alignSelf: "center",
             fontFamily: FONT_MONO,
-            fontSize: IS_PORTRAIT ? 20 : 21,
+            fontSize: IS_NARROW ? 20 : 21,
             fontWeight: 700,
             color: CYAN,
             background: `${CYAN}18`,

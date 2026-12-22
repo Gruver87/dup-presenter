@@ -13,6 +13,7 @@ import {
 import { ScreenFocus } from "../types";
 import { FONT_MONO } from "../fonts";
 import { useDeck } from "./deckContext";
+import { PORTRAIT_CONTENT_BOTTOM, SQUARE_CONTENT_BOTTOM } from "./frameSafe";
 
 export const EmbossedTitle: React.FC<{
   children: React.ReactNode;
@@ -102,7 +103,7 @@ export const SlideChrome: React.FC<{
   hasTransition?: boolean;
   children: React.ReactNode;
 }> = ({ brand, num, tag, dur, hasTransition = false, children }) => {
-  const { BLUE, CYAN, FONT_DISPLAY, IS_PORTRAIT, TEXT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, FONT_DISPLAY, IS_NARROW, IS_PORTRAIT, IS_SQUARE, TEXT, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const fadeIn = hasTransition ? 1 : interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
   const fadeOut = hasTransition
@@ -110,7 +111,11 @@ export const SlideChrome: React.FC<{
     : interpolate(frame, [dur - 14, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const slideX = interpolate(frame, [0, 14], [hasTransition ? 14 : 28, 0], { extrapolateRight: "clamp" });
   const opacity = Math.min(fadeIn, fadeOut);
-  const pad = IS_PORTRAIT ? "56px 72px 300px 48px" : "40px 78px 110px 78px";
+  const pad = IS_PORTRAIT
+    ? `56px 72px ${PORTRAIT_CONTENT_BOTTOM}px 48px`
+    : IS_SQUARE
+      ? `44px 52px ${SQUARE_CONTENT_BOTTOM}px 44px`
+      : "40px 78px 110px 78px";
 
   return (
     <AbsoluteFill
@@ -128,14 +133,14 @@ export const SlideChrome: React.FC<{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: IS_PORTRAIT ? 28 : 22,
+          marginBottom: IS_NARROW ? 28 : 22,
           borderBottom: `1px solid ${THEME.cardBorder}`,
           paddingBottom: 14,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div style={{ width: 16, height: 16, borderRadius: 5, background: `linear-gradient(135deg, ${CYAN}, ${BLUE}, ${VIOLET})`, boxShadow: `0 0 16px ${CYAN}` }} />
-          <span style={{ fontSize: IS_PORTRAIT ? 20 : 22, fontWeight: 800, color: TEXT, letterSpacing: 3 }}>{brand}</span>
+          <span style={{ fontSize: IS_NARROW ? 20 : 22, fontWeight: 800, color: TEXT, letterSpacing: 3 }}>{brand}</span>
           <span
             style={{
               marginLeft: 8,
@@ -166,7 +171,7 @@ export const BulletItem: React.FC<{ title: string; desc: string; delay: number; 
   delay,
   accent: accentProp,
 }) => {
-  const { CYAN, IS_LIGHT, IS_PORTRAIT, IS_QUANTUM, MUTED, TEXT, THEME } = useDeck();
+  const { CYAN, IS_LIGHT, IS_NARROW, IS_QUANTUM, MUTED, TEXT, THEME } = useDeck();
   const accent = accentProp ?? CYAN;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -180,7 +185,7 @@ export const BulletItem: React.FC<{ title: string; desc: string; delay: number; 
         display: "flex",
         gap: 16,
         alignItems: "flex-start",
-        padding: IS_PORTRAIT ? "14px 18px" : "15px 20px",
+        padding: IS_NARROW ? "14px 18px" : "15px 20px",
         borderRadius: IS_QUANTUM ? 20 : 16,
         background: IS_QUANTUM
           ? `radial-gradient(ellipse at 50% -15%, rgba(255,255,255,0.18) 0%, transparent 52%), radial-gradient(ellipse at 50% 120%, ${accent}30 0%, transparent 58%), linear-gradient(155deg, ${accent}22 0%, rgba(8,18,46,0.92) 60%, rgba(3,8,24,0.96) 100%)`
@@ -198,7 +203,7 @@ export const BulletItem: React.FC<{ title: string; desc: string; delay: number; 
       <div>
         <div
           style={{
-            fontSize: IS_PORTRAIT ? 25 : 26,
+            fontSize: IS_NARROW ? 25 : 26,
             fontWeight: IS_QUANTUM ? 900 : 800,
             color: IS_QUANTUM ? "#ffffff" : TEXT,
             textShadow: IS_LIGHT
@@ -210,7 +215,7 @@ export const BulletItem: React.FC<{ title: string; desc: string; delay: number; 
         >
           {title}
         </div>
-        <div style={{ fontSize: IS_PORTRAIT ? 19 : 19, color: MUTED, marginTop: 4, lineHeight: 1.35 }}>{desc}</div>
+        <div style={{ fontSize: IS_NARROW ? 19 : 19, color: MUTED, marginTop: 4, lineHeight: 1.35 }}>{desc}</div>
       </div>
     </div>
   );
@@ -221,12 +226,12 @@ export const CodeWindow3D: React.FC<{ filename: string; lines: { text: string; c
   lines,
   delay = 12,
 }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, THEME, VIOLET } = useDeck();
+  const { BLUE, CYAN, IS_NARROW, THEME, VIOLET } = useDeck();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = spring({ frame: frame - delay, fps, config: { damping: 170 } });
-  const rotY = IS_PORTRAIT ? 0 : interpolate(s, [0, 1], [-22, -8]) + Math.sin(frame / 45) * 2.4;
-  const rotX = IS_PORTRAIT ? 0 : 4 + Math.cos(frame / 55) * 1.8;
+  const rotY = IS_NARROW ? 0 : interpolate(s, [0, 1], [-22, -8]) + Math.sin(frame / 45) * 2.4;
+  const rotX = IS_NARROW ? 0 : 4 + Math.cos(frame / 55) * 1.8;
   const floatY = Math.sin(frame / 36) * 5;
 
   return (
@@ -270,7 +275,7 @@ export const CodeWindow3D: React.FC<{ filename: string; lines: { text: string; c
             </div>
             <div style={{ fontSize: 12, fontFamily: FONT_MONO, color: CYAN, letterSpacing: 2, opacity: 0.85 }}>SOURCE</div>
           </div>
-          <div style={{ padding: IS_PORTRAIT ? "18px 20px" : "22px 26px", fontFamily: FONT_MONO, fontSize: IS_PORTRAIT ? 18 : 20, lineHeight: 1.5 }}>
+          <div style={{ padding: IS_NARROW ? "18px 20px" : "22px 26px", fontFamily: FONT_MONO, fontSize: IS_NARROW ? 18 : 20, lineHeight: 1.5 }}>
             {lines.map((line, i) => {
               const lineOpacity = interpolate(frame, [delay + 6 + i * 3, delay + 14 + i * 3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               return (
@@ -304,14 +309,14 @@ export const ScreenWindow3D: React.FC<{
   isVideo = false,
   videoDurationSec = 0,
 }) => {
-  const { BLUE, CYAN, IS_PORTRAIT, THEME, VIOLET } = useDeck();
-  const maxHeight = maxHeightProp ?? (IS_PORTRAIT ? 640 : 610);
+  const { BLUE, CYAN, IS_NARROW, THEME, VIOLET } = useDeck();
+  const maxHeight = maxHeightProp ?? (IS_NARROW ? 640 : 610);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const videoFrames = videoDurationSec > 0 ? Math.max(1, Math.round(videoDurationSec * fps)) : 0;
   const s = spring({ frame: frame - delay, fps, config: { damping: 165 } });
-  const rotY = IS_PORTRAIT ? 0 : interpolate(s, [0, 1], [-22, -7]) + Math.sin(frame / 46) * 2.4;
-  const rotX = IS_PORTRAIT ? 0 : 3.5 + Math.cos(frame / 54) * 1.6;
+  const rotY = IS_NARROW ? 0 : interpolate(s, [0, 1], [-22, -7]) + Math.sin(frame / 46) * 2.4;
+  const rotX = IS_NARROW ? 0 : 3.5 + Math.cos(frame / 54) * 1.6;
   const floatY = Math.sin(frame / 34) * 6;
   // Virtual Director Camera auto-zoom toward focus point when provided (Screen Studio style)
   const targetZoom = focus ? Math.min(2.2, Math.max(1.1, focus.zoom ?? 1.48)) : 1.045;
@@ -446,7 +451,7 @@ export const ScreenWindow3D: React.FC<{
 /* ---------- GENERIC SLIDE TEMPLATES ---------- */
 
 export const TerminalWindow: React.FC<{ filename: string; lines: { text: string; color?: string }[] }> = ({ filename, lines }) => {
-  const { CYAN, IS_PORTRAIT, THEME } = useDeck();
+  const { CYAN, IS_NARROW, THEME } = useDeck();
   const frame = useCurrentFrame();
   let budget = Math.max(0, (frame - 16) * 1.25);
   const typed = lines.map((l) => {
@@ -464,7 +469,7 @@ export const TerminalWindow: React.FC<{ filename: string; lines: { text: string;
         <div style={{ width: 11, height: 11, borderRadius: "50%", background: "#27c93f" }} />
         <div style={{ marginLeft: 10, fontSize: 16, color: "#e2e8f0", fontFamily: "Consolas, monospace" }}>terminal · {filename}</div>
       </div>
-      <div style={{ padding: IS_PORTRAIT ? "18px 20px" : "22px 26px", fontFamily: FONT_MONO, fontSize: IS_PORTRAIT ? 18 : 20, lineHeight: 1.5, minHeight: IS_PORTRAIT ? 360 : 300 }}>
+      <div style={{ padding: IS_NARROW ? "18px 20px" : "22px 26px", fontFamily: FONT_MONO, fontSize: IS_NARROW ? 18 : 20, lineHeight: 1.5, minHeight: IS_NARROW ? 360 : 300 }}>
         {lines.map((line, i) => {
           if (typed[i] === 0 && i !== activeIdx) return null;
           const isActive = i === activeIdx || (activeIdx === -1 && i === lines.length - 1);

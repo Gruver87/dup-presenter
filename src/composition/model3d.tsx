@@ -23,7 +23,7 @@ import {
 export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const { IS_LIGHT, IS_PORTRAIT } = useDeck();
+  const { IS_LIGHT, IS_NARROW } = useDeck();
   const cfg = slide.model3d;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
@@ -148,7 +148,7 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
         const camZ = camera.position.z;
         const visH = 2 * camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
         const visW = visH * camera.aspect;
-        const safe = Math.min(visW, visH) * (IS_PORTRAIT ? 0.5 : 0.5);
+        const safe = Math.min(visW, visH) * (IS_NARROW ? 0.5 : 0.5);
         let fit = ((cinema || premium ? 2.45 : 2.2) / longest) * scaleFactor;
         if (longest * fit > safe) fit = safe / longest;
         pivot.add(root);
@@ -190,7 +190,7 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
       stageRef.current?.dispose();
       stageRef.current = null;
     };
-  }, [modelFile, slide.id, scaleFactor, width, height, cinema, materialPreset, premium, bloomOn, IS_LIGHT, IS_PORTRAIT]);
+  }, [modelFile, slide.id, scaleFactor, width, height, cinema, materialPreset, premium, bloomOn, IS_LIGHT, IS_NARROW]);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;

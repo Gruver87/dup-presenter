@@ -38,6 +38,15 @@ def _safe_router_status() -> dict[str, Any]:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _get_product_status(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
+    """GET /api/product/status — inventory for the console dashboard, not a PASS."""
+    from product_status import product_status
+
+    payload = product_status()
+    payload["ok"] = True
+    h._json(200, payload)
+
+
 def _get_live(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
     """GET /api/live"""
     h._json(200, {
@@ -261,6 +270,7 @@ def _get_3d_export_fbx(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[
 
 ROUTES: dict[str, Callable[[ConsoleCtx, Any, Any, dict, Any], None]] = {
     "/api/live": _get_live,
+    "/api/product/status": _get_product_status,
     "/api/health": _get_health,
     "/api/scratch": _get_scratch,
     "/api/studio/status": _get_studio_status,

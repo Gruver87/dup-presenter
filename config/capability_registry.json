@@ -1,13 +1,13 @@
 {
   "schema": "dup-presenter.capability_registry.v1",
-  "generated_utc": "2026-12-22T15:29:37Z",
+  "generated_utc": "2026-12-22T18:35:41Z",
   "ready": false,
   "counts": {
     "types": 30,
     "themes": 19,
     "presets": 13,
     "moods": 10,
-    "aspects": 2
+    "aspects": 3
   },
   "types": [
     "animated_chart",
@@ -215,7 +215,8 @@
   },
   "aspects": [
     "16:9",
-    "9:16"
+    "9:16",
+    "1:1"
   ],
   "support_matrix": [
     {
@@ -229,6 +230,11 @@
       "tier": "supported"
     },
     {
+      "type": "animated_chart",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "arch_flow",
       "aspect": "16:9",
       "tier": "supported"
@@ -236,6 +242,11 @@
     {
       "type": "arch_flow",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "arch_flow",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -249,6 +260,11 @@
       "tier": "supported"
     },
     {
+      "type": "before_after",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "bento_grid",
       "aspect": "16:9",
       "tier": "supported"
@@ -256,6 +272,11 @@
     {
       "type": "bento_grid",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "bento_grid",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -269,6 +290,11 @@
       "tier": "supported"
     },
     {
+      "type": "brain_graph_3d",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "broll_cinematic",
       "aspect": "16:9",
       "tier": "supported"
@@ -276,6 +302,11 @@
     {
       "type": "broll_cinematic",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "broll_cinematic",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -289,6 +320,11 @@
       "tier": "supported"
     },
     {
+      "type": "chart_story",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "cinema_clip",
       "aspect": "16:9",
       "tier": "supported"
@@ -296,6 +332,11 @@
     {
       "type": "cinema_clip",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "cinema_clip",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -309,6 +350,11 @@
       "tier": "supported"
     },
     {
+      "type": "cinema_stage",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "code_split",
       "aspect": "16:9",
       "tier": "supported"
@@ -316,6 +362,11 @@
     {
       "type": "code_split",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "code_split",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -329,6 +380,11 @@
       "tier": "supported"
     },
     {
+      "type": "device_showcase",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "hero_3d",
       "aspect": "16:9",
       "tier": "supported"
@@ -336,6 +392,11 @@
     {
       "type": "hero_3d",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "hero_3d",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -349,6 +410,11 @@
       "tier": "supported"
     },
     {
+      "type": "kpi",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "ledger_layers",
       "aspect": "16:9",
       "tier": "supported"
@@ -356,6 +422,11 @@
     {
       "type": "ledger_layers",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "ledger_layers",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -369,6 +440,11 @@
       "tier": "supported"
     },
     {
+      "type": "mesh_network",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "model_3d",
       "aspect": "16:9",
       "tier": "supported"
@@ -376,6 +452,11 @@
     {
       "type": "model_3d",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "model_3d",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -389,6 +470,11 @@
       "tier": "supported"
     },
     {
+      "type": "outro_3d",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "protocol_cosmos",
       "aspect": "16:9",
       "tier": "supported"
@@ -396,6 +482,11 @@
     {
       "type": "protocol_cosmos",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "protocol_cosmos",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -409,6 +500,11 @@
       "tier": "supported"
     },
     {
+      "type": "quote",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "radar_arena",
       "aspect": "16:9",
       "tier": "supported"
@@ -416,6 +512,11 @@
     {
       "type": "radar_arena",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "radar_arena",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -429,6 +530,11 @@
       "tier": "supported"
     },
     {
+      "type": "radar_heart_3d",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "screen_split",
       "aspect": "16:9",
       "tier": "supported"
@@ -436,6 +542,11 @@
     {
       "type": "screen_split",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "screen_split",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -449,6 +560,11 @@
       "tier": "supported"
     },
     {
+      "type": "silicon_inside_3d",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "stat_burst",
       "aspect": "16:9",
       "tier": "supported"
@@ -456,6 +572,11 @@
     {
       "type": "stat_burst",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "stat_burst",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -469,6 +590,11 @@
       "tier": "supported"
     },
     {
+      "type": "terminal",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "timeline",
       "aspect": "16:9",
       "tier": "supported"
@@ -476,6 +602,11 @@
     {
       "type": "timeline",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "timeline",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -489,6 +620,11 @@
       "tier": "supported"
     },
     {
+      "type": "tx_journey",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "ui_recording",
       "aspect": "16:9",
       "tier": "supported"
@@ -496,6 +632,11 @@
     {
       "type": "ui_recording",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "ui_recording",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {
@@ -509,6 +650,11 @@
       "tier": "supported"
     },
     {
+      "type": "universe_inside_3d",
+      "aspect": "1:1",
+      "tier": "supported"
+    },
+    {
       "type": "versus_split",
       "aspect": "16:9",
       "tier": "supported"
@@ -516,6 +662,11 @@
     {
       "type": "versus_split",
       "aspect": "9:16",
+      "tier": "supported"
+    },
+    {
+      "type": "versus_split",
+      "aspect": "1:1",
       "tier": "supported"
     },
     {

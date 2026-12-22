@@ -336,6 +336,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       </div>
     </div>
     <section id="tab-new" class="tab">
+      <div class="panel" id="productStatusPanel">
+        <h2 style="margin-top:0;">Состояние продукта</h2>
+        <p style="font-size:0.8rem;color:var(--muted);margin:0 0 8px;">Инвентарь этой копии. Это не оценка качества и не PASS.</p>
+        <div id="productStatusBody" style="font-size:0.84rem;line-height:1.5;color:var(--muted);">Загрузка…</div>
+      </div>
       <div class="panel">
         <h2 data-i18n="new_h2">Собрать ролик из папки на ПК или ссылки GitHub</h2>
         <label data-i18n="new_source_lbl">Источник проекта (папка на ПК, https://github.com/owner/repo или owner/repo)</label>
@@ -358,6 +363,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <select id="newAspectSelect">
               <option value="16:9">16:9 Landscape (YouTube / Docs)</option>
               <option value="9:16">9:16 Vertical (Shorts / Reels / TikTok)</option>
+              <option value="1:1">1:1 Square (1080×1080)</option>
             </select>
           </div>
         </div>
@@ -612,6 +618,12 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
               <option value="tech_pitch">Пресет: tech_pitch (16:9)</option>
               <option value="saas_product">Пресет: saas_product (16:9)</option>
               <option value="creator_clean">Пресет: creator_clean (9:16)</option>
+              <option value="atelier_gold">Пресет: atelier_gold</option>
+              <option value="signal_reel">Пресет: signal_reel (9:16)</option>
+              <option value="editorial_porcelain">Пресет: editorial_porcelain</option>
+              <option value="sage_brief">Пресет: sage_brief</option>
+              <option value="ember_editorial">Пресет: ember_editorial</option>
+              <option value="matcha_brief">Пресет: matcha_brief</option>
             </select>
             <button class="btn sm" id="applyPresetBtn">Применить пресет</button>
             <select id="deckSelect" style="width:230px;"></select>
@@ -739,7 +751,9 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <select id="editAspectSelect">
               <option value="16:9">16:9 (1920×1080)</option>
               <option value="9:16">9:16 Vertical (1080×1920)</option>
+              <option value="1:1">1:1 Square (1080×1080)</option>
             </select>
+            <div id="safeZoneHint" style="margin-top:6px;font-size:0.74rem;color:var(--muted);">9:16: субтитры выше нижней полосы, карточки не заходят в эту зону. 1:1 использует узкую раскладку.</div>
           </div>
           <div>
             <label data-i18n="lbl_voice">Голос</label>
@@ -2043,7 +2057,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </p>
         <ol style="margin:0;padding-left:1.2rem;font-size:0.86rem;line-height:1.65;color:var(--muted);">
           <li><b>Выбрать папку…</b> (модалка в дашборде) или вставь <code>owner/repo</code> / URL GitHub.</li>
-          <li>Задай <b>slug</b> (латиница), число слайдов 3–12, формат 16:9 или 9:16, язык RU/EN, голос, тему.</li>
+          <li>Задай <b>slug</b> (латиница), число слайдов 3–12, формат 16:9, 9:16 или 1:1, язык RU/EN, голос, тему.</li>
           <li>Провайдер планировщика: <b>Cloud</b> (DeepSeek) или <b>Ollama</b> локально.</li>
           <li>Опции: вшитые субтитры; Real Media (стоки/архивы — нужны ключи + Интернет ON).</li>
           <li>Кнопка <b>Анализ → План → Озвучка → MP4</b> → смотри прогресс во вкладке <b>04</b>.</li>

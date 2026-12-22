@@ -13,6 +13,8 @@ export interface DeckRuntime {
   WIDTH: number;
   HEIGHT: number;
   IS_PORTRAIT: boolean;
+  IS_SQUARE: boolean;
+  IS_NARROW: boolean;
   TRANSITION_STYLE: string;
   TRANSITION_FRAMES: number;
   COMPUTED_TOTAL_FRAMES: number;
@@ -39,6 +41,8 @@ export function deriveDeckRuntime(deck: ResolvedDeck): DeckRuntime {
   const WIDTH = deck.width || 1920;
   const HEIGHT = deck.height || 1080;
   const IS_PORTRAIT = HEIGHT > WIDTH;
+  const IS_SQUARE = WIDTH === HEIGHT;
+  const IS_NARROW = HEIGHT >= WIDTH;
   const TRANSITION_STYLE = deck.transition_style ?? "fade";
   const TRANSITION_FRAMES =
     TRANSITION_STYLE === "none" || deck.slides.length < 2
@@ -117,6 +121,8 @@ export function deriveDeckRuntime(deck: ResolvedDeck): DeckRuntime {
     WIDTH,
     HEIGHT,
     IS_PORTRAIT,
+    IS_SQUARE,
+    IS_NARROW,
     TRANSITION_STYLE,
     TRANSITION_FRAMES,
     COMPUTED_TOTAL_FRAMES,
@@ -157,6 +163,8 @@ export const FPS = DEFAULT_RUNTIME.FPS;
 export const WIDTH = DEFAULT_RUNTIME.WIDTH;
 export const HEIGHT = DEFAULT_RUNTIME.HEIGHT;
 export const IS_PORTRAIT = DEFAULT_RUNTIME.IS_PORTRAIT;
+export const IS_SQUARE = DEFAULT_RUNTIME.IS_SQUARE;
+export const IS_NARROW = DEFAULT_RUNTIME.IS_NARROW;
 export const TRANSITION_STYLE = DEFAULT_RUNTIME.TRANSITION_STYLE;
 export const TRANSITION_FRAMES = DEFAULT_RUNTIME.TRANSITION_FRAMES;
 export const COMPUTED_TOTAL_FRAMES = DEFAULT_RUNTIME.COMPUTED_TOTAL_FRAMES;

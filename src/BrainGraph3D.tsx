@@ -511,8 +511,8 @@ function projectAnchor(
 export const BrainGraph3DSlide: React.FC<Props> = ({ slide, theme, isPortrait }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const { IS_PORTRAIT } = useDeck();
-  const portrait = isPortrait || IS_PORTRAIT;
+  const { IS_NARROW } = useDeck();
+  const portrait = isPortrait || IS_NARROW;
   const data = resolveGraph(slide.brain, theme);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);

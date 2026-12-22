@@ -43,7 +43,7 @@ HQ_DEBAND_FILTER = "deband=1thr=0.02:range=16"
 HQ_CAS_STRENGTH = 0.35
 HQ_REQUIRED_FILTERS = frozenset({"cas", "deband", "scale"})
 
-ASPECT_DIMS_UHD = {"16:9": (3840, 2160), "9:16": (2160, 3840)}
+ASPECT_DIMS_UHD = {"16:9": (3840, 2160), "9:16": (2160, 3840), "1:1": (2160, 2160)}
 
 # Conservative budget for the near-lossless intermediate: ~3 GiB per minute of 1080p 4:4:4 (upper bound),
 # plus a fixed margin for the final MP4, Remotion's temp frames and the render log.

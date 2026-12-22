@@ -18,8 +18,8 @@ Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` f
 
 1. **Выбрать папку… / Browse folder…** — native Windows folder dialog fills a real path
    (browser cannot invent `D:\`). On POSIX paste the path by hand.
-2. **01 · Новый ролик** — slug / slides / voice / provider → build.
-3. **02 · Редактор** — deck edits, draft render, AI revision.
+2. **01 · Новый ролик** — slug / slides / voice / provider → build. The product panel on this tab lists formats, caption clearance, plate files, and vendor packs from `/api/product/status`. `ready` stays false.
+3. **02 · Редактор** — deck edits, draft render, AI revision. Format may be 16:9, 9:16, or 1:1.
 4. **03 · Склейка** / **04 · Лог** / **05 · 3D Studio** as needed.
 5. **06 · Справка** — first 10 minutes + Scratch map (`decks/` · `out/` · `work/`).
 6. Chrome: RU/EN/ES/PT/DE, dark/light/system, regular/compact, world clocks.

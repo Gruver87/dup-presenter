@@ -199,7 +199,9 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     DECK,
     DURATION,
     FPS,
+    IS_NARROW,
     IS_PORTRAIT,
+    IS_SQUARE,
     THEME,
     TRANSITION_FRAMES,
     TRANSITION_STYLE,
@@ -233,28 +235,28 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
     if (slide.type === "kpi") return <KpiSlide slide={slide} />;
     if (slide.type === "quote") return <QuoteSlide slide={slide} />;
     if (slide.type === "ledger_layers") {
-      return <LedgerLayersSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} lang={DECK.lang} />;
+      return <LedgerLayersSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} lang={DECK.lang} />;
     }
     if (slide.type === "tx_journey") {
-      return <TxJourneySlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <TxJourneySlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "mesh_network") {
-      return <MeshNetworkSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <MeshNetworkSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "protocol_cosmos") {
-      return <ProtocolCosmosSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <ProtocolCosmosSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "versus_split") {
-      return <VersusSplitSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <VersusSplitSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "chart_story") {
-      return <ChartStorySlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <ChartStorySlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "stat_burst") {
-      return <StatBurstSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <StatBurstSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "broll_cinematic") {
-      return <BRollCinematicSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <BRollCinematicSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "cinema_clip") {
       return (
@@ -262,28 +264,28 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
           slide={slide}
           dur={durationInFrames}
           theme={THEME}
-          isPortrait={IS_PORTRAIT}
+          isPortrait={IS_NARROW}
           duckRatio={duckRatio}
         />
       );
     }
     if (slide.type === "radar_arena") {
-      return <RadarArenaSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <RadarArenaSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "radar_heart_3d") {
-      return <RadarHeart3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <RadarHeart3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "model_3d") {
       return <Model3DSlide slide={slide} />;
     }
     if (slide.type === "bento_grid") {
-      return <BentoGridSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <BentoGridSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "device_showcase") {
-      return <DeviceShowcaseSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <DeviceShowcaseSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "animated_chart") {
-      return <AnimatedChartSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <AnimatedChartSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "cinema_stage") {
       return <CinemaStageSlide slide={slide} />;
@@ -295,10 +297,10 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
       return <UniverseInside3DSlide slide={slide} dur={durationInFrames} />;
     }
     if (slide.type === "brain_graph_3d") {
-      return <BrainGraph3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <BrainGraph3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     if (slide.type === "silicon_inside_3d") {
-      return <SiliconInside3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_PORTRAIT} />;
+      return <SiliconInside3DSlide slide={slide} dur={durationInFrames} theme={THEME} isPortrait={IS_NARROW} />;
     }
     return null;
   };
@@ -457,8 +459,8 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             <div
               style={{
                 position: "absolute",
-                right: IS_PORTRAIT ? 148 : 28,
-                bottom: IS_PORTRAIT ? 220 : 24,
+                right: IS_PORTRAIT ? 148 : IS_SQUARE ? 56 : 28,
+                bottom: IS_PORTRAIT ? 360 : IS_SQUARE ? 96 : 24,
                 maxWidth: IS_PORTRAIT ? WIDTH - 56 : Math.round(WIDTH * 0.48),
                 padding: "8px 14px",
                 borderRadius: 8,

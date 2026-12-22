@@ -36,7 +36,7 @@ def main() -> int:
     parser.add_argument("--lang", choices=["ru", "en"], default="ru", help="Language of slides and voice")
     parser.add_argument("--speaker", default="", help="Silero speaker id")
     parser.add_argument("--theme", default="neon_cyber", help="Visual theme")
-    parser.add_argument("--aspect", choices=["16:9", "9:16"], default="16:9")
+    parser.add_argument("--aspect", choices=["16:9", "9:16", "1:1"], default="16:9")
     parser.add_argument("--voice-mode", choices=["single", "podcast"], default="single")
     parser.add_argument("--no-captions", action="store_true")
     parser.add_argument("--render", action="store_true", help="Render MP4 after building the voice")

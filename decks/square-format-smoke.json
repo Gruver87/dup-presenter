@@ -1,0 +1,51 @@
+{
+  "slug": "square-format-smoke",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "glacier_signal",
+  "aspect": "1:1",
+  "burn_captions": true,
+  "caption_style": "box",
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "xenia",
+    "rate": "100%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "КВАДРАТ",
+      "type": "hero_3d",
+      "title": "Квадратный кадр",
+      "subtitle": "Формат 1:1 держит узкую раскладку",
+      "voice_text": "Квадратный кадр собирает ту же тему в формате один к одному.",
+      "pills": ["1:1", "glacier_signal"]
+    },
+    {
+      "id": "s2",
+      "tag": "СЕТКА",
+      "type": "bento_grid",
+      "title": "Палитра квадрата",
+      "voice_text": "Карточки остаются выше полосы субтитров.",
+      "bento": {
+        "columns": 2,
+        "cards": [
+          {"title": "Фон", "value": "#041018", "subtitle": "ночное поле"},
+          {"title": "Текст", "value": "#f4fbff", "subtitle": "холодный белый"},
+          {"title": "Сигнал", "value": "#7ee7ff", "subtitle": "ледяной акцент"},
+          {"title": "Мята", "value": "#5eead4", "subtitle": "второй акцент"}
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "tag": "ФИНАЛ",
+      "type": "outro_3d",
+      "title": "Квадрат закрыт",
+      "voice_text": "Квадратный шаблон закрыт.",
+      "url": "github.com/Gruver87/dup-presenter"
+    }
+  ]
+}

@@ -648,7 +648,7 @@ export interface ResolvedDeck {
   slug: string;
   lang?: "ru" | "en";
   theme?: ThemeId;
-  aspect?: "16:9" | "9:16";
+  aspect?: "16:9" | "9:16" | "1:1";
   burn_captions?: boolean;
   // box = boxed cue; karaoke = word-by-word glow; bold = large no-box; minimal = clean broadcast strip; highlight = viral active-word pill.
   caption_style?: "box" | "karaoke" | "bold" | "minimal" | "highlight";
@@ -672,9 +672,9 @@ export interface ResolvedDeck {
   sfx_volume?: number;
   sfx_transition_file?: string;
   sfx_pop_file?: string;
-  /** Local Cycles still used as the slide world when the PNG is on disk. */
+  /** Local photo or Cycles still used as the slide world when the file is on disk. */
   world_plate?: string;
-  world_plate_kind?: "cycles_still";
+  world_plate_kind?: "cycles_still" | "photo";
   bg_code_streams?: string[][];
   voice: {
     engine: string;

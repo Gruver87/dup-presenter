@@ -5,26 +5,37 @@ import {
 import { CaptionCue } from "../types";
 import { FONT_MONO, FONT_SANS } from "../fonts";
 import { useDeck } from "./deckContext";
+import {
+  PORTRAIT_CAPTION_BOTTOM,
+  PORTRAIT_CAPTION_RIGHT,
+  SQUARE_CAPTION_BOTTOM,
+  SQUARE_CAPTION_SIDE,
+} from "./frameSafe";
+
+export { PORTRAIT_CAPTION_BOTTOM, PORTRAIT_CAPTION_RIGHT };
+
+type CaptionKind = "portrait" | "square" | "landscape";
+
+const captionKind = (isPortrait: boolean, isSquare: boolean): CaptionKind =>
+  isPortrait ? "portrait" : isSquare ? "square" : "landscape";
 
 /** 9:16 inset keeps burned captions above the short-form bottom bar and left of the action rail. */
-export const PORTRAIT_CAPTION_BOTTOM = 220;
-export const PORTRAIT_CAPTION_RIGHT = 148;
-
-export const captionWrapStyle = (isPortrait: boolean): React.CSSProperties => ({
+export const captionWrapStyle = (kind: CaptionKind): React.CSSProperties => ({
   position: "absolute",
-  left: isPortrait ? 48 : 120,
-  right: isPortrait ? PORTRAIT_CAPTION_RIGHT : 120,
-  bottom: isPortrait ? PORTRAIT_CAPTION_BOTTOM : 26,
+  left: kind === "portrait" ? 48 : kind === "square" ? SQUARE_CAPTION_SIDE : 120,
+  right: kind === "portrait" ? PORTRAIT_CAPTION_RIGHT : kind === "square" ? SQUARE_CAPTION_SIDE : 120,
+  bottom: kind === "portrait" ? PORTRAIT_CAPTION_BOTTOM : kind === "square" ? SQUARE_CAPTION_BOTTOM : 26,
   display: "flex",
   justifyContent: "center",
   pointerEvents: "none",
 });
 
 export const CaptionKaraokeLayer: React.FC<{ cue: CaptionCue; sec: number }> = ({ cue, sec }) => {
-  const { CYAN, IS_PORTRAIT, PINK, THEME } = useDeck();
+  const { CYAN, IS_PORTRAIT, IS_SQUARE, PINK, THEME } = useDeck();
   const words = cue.words ?? [];
+  const kind = captionKind(IS_PORTRAIT, IS_SQUARE);
   return (
-    <div style={captionWrapStyle(IS_PORTRAIT)}>
+    <div style={captionWrapStyle(kind)}>
       <div
         style={{
           background: THEME.captionBg,
@@ -129,9 +140,9 @@ export const DuoSpeakerChip: React.FC<{ speaker: string; large?: boolean }> = ({
 };
 
 export const CaptionBoldLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
-  const { IS_PORTRAIT } = useDeck();
+  const { IS_PORTRAIT, IS_SQUARE } = useDeck();
   return (
-    <div style={captionWrapStyle(IS_PORTRAIT)}>
+    <div style={captionWrapStyle(captionKind(IS_PORTRAIT, IS_SQUARE))}>
       <div
         style={{
           color: "#ffffff",
@@ -152,9 +163,9 @@ export const CaptionBoldLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
 };
 
 export const CaptionMinimalLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
-  const { IS_PORTRAIT } = useDeck();
+  const { IS_PORTRAIT, IS_SQUARE } = useDeck();
   return (
-    <div style={captionWrapStyle(IS_PORTRAIT)}>
+    <div style={captionWrapStyle(captionKind(IS_PORTRAIT, IS_SQUARE))}>
       <div
         style={{
           color: "#f8fafc",
@@ -179,12 +190,12 @@ export const CaptionMinimalLayer: React.FC<{ cue: CaptionCue }> = ({ cue }) => {
 };
 
 export const CaptionHighlightLayer: React.FC<{ cue: CaptionCue; sec: number }> = ({ cue, sec }) => {
-  const { CYAN, IS_PORTRAIT } = useDeck();
+  const { CYAN, IS_PORTRAIT, IS_SQUARE } = useDeck();
   const words = cue.words && cue.words.length > 0
     ? cue.words
     : cue.text.split(/\s+/).filter(Boolean).map((w) => ({ w, start: cue.start_sec, end: cue.end_sec }));
   return (
-    <div style={captionWrapStyle(IS_PORTRAIT)}>
+    <div style={captionWrapStyle(captionKind(IS_PORTRAIT, IS_SQUARE))}>
       <div
         style={{
           display: "flex",
@@ -245,7 +256,8 @@ export const CaptionOverlay: React.FC<{
 };
 
 export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ captions }) => {
-  const { FPS, IS_PORTRAIT, THEME } = useDeck();
+  const { FPS, IS_PORTRAIT, IS_SQUARE, THEME } = useDeck();
+  const kind = captionKind(IS_PORTRAIT, IS_SQUARE);
   const frame = useCurrentFrame();
   if (!captions || captions.length === 0) return null;
   const sec = frame / FPS;
@@ -256,9 +268,9 @@ export const CaptionOverlayBox: React.FC<{ captions?: CaptionCue[] }> = ({ capti
     <div
       style={{
         position: "absolute",
-        left: IS_PORTRAIT ? 48 : 120,
-        right: IS_PORTRAIT ? PORTRAIT_CAPTION_RIGHT : 120,
-        bottom: IS_PORTRAIT ? PORTRAIT_CAPTION_BOTTOM : 26,
+        left: kind === "portrait" ? 48 : kind === "square" ? SQUARE_CAPTION_SIDE : 120,
+        right: kind === "portrait" ? PORTRAIT_CAPTION_RIGHT : kind === "square" ? SQUARE_CAPTION_SIDE : 120,
+        bottom: kind === "portrait" ? PORTRAIT_CAPTION_BOTTOM : kind === "square" ? SQUARE_CAPTION_BOTTOM : 26,
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",

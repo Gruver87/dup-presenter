@@ -111,7 +111,7 @@ CINEMATIC_TRANSITION_SFX: dict[str, str] = {
 # box: boxed cue; karaoke: word glow; bold: large no-box; minimal: clean strip; highlight: viral active-word pill.
 ALLOWED_CAPTION_STYLES = {"box", "karaoke", "bold", "minimal", "highlight"}
 ALLOWED_MEDIA_ENGINES = frozenset({"offthread", "media"})
-ASPECT_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
+ASPECT_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
 _EDGE_BY_LANG = {
     "ru": {"dmitry", "svetlana"},
     "de": {"de_conrad", "de_katja"},
