@@ -8,6 +8,11 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.68
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/51126081610
+GHCR Docker publish run: https://github.com/Gruver87/dup-presenter/actions/runs/51126081647
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/51123932337
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/51121840794
+
 - **Theme worlds stay pinned.** Each of the 19 themes keeps one illustrated world on every slide. 9:16 draws a vertical scene for that world.
 - **Style kits.** Brand kits `atelier-gold`, `signal-reel`, `porcelain-editorial`, `sage-studio`, `ember-editorial`, and `matcha-brief` ship with the new palettes. Caption styles `minimal` and `highlight` are valid on a brand kit.
 - **Editorial type.** Themes `obsidian_gold`, `porcelain_ink`, `ember_ink`, `paper_warm`, and `sage_studio` set titles in bundled Literata. Other themes stay on Inter.
