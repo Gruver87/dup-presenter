@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.69] - 2026-12-22
+
+Target release: v0.1.69
+
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/51141019834
+
 - **9:16 card clearance.** Showcase cards and slide chrome keep 400 px clear at the bottom so bold captions no longer cover the lower cards. Burned captions stay 220 px above the bottom and 148 px in from the right.
 - **Square decks.** Aspect `1:1` renders 1080×1080 with the narrow column layout. Captions sit 72 px above the bottom.
 - **Portrait worlds.** Vertical scenes for the weaker themes now include floor, architecture, and a second depth layer. They stay illustrations, not photographs.
