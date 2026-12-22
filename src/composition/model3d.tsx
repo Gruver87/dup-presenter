@@ -50,12 +50,12 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = premium
-      ? CYBER_CRYSTAL_TUNING.toneMappingExposure
-      : cinema
-        ? 1.05
-        : 1.0;
+    if (cinema || premium) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = premium
+        ? CYBER_CRYSTAL_TUNING.toneMappingExposure
+        : 1.05;
+    }
 
     const scene = new THREE.Scene();
     let pmrem: THREE.PMREMGenerator | null = null;
@@ -82,45 +82,43 @@ export const Model3DSlide: React.FC<{ slide: ResolvedSlide }> = ({ slide }) => {
         scene.add(whiteCore);
       }
       scene.fog = new THREE.FogExp2(0x020617, materialPreset === "liquid_chrome" ? 0.018 : 0.028);
+    } else if (cinema) {
+      scene.fog = new THREE.FogExp2(0x050818, 0.045);
+      scene.add(new THREE.AmbientLight(0x6a7cff, 0.35));
+      const key = new THREE.DirectionalLight(0xfff2e0, 2.1);
+      key.position.set(4.2, 5.5, 3.2);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x38dcff, 1.55);
+      rim.position.set(-5.5, 1.8, -3.5);
+      scene.add(rim);
+      const fill = new THREE.DirectionalLight(0xa78bfa, 0.65);
+      fill.position.set(-1.5, -2.5, 4);
+      scene.add(fill);
+      const core = new THREE.PointLight(0x66e8ff, 3.2, 14, 2);
+      core.position.set(0, 0.1, 0.35);
+      scene.add(core);
+      const spark = new THREE.PointLight(0xffe08a, 1.1, 8, 2);
+      spark.position.set(1.2, 1.4, 1.8);
+      scene.add(spark);
+    } else if (IS_LIGHT) {
+      scene.add(new THREE.AmbientLight(0xfff6ea, 0.55));
+      const key = new THREE.DirectionalLight(0xfff4e4, 1.35);
+      key.position.set(3.2, 4.6, 4.2);
+      scene.add(key);
+      const fill = new THREE.DirectionalLight(0xd7e6f5, 0.55);
+      fill.position.set(-3.4, 1.2, 2.4);
+      scene.add(fill);
+      const rim = new THREE.DirectionalLight(0xffe0b0, 0.4);
+      rim.position.set(-1.5, 2.4, -3.2);
+      scene.add(rim);
     } else {
-      const env = attachRoomEnvironment(renderer, scene, IS_LIGHT ? 0.42 : 0.7);
-      pmrem = env.pmrem;
-      envTex = env.envTex;
-      if (cinema && !IS_LIGHT) {
-        scene.fog = new THREE.FogExp2(0x050818, 0.028);
-        scene.add(new THREE.AmbientLight(0x6a7cff, 0.28));
-        const key = new THREE.DirectionalLight(0xfff2e0, 1.7);
-        key.position.set(4.2, 5.5, 3.2);
-        scene.add(key);
-        const rim = new THREE.DirectionalLight(0x38dcff, 1.05);
-        rim.position.set(-5.5, 1.8, -3.5);
-        scene.add(rim);
-        const fill = new THREE.DirectionalLight(0xa78bfa, 0.45);
-        fill.position.set(-1.5, -2.5, 4);
-        scene.add(fill);
-      } else if (IS_LIGHT) {
-        scene.add(new THREE.AmbientLight(0xfff6ea, 0.38));
-        const key = new THREE.DirectionalLight(0xfff4e4, 1.15);
-        key.position.set(3.2, 4.6, 4.2);
-        scene.add(key);
-        const fill = new THREE.DirectionalLight(0xd7e6f5, 0.7);
-        fill.position.set(-3.4, 1.2, 2.4);
-        scene.add(fill);
-        const rim = new THREE.DirectionalLight(0xffe0b0, 0.55);
-        rim.position.set(-1.5, 2.4, -3.2);
-        scene.add(rim);
-      } else {
-        scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-        const key = new THREE.DirectionalLight(0xfff6ea, 2.3);
-        key.position.set(3.4, 4.8, 4.4);
-        scene.add(key);
-        const fill = new THREE.DirectionalLight(0x9ec9e8, 0.55);
-        fill.position.set(-3.6, 1.4, 2.6);
-        scene.add(fill);
-        const rim = new THREE.DirectionalLight(0xffd7a1, 0.7);
-        rim.position.set(-2.2, 2.2, -3.4);
-        scene.add(rim);
-      }
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const key = new THREE.DirectionalLight(0xffffff, 1.6);
+      key.position.set(3, 4, 5);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x66ccff, 0.9);
+      rim.position.set(-4, 2, -3);
+      scene.add(rim);
     }
 
     const camera = new THREE.PerspectiveCamera(cinema || premium ? 32 : 35, width / height, 0.1, 100);

@@ -10,6 +10,7 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - **Cycles world plates.** `obsidian_gold` can use the local Blender still `public/visual/worlds/gold_hall_landscape.png` when that file exists. The still is path-traced, not a photograph. Other atelier Cycles stills stay off the slides until a still is accepted. A missing file keeps the illustrated world.
 - **9:16 safe area.** Burned captions sit 220 px above the bottom edge and 148 px in from the right. Slide chrome keeps 300 px clear at the bottom.
 - **Sage studio frame.** The sofa and table sit left of the hero cube column.
+- **Model color.** Default `model_3d` slides keep the source material color. ACES tone mapping stays on cinema and premium looks only.
 
 ## [0.1.67] - 2026-12-22
 
