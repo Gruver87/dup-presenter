@@ -8,6 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.69
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/51145170159
+GHCR Docker publish run: https://github.com/Gruver87/dup-presenter/actions/runs/51145170067
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/51143583477
 CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/51141019834
 
 - **9:16 card clearance.** Showcase cards and slide chrome keep 400 px clear at the bottom so bold captions no longer cover the lower cards. Burned captions stay 220 px above the bottom and 148 px in from the right.
