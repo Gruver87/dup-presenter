@@ -1,7 +1,9 @@
 ﻿# Remotion Agent Skills (optional alignment)
 
-**Status:** documented ops path — not a required Presenter build dependency.  
+**Status:** installed on this checkout under `.agents/skills/` (14 skills from `remotion-dev/skills`).  
+Not a required Presenter build dependency.  
 **Honesty:** DUP Presenter already ships `skills/dup-presenter/` (our MCP Skill). Remotion’s first-party Agent Skills are complementary; we do **not** copy WebMCP wholesale.
+Installed skill pack reports `4.0.551`; this repo pins Remotion `4.0.550`. That pin was not bumped.
 
 ## Install (operator machine)
 
@@ -9,6 +11,12 @@ From the Presenter repo root (Node toolchain already required for Remotion rende
 
 ```bash
 npx remotion skills add
+```
+
+Prefer the local binary so the skills CLI matches the installed Remotion:
+
+```powershell
+.\node_modules\.bin\remotion.cmd skills add
 ```
 
 Or follow the current Remotion docs for “Agent Skills” / Studio plugins for your installed Remotion major version.

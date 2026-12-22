@@ -1047,6 +1047,67 @@ GPU_TASK_RU = {"remove-bg": "Удаление фона", "upscale": "Увели�
 GPU_OUT = {"remove-bg": (".png", "image"), "upscale": (".png", "image"), "image-to-3d": (".glb", "model"), "gen-video": (".mp4", "video")}
 
 
+def parse_gen_video_profile(params: dict[str, Any] | None) -> tuple[str, str]:
+    """Return (profile, model) for studio gen-video. Unknown values refuse."""
+    profile = str((params or {}).get("profile") or "draft").strip().lower()
+    if profile not in ("draft", "cinema"):
+        raise TimelineError("profile: draft или cinema")
+    model = str((params or {}).get("model") or "ltx").strip().lower()
+    if model not in ("ltx", "svd"):
+        raise TimelineError("model: ltx или svd")
+    return profile, model
+
+
+def refuse_cinema_gen_video(still: Path | None, *, model: str = "ltx",
+                            params: dict[str, Any] | None = None) -> None:
+    """Refuse cinema gen-video before any worker call. LTX/SVD on this worker are draft sizes."""
+    import cinema_preflight
+    import still_brief_gate
+
+    reasons: list[str] = []
+    if still is not None:
+        try:
+            brief = still_brief_gate.check_still(still)
+        except still_brief_gate.StillBriefError as exc:
+            raise TimelineError(f"кино отменено до счёта: {exc}") from exc
+        if not brief["ok"]:
+            reasons.extend(str(r) for r in brief["reasons"])
+    out_w, out_h = cinema_preflight.DRAFT_SIZES[model]
+    kw: dict[str, Any] = {}
+    raw = params or {}
+    if any(raw.get(k) is not None for k in ("hourly", "hours", "budget")):
+        try:
+            kw = {
+                "hourly_usd": float(raw["hourly"]),
+                "hours": float(raw["hours"]),
+                "budget_usd": float(raw["budget"]),
+            }
+        except (KeyError, TypeError, ValueError) as exc:
+            raise TimelineError("кино отменено до счёта: оценка цены требует hourly, hours и budget вместе") from exc
+    try:
+        report = cinema_preflight.preflight(
+            profile="cinema", model=model, width=int(out_w), height=int(out_h), **kw,
+        )
+    except cinema_preflight.CinemaPreflightError as exc:
+        raise TimelineError(f"кино отменено до счёта: {exc}") from exc
+    reasons.extend(str(r) for r in report["reasons"])
+    if reasons:
+        raise TimelineError("кино отменено до счёта: " + "; ".join(reasons))
+
+
+def assert_clip_identity(still: Path, clip: Path) -> dict[str, Any]:
+    """Refuse a gen-video clip whose first frame does not match the source still."""
+    import clip_identity_gate
+
+    try:
+        report = clip_identity_gate.gate_clip(still, clip)
+    except clip_identity_gate.IdentityGateError as exc:
+        raise TimelineError(f"клип отклонён: первый кадр не проверен: {exc}") from exc
+    if not report["ok"]:
+        raise TimelineError("клип отклонён: " + "; ".join(str(r) for r in report["reasons"]))
+    return report
+
+
 def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: dict[str, Any] | None = None,
            progress: Callable[[float, str], None] | None = None, fresh: bool = False) -> dict[str, Any]:
     """Run a heavy image task on the GPU worker when it is ready; otherwise fall back to the local path or refuse honestly."""
@@ -1062,9 +1123,15 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
     if task == "gen-video":
         clean["frames"] = (int(_num((params or {}).get("frames"), 49, 9, 121)) - 1) // 8 * 8 + 1
         clean["fps"] = 24
+        profile, model = parse_gen_video_profile(params)
+        clean["profile"] = profile
+        if (params or {}).get("model"):
+            clean["model"] = model
         prompt = " ".join(str((params or {}).get("prompt") or "").split())[:400]
         if prompt:
             clean["prompt"] = prompt
+        if profile == "cinema":
+            refuse_cinema_gen_video(src, model=model, params=params)
     local_fns = {"upscale": lambda: fx_upscale(slug, media_id, fresh=fresh), "remove-bg": lambda: fx_remove_bg(slug, media_id, fresh=fresh)}
 
     def _local(reason: str) -> dict[str, Any]:
@@ -1085,9 +1152,18 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
         raise TimelineError(str(exc)) from exc
     if decision["where"] == "local":
         return _local(decision["reason"])
-    key = result_cache.make_key(f"gpu_{task}", {"v": 2, **clean}, [src])
+    key = result_cache.make_key(f"gpu_{task}", {"v": 3, **clean}, [src])
     if not fresh and (hit := _cache_hit(slug, key, progress)):
         hit["where"] = "worker"
+        if task == "gen-video":
+            clip = media_file_path(slug, hit["file"])
+            try:
+                ident = assert_clip_identity(src, clip)
+            except TimelineError:
+                remove_media(slug, hit["id"])
+                raise
+            hit["identity_mae"] = ident["mae"]
+            hit["identity_sharpness_ratio"] = ident["sharpness_ratio"]
         return hit
     gpu = (decision.get("ready") or {}).get("gpu") or "без видеокарты (CPU)"
     if progress:
@@ -1108,6 +1184,13 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
     suffix = {"remove-bg": "nobg", "upscale": f"x{clean.get('scale', '2')}", "image-to-3d": "3d", "gen-video": "ai"}[task]
     dst = d / f"{_safe_name(Path(m['file']).stem)[:40]}_{suffix}_gpu_{secrets.token_hex(3)}{ext}"
     dst.write_bytes(data)
+    ident: dict[str, Any] | None = None
+    if task == "gen-video":
+        try:
+            ident = assert_clip_identity(src, dst)
+        except TimelineError:
+            dst.unlink(missing_ok=True)
+            raise
     try:
         entry = _register_media(slug, dst, f"{m['name'][:60]} · {label.lower()} (воркер)")
     except TimelineError:
@@ -1117,6 +1200,9 @@ def fx_gpu(slug: str, media_id: str, task: str, *, route: str = "auto", params: 
     used = headers.get("X-Worker-Model") or ""
     entry["fx_method"] = f"воркер · {gpu} · {used + ' · ' if used else ''}{secs} с"
     entry["where"] = "worker"
+    if ident is not None:
+        entry["identity_mae"] = ident["mae"]
+        entry["identity_sharpness_ratio"] = ident["sharpness_ratio"]
     return _cache_put(slug, key, f"gpu_{task}", entry, worker="free_net")
 
 

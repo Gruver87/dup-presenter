@@ -95,6 +95,11 @@ class GpuWorkerModelRoutingTests(unittest.TestCase):
                 gw.task_gen_video(_png_bytes(), {"model": "unknown"})
             self.assertEqual(bad.exception.status, 400)
 
+            with self.assertRaises(gw.TaskError) as cinema:
+                gw.task_gen_video(_png_bytes(120, 60), {"profile": "cinema"})
+            self.assertEqual(cinema.exception.status, 409)
+            self.assertIn("1920x1080", str(cinema.exception))
+
     def test_gen_2d_auto_uses_flux_with_token_and_sdxl_without(self) -> None:
         flux_calls: list[dict[str, object]] = []
         sdxl_calls: list[dict[str, object]] = []
@@ -333,6 +338,76 @@ class TriposrLoadFallbackTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "network unreachable"):
             gw._load_triposr(FakeTSR)
+
+
+class TrellisAttnEnvNormalizationTests(unittest.TestCase):
+    """_trellis_status must normalize bogus ATTN env vars before importing trellis.
+
+    Live-pod regression (2026-12-20): pod env carried SPARSE_ATTN_BACKEND=spconv
+    (invalid), TRELLIS silently defaulted to flash_attn, and the model load died
+    with a masked ImportError although only xformers was installed.
+    """
+
+    def setUp(self) -> None:
+        gw._TRELLIS_PROBE.clear()
+
+    def tearDown(self) -> None:
+        gw._TRELLIS_PROBE.clear()
+
+    def _probe(self, present: set[str], env: dict[str, str]) -> tuple[str, str | None, str | None]:
+        import os
+
+        fake_trellis = types.ModuleType("trellis")
+        fake_pipelines = types.ModuleType("trellis.pipelines")
+        fake_utils = types.ModuleType("trellis.utils")
+        fake_pp = types.ModuleType("trellis.utils.postprocessing_utils")
+        fake_utils.postprocessing_utils = fake_pp  # type: ignore[attr-defined]
+        fake_trellis.pipelines = fake_pipelines  # type: ignore[attr-defined]
+        fake_trellis.utils = fake_utils  # type: ignore[attr-defined]
+
+        def fake_find_spec(name: str, package: str | None = None) -> object | None:
+            return object() if name in present else None
+
+        with (
+            mock.patch.dict(
+                sys.modules,
+                {
+                    "trellis": fake_trellis,
+                    "trellis.pipelines": fake_pipelines,
+                    "trellis.utils": fake_utils,
+                    "trellis.utils.postprocessing_utils": fake_pp,
+                },
+            ),
+            mock.patch("importlib.util.find_spec", side_effect=fake_find_spec),
+            mock.patch.dict(os.environ, env, clear=False),
+        ):
+            for key in ("ATTN_BACKEND", "SPARSE_ATTN_BACKEND"):
+                if key not in env:
+                    os.environ.pop(key, None)
+            status = gw._trellis_status()
+            return status, os.environ.get("ATTN_BACKEND"), os.environ.get("SPARSE_ATTN_BACKEND")
+
+    def test_bogus_sparse_attn_env_normalized_to_xformers(self) -> None:
+        status, attn, sparse_attn = self._probe({"trellis", "xformers"}, {"SPARSE_ATTN_BACKEND": "spconv"})
+        self.assertEqual(status, "ok")
+        self.assertEqual(attn, "xformers")
+        self.assertEqual(sparse_attn, "xformers")
+
+    def test_flash_requested_but_missing_falls_back_to_xformers(self) -> None:
+        status, attn, sparse_attn = self._probe(
+            {"trellis", "xformers"}, {"ATTN_BACKEND": "flash_attn", "SPARSE_ATTN_BACKEND": "flash_attn"}
+        )
+        self.assertEqual(status, "ok")
+        self.assertEqual(attn, "xformers")
+        self.assertEqual(sparse_attn, "xformers")
+
+    def test_valid_flash_pair_preserved_when_installed(self) -> None:
+        status, attn, sparse_attn = self._probe(
+            {"trellis", "flash_attn"}, {"ATTN_BACKEND": "flash_attn", "SPARSE_ATTN_BACKEND": "flash_attn"}
+        )
+        self.assertEqual(status, "ok")
+        self.assertEqual(attn, "flash_attn")
+        self.assertEqual(sparse_attn, "flash_attn")
 
 
 if __name__ == "__main__":

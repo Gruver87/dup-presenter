@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Callable
 
 import timeline_studio as tl
@@ -165,6 +166,26 @@ def _subst(val: Any, media_ids: list[str], text: str, voice: str) -> Any:
     return val
 
 
+def _input_file(slug: str, params: dict[str, Any], proj: dict[str, Any]) -> Path:
+    """Resolve an input node to a file already on disk. Plan must not copy media."""
+    if params.get("media"):
+        m = next((x for x in proj["media"] if x["id"] == params["media"]), None)
+        if m is None:
+            raise GraphError(f"Файл {params['media']} не найден в медиатеке")
+        return tl.media_file_path(slug, m["file"])
+    raw = str(params.get("path") or "").replace("\\", "/").strip()
+    if raw.startswith("/"):
+        raw = raw.lstrip("/")
+    if raw.startswith("video/"):
+        raw = "out/" + raw[len("video/"):]
+    if not re.match(r"^(public|out|work)/[A-Za-z0-9_./-]{1,240}$", raw) or ".." in raw.split("/"):
+        raise GraphError("Можно брать файлы только из public/, out/ или work/")
+    src = tl.ROOT / raw
+    if not src.is_file():
+        raise GraphError(f"Файл не найден: {raw}")
+    return src
+
+
 def _input_kind(slug: str, params: dict[str, Any], proj: dict[str, Any]) -> str:
     if params.get("media"):
         m = next((x for x in proj["media"] if x["id"] == params["media"]), None)
@@ -210,6 +231,20 @@ def plan(slug: str, graph: dict[str, Any], media_ids: list[str] | None = None, *
                 except worker_mesh.SoftRefuse as exc:
                     raise GraphError(f"Нода {nid} (gen-2d) требует GPU-воркер: {exc}") from exc
         kinds[nid] = _input_kind(slug, params, proj) if n["type"] == "input" else spec["out"]
+        if n["type"] == "gen-video":
+            try:
+                profile, model = tl.parse_gen_video_profile(params)
+            except tl.TimelineError as exc:
+                raise GraphError(f"Нода {nid} (gen-video): {exc}") from exc
+            if profile == "cinema":
+                still = None
+                prev = next((s for s in steps if s["id"] == n["in"][0]), None)
+                if prev and prev["type"] == "input":
+                    still = _input_file(slug, prev["params"], proj)
+                try:
+                    tl.refuse_cinema_gen_video(still, model=model, params=params)
+                except tl.TimelineError as exc:
+                    raise GraphError(f"Нода {nid} (gen-video): {exc}") from exc
         if spec["worker"]:
             try:
                 worker_mesh.choose(n["type"], "worker")

@@ -7,6 +7,11 @@ film was the main reason earlier drafts were rejected.
 
 **Cinema profile** (`cinema_clip` slides, 1080p footage and dark obsidian 3D):
 - Source footage: native 1920×1080 at roughly 20–34 Mbit/s. Not 720p AI output mixed into 1080p.
+- Fail-closed gates before spend or registration: `scripts/cinema_preflight.py`,
+  `scripts/still_brief_gate.py` (size only; bead/groove counts are not claimed),
+  `scripts/clip_identity_gate.py`. Studio `fx_gpu` / `studio_graph.plan` refuse
+  `profile=cinema` before a worker call. The product GPU worker stays draft
+  (LTX 768×512 / SVD 1024×576) and returns 409 for `profile=cinema`.
 - Living plates under `cinema_cosmos`: ≥1 video shot per hero (`PLATE_CONTRACT.md`). Still-only Ken Burns is not Universe-class.
 - 3D inside the engine: black gloss, rounded bevels (`RoundedBoxGeometry`), narrow neon, mirror floor,
   no fog that washes out the black. Lighting is a hard studio rim light.

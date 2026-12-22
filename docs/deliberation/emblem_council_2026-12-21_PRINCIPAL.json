@@ -1,0 +1,48 @@
+{
+  "emblems": [
+    {
+      "id": "tide_shutter",
+      "name_ru": "Приливный затвор",
+      "closed": "Тяжёлая сфера из тёмного мокрого базальта, опоясанная тремя кольцами бирюзовой эмали. В щелях колец стоит неподвижная капля жидкого стекла цвета морской волны. Силуэт круглый, плотный, без лучей.",
+      "open": "Базальтовые доли расходятся по спирали, как лепестки диафрагмы, и открывают внутреннюю камеру. Кольца остаются на месте и становятся направляющими.",
+      "mechanism": "Внутри три концентрических латунных затвора с зубцами. Между ними ходит стеклянный поршень, который толкает бирюзовую жидкость по тонким каналам.",
+      "action": "Красная мутная капля входит в канал, затворы смыкаются и дробят её в пыль, а чистая бирюзовая струя проходит дальше и зажигает центральную линзу.",
+      "still_prompt": "Photorealistic cinematic still, 16:9, centered hero object on a deep black background. A heavy sphere of wet dark basalt wrapped by three rings of saturated turquoise enamel, a single bead of sea-glass liquid held in the seams, razor-sharp microtexture, rich color, studio rim light, no text, no logo, no watermark, no people.",
+      "open_prompt": "The same basalt sphere stays centered and identical. The basalt lobes rotate open in a spiral like a camera iris, revealing three concentric brass shutters and a glass piston inside. The object identity does not change, sharp metal and enamel, vivid turquoise, slow camera push-in, no text.",
+      "inside_prompt": "Camera is already inside the brass shutter chamber. A cloudy red droplet enters a glass channel, the toothed shutters close and crush it into dust, then a clean turquoise stream passes through and ignites the central lens. Sharp gears, saturated color, no text."
+    },
+    {
+      "id": "salt_pins",
+      "name_ru": "Соляной замок",
+      "closed": "Высокий гранёный кристалл каменной соли, молочно-белый снаружи и с тёплым янтарным ядром. Вокруг него висит тонкий венец из медных штифтов. Силуэт вертикальный, как ключ.",
+      "open": "Соляные грани расходятся вверх и вниз, как створки, медный венец опускается и становится обоймой механизма.",
+      "mechanism": "Внутри ряд из семи световых штифтов разной высоты и медный цилиндр. Штифты поднимаются и опускаются, как в замке, и только ровная линия пропускает луч.",
+      "action": "Кривой чужой ключ поднимает штифты вразнобой, цилиндр клинит и выбрасывает искру. Затем ровный янтарный ключ выстраивает штифты в линию, цилиндр проворачивается и открывает узкую дверь света.",
+      "still_prompt": "Photorealistic cinematic still, 16:9, centered vertical hero object on deep black. A tall faceted rock-salt crystal, milky white shell with a warm amber core, a thin crown of copper pins floating around it, crisp facets, rich amber and copper color, hard rim light, no text, no logo, no watermark.",
+      "open_prompt": "The same salt crystal remains the same object. Its facets part upward and downward like shutters, the copper pin crown lowers into a lock housing, revealing seven glowing pins and a copper cylinder. Slow push-in, sharp crystal, vivid amber, no text.",
+      "inside_prompt": "Camera inside the salt lock. A crooked foreign key lifts the pins unevenly, the copper cylinder jams and throws a spark. Then a straight amber key aligns the seven pins, the cylinder turns, and a narrow door of light opens. Sharp mechanism, rich color, no text."
+    },
+    {
+      "id": "bellows_heart",
+      "name_ru": "Мехи давления",
+      "closed": "Короткий цилиндр из кованого железа цвета графита, с медными обручами и складчатыми мехами из тёмно-вишнёвой кожи. Сбоку один круглый стеклянный глазок, в котором виден спокойный белый огонь.",
+      "open": "Мехи растягиваются, железные щёки отходят в стороны, обручи становятся рамой.",
+      "mechanism": "Внутри два поршня, медные клапаны и маховик. Клапаны щёлкают по очереди, маховик держит ровный ход.",
+      "action": "В камеру врывается красный рваный пар. Клапаны захлопываются, маховик гасит рывок, и из глазка выходит один ровный белый импульс.",
+      "still_prompt": "Photorealistic cinematic still, 16:9, centered hero object on deep black. A short forged-iron cylinder, graphite dark, copper hoops, folded bellows of dark cherry leather, one round glass eye showing a calm white flame, sharp leather grain and metal, saturated cherry and copper, no text, no logo, no watermark.",
+      "open_prompt": "The same iron-and-leather bellows object stays identical. The leather folds stretch, the iron cheeks swing aside, copper hoops become the frame, revealing two pistons, copper valves and a flywheel. Slow camera move, sharp materials, vivid color, no text.",
+      "inside_prompt": "Camera inside the pressure chamber. Torn red steam bursts in, copper valves slam shut, the flywheel absorbs the jolt, and one steady white pulse leaves through the glass eye. Sharp pistons and valves, rich color, no text."
+    },
+    {
+      "id": "loom_relay",
+      "name_ru": "Ткацкий ретранслятор",
+      "closed": "Плоский диск из чёрного стекла, по краю которого натянуты шесть нитей жидкого серебра. В центре спит маленький сапфировый челнок. Силуэт тонкий и круглый, как монета.",
+      "open": "Серебряные нити поднимаются дугами, стеклянный диск раскрывается на две половины, челнок просыпается.",
+      "mechanism": "Внутри круглая ткацкая рама: зубчатые ролики ведут нити, сапфировый челнок ходит туда-сюда и связывает узлы света.",
+      "action": "Одна нить рвётся и темнеет. Ролики останавливаются, челнок выдёргивает рваный участок и заново связывает узел, после чего по ткани пробегает ровная волна синего света.",
+      "still_prompt": "Photorealistic cinematic still, 16:9, centered coin-like hero object on deep black. A flat disc of black glass with six strands of liquid silver stretched around the rim, a small sleeping sapphire shuttle in the center, crisp glass edges, saturated sapphire and silver, hard rim light, no text, no logo, no watermark.",
+      "open_prompt": "The same black-glass disc stays the same object. Silver strands rise into arcs, the disc opens into two halves, the sapphire shuttle wakes. Inside, toothed rollers and a circular loom become visible. Slow push-in, sharp glass and metal, vivid sapphire, no text.",
+      "inside_prompt": "Camera inside the circular loom. One silver thread snaps and goes dark, the rollers stop, the sapphire shuttle pulls out the broken span and ties a new knot, then a clean wave of blue light runs across the weave. Sharp rollers, rich color, no text."
+    }
+  ]
+}

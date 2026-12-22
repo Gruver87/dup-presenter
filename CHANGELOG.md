@@ -4,7 +4,31 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Cinema preflight, fail-closed.** `scripts/cinema_preflight.py` refuses a cinema render when the
+  output is below native 1920×1080, when LTX/SVD/Wan draft sizes are offered as cinema, when Wan 2.2
+  A14B is not BF16 on ≥80 GB VRAM and RAM, or when the cost estimate exceeds the budget.
+- **First-frame identity gate.** `scripts/clip_identity_gate.py` refuses a clip whose first frame
+  does not match the source still (MAE and sharpness). A valid MP4 is not enough.
+  A flat still is judged by MAE only: its Laplacian is ~0, so the sharpness ratio is not used.
+- **Still size gate.** `scripts/still_brief_gate.py` refuses stills below 1920×1080.
+  Bead and groove counts are not claimed.
+- **GPU worker: `profile=cinema` refused.** `/task/gen-video` stays draft (LTX 768×512 / SVD 1024×576).
+  Health reports `gen_video_cinema` as refused. Draft responses carry `X-Worker-Profile: draft`.
+- **Studio gen-video uses the gates.** `fx_gpu` and `studio_graph.plan` refuse `profile=cinema`
+  before any worker call. Draft clips are checked against the source still; a mismatched first
+  frame is deleted and not registered.
+- **Remotion Agent Skills installed on this checkout.** `.\node_modules\.bin\remotion.cmd skills add`
+  wrote 14 skills under `.agents/skills/` and `skills-lock.json`. They do not replace
+  `skills/dup-presenter/` or the Media QA gates. Skill pack version `4.0.551`; Remotion pin stays `4.0.550`.
+- **GPU worker: TRELLIS attention env is normalized.** `_trellis_status()` rewrites
+  `ATTN_BACKEND` / `SPARSE_ATTN_BACKEND` to `flash_attn` or `xformers` from what is actually
+  installed. A pod preset such as `SPARSE_ATTN_BACKEND=spconv` no longer selects a missing backend.
+- **Emblem council pack.** `docs/deliberation/emblem_council_2026-12-21_*` records the real
+  DeepSeek / Qwen Max / Ollama runners and the eight selected emblems. Images and cinema video
+  are not claimed.
+
 ## [0.1.66] - 2026-12-20
+
 
 Target release: v0.1.66
 

@@ -31,7 +31,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
       - Bundled offline variable fonts (@fontsource-variable/inter + @fontsource-variable/jetbrains-mono)
       - Single-pass broadcast H.264 encode (yuv420p, BT.709, High@4.1 for 1080p / High@5.1 for UHD, GOP 60, +faststart)
       - TransitionSeries (fade / slide / wipe / none / whip-pan / light-leak / zoom-blur / flash-cut / glitch-cut), 16:9 (1920x1080) or 9:16 (1080x1920)
-      - 28 slide templates (core + radar + showcase + `cinema_stage` + `universe_inside_3d`) + 12 themes + broadcast `LowerThirdOverlay`
+      - 30 slide templates (core + radar + showcase + `cinema_stage` + `universe_inside_3d`) + 12 themes + broadcast `LowerThirdOverlay`
       - Caption presets: box | karaoke (word-by-word highlight) | bold | minimal | highlight
    │
    ▼  5. Broadcast Audio Mastering (FFmpeg)
@@ -56,7 +56,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 |------|----------------|
 | `scripts/remotion_runner.mjs` | Single-bundle (Rspack), single-browser Node runner for `stills` and single-pass broadcast `render` via `inputProps` |
 | `src/index.ts`, `src/Root.tsx`, `src/fonts.ts` | Remotion entry point, offline bundled Inter + JetBrains Mono font loading (`delayRender`), composition registration (`DupPresenter`, `DupThumbnail`) |
-| `src/types.ts` | TypeScript interfaces for resolved decks, all 28 slide types, `LowerThirdOverlay`, 5 caption styles, and word timings |
+| `src/types.ts` | TypeScript interfaces for resolved decks, all 30 slide types, `LowerThirdOverlay`, 5 caption styles, and word timings |
 | `src/BeforeAfterSlide.tsx` | Animated Before/After wipe comparison slide (`before_after`) supporting paired images or metric columns |
 | `src/ShowcaseSlides.tsx` | Wave 4C showcase slide templates: `bento_grid`, `device_showcase` (3D laptop/phone/browser), `animated_chart` (multi-series area & grouped bar) |
 | `src/themes.ts` | Single TypeScript registry for all 12 visual palettes (`ThemeId`, `THEMES`) |
@@ -71,7 +71,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 ### Build, Audio, QA & Automation (`scripts/`)
 | Group | Scripts |
 |-------|---------|
-| **Core build & validation** | `build_deck.py`, `remotion_runner.mjs`, `ci_render_smoke.py`, `deck_doctor.py`, `claim_audit.py`, `storyboard_gate.py`, `theme_catalog.py`, `broadcast_encode.py`, `media_qa.py`, `publish_pack.py` |
+| **Core build & validation** | `build_deck.py`, `remotion_runner.mjs`, `ci_render_smoke.py`, `deck_doctor.py`, `claim_audit.py`, `storyboard_gate.py`, `theme_catalog.py`, `broadcast_encode.py`, `media_qa.py`, `publish_pack.py`, `cinema_preflight.py`, `clip_identity_gate.py`, `still_brief_gate.py` |
 | **Speech, cache & audio DSP** | `tts_engines.py`, `tts_adapters.py` (cloud + local OpenAI-compatible `local:`), `tts_cache.py`, `edge_engine.py`, `ru_speech.py`, `audio_fx.py`, `audio_profiles.py` (loudness/SFX profiles), `sfx_library.py`, `voice_clean.py`, `voice_bench.py`, `voice_samples.py`, `calibrate_speech.py`, `pacing.py`, `speech_phrasing.py` |
 | **Studio, authoring & AI** | `idea_engine.py`, `director_presets.py`, `director_script.py`, `thumbnail_studio.py`, `video_pack.py`, `studio_3d.py`, `cinema_api.py`, `cinema_router.py` (multi-provider ComfyUI/Runway/Kling/Luma/Veo fail-closed router), `polyhaven_hub.py`, `media_hub_insert.py`, `music_hub.py` (FreePD/Freesound CC0 + DSP passport), `archive_sources.py` (NASA/Wikimedia/Openverse/Smithsonian), `auto_reframe.py` (9:16 OpenCV Haar face tracking + stability gate), `visual_qa_frames.py` (keyframe grid + `--hq` sharpness diff), `voice_to_deck.py` (real live voice slicing + Whisper), `asset_store.py`, `research_agent.py`, `cloud_llm.py`, `md_deck.py`, `plan_deck.py`, `make_project_deck.py`, `analyze_project.py`, `fetch_repo.py`, `translate_deck.py` (isochronous auto-dubbing), `make_cutdown.py`, `merge_videos.py`, `stock_media.py` (Pexels/Pixabay) |
 | **Security & boundaries** | `secret_guard.py`, `credstore.py`, `egress_approve.py`, `workspace_tools.py` |
@@ -87,3 +87,4 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
 4. **Verified TTS cache:** Every cached slide WAV is verified by SHA-256 digest, WAV header, and duration before reuse; any mismatch forces fresh synthesis.
 5. **Broadcast QA gate:** Every rendered MP4 is verified by `media_qa.py`; `hard_fails > 0` fails the pipeline.
 6. **Privacy Lock (`--offline-only`) & Egress Guard:** Blocks outbound network TTS, stock media, and unapproved egress when local-only operation is required.
+7. **Cinema spend gates:** `cinema_preflight.py` refuses cinema below native 1920×1080 or on draft LTX/SVD/Wan sizes; `still_brief_gate.py` refuses stills under 1920×1080; `clip_identity_gate.py` refuses a gen-video clip whose first frame does not match the source still. Studio and the GPU worker refuse `profile=cinema` before a paid render.

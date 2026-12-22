@@ -422,6 +422,19 @@ class GraphTests(_Sandbox):
             studio_graph.plan("pipe3", graph, text="neon city")
         self.assertIn("Локально", str(ctx.exception))
 
+    def test_cinema_gen_video_is_refused_before_the_worker(self) -> None:
+        tl.load_project("pipe3", create=True)
+        media = tl.import_media_bytes("pipe3", "a.png", _png())
+        graph = {"schema": studio_graph.SCHEMA, "nodes": [
+            {"id": "photo", "type": "input", "params": {"media": media["id"]}},
+            {"id": "vid", "type": "gen-video", "in": ["photo"], "params": {"profile": "cinema"}},
+            {"id": "out", "type": "timeline", "in": ["vid"]},
+        ]}
+        with mock.patch.object(worker_mesh, "choose", side_effect=AssertionError("cinema must not probe the worker")):
+            with self.assertRaises(studio_graph.GraphError) as ctx:
+                studio_graph.plan("pipe3", graph)
+        self.assertIn("кино отменено до счёта", str(ctx.exception))
+
     def test_shipped_workflows_are_valid(self) -> None:
         names = {w["id"] for w in studio_graph.list_workflows()}
         self.assertTrue({"default-photo-to-3d", "photo-widescreen", "text-to-picture"} <= names)

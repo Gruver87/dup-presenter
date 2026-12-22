@@ -44,6 +44,23 @@ def _png() -> bytes:
     return buf.getvalue()
 
 
+def _mp4_from_png(raw: bytes) -> bytes:
+    import subprocess
+
+    from merge_videos import find_bin
+
+    with tempfile.TemporaryDirectory() as td:
+        still = Path(td) / "still.png"
+        clip = Path(td) / "clip.mp4"
+        still.write_bytes(raw)
+        subprocess.run(
+            [find_bin("ffmpeg"), "-y", "-loop", "1", "-i", str(still), "-frames:v", "8",
+             "-r", "8", "-pix_fmt", "yuv420p", str(clip)],
+            check=True, capture_output=True,
+        )
+        return clip.read_bytes()
+
+
 class _FakeCredstore:
     def __init__(self) -> None:
         self.data: dict[str, str] = {}
@@ -205,7 +222,7 @@ class WorkerServerTests(unittest.TestCase):
         def fake_gen_video(raw: bytes, params: dict) -> tuple[bytes, str]:
             calls.append(params)
             self.gws._STATE["model"] = "LTX-Video"
-            return b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64, "video/mp4"
+            return _mp4_from_png(raw), "video/mp4"
 
         avail = {t: "ok" for t in worker_mesh.TASKS}
         try:
@@ -217,9 +234,47 @@ class WorkerServerTests(unittest.TestCase):
                                 params={"frames": 50, "prompt": "  slow   push in ", "motion": 200})
         finally:
             tl.TL_ROOT, tl.result_cache.CACHE_ROOT = orig
-        self.assertEqual(calls, [{"frames": "49", "fps": "24", "prompt": "slow push in"}])
+        self.assertEqual(calls, [{"frames": "49", "fps": "24", "profile": "draft", "prompt": "slow push in"}])
         self.assertIn("LTX-Video", out["fx_method"])
         self.assertRegex(out["fx_method"], r"LTX-Video · \d+\.\d с$")
+        self.assertLessEqual(out["identity_mae"], 28)
+
+    def test_cinema_profile_refuses_before_the_worker(self) -> None:
+        base = Path(self._td.name)
+        orig = tl.TL_ROOT
+        tl.TL_ROOT = base / "timeline"
+        try:
+            m = tl.import_media_bytes("gpu3", "a.png", _png())
+            with mock.patch.object(worker_mesh, "run_task", side_effect=AssertionError("cinema must not call the worker")), \
+                    mock.patch.object(worker_mesh, "choose", side_effect=AssertionError("cinema must not probe the worker")):
+                with self.assertRaises(tl.TimelineError) as ctx:
+                    tl.fx_gpu("gpu3", m["id"], "gen-video", route="worker", params={"profile": "cinema"})
+        finally:
+            tl.TL_ROOT = orig
+        self.assertIn("кино отменено до счёта", str(ctx.exception))
+        self.assertIn("1920x1080", str(ctx.exception))
+
+    def test_unreadable_gen_video_is_refused_and_deleted(self) -> None:
+        worker_mesh.configure(self.url, TOKEN)
+        base = Path(self._td.name)
+        orig = (tl.TL_ROOT, tl.result_cache.CACHE_ROOT)
+        tl.TL_ROOT, tl.result_cache.CACHE_ROOT = base / "timeline", base / "cache"
+        avail = {t: "ok" for t in worker_mesh.TASKS}
+
+        def fake_junk(raw: bytes, params: dict) -> tuple[bytes, str]:
+            return b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64, "video/mp4"
+
+        try:
+            m = tl.import_media_bytes("gpu4", "a.png", _png())
+            with mock.patch.dict(self.gws.TASKS, {"gen-video": fake_junk}), \
+                    mock.patch.object(self.gws, "_tasks_available", return_value=avail):
+                with self.assertRaises(tl.TimelineError) as ctx:
+                    tl.fx_gpu("gpu4", m["id"], "gen-video", route="worker")
+            leftover = list((tl.TL_ROOT / "gpu4" / "media").glob("*_ai_gpu_*.mp4"))
+        finally:
+            tl.TL_ROOT, tl.result_cache.CACHE_ROOT = orig
+        self.assertIn("клип отклонён", str(ctx.exception))
+        self.assertEqual(leftover, [])
 
 
 class ValidationAndEgressTests(unittest.TestCase):

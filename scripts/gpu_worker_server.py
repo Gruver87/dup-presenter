@@ -7,7 +7,8 @@ Contract used by the montage studio (scripts/worker_mesh.py):
   POST /task/remove-bg         raw image bytes -> PNG with alpha (rembg, isnet-general-use)
   POST /task/upscale?scale=2|4 raw image bytes -> PNG (Real-ESRGAN x4plus via spandrel)
   POST /task/image-to-3d?model=auto|trellis|triposr  raw image bytes -> GLB (TRELLIS MIT when installed, else TripoSR)
-  POST /task/gen-video?model=ltx|svd&frames=49&fps=24&prompt=...  raw image bytes -> MP4 (LTX-Video default, Apache-2.0; svd fallback)
+  POST /task/gen-video?model=ltx|svd&profile=draft|cinema&frames=49&fps=24&prompt=...  raw image bytes -> MP4
+                                  draft: LTX 768x512 or SVD 1024x576. profile=cinema is refused: neither model is native 1920x1080.
   POST /task/gen-2d?model=auto|flux|sdxl&aspect=16:9&seed=0&steps=4  JSON {"prompt": "..."} -> PNG (auto: FLUX.1-schnell if HF_TOKEN set, else SDXL-Turbo)
 Every route except /health/live requires "Authorization: Bearer <WORKER_TOKEN>".
 Task responses carry "X-Worker-Model" with the model that actually produced the result.
@@ -89,8 +90,25 @@ def _trellis_status() -> str:
     elif not (iu.find_spec("flash_attn") or iu.find_spec("xformers")):
         status = "для TRELLIS нужен flash_attn или xformers (разреженное внимание)"
     else:
-        os.environ.setdefault("ATTN_BACKEND", "flash_attn" if iu.find_spec("flash_attn") else "xformers")
-        os.environ.setdefault("SPARSE_ATTN_BACKEND", os.environ["ATTN_BACKEND"])
+        # TRELLIS only accepts ATTN_BACKEND/SPARSE_ATTN_BACKEND in ("xformers", "flash_attn") and
+        # silently defaults to flash_attn otherwise; a bogus preset (e.g. SPARSE_ATTN_BACKEND=spconv
+        # in the pod env) would then select flash_attn even when only xformers is installed and crash
+        # the model load with a masked ImportError. Normalize both vars before importing trellis.
+        has_flash = iu.find_spec("flash_attn") is not None
+        has_xformers = iu.find_spec("xformers") is not None
+
+        def _pick_attn(value: str) -> str:
+            value = (value or "").strip().lower()
+            if value == "flash_attn" and not has_flash and has_xformers:
+                return "xformers"
+            if value == "xformers" and not has_xformers and has_flash:
+                return "flash_attn"
+            if value in ("xformers", "flash_attn"):
+                return value
+            return "flash_attn" if has_flash else "xformers"
+
+        os.environ["ATTN_BACKEND"] = _pick_attn(os.environ.get("ATTN_BACKEND", ""))
+        os.environ["SPARSE_ATTN_BACKEND"] = _pick_attn(os.environ.get("SPARSE_ATTN_BACKEND", ""))
         os.environ.setdefault("SPCONV_ALGO", "native")
         try:
             import trellis.pipelines  # noqa: F401
@@ -127,6 +145,8 @@ def _models_status() -> dict[str, Any]:
         "gen_2d": "FLUX.1-schnell" if has_hf else "SDXL-Turbo",
         "flux_token_present": has_hf,
         "gen_video": "LTX-Video",
+        "gen_video_profile": "draft",
+        "gen_video_cinema": "refused: LTX 768x512 and SVD 1024x576 are not native 1920x1080",
         "image_to_3d": img3d,
     }
     if trellis_st != "ok":
@@ -394,6 +414,15 @@ def task_gen_video(raw: bytes, params: dict[str, str]) -> tuple[bytes, str]:
     model = (params.get("model") or "ltx").strip().lower()
     if model not in ("ltx", "svd"):
         raise TaskError(400, "model: ltx или svd")
+    profile = (params.get("profile") or "draft").strip().lower()
+    if profile not in ("draft", "cinema"):
+        raise TaskError(400, "profile: draft или cinema")
+    if profile == "cinema":
+        raise TaskError(
+            409,
+            "cinema refused: LTX 768x512 and SVD 1024x576 are not native 1920x1080; "
+            "run scripts/cinema_preflight.py before any paid render",
+        )
 
     img = _open_image(raw)
     seed = _int_param(params, "seed", 42, 0, 2**31 - 1)
@@ -547,6 +576,8 @@ async def run_task(name: str, request: Request) -> Response:
         headers = {"X-Worker-Seconds": f"{time.time() - _STATE['since']:.1f}"}
         if _STATE["model"]:
             headers["X-Worker-Model"] = str(_STATE["model"])
+        if name == "gen-video":
+            headers["X-Worker-Profile"] = "draft"
         return Response(content=data, media_type=ctype, headers=headers)
     except TaskError as exc:
         _STATE["failed"] += 1

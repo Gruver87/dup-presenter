@@ -10,8 +10,14 @@ if (-not $npx) {
     exit 1
 }
 
-Write-Host "[remotion-skills] running: npx remotion skills add"
-npx --yes remotion skills add
+$localRemotion = Join-Path $Root "node_modules\.bin\remotion.cmd"
+if (Test-Path $localRemotion) {
+    Write-Host "[remotion-skills] running: $localRemotion skills add"
+    & $localRemotion skills add
+} else {
+    Write-Host "[remotion-skills] local remotion missing; running: npx remotion skills add"
+    npx --yes remotion skills add
+}
 if ($LASTEXITCODE -ne 0) {
     Write-Error "remotion skills add failed with exit $LASTEXITCODE"
     exit $LASTEXITCODE
