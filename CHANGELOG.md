@@ -8,6 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.67
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/51061699887
+GHCR Docker publish run: https://github.com/Gruver87/dup-presenter/actions/runs/51061699888
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/51060667054
 CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/51058458822
 
 - **Cinema preflight, fail-closed.** `scripts/cinema_preflight.py` refuses a cinema render when the
