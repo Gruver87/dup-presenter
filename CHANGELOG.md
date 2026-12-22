@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.67] - 2026-12-22
+
+Target release: v0.1.67
+
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/51058458822
+
 - **Cinema preflight, fail-closed.** `scripts/cinema_preflight.py` refuses a cinema render when the
   output is below native 1920×1080, when LTX/SVD/Wan draft sizes are offered as cinema, when Wan 2.2
   A14B is not BF16 on ≥80 GB VRAM and RAM, or when the cost estimate exceeds the budget.
