@@ -4,6 +4,10 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.68] - 2026-12-22
+
+Target release: v0.1.68
+
 - **Theme worlds stay pinned.** Each of the 19 themes keeps one illustrated world on every slide. 9:16 draws a vertical scene for that world.
 - **Style kits.** Brand kits `atelier-gold`, `signal-reel`, `porcelain-editorial`, `sage-studio`, `ember-editorial`, and `matcha-brief` ship with the new palettes. Caption styles `minimal` and `highlight` are valid on a brand kit.
 - **Editorial type.** Themes `obsidian_gold`, `porcelain_ink`, `ember_ink`, `paper_warm`, and `sage_studio` set titles in bundled Literata. Other themes stay on Inter.
