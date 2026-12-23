@@ -6,23 +6,23 @@
 
 # DUP Presenter
 
+**English** · [Русский](README.ru.md)
+
 [![CI](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/dup-presenter.svg)](https://pypi.org/project/dup-presenter/)
 [![Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-presenter)
 [![Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-presenter?utm_source=badge)
 
-**Декларативный 3D-видеодвижок для разработчиков: JSON/Markdown → озвучка TTS, караоке-субтитры, рендер 3D-слайдов (Remotion 4 + Three.js) и звук −16 LUFS без ручного монтажа.**
+**Declarative 3D video engine for developers: JSON/Markdown to TTS voice, karaoke captions, Remotion 4 + Three.js slide render, and −16 LUFS audio, without manual editing.**
 
-Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
+## What it does
 
-## Что делает
+- Builds a presentation from `decks/<slug>.json` (or Markdown to a deck).
+- Generates voice (Edge / Silero / Kokoro), word-level captions, and music with ducking.
+- Renders Remotion 4 in 16:9, 9:16, and 1:1, with themes and 30 slide templates.
+- Masters audio to **−16 LUFS**, runs the Media QA Gate, and writes a Publish Pack (`srt`/`vtt`/chapters/metadata).
 
-- Собирает презентацию из `decks/<slug>.json` (или Markdown → deck).
-- Генерирует голос (Edge / Silero / Kokoro), word-level субтитры, музыку с ducking.
-- Рендерит Remotion 4 (16:9, 9:16 и 1:1), темы и 30 шаблонов слайдов.
-- Мастерит аудио до **−16 LUFS**, гоняет Media QA Gate, кладёт Publish Pack (`srt`/`vtt`/chapters/metadata).
-
-## Быстрый старт
+## Quick start
 
 ```powershell
 .\scripts\first_run.ps1
@@ -30,52 +30,52 @@ python scripts/console_server.py --open
 # http://127.0.0.1:8790
 ```
 
-### Быстрый цикл: бриф → кадры → draft → master
+### Short cycle: brief to stills to draft to master
 
-Команды сверены с `scripts/draft_from_prompt.py` и `scripts/build_deck.py`:
+Commands match `scripts/draft_from_prompt.py` and `scripts/build_deck.py`:
 
 ```powershell
-# 1) Черновик колоды из промпта (offline template, без LLM)
+# 1) Draft a deck from a prompt (offline template, no LLM)
 python scripts/draft_from_prompt.py "SaaS launch in 90 seconds" --lang en --mode template --write --overwrite
 # → decks/<slug>.json + deck_doctor estimates
 
-# 2) Быстрый предпросмотр кадров (нужен Node / Remotion)
+# 2) Fast still preview (needs Node / Remotion)
 python scripts/build_deck.py decks/<slug>.json --preview-stills --offline-only
 # → out/<slug>_stills/
 
-# 3) Быстрый draft MP4 (0.5×, не трогает master)
+# 3) Fast draft MP4 (0.5×, does not replace the master)
 python scripts/build_deck.py decks/<slug>.json --render --draft --offline-only
 # → out/<slug>_draft.mp4
 
-# 4) Финальный 1080p master
+# 4) Final 1080p master
 python scripts/build_deck.py decks/<slug>.json --render --offline-only --overwrite
 # → out/<slug>.mp4
 ```
 
-Готовый демо-путь (после `first_run`):
+Demo path after `first_run`:
 
 ```powershell
 python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offline-only --overwrite
 # → out/studio-universal-demo-v2.mp4
 ```
 
-Новичкам: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
+New here: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md) · Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
 
-### Установка
+### Install
 
-| Способ | Команда / артефакт |
+| Method | Command / artifact |
 |--------|-------------------|
 | PyPI / uv | `pip install dup-presenter` · `uvx dup-presenter` (MCP) · `dup-presenter-console` |
 | Docker | `ghcr.io/gruver87/dup-presenter` (`lite` / `full`) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) |
-| Windows portable | `.\scripts\build_zip.ps1` → `dist/dup-presenter-*-win-portable.zip` (лёгкий `.exe`, **без** Chromium внутри) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E |
+| Windows portable | `.\scripts\build_zip.ps1` → `dist/dup-presenter-*-win-portable.zip` (small `.exe`, **no** Chromium inside) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E |
 
-## Демо (клик по превью → MP4)
+## Demos (click a preview to open the MP4)
 
-Полный каталог и SaaS-деки: [`docs/SHOWCASE.md`](docs/SHOWCASE.md).
+Full catalog and SaaS decks: [`docs/SHOWCASE.md`](docs/SHOWCASE.md).
 
 ### DUP Labs Universe — Director's Cut
 
-| Русская | English |
+| Russian | English |
 |---|---|
 | [![Universe RU](docs/media/dup-labs-universe-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-labs-universe-director-cut/dup-labs-universe-director-cut.mp4) | [![Universe EN](docs/media/dup-labs-universe-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/tag/media-dup-labs-universe-director-cut-en) |
 
@@ -84,13 +84,13 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 
 ### DUP Protocol Cosmos
 
-| Русская | English |
+| Russian | English |
 |---|---|
 | [![Protocol Cosmos RU](docs/media/dup-protocol-cosmos-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos.mp4) | [![Protocol Cosmos EN](docs/media/dup-protocol-cosmos-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-protocol-cosmos/dup-protocol-cosmos-en.mp4) |
 
 ### DUP ProofPack cinema
 
-| Русская | English |
+| Russian | English |
 |---|---|
 | [![ProofPack RU](docs/media/dup-proofpack-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-ru.mp4) | [![ProofPack EN](docs/media/dup-proofpack-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-proofpack-cinema/dup-proofpack-cinema-en.mp4) |
 
@@ -100,19 +100,19 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 
 ### DUP Agent Roomba cinema
 
-| Русская | English |
+| Russian | English |
 |---|---|
 | [![Roomba RU](docs/media/dup-agent-roomba-cinema-ru-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-ru.mp4) | [![Roomba EN](docs/media/dup-agent-roomba-cinema-en-thumb.jpg)](https://github.com/Gruver87/dup-presenter/releases/download/media-dup-agent-roomba-cinema/dup-agent-roomba-cinema-en.mp4) |
 
 </details>
 
-Локальный smoke: `python scripts/build_deck.py decks/studio-universal-demo-v2.json` (без `--render` — только схема).
+Local smoke: `python scripts/build_deck.py decks/studio-universal-demo-v2.json` (without `--render`, schema only).
 
-## Консоль
+## Console
 
-| Русский | English |
+| Russian | English |
 |---------|---------|
-| ![07 · монтажная студия: экспорт MP4 с печатью ProofPack (RU)](docs/console/console-ru.png) | ![07 · editing studio: MP4 export with ProofPack seal (EN)](docs/console/console-en.png) |
+| ![07 · editing studio: MP4 export with ProofPack seal (RU)](docs/console/console-ru.png) | ![07 · editing studio: MP4 export with ProofPack seal (EN)](docs/console/console-en.png) |
 
 ## Pipeline
 
@@ -120,26 +120,26 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm −16 LUFS → Media QA → publish pack
 ```
 
-Архитектура: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · схема: [`docs/DECK_SCHEMA.md`](docs/DECK_SCHEMA.md).
+Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · schema: [`docs/DECK_SCHEMA.md`](docs/DECK_SCHEMA.md).
 
 ## MCP (Cursor / Claude)
 
-По умолчанию `--profile core` (**18** инструментов). На первом экране — **основной путь рендера/QA (10)**:
+Default `--profile core` (**18** tools). The first screen lists the **main render/QA path (10)**:
 
-| Tool | Зачем |
+| Tool | Purpose |
 |------|--------|
-| `list_decks` | Найти deck |
-| `draft_from_prompt` | Черновик из брифа |
-| `deck_doctor` | Техпроверка |
-| `critique_deck` | Креативный разбор |
-| `preview_stills` | Кадры до полного рендера |
-| `render_deck` | Собрать MP4 |
-| `render_status` | Статус рендера |
+| `list_decks` | Find a deck |
+| `draft_from_prompt` | Draft from a brief |
+| `deck_doctor` | Technical check |
+| `critique_deck` | Creative review |
+| `preview_stills` | Stills before a full render |
+| `render_deck` | Build the MP4 |
+| `render_status` | Render status |
 | `run_media_qa` | Media QA Gate |
-| `build_publish_pack` | Текст/метаданные для публикации |
-| `make_short_cutdown` | Short из длинного deck |
+| `build_publish_pack` | Publish text and metadata |
+| `make_short_cutdown` | Short cut from a long deck |
 
-Полный каталог — **49 tools** / **49** full (`--profile full`). Матрица: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+Full catalog: **49 tools** / **49** full (`--profile full`). Matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
 
 ```json
 {
@@ -152,21 +152,21 @@ deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm �
 }
 ```
 
-Или: `uvx dup-presenter` / `pip install dup-presenter` → `dup-presenter` MCP entry.
+Or: `uvx dup-presenter` / `pip install dup-presenter` → `dup-presenter` MCP entry.
 
-## Документация
+## Documentation
 
-- [`docs/TEMPLATES.md`](docs/TEMPLATES.md) — 30 шаблонов + темы
+- [`docs/TEMPLATES.md`](docs/TEMPLATES.md) — 30 templates and themes
 - [`docs/EXTRAS.md`](docs/EXTRAS.md) — Idea Engine, Thumbnail Studio, Video Pack
-- [`docs/CONSOLE.md`](docs/CONSOLE.md) — веб-консоль
-- [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) — первые шаги
+- [`docs/CONSOLE.md`](docs/CONSOLE.md) — web console
+- [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) — first steps
 - [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) — Docker / one-click
 
-Локальные unit-тесты с UI-recorder: `python -m playwright install --with-deps chromium` (как в CI). Без этого один Playwright-тест может упасть с «Executable doesn't exist» — это окружение, не регрессия движка.
+Local unit tests that use the UI recorder: `python -m playwright install --with-deps chromium` (same as CI). Without that, one Playwright test can fail with “Executable doesn't exist”. That is the environment, not an engine regression.
 
-## Лицензия
+## License
 
-- **Код `dup-presenter`:** MIT ([`LICENSE`](LICENSE)).
-- **Remotion:** бесплатно для индивидуальных разработчиков и команд **до 3 человек**; для более крупных команд нужна коммерческая лицензия Remotion ([условия](https://www.remotion.dev/docs/license/pricing)).
-- Silero (MIT), Kokoro (Apache-2.0), faster-whisper (MIT); Edge TTS — онлайн-сервис Microsoft.
-- Дисклеймер: [`DISCLAIMER.md`](DISCLAIMER.md).
+- **`dup-presenter` code:** MIT ([`LICENSE`](LICENSE)).
+- **Remotion:** free for individual developers and teams of **up to 3 people**; larger teams need a commercial Remotion license ([terms](https://www.remotion.dev/docs/license/pricing)).
+- Silero (MIT), Kokoro (Apache-2.0), faster-whisper (MIT); Edge TTS is a Microsoft online service.
+- Disclaimer: [`DISCLAIMER.md`](DISCLAIMER.md).
