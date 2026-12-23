@@ -6,12 +6,12 @@
 
 # DUP Presenter
 
-**English** · [Русский](README.ru.md)
-
 [![CI](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml/badge.svg)](https://github.com/Gruver87/dup-presenter/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/dup-presenter.svg)](https://pypi.org/project/dup-presenter/)
 [![Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-presenter)
 [![Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-presenter?utm_source=badge)
+
+**English** | [Русский](README.ru.md)
 
 **Declarative 3D video engine for developers: JSON/Markdown to TTS voice, karaoke captions, Remotion 4 + Three.js slide render, and −16 LUFS audio, without manual editing.**
 
@@ -59,7 +59,7 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 # → out/studio-universal-demo-v2.mp4
 ```
 
-New here: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md) · Russian guide: [`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md).
+New here: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
 
 ### Install
 
@@ -68,6 +68,38 @@ New here: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CON
 | PyPI / uv | `pip install dup-presenter` · `uvx dup-presenter` (MCP) · `dup-presenter-console` |
 | Docker | `ghcr.io/gruver87/dup-presenter` (`lite` / `full`) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) |
 | Windows portable | `.\scripts\build_zip.ps1` → `dist/dup-presenter-*-win-portable.zip` (small `.exe`, **no** Chromium inside) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E |
+
+## MCP (Cursor / Claude)
+
+Default `--profile core` (**18** tools). The first screen lists the **main render/QA path (10)**:
+
+| Tool | Purpose |
+|------|--------|
+| `list_decks` | Find a deck |
+| `draft_from_prompt` | Draft from a brief |
+| `deck_doctor` | Technical check |
+| `critique_deck` | Creative review |
+| `preview_stills` | Stills before a full render |
+| `render_deck` | Build the MP4 |
+| `render_status` | Render status |
+| `run_media_qa` | Media QA Gate |
+| `build_publish_pack` | Publish text and metadata |
+| `make_short_cutdown` | Short cut from a long deck |
+
+Full catalog: **49 tools** / **49** full (`--profile full`). Matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
+
+```json
+{
+  "mcpServers": {
+    "dup-presenter": {
+      "command": "python",
+      "args": ["scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+Or: `uvx dup-presenter` / `pip install dup-presenter` → `dup-presenter` MCP entry.
 
 ## Demos (click a preview to open the MP4)
 
@@ -121,38 +153,6 @@ deck JSON/MD → validate → TTS + captions → Remotion render → loudnorm �
 ```
 
 Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · schema: [`docs/DECK_SCHEMA.md`](docs/DECK_SCHEMA.md).
-
-## MCP (Cursor / Claude)
-
-Default `--profile core` (**18** tools). The first screen lists the **main render/QA path (10)**:
-
-| Tool | Purpose |
-|------|--------|
-| `list_decks` | Find a deck |
-| `draft_from_prompt` | Draft from a brief |
-| `deck_doctor` | Technical check |
-| `critique_deck` | Creative review |
-| `preview_stills` | Stills before a full render |
-| `render_deck` | Build the MP4 |
-| `render_status` | Render status |
-| `run_media_qa` | Media QA Gate |
-| `build_publish_pack` | Publish text and metadata |
-| `make_short_cutdown` | Short cut from a long deck |
-
-Full catalog: **49 tools** / **49** full (`--profile full`). Matrix: [`docs/MCP_TOOL_MAP.md`](docs/MCP_TOOL_MAP.md).
-
-```json
-{
-  "mcpServers": {
-    "dup-presenter": {
-      "command": "python",
-      "args": ["scripts/mcp_server.py"]
-    }
-  }
-}
-```
-
-Or: `uvx dup-presenter` / `pip install dup-presenter` → `dup-presenter` MCP entry.
 
 ## Documentation
 

@@ -1,5 +1,3 @@
-[English](README.md) · **Русский**
-
 <p align="center">
   <a href="https://github.com/Gruver87">
     <img src="https://raw.githubusercontent.com/Gruver87/Gruver87/main/assets/card-dup-presenter.png" alt="dup-presenter — Interactive 3D & Cinema Production Studio" width="880" />
@@ -17,6 +15,8 @@
 [![DUP Presenter MCP server – card on Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter/badges/card.svg)](https://glama.ai/mcp/servers/Gruver87/dup-presenter)
 [![DUP Presenter MCP on mcprush](https://mcprush.com/badge/dup-presenter-mcp/score.svg)](https://mcprush.com/to/dup-presenter-mcp?ref=badge)
 [![DUP Presenter — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-gruver87-dup-presenter?utm_source=badge)
+
+[English](README.md) | **Русский**
 
 **Declarative 3D Product Presentation Engine** by **DUP Labs** (JSON/Markdown deck → neural TTS + STFT de-esser + dynamic music ducking + word-level karaoke captions → Remotion 4 3D slides & cosmic themes → broadcast `−16 LUFS` 1080p/9:16 MP4 + fail-closed Media QA Gate + Publish Pack).
 
