@@ -4,6 +4,12 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+## [0.1.70] - 2027-01-02
+
+Target release: v0.1.70
+
+CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/53215640801
+
 - **Simple Wizard.** The console opens on a three-step path: topic and director, storyboard review, then CPU draft → storyboard → master MP4. **Pro / Engineer** opens the full studio. The top bar keeps the local / free-internet / paid-after-price choice visible. `ready` stays false.
 - **First-run preset.** `decks/ru-quickstart.json` is a short Russian deck with music off. The wizard button **Открыть готовый пример** loads it. The build step shows elapsed seconds from the job clock. Windows can start the studio with `START_STUDIO.bat`.
 - **Russian word timings.** Offline Silero clips without Edge word boundaries use local faster-whisper `small`. If that model cannot load, captions stay on the labelled length estimate.

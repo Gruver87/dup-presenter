@@ -1,6 +1,6 @@
 ﻿# DUP Presenter — documentation hub
 
-Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.69** · MCP **49** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter). The console opens in **Simple Wizard**; `START_STUDIO.bat` starts it on Windows.
+Canonical repo: [`Gruver87/dup-presenter`](https://github.com/Gruver87/dup-presenter) · software tag **v0.1.70** · MCP **49** tools · [Glama](https://glama.ai/mcp/servers/Gruver87/dup-presenter). The console opens in **Simple Wizard**; `START_STUDIO.bat` starts it on Windows.
 
 ## Pick your corridor
 
