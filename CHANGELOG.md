@@ -9,7 +9,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 - **Russian word timings.** Offline Silero clips without Edge word boundaries use local faster-whisper `small`. If that model cannot load, captions stay on the labelled length estimate.
 - **Picture gate.** Media QA refuses a master whose sampled interior frames are all one flat colour. Storyboard frames that are missing, tiny, or single-colour are refused before approval.
 - **`deck_doctor` CLI.** `python scripts/deck_doctor.py decks/<slug>.json` prints the report and exits non-zero when the deck is not ready.
-- **llms.txt** names the current package tag.
+- **Local planner fallback.** If Ollama cannot answer, the wizard builds an offline template and keeps that reason on the storyboard step. Cloud planner keys stay split: DeepSeek uses `DUP_LLM_API_KEY`, OpenAI uses `OPENAI_API_KEY`.
+- **Docs.** Beginner pages, `llms.txt`, the docs hub, and the GitHub profile note name the Simple Wizard, `ru-quickstart`, and the current package tag.
+- **CI.** The env registry no longer names `LD_LIBRARY_PATH` unless a committed script reads it. Qwen egress tests sign approvals with a fixture HMAC key, so Linux CI does not need Windows Credential Manager.
 
 ## [0.1.69] - 2026-12-22
 

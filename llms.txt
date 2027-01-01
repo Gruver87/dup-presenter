@@ -9,7 +9,7 @@ Glama: https://glama.ai/mcp/servers/Gruver87/dup-presenter
 
 ## Start
 
-- [Getting started](docs/GETTING_STARTED.md): three steps, Windows-first
+- [Getting started](docs/GETTING_STARTED.md): three steps, Windows-first. Console opens in Simple Wizard; ready example `decks/ru-quickstart.json`; Windows `START_STUDIO.bat`.
 - [One-click](docs/ONE_CLICK.md): scripts/first_run.ps1 + Docker lite/full
 - [Docs hub](docs/README.md): audience corridors
 - [Docs discipline](docs/DOCS_DISCIPLINE.md): how to maintain docs / TDQS / honesty

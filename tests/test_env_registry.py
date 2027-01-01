@@ -38,14 +38,30 @@ _ENV_LIKE_LITERAL = re.compile(
 )
 
 
+def _git_tracked() -> set[str]:
+    """CI checks out committed files only. Untracked WIP must not change this gate."""
+    proc = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "-z", "--", "scripts", "dup_presenter"],
+        check=True,
+        capture_output=True,
+    )
+    return {rel for rel in proc.stdout.decode("utf-8").split("\0") if rel}
+
+
 def _shipped_sources() -> list[Path]:
+    tracked = _git_tracked()
     out = []
     for p in sorted((ROOT / "scripts").rglob("*")):
         rel = p.relative_to(ROOT).as_posix()
         if p.suffix not in {".py", ".mjs"} or rel.startswith(("scripts/_", "scripts/experiments/")):
             continue
+        if rel not in tracked:
+            continue
         out.append(p)
-    out.extend(sorted((ROOT / "dup_presenter").rglob("*.py")))
+    out.extend(
+        p for p in sorted((ROOT / "dup_presenter").rglob("*.py"))
+        if p.relative_to(ROOT).as_posix() in tracked
+    )
     return [p for p in out if p.name != "env_registry.py"]
 
 

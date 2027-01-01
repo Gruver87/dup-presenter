@@ -20,7 +20,7 @@ Presenter refuses broken inputs instead of painting green. This page maps common
 
 | Message / behaviour | Meaning | Fix |
 |---------------------|---------|-----|
-| `deck doctor refused to render` | Schema / assets / estimates failed | Run doctor via MCP or `python -c` + `deck_doctor.load_and_diagnose`; fix listed errors |
+| `deck doctor refused to render` | Schema / assets / estimates failed | `python scripts/deck_doctor.py decks/<slug>.json`; fix listed errors |
 | Missing local screenshot / recording | Path under `public/` absent | Capture UI or point deck at an existing asset |
 | Edge TTS / network errors with `--offline-only` | Privacy Lock blocks egress TTS | Expected — use Silero/Kokoro offline engines |
 | Remotion / Chromium crash | Headless browser missing | Re-run `npm ci`; Docker `full` includes Chromium |

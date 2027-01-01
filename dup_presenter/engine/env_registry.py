@@ -167,7 +167,6 @@ REGISTRY: tuple[EnvVar, ...] = (
     EnvVar("XDG_DATA_HOME", "system", "system", "XDG data directory (Linux/macOS)"),
     EnvVar("PYTHONIOENCODING", "system", "system", "Python stdio encoding"),
     EnvVar("PLAYWRIGHT_BROWSERS_PATH", "dir", "system", "Playwright browser cache used by the console env doctor", on_invalid="ignore"),
-    EnvVar("LD_LIBRARY_PATH", "path_list", "system", "Linux library search path used by the Colab trainer to expose CUDA libs", on_invalid="ignore"),
 )
 
 BY_NAME: dict[str, EnvVar] = {v.name: v for v in REGISTRY}

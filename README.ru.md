@@ -30,6 +30,7 @@
 .\scripts\first_run.ps1
 python scripts/console_server.py --open
 # http://127.0.0.1:8790
+# Windows: START_STUDIO.bat
 ```
 
 **Быстрый цикл** (бриф → кадры → draft → master; флаги сверены с CLI):
@@ -96,7 +97,7 @@ decks/<slug>.json  (или examples/*.md -> scripts/md_deck.py)
 1. Fail-closed валидация схемы + deck_doctor + опциональный Claim Audit (--audit-repo)
 2. Озвучка RU (Edge TTS dmitry + офлайн Silero v5 eugene) / EN (Kokoro-82M v1.0 am_michael)
    + STFT де-эссер + детектор речи для динамического дакинга музыки
-   + пословные тайминги субтитров (Edge WordBoundary RU / локальный faster-whisper ASR EN)
+   + пословные тайминги субтитров (Edge WordBoundary RU; иначе локальный faster-whisper: `base.en` для EN, `small` для RU)
    + процедурные SFX (transition whoosh + UI pop)
 3. Рендер в Remotion 4 (TransitionSeries fade/slide/wipe/whip-pan/light-leak/zoom-blur/flash-cut/glitch-cut + 12 тем + 30 шаблонов слайдов, включая `before_after`, `cinema_stage`, `universe_inside_3d`, `brain_graph_3d`, `silicon_inside_3d` и 2 специализированных 3D-шаблона радара)
 4. Мастеринг звука в -16.0 LUFS / -1.5 dBTP (two-pass ffmpeg loudnorm, 48 kHz AAC 320 kbps)

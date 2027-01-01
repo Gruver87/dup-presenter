@@ -86,6 +86,11 @@ class TestDocsHubDrift(unittest.TestCase):
         self.assertIn("docs/GETTING_STARTED.md", text)
         version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
         self.assertIn(f"Tag: v{version}", text)
+        hub = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"software tag **v{version}**", hub)
+        profile = (ROOT / ".github" / "REPO_PROFILE.md").read_text(encoding="utf-8")
+        self.assertIn(f"`v{version}`", profile)
+        self.assertIn(f"`dup-presenter=={version}`", profile)
 
     def test_getting_started_names_demo_deck(self) -> None:
         for rel in ("docs/GETTING_STARTED.md", "docs/GETTING_STARTED.ru.md"):

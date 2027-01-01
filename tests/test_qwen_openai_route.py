@@ -18,6 +18,16 @@ import secret_guard  # noqa: E402
 
 QWEN_HOST = "token-plan.ap-southeast-1.maas.aliyuncs.com"
 PLACEHOLDER = "TEST_PLACEHOLDER_NOT_A_KEY"
+TEST_MAC_KEY = b"\x11" * 32
+_KEY_PATCH = mock.patch.object(secret_guard, "_approval_mac_key", lambda create: TEST_MAC_KEY)
+
+
+def setUpModule() -> None:
+    _KEY_PATCH.start()
+
+
+def tearDownModule() -> None:
+    _KEY_PATCH.stop()
 
 
 class QwenRouteTests(unittest.TestCase):

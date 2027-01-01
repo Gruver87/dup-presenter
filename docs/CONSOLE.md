@@ -18,7 +18,7 @@ The console opens in **Simple Wizard** on every load: idea and director → visu
 |--------------------|------------------|
 | ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
 
-Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` from live `:8790` (0.1.48). UI chrome.
+Screenshots: `docs/console/console-{ru,en}.png` + `console-editor-{ru,en}.png` from live `:8790` (0.1.48). They show the older chrome. Current load opens **Simple Wizard**.
 
 ## Order
 
