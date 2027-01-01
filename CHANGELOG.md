@@ -8,6 +8,9 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 Target release: v0.1.70
 
+PyPI OIDC run: https://github.com/Gruver87/dup-presenter/actions/runs/53217496401
+GHCR Docker publish run: https://github.com/Gruver87/dup-presenter/actions/runs/53217496417
+CI verify (bump): https://github.com/Gruver87/dup-presenter/actions/runs/53216850640
 CI verify (pre-bump): https://github.com/Gruver87/dup-presenter/actions/runs/53215640801
 
 - **Simple Wizard.** The console opens on a three-step path: topic and director, storyboard review, then CPU draft → storyboard → master MP4. **Pro / Engineer** opens the full studio. The top bar keeps the local / free-internet / paid-after-price choice visible. `ready` stays false.
