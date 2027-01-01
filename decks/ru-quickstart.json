@@ -1,0 +1,120 @@
+{
+  "slug": "ru-quickstart",
+  "lang": "ru",
+  "brand": "DUP LABS",
+  "theme": "glacier_signal",
+  "aspect": "16:9",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "burn_captions": true,
+  "caption_style": "karaoke",
+  "transition_style": "fade",
+  "transition_frames": 12,
+  "sfx_enabled": true,
+  "sfx_volume": 0.08,
+  "music": {
+    "enabled": false,
+    "volume": 0.06,
+    "duck_db": -12.0
+  },
+  "background": {
+    "enabled": false,
+    "provider": "pixabay"
+  },
+  "voice": {
+    "engine": "silero_v5_ru",
+    "lang": "ru",
+    "speaker": "eugene",
+    "rate": "96%",
+    "mode": "single"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "tag": "СТАРТ",
+      "type": "hero_3d",
+      "title": "Первый ролик на этом компьютере",
+      "subtitle": "Музыка выключена, голос локальный",
+      "voice_text": "Это первый короткий ролик локальной студии. Музыка выключена, голос уже лежит на диске.",
+      "pills": [
+        {
+          "name": "офлайн",
+          "color": "#2563eb"
+        },
+        {
+          "name": "без музыки",
+          "color": "#0ea5e9"
+        },
+        {
+          "name": "проверка",
+          "color": "#64748b"
+        }
+      ],
+      "cube_faces": [
+        "ДЕКА",
+        "ГОЛОС",
+        "MP4",
+        "QA",
+        "CPU",
+        "RU"
+      ],
+      "voice_ssml": "<speak><prosody rate=\"96%\">Это первый короткий ролик локальной студии.<break time=\"250ms\"/> Музыка выключена, голос уже лежит на диске.</prosody></speak>"
+    },
+    {
+      "id": "s2",
+      "tag": "ШАГИ",
+      "type": "timeline",
+      "title": "Три проверки, не одна",
+      "voice_text": "Сначала среда. Потом колода. В конце готовый файл проходит проверку звука и картинки.",
+      "bullets": [
+        {
+          "title": "Среда",
+          "desc": "Node, Python и FFmpeg на месте"
+        },
+        {
+          "title": "Колода",
+          "desc": "Этот JSON готов к сборке"
+        },
+        {
+          "title": "Файл",
+          "desc": "MP4 проходит Media QA"
+        }
+      ],
+      "voice_ssml": "<speak><prosody rate=\"96%\">Сначала среда.<break time=\"250ms\"/> Потом колода.<break time=\"250ms\"/> В конце готовый файл проходит проверку звука и картинки.</prosody></speak>"
+    },
+    {
+      "id": "s3",
+      "tag": "ДАЛЬШЕ",
+      "type": "outro_3d",
+      "title": "Дальше своя тема",
+      "subtitle": "Этот пример не требует облачных ключей",
+      "url": "github.com/Gruver87/dup-presenter",
+      "tagline": "docs/GETTING_STARTED.md",
+      "badges": [
+        {
+          "name": "ru-quickstart",
+          "color": "#2563eb"
+        },
+        {
+          "name": "offline-only",
+          "color": "#0ea5e9"
+        },
+        {
+          "name": "eugene",
+          "color": "#64748b"
+        }
+      ],
+      "cube_faces": [
+        "ТЕМА",
+        "КАДР",
+        "QA",
+        "CPU",
+        "RU",
+        "OK"
+      ],
+      "voice_text": "Дальше можно написать свою тему. Этот пример не требует облачных ключей.",
+      "voice_ssml": "<speak><prosody rate=\"96%\">Дальше можно написать свою тему.<break time=\"250ms\"/> Этот пример не требует облачных ключей.</prosody></speak>"
+    }
+  ]
+}

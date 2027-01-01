@@ -31,12 +31,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze_project import read_lines, redact_line  # noqa: E402
 from llm_client import LLMError, chat_completion  # noqa: E402
 from stock_media import StockMediaError, validate_query  # noqa: E402
-from ru_speech import LATIN_RU  # noqa: E402
+from ru_speech import LATIN_RU, normalize_ru_ssml  # noqa: E402
 
 OLLAMA_HOST = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen2.5:7b"
 NUM_CTX = 12288
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 5
 FACTS_BUDGET_CHARS = 18_000
 CODE_MAX_SPAN = 14
 CODE_LINE_CAP = 110
@@ -70,7 +70,7 @@ Hard rules:
 10. Reply with JSON ONLY matching the schema.
 11. background_query (optional): 2-4 English words describing a free stock video for the slide, e.g. "server room" or "code on screen". Latin letters and spaces only; empty string if no fit.
 12. kpi slide: kpis = 1-4 items {"value": "...", "label": "...", "quote": "..."}. value is a measurable identifier, count, size, version, or duration. quote is one EXACT sentence copied from FACTS that contains the value; the value must refer to the same thing as the label. Never round, compute, or invent. KPI labels must NOT claim health, soak, audit, pass/fail, mainnet, production, stable or proven; put such claims in bullets with source_ids. If FACTS has no fitting numbers, do not use kpi.
-13. quote slide: title is ONE EXACT sentence copied verbatim from FACTS (at most 220 characters), shown as a quotation; subtitle is the source name (for example README or a file path from FACTS). Never paraphrase or invent a quote. The same claim rules as KPI apply: no health, soak, audit, pass/fail, mainnet, production, stable or proven statements in a quote. If no suitable sentence exists, do not use quote.
+13. quote slide: title is ONE EXACT sentence copied verbatim from FACTS (at most 220 characters), shown as a quotation. Do not translate the quotation; keep the source language. subtitle is the source name (for example README or a file path from FACTS). Never paraphrase or invent a quote. The same claim rules as KPI apply: no health, soak, audit, pass/fail, mainnet, production, stable or proven statements in a quote. If no suitable sentence exists, do not use quote.
 14. ui_recording slide: use it ONLY when section AVAILABLE UI RECORDINGS lists at least one file. recording.src must be copied exactly from that list. Describe the recording only through its file name; do not claim anything else about what is on screen. If the list is empty, do not use ui_recording.
 
 JSON schema:
@@ -113,7 +113,7 @@ SYSTEM_PROMPT = """Ты редактор коротких обзорных пр�
 10. Ответ — ТОЛЬКО JSON по схеме, без пояснений.
 11. background_query (необязательно): 2–4 английских слова для бесплатного стокового видео к слайду, например "server room" или "code on screen". Только латиница и пробелы; пустая строка, если подходящего нет.
 12. kpi-слайд: kpis = 1–4 элемента {"value": "...", "label": "...", "quote": "..."}. value — измеряемый идентификатор, количество, размер, версия или длительность. quote — ОДНО точное предложение из FACTS, содержащее value; value должно относиться именно к тому, что написано в label. Не округляй, не вычисляй, не выдумывай. В label kpi НЕ пиши заявления о здоровье, soak, аудите, pass/fail, mainnet, production, stable, proven — такие утверждения выноси в bullets с source_ids. Если подходящих чисел в FACTS нет — kpi не используй.
-13. quote-слайд: title — ОДНО точное предложение из FACTS, дословно (не длиннее 220 символов), показывается как цитата; subtitle — название источника (например README или путь к файлу из FACTS). Не перефразируй и не выдумывай цитату. Для quote действуют те же запреты, что и для kpi: никаких заявлений о здоровье, soak, аудите, pass/fail, mainnet, production, stable, proven. Если подходящего предложения нет — quote не используй.
+13. quote-слайд: title — ОДНО точное предложение из FACTS, дословно (не длиннее 220 символов), показывается как цитата. Цитату не переводи: оставь язык источника. subtitle — название источника (например README или путь к файлу из FACTS), остальной текст слайда по-русски. Не перефразируй и не выдумывай цитату. Для quote действуют те же запреты, что и для kpi: никаких заявлений о здоровье, soak, аудите, pass/fail, mainnet, production, stable, proven. Если подходящего предложения нет — quote не используй. Описания bullets пиши русскими фразами; латинские статусные строки из FACTS перескажи по-русски и не копируй их целиком.
 14. ui_recording-слайд: используй ТОЛЬКО если в разделе AVAILABLE UI RECORDINGS есть хотя бы один файл. recording.src копируй дословно из этого списка. Описывай запись только через её имя файла; не утверждай ничего больше о том, что показано на экране. Если список пуст — ui_recording не используй.
 
 Схема JSON:
@@ -430,6 +430,56 @@ def validate_quote_slide(s: dict, facts: dict, tag: str) -> list[str]:
     return []
 
 
+def quote_candidates(facts: dict, limit: int = 8) -> list[str]:
+    """Verbatim FACTS sentences that a quote slide may use. Never invents wording."""
+    from deck_constants import QUOTE_MAX_CHARS
+
+    found: list[str] = []
+    seen: set[str] = set()
+    for doc in facts.get("docs") or []:
+        text = str(doc.get("text") or "")
+        for raw in re.split(r"(?<=[.!?])\s+", text):
+            sentence = re.sub(r"\s+", " ", raw).strip().strip("\"'")
+            if not sentence or sentence in seen:
+                continue
+            probe = {"title": sentence, "subtitle": str(doc.get("path") or "")}
+            if validate_quote_slide(probe, facts, "quote"):
+                continue
+            if len(sentence) > QUOTE_MAX_CHARS:
+                continue
+            seen.add(sentence)
+            found.append(sentence)
+            if len(found) >= limit:
+                return found
+    return found
+
+
+def normalize_ru_plan_voice(plan: dict) -> dict:
+    """Rewrite Russian voice_text into the Cyrillic spellings Silero can speak."""
+    slides = plan.get("slides")
+    if not isinstance(slides, list):
+        return plan
+    changed = False
+    out_slides = []
+    for slide in slides:
+        if not isinstance(slide, dict):
+            out_slides.append(slide)
+            continue
+        voice = str(slide.get("voice_text") or "")
+        spoken = normalize_ru_ssml(voice) if voice else voice
+        if spoken != voice:
+            slide = dict(slide)
+            slide["voice_text"] = spoken
+            changed = True
+        out_slides.append(slide)
+    if not changed:
+        return plan
+    fitted = dict(plan)
+    fitted["slides"] = out_slides
+    print("[plan] normalized Russian voice_text to Cyrillic", file=sys.stderr)
+    return fitted
+
+
 def list_ui_recordings(directory: Path = UI_RECORDINGS_DIR) -> list[str]:
     """Recordings the planner may reference: `ui_recordings/<slug>.mp4` files under public/, sorted.
 
@@ -474,7 +524,8 @@ def validate_plan(plan: dict, facts: dict, lang: str = "ru", recordings: set[str
 
     slides = plan.get("slides")
     if not isinstance(slides, list) or not (min_slides <= len(slides) <= 12):
-        return [f"slides must be a list of {min_slides}..12 items"]
+        got = len(slides) if isinstance(slides, list) else type(slides).__name__
+        return [f"slides must be a list of {min_slides}..12 items; got {got}"]
     if slides[0].get("type") != "hero_3d":
         errors.append("first slide must be hero_3d")
     if slides[-1].get("type") != "outro_3d":
@@ -508,8 +559,10 @@ def validate_plan(plan: dict, facts: dict, lang: str = "ru", recordings: set[str
             )
         elif lang == "en" and cyrillic_ratio(voice) > 0.05:
             errors.append(f"{tag}: voice_text must be English (no Cyrillic letters); rewrite it fully in English")
+        # A quotation stays in the source language. Translating it would no longer be verbatim.
+        lang_fields = ("subtitle",) if stype == "quote" else ("title", "subtitle")
         if lang == "ru":
-            for field in ("title", "subtitle"):
+            for field in lang_fields:
                 text = str(s.get(field, ""))
                 if text and cyrillic_ratio(text) < RU_MIN_RATIO_TEXT and len(text) > 12:
                     errors.append(f"{tag}: {field} must be in Russian; rewrite it in Russian")
@@ -518,7 +571,7 @@ def validate_plan(plan: dict, facts: dict, lang: str = "ru", recordings: set[str
                 if desc and cyrillic_ratio(desc) < RU_MIN_RATIO_TEXT:
                     errors.append(f"{tag}: bullet description must be in Russian: {desc[:60]!r}")
         else:
-            for field in ("title", "subtitle"):
+            for field in lang_fields:
                 text = str(s.get(field, ""))
                 if text and cyrillic_ratio(text) > 0.05:
                     errors.append(f"{tag}: {field} must be in English (no Cyrillic)")
@@ -600,6 +653,31 @@ def example_code_slide(facts: dict) -> str:
     return json.dumps(example, ensure_ascii=False)
 
 
+def fit_plan_slide_count(plan: dict, slides_n: int | None, min_slides: int = 3) -> dict:
+    """Drop extra middle slides when the model returns more than the deck allows.
+
+    Keeps the opening hero_3d and closing outro_3d. Does not invent slides.
+    """
+    slides = plan.get("slides")
+    if not isinstance(slides, list) or len(slides) < 2:
+        return plan
+    limit = 12
+    if isinstance(slides_n, int) and slides_n > 0:
+        limit = min(12, max(min_slides, slides_n))
+    if len(slides) <= limit:
+        return plan
+    first, last = slides[0], slides[-1]
+    if not isinstance(first, dict) or not isinstance(last, dict):
+        return plan
+    if first.get("type") != "hero_3d" or last.get("type") != "outro_3d":
+        return plan
+    kept = [first, *slides[1:-1][: max(limit - 2, 0)], last]
+    print(f"[plan] trimmed slides {len(slides)} -> {len(kept)} (limit {limit})", file=sys.stderr)
+    fitted = dict(plan)
+    fitted["slides"] = kept
+    return fitted
+
+
 def ask_plan(facts: dict, model: str, host: str, feedback: str | None, previous: dict | None,
              slides_n: int | None, raw_dir: Path, provider: str = "ollama", lang: str = "ru",
              min_slides: int = 3) -> dict:
@@ -643,6 +721,13 @@ def ask_plan(facts: dict, model: str, host: str, feedback: str | None, previous:
             last_errors = [f"invalid JSON: {exc}"]
             print(f"[plan] attempt {attempt}: invalid JSON, retrying")
             continue
+        if not isinstance(plan, dict):
+            last_errors = ["plan JSON must be an object"]
+            print(f"[plan] attempt {attempt}: plan is not an object, retrying")
+            continue
+        plan = fit_plan_slide_count(plan, slides_n, min_slides=min_slides)
+        if lang == "ru":
+            plan = normalize_ru_plan_voice(plan)
         last_errors = validate_plan(plan, facts, lang=lang, recordings=set(recordings), min_slides=min_slides)
         if not last_errors:
             print(f"[plan] attempt {attempt}: valid plan with {len(plan['slides'])} slides")
@@ -650,6 +735,13 @@ def ask_plan(facts: dict, model: str, host: str, feedback: str | None, previous:
         print(f"[plan] attempt {attempt}: {len(last_errors)} validation error(s), retrying")
         for err in last_errors:
             print(f"[plan]   - {err}")
+        if any("quote" in err for err in last_errors):
+            candidates = quote_candidates(facts)
+            if candidates:
+                last_errors = list(last_errors) + [
+                    "quote title must be copied exactly from one of these FACTS sentences: "
+                    + " | ".join(candidates)
+                ]
     raise PlanError("Plan failed validation after retries:\n- " + "\n- ".join(last_errors))
 
 
@@ -828,6 +920,8 @@ def main() -> int:
     parser.add_argument("--voice-mode", choices=["single", "podcast"], default="single")
     parser.add_argument("--no-captions", action="store_true", help="Disable burned-in captions on video")
     args = parser.parse_args()
+    from console_system import _load_user_env_into_os
+    _load_user_env_into_os()
 
     work = ROOT / "work" / args.slug
     versions_dir = work / "versions"

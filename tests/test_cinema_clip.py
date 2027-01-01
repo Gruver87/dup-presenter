@@ -262,6 +262,7 @@ class CinemaClipValidationTests(unittest.TestCase):
                 "freeze_spans": [],
                 "max_freeze_sec": 0.0,
                 "duration_sec": 10.0,
+                "picture": {"picture_present": True, "flat_frames": 0, "samples": []},
             }
             resolved = {"width": 1920, "height": 1080, "total_seconds": 10.0}
             with mock.patch.object(media_qa, "_probe_streams", return_value=probe), mock.patch.object(

@@ -74,6 +74,27 @@ class QuoteSlideTests(QuoteFixture):
     def test_quote_type_is_in_planner_vocabulary(self) -> None:
         self.assertIn("quote", plan_deck.SLIDE_TYPES)
 
+    def test_russian_deck_keeps_verbatim_english_quote_title(self) -> None:
+        plan = {
+            "brand": "DUP LABS",
+            "slides": [
+                {"type": "hero_3d", "tag": "A", "title": "Демонстрация проекта", "subtitle": "Короткий обзор",
+                 "voice_text": "Это короткий обзор проекта.", "bullets": []},
+                {
+                    "type": "quote",
+                    "tag": "Q",
+                    "title": "Manual orders run only on KuCoin spot.",
+                    "subtitle": "README.md",
+                    "voice_text": "Цитата из руководства описывает ручные ордера.",
+                    "bullets": [],
+                },
+                {"type": "outro_3d", "tag": "O", "title": "Конец обзора", "subtitle": "Спасибо за внимание",
+                 "voice_text": "На этом обзор закончен.", "bullets": []},
+            ],
+        }
+        errors = plan_deck.validate_plan(plan, self.facts, lang="ru")
+        self.assertFalse([e for e in errors if "quote" in e.lower() or "Russian" in e], errors)
+
     def test_plan_with_valid_quote_has_no_quote_errors(self) -> None:
         plan = {
             "brand": "DUP LABS",

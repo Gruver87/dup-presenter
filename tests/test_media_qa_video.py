@@ -67,6 +67,23 @@ class VideoQAGateTests(unittest.TestCase):
         qa = media_qa._measure_video_qa(clip, 3.5)
         self.assertEqual(qa["black_defects"], [], f"opening black should be a legitimate fade-in: {qa}")
 
+    def test_flat_gray_clip_has_no_picture(self) -> None:
+        clip = self._clip("flat_gray", [("gray", 4.0)])
+        qa = media_qa._measure_video_qa(clip, 4.0)
+        self.assertFalse(qa["picture"]["picture_present"], qa["picture"])
+        self.assertEqual(qa["picture"]["flat_frames"], 3)
+
+    def test_patterned_clip_has_picture(self) -> None:
+        out = self.tmp / "pattern.mp4"
+        cmd = [
+            str(self.ffmpeg), "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-t", "3", "-i", "testsrc=s=320x180:r=30",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out),
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
+        qa = media_qa._measure_video_qa(out, 3.0)
+        self.assertTrue(qa["picture"]["picture_present"], qa["picture"])
+
 
 class VideoQAFfmpegSelectionTests(unittest.TestCase):
     def test_fail_closed_when_no_candidate_has_filters(self) -> None:

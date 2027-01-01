@@ -31,10 +31,19 @@ def _deck(title: str = "Intro", order: str = "a") -> dict:
     }
 
 
+def _write_frame(path: Path, color: tuple[int, int, int], accent: tuple[int, int, int] = (240, 240, 20)) -> None:
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (480, 270), color)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((24, 24, 220, 120), fill=accent)
+    image.save(path, format="JPEG", quality=85)
+
+
 def _fake_extractor(calls: list):
     def extract(mp4: Path, t_sec: float, out_jpg: Path) -> None:
         calls.append((t_sec, out_jpg.name))
-        out_jpg.write_bytes(b"\xff\xd8" + b"x" * 4096)
+        _write_frame(out_jpg, (12, 28, 48))
 
     return extract
 
@@ -191,6 +200,28 @@ class StoryboardGateTests(unittest.TestCase):
 
         with self.assertRaises(sg.StoryboardGateError):
             sg.build_storyboard(SLUG, root=self.root, extract_frame=lazy)
+
+    def test_blank_frame_is_refused(self) -> None:
+        self._record_draft()
+
+        def blank(mp4: Path, t: float, out: Path) -> None:
+            from PIL import Image
+
+            Image.new("RGB", (480, 270), (128, 128, 128)).save(out, format="JPEG", quality=85)
+
+        with self.assertRaises(sg.StoryboardGateError) as raised:
+            sg.build_storyboard(SLUG, root=self.root, extract_frame=blank)
+        self.assertIn("однотонный", str(raised.exception))
+
+    def test_tiny_frame_reports_byte_size(self) -> None:
+        self._record_draft()
+
+        def tiny(mp4: Path, t: float, out: Path) -> None:
+            out.write_bytes(b"\xff\xd8" + b"x" * 20)
+
+        with self.assertRaises(sg.StoryboardGateError) as raised:
+            sg.build_storyboard(SLUG, root=self.root, extract_frame=tiny)
+        self.assertIn("слишком маленький", str(raised.exception))
 
     def test_slug_traversal_is_refused(self) -> None:
         for bad in ("../escape", "a/b", "", "x" * 80):

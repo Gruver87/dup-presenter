@@ -141,6 +141,28 @@ class ProviderParsingTests(unittest.TestCase):
             resolved = arc.resolve_asset(cands[0])
         self.assertTrue(resolved["asset_url"].endswith("~large.jpg"))
 
+    def test_nasa_http_manifest_href_upgrades_to_https(self) -> None:
+        candidate = {
+            "source": "nasa",
+            "source_id": "GSFC_20140421_EarthOrbit_m11525",
+            "kind": "video",
+        }
+        manifest = {
+            "collection": {
+                "items": [
+                    {"href": "http://images-assets.nasa.gov/video/GSFC_20140421_EarthOrbit_m11525/GSFC_20140421_EarthOrbit_m11525~orig.mov"},
+                    {"href": "http://images-assets.nasa.gov/video/GSFC_20140421_EarthOrbit_m11525/GSFC_20140421_EarthOrbit_m11525~medium.mp4"},
+                    {"href": "http://evil.example.com/video/nope~medium.mp4"},
+                ]
+            }
+        }
+        with mock.patch.object(arc, "http_json", return_value=manifest):
+            resolved = arc.resolve_asset(candidate)
+        self.assertEqual(
+            resolved["asset_url"],
+            "https://images-assets.nasa.gov/video/GSFC_20140421_EarthOrbit_m11525/GSFC_20140421_EarthOrbit_m11525~medium.mp4",
+        )
+
     def test_wikimedia_licence_and_nc_rejection(self) -> None:
         payload = {
             "query": {

@@ -40,13 +40,13 @@ from tts_engines import KOKORO_VOICE_CATALOG  # noqa: E402
 
 VOICE_CATALOG = {
     "ru": [
-        {"id": "dmitry", "label": "Dmitry — мужской (онлайн, нужен интернет; офлайн → Eugene)"},
-        {"id": "svetlana", "label": "Svetlana — женский (онлайн, нужен интернет; офлайн → Eugene)"},
-        {"id": "eugene", "label": "Eugene — мужской (офлайн)"},
-        {"id": "xenia", "label": "Xenia — женский (чистый)"},
-        {"id": "aidar", "label": "Aidar — мужской"},
-        {"id": "baya", "label": "Baya — женский"},
-        {"id": "kseniya", "label": "Kseniya — женский"},
+        {"id": "eugene", "label": "Eugene — мужской (офлайн, этот компьютер)"},
+        {"id": "xenia", "label": "Xenia — женский (офлайн)"},
+        {"id": "aidar", "label": "Aidar — мужской (офлайн)"},
+        {"id": "baya", "label": "Baya — женский (офлайн)"},
+        {"id": "kseniya", "label": "Kseniya — женский (офлайн)"},
+        {"id": "dmitry", "label": "Dmitry — мужской (онлайн; если сети нет, будет Eugene)"},
+        {"id": "svetlana", "label": "Svetlana — женский (онлайн; если сети нет, будет Eugene)"},
     ],
     "en": [
         *[{"id": v["id"], "label": f"Kokoro · {v['label']}"} for v in KOKORO_VOICE_CATALOG],
@@ -466,7 +466,13 @@ def provider_info() -> dict[str, Any]:
         cloud_models.remove(env_model)
         cloud_models.insert(0, env_model)
     ollama_online, live_models = _probe_ollama(timeout=1.5)
-    ollama_models = live_models if live_models else ["qwen2.5:14b", "qwen2.5:7b"]
+    from env_doctor import pick_local_planner
+
+    planner = pick_local_planner(live_models if ollama_online else [])
+    preferred = str(planner.get("model") or "")
+    ollama_models = list(live_models)
+    if preferred and preferred in ollama_models:
+        ollama_models = [preferred] + [name for name in ollama_models if name != preferred]
     sys_info = system_status(ollama_online=ollama_online, ollama_models=live_models)
     return {
         # Local by default: deck text stays on this computer unless the user explicitly picks the cloud provider.
@@ -475,7 +481,7 @@ def provider_info() -> dict[str, Any]:
         "cloud_model": env_model,
         "cloud_models": cloud_models,
         "ollama_online": ollama_online,
-        "ollama_model": ollama_models[0],
+        "ollama_model": preferred,
         "ollama_models": ollama_models,
         "system": sys_info,
         "voices": VOICE_CATALOG,

@@ -95,6 +95,8 @@ class ConsoleUiSmokeTests(unittest.TestCase):
         try:
             page.goto(f"http://127.0.0.1:{self.port}/", wait_until="load")
             page.wait_for_timeout(800)
+            page.click("#proModeBtn")
+            page.wait_for_timeout(300)
             ui_lang = page.evaluate("document.documentElement.lang")
             nav_first = page.locator('[data-tab="new"]').inner_text().strip()
             opened = []

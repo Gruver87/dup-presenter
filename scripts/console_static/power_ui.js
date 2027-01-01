@@ -23,15 +23,41 @@
     try { return await r.json(); } catch { return { ok: false, error: `HTTP ${r.status}` }; }
   }
 
+  function applyInternet(state) {
+    if (!state) return;
+    if (typeof window.applyInternetState === "function") window.applyInternetState(state);
+    else if (typeof window.refreshInternetState === "function") window.refreshInternetState(true);
+  }
+
   function render() {
-    const seg = $("powerSeg");
-    if (!seg || !STATE) return;
-    seg.querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b.dataset.pm === STATE.mode));
+    if (!STATE) return;
+    document.querySelectorAll(".power-seg").forEach((seg) => {
+      seg.querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b.dataset.pm === STATE.mode));
+    });
     const line = $("powerLine");
     if (line) {
       line.textContent = STATE.mode === "paid_confirm" ? "Платное — только после окна с ценой" : STATE.mode === "local" ? "Офлайн · лёгкий режим" : "Платное заблокировано";
       line.className = "power-line " + STATE.mode;
       line.title = MODE_HINT[STATE.mode] || "";
+    }
+    const inet = STATE.internet_state || {};
+    const where = $("studioWhereLine");
+    if (where) {
+      where.textContent = STATE.mode === "local" || inet.enabled === false
+        ? "Где считать: этот компьютер, без интернета"
+        : inet.online === false
+          ? "Где считать: интернет включён, но сети сейчас нет"
+          : "Где считать: интернет включён";
+    }
+    const studioLine = $("studioPowerLine");
+    if (studioLine) {
+      studioLine.textContent = STATE.mode === "local"
+        ? "Сейчас: этот компьютер, интернет выключен"
+        : STATE.mode === "paid_confirm"
+          ? "Сейчас: интернет включён, платное только после окна с ценой"
+          : inet.online === false
+            ? "Сейчас: интернет разрешён, но сети нет. Платное закрыто"
+            : "Сейчас: интернет включён, платное закрыто";
     }
     document.querySelectorAll("[data-power-badge]").forEach((el) => {
       el.textContent = STATE.label;
@@ -42,7 +68,12 @@
 
   async function refresh(force) {
     const d = await getJSON(force ? "/api/power?force=1" : "/api/power");
-    if (d && d.ok) { STATE = d; render(); window.dispatchEvent(new CustomEvent("dup-power", { detail: d })); }
+    if (d && d.ok) {
+      STATE = d;
+      render();
+      applyInternet(d.internet_state);
+      window.dispatchEvent(new CustomEvent("dup-power", { detail: d }));
+    }
     return STATE;
   }
 
@@ -51,8 +82,8 @@
     if (!d.ok) { await dialog({ title: "Режим не переключён", body: esc(d.error || "ошибка"), ok: "Понятно" }); return STATE; }
     STATE = d;
     render();
+    applyInternet(d.internet_state);
     window.dispatchEvent(new CustomEvent("dup-power", { detail: d }));
-    if (typeof window.refreshInternetState === "function") window.refreshInternetState(true);
     return STATE;
   }
 
@@ -145,16 +176,13 @@
   };
 
   function wire() {
-    const seg = $("powerSeg");
-    if (seg) {
+    document.querySelectorAll(".power-seg").forEach((seg) => {
       seg.addEventListener("click", (e) => {
         const b = e.target.closest("[data-pm]");
         if (b && (!STATE || b.dataset.pm !== STATE.mode)) setMode(b.dataset.pm);
       });
       seg.querySelectorAll("[data-pm]").forEach((b) => { b.title = MODE_HINT[b.dataset.pm] || ""; });
-    }
-    const inet = $("internetToggleBtn");
-    if (inet) inet.addEventListener("click", () => setTimeout(() => refresh(), 700));
+    });
     refresh();
   }
 

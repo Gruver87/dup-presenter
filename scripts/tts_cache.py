@@ -3,7 +3,7 @@
 Keys every cached slide utterance on the exact inputs that determine its audio and
 word timings: schema/DSP version, mode (single|podcast), language, speaker(s), base
 rate, pacing spec, phrasing/SSML, spoken text (or dialogue turns), pronunciation table
-digest, and ASR availability for English clips.
+digest, and ASR availability for English and Russian clips.
 
 Cached captions and speech_windows are stored with offset_sec=0.0 and shifted by the
 caller's `voice_delay_sec` on read, so reordering slides or changing transition frames
@@ -40,11 +40,13 @@ def pronunciation_digest(mapping: dict[str, str]) -> str:
 
 
 def asr_state_tag(lang: str) -> str:
-    """Tag describing local ASR availability for English word alignment."""
-    if lang != "en":
+    """Tag describing local ASR availability for English and Russian word alignment."""
+    if lang not in ("en", "ru"):
         return "none"
     has_fw = importlib.util.find_spec("faster_whisper") is not None
-    return "faster_whisper:base.en" if has_fw else "estimated"
+    if not has_fw:
+        return "estimated"
+    return "faster_whisper:base.en" if lang == "en" else "faster_whisper:small"
 
 
 def _normalize_pacing(pacing_spec: Any) -> dict[str, Any] | None:

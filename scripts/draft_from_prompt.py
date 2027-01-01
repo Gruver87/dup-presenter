@@ -3,8 +3,9 @@
 World-parity draft UX (Gamma / SlideStream pattern): enter a prompt or paste a
 doc, get a Presenter deck plus duration/render estimates before any Remotion run.
 
-Default mode is offline ``template`` (deterministic). LLM modes fail closed —
-never silently substitute templates while claiming LLM authorship.
+Default mode is offline ``template`` (deterministic). Explicit cloud LLM modes
+fail closed. Local ``ollama`` mode uses ``dup-presenter`` and falls back to
+templates only when the Ollama API is unreachable, with ``source="template"``.
 
 Usage:
   python scripts/draft_from_prompt.py "SaaS launch in 90 seconds"
@@ -27,10 +28,13 @@ if str(SCRIPTS) not in sys.path:
 
 from deck_doctor import DeckDoctorError, diagnose_deck  # noqa: E402
 from idea_engine import (  # noqa: E402
+    DEFAULT_OLLAMA_HOST,
+    DEFAULT_OLLAMA_MODEL,
     IdeaDeckExistsError,
     IdeaEngineError,
     generate_ideas,
     idea_to_deck,
+    ollama_api_available,
     write_idea_deck,
 )
 
@@ -82,6 +86,10 @@ def draft_from_prompt(
     write: bool = False,
     overwrite: bool = False,
     count: int = 1,
+    director_archetype: str = "",
+    aspect: str = "",
+    speaker: str = "",
+    host: str = "",
 ) -> dict[str, Any]:
     """Generate idea(s) → first deck + doctor estimates. Optional write to decks/."""
     topic = _load_prompt(prompt, file_path)
@@ -95,6 +103,26 @@ def draft_from_prompt(
     if not (1 <= n <= 5):
         raise DraftFromPromptError("count must be in 1..5")
 
+    ollama_host = str(host or DEFAULT_OLLAMA_HOST).strip() or DEFAULT_OLLAMA_HOST
+    fallback_reason = ""
+    if mode_l == "ollama":
+        if not str(model or "").strip():
+            model = DEFAULT_OLLAMA_MODEL
+        if not ollama_api_available(ollama_host):
+            fallback_reason = (
+                f"Ollama недоступна по {ollama_host}; черновик собран офлайн-шаблоном, "
+                "это не ответ локальной модели."
+            )
+            mode_l = "template"
+
+    if director_archetype:
+        from director_engine import ARCHETYPES, DirectorEngineError, direct_idea
+
+        if director_archetype not in ARCHETYPES:
+            raise DraftFromPromptError(f"director_archetype must be one of: {', '.join(ARCHETYPES)}")
+        if not genre or genre == "investor_pitch":
+            genre = str(ARCHETYPES[director_archetype]["genre"])
+
     try:
         ideas_payload = generate_ideas(
             topic,
@@ -103,6 +131,7 @@ def draft_from_prompt(
             count=n,
             mode=mode_l,
             model=model or "",
+            host=ollama_host,
         )
     except IdeaEngineError as exc:
         raise DraftFromPromptError(str(exc)) from exc
@@ -110,6 +139,14 @@ def draft_from_prompt(
     ideas = ideas_payload.get("ideas") or []
     if not ideas:
         raise DraftFromPromptError("idea engine returned zero ideas")
+
+    if director_archetype:
+        try:
+            ideas[0] = direct_idea(ideas[0], director_archetype, aspect=aspect or None)
+        except DirectorEngineError as exc:
+            raise DraftFromPromptError(str(exc)) from exc
+    if speaker:
+        ideas[0]["speaker"] = speaker
 
     try:
         deck = idea_to_deck(ideas[0], slug=slug, brand=brand)
@@ -149,6 +186,9 @@ def draft_from_prompt(
         "ok": True,
         "schema": "dup-draft-from-prompt/1",
         "source": ideas_payload.get("source") or mode_l,
+        "fallback": bool(fallback_reason),
+        "fallback_reason": fallback_reason,
+        "model": model if not fallback_reason and mode_l == "ollama" else "",
         "topic": topic[:240],
         "slug": deck.get("slug"),
         "slides": len(deck.get("slides") or []),
@@ -158,6 +198,7 @@ def draft_from_prompt(
             "title": ideas[0].get("title"),
             "genre": ideas[0].get("genre"),
             "hook": ideas[0].get("hook"),
+            "director_archetype": ideas[0].get("director_archetype", ""),
         },
         "doctor": {
             "errors": doctor.get("errors") or [],
@@ -165,8 +206,12 @@ def draft_from_prompt(
             "estimates": estimates,
         },
         "honesty": (
-            "template ideas are offline/deterministic; "
-            "LLM modes fail closed and never silent-fallback to templates"
+            fallback_reason
+            or (
+                "template ideas are offline/deterministic; "
+                "explicit LLM mode fails closed if the provider answers with an error; "
+                "offline template fallback happens only when the local Ollama API is unreachable"
+            )
         ),
         "next": [
             "Review doctor.errors (must be empty before master render)",
@@ -188,6 +233,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--slug", default="")
     ap.add_argument("--brand", default="DUP LABS")
     ap.add_argument("--count", type=int, default=1)
+    ap.add_argument("--director-archetype", choices=["shorts_hook", "analytical_doc", "product_keynote", "storytelling"], default="")
+    ap.add_argument("--aspect", choices=["16:9", "9:16", "1:1"], default="")
+    ap.add_argument("--speaker", default="", help="Optional voice id, validated against the deck language")
     ap.add_argument("--write", action="store_true", help="Write decks/<slug>.json")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--include-deck", action="store_true", help="Print full deck JSON in stdout")
@@ -205,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
             write=bool(args.write),
             overwrite=bool(args.overwrite),
             count=int(args.count),
+            director_archetype=args.director_archetype,
+            aspect=args.aspect,
+            speaker=args.speaker,
         )
     except DraftFromPromptError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)

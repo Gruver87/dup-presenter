@@ -40,12 +40,12 @@ from theme_catalog import THEME_IDS  # noqa: E402
 
 DECKS_DIR = ROOT / "decks"
 DEFAULT_OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
-DEFAULT_OLLAMA_MODEL = os.environ.get("DUP_IDEA_MODEL", "qwen2.5:14b")
+DEFAULT_OLLAMA_MODEL = os.environ.get("DUP_IDEA_MODEL", "dup-presenter")
 # LLM request budget. CPU 14B models need minutes; override with DUP_IDEA_TIMEOUT_SEC (fail-closed on bad values).
 def _resolve_llm_timeout_sec(raw: str | None) -> float:
     """Parse DUP_IDEA_TIMEOUT_SEC; invalid or non-positive values raise instead of silently falling back."""
     if raw is None or not str(raw).strip():
-        return 90.0
+        return 300.0
     try:
         val = float(raw)
     except ValueError as exc:
@@ -768,6 +768,16 @@ def _cloud_chat_content(
     return res.content
 
 
+def ollama_api_available(host: str = DEFAULT_OLLAMA_HOST, timeout_sec: float = 2.0) -> bool:
+    """Return True only when the local Ollama tags endpoint answers."""
+    url = f"{str(host or DEFAULT_OLLAMA_HOST).rstrip('/')}/api/tags"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout_sec) as resp:
+            return 200 <= int(resp.status) < 300
+    except (OSError, urllib.error.URLError, TimeoutError, ValueError):
+        return False
+
+
 def call_llm_json(
     provider: str,
     system_prompt: str,
@@ -838,11 +848,13 @@ def call_llm_json(
         )
 
     if mode == "openai":
-        api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("DUP_LLM_API_KEY") or ""
-        base_url = (os.environ.get("DUP_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
-        oa_model = model or os.environ.get("DUP_LLM_MODEL") or "gpt-4o-mini"
+        # Qwen on this machine is configured as an OpenAI-compatible endpoint:
+        # OPENAI_API_KEY + OPENAI_BASE_URL + OPENAI_MODEL. Do not reuse the DeepSeek URL.
+        api_key = os.environ.get("OPENAI_API_KEY") or ""
+        base_url = (os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+        oa_model = model or os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
         if not api_key:
-            raise IdeaEngineError("OpenAI provider requires OPENAI_API_KEY (or DUP_LLM_API_KEY)")
+            raise IdeaEngineError("OpenAI provider requires OPENAI_API_KEY")
         return _extract_json_object(
             _cloud_chat_content("OpenAI", base_url, api_key, oa_model, system_prompt, user_prompt, max_tokens)
         )
@@ -1497,6 +1509,10 @@ def idea_to_deck(
             "fallback_speaker": "eugene",
         }
     )
+    if str(idea.get("voice_rate") or "").strip():
+        voice["rate"] = str(idea["voice_rate"]).strip()
+    if str(idea.get("speaker") or "").strip():
+        voice["speaker"] = str(idea["speaker"]).strip()
 
     slides: list[dict[str, Any]] = []
     for idx, src in enumerate(raw_slides, 1):
@@ -1507,10 +1523,13 @@ def idea_to_deck(
             "id": f"s{idx}",
             "tag": str(src.get("tag") or f"STEP {idx}").upper(),
             "type": stype,
+            "template_id": str(src.get("template_id") or stype),
             "title": str(src.get("title") or "").strip(),
             "subtitle": str(src.get("subtitle") or "").strip(),
             "voice_text": str(src.get("voice_text") or "").strip(),
         }
+        if src.get("camera_variant"):
+            slide["camera_variant"] = str(src["camera_variant"])
         if stype == "hero_3d":
             slide["pills"] = src.get("pills") or [
                 {"name": "DUP Presenter", "color": "#00f0ff"},
@@ -1608,6 +1627,17 @@ def idea_to_deck(
         "voice": voice,
         "slides": slides,
     }
+    if idea.get("director_preset"):
+        from director_presets import apply_director_preset
+
+        deck = apply_director_preset(deck, str(idea["director_preset"]), override_existing=True)
+        # A Wizard aspect selection is an explicit user choice and must win over the preset default.
+        selected_aspect = str(idea.get("aspect") or "").strip()
+        if selected_aspect in ASPECT_DIMS:
+            deck["aspect"] = selected_aspect
+            deck["width"], deck["height"] = ASPECT_DIMS[selected_aspect]
+    if idea.get("director_archetype"):
+        deck["director_archetype"] = str(idea["director_archetype"])
     # Fail-closed verification against build_deck schema!
     try:
         validate_deck(deck)

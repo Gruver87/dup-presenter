@@ -57,6 +57,7 @@ from director_presets import (  # noqa: E402
     DirectorPresetError,
     apply_director_preset,
 )
+from director_engine import ARCHETYPES  # noqa: E402
 from fetch_repo import (  # noqa: E402
     RepoFetchError,
     looks_like_remote,
@@ -263,7 +264,7 @@ def _post_generate(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> 
         return
     provider = "cloud" if body.get("provider") == "cloud" else "ollama"
     lang = "en" if body.get("lang") == "en" else "ru"
-    speaker = str(body.get("speaker") or (KOKORO_DEFAULT if lang == "en" else "dmitry")).strip()
+    speaker = str(body.get("speaker") or (KOKORO_DEFAULT if lang == "en" else "eugene")).strip()
     if speaker not in ALLOWED_SPEAKERS_BY_LANG[lang]:
         h._json(400, {"ok": False, "error": f"Голос {speaker!r} не подходит для языка {lang!r}"})
         return
@@ -437,6 +438,156 @@ def _post_ideas_to_deck(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict
     return
 
 
+def _wizard_base_slug(topic: str, archetype: str, explicit: str) -> str:
+    if explicit:
+        return explicit
+    genre = str(ARCHETYPES[archetype]["genre"])
+    return slugify_topic(f"{topic}-{genre}")
+
+
+def _wizard_free_slug(ctx: ConsoleCtx, base: str) -> str:
+    candidate = base[:63]
+    if not (ctx.decks_dir / f"{candidate}.json").is_file():
+        return candidate
+    for index in range(2, 100):
+        suffix = f"-{index}"
+        candidate = f"{base[: 63 - len(suffix)]}{suffix}"
+        if not (ctx.decks_dir / f"{candidate}.json").is_file():
+            return candidate
+    raise ValueError("Не удалось подобрать свободное имя для новой раскадровки.")
+
+
+def _post_wizard_draft(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
+    """POST /api/wizard/draft: create an archetype-directed deck for the Simple Wizard."""
+    from draft_from_prompt import DraftFromPromptError, draft_from_prompt
+    from env_doctor import pick_local_planner
+
+    topic = str(body.get("topic") or "").strip()
+    archetype = str(body.get("archetype") or "storytelling").strip()
+    aspect = str(body.get("aspect") or "16:9").strip()
+    lang = "en" if body.get("lang") == "en" else "ru"
+    speaker = str(body.get("speaker") or ("am_michael" if lang == "en" else "eugene")).strip()
+    force_new = body.get("force_new") is True
+    if len(topic) < 2:
+        h._json(400, {"ok": False, "error": "Введите тему длиной не менее двух символов."})
+        return
+    if archetype not in ARCHETYPES:
+        h._json(400, {"ok": False, "error": f"Неизвестный режиссёрский архетип: {archetype}"})
+        return
+    if aspect not in ASPECT_DIMS:
+        h._json(400, {"ok": False, "error": "aspect должен быть 16:9, 9:16 или 1:1"})
+        return
+    try:
+        base_slug = _wizard_base_slug(topic, archetype, str(body.get("slug") or "").strip())
+        existing_path = ctx.decks_dir / f"{base_slug}.json"
+        if existing_path.is_file() and not force_new and not str(body.get("slug") or "").strip():
+            deck = json.loads(existing_path.read_text(encoding="utf-8"))
+            h._json(
+                200,
+                {
+                    "ok": True,
+                    "slug": base_slug,
+                    "deck": deck,
+                    "idea": {
+                        "title": deck.get("title") or topic,
+                        "genre": str(ARCHETYPES[archetype]["genre"]),
+                        "hook": "",
+                        "director_archetype": str(deck.get("director_archetype") or archetype),
+                    },
+                    "source": "existing",
+                    "model": "",
+                    "fallback": False,
+                    "reused": True,
+                    "fallback_reason": "",
+                    "planner_note": (
+                        f"По этой теме уже есть раскадровка «{base_slug}». Открыта сохранённая версия. "
+                        "Чтобы собрать новую, нажмите «Сделать новую раскадровку»."
+                    ),
+                },
+            )
+            return
+        slug = _wizard_free_slug(ctx, base_slug) if force_new or existing_path.is_file() else base_slug
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        h._json(400, {"ok": False, "error": str(exc)})
+        return
+
+    planner = pick_local_planner()
+    draft_kwargs = {
+        "lang": lang,
+        "genre": str(ARCHETYPES[archetype]["genre"]),
+        "slug": slug,
+        "write": True,
+        "overwrite": False,
+        "count": 1,
+        "director_archetype": archetype,
+        "aspect": aspect,
+        "speaker": speaker,
+    }
+    fallback_reason = ""
+    try:
+        if planner["mode"] == "ollama":
+            try:
+                result = draft_from_prompt(
+                    topic,
+                    mode="ollama",
+                    model=str(planner["model"]),
+                    **draft_kwargs,
+                )
+            except DraftFromPromptError as local_exc:
+                result = draft_from_prompt(topic, mode="template", **draft_kwargs)
+                fallback_reason = (
+                    f"{planner['note']} Модель не ответила, поэтому раскадровка собрана офлайн-шаблоном. "
+                    f"Причина: {local_exc}"
+                )
+        else:
+            result = draft_from_prompt(topic, mode="template", **draft_kwargs)
+            fallback_reason = planner["note"]
+        if fallback_reason:
+            result["fallback"] = True
+            result["fallback_reason"] = fallback_reason
+        deck_path = ctx.decks_dir / f"{result['slug']}.json"
+        deck = json.loads(deck_path.read_text(encoding="utf-8"))
+    except (DraftFromPromptError, OSError, json.JSONDecodeError) as exc:
+        h._json(400, {"ok": False, "error": str(exc)})
+        return
+    source = "template" if result.get("fallback") else (result.get("source") or planner["mode"])
+    h._json(
+        200,
+        {
+            "ok": True,
+            "slug": result["slug"],
+            "deck": deck,
+            "idea": result["idea"],
+            "source": source,
+            "model": "" if result.get("fallback") else str(planner.get("model") or ""),
+            "fallback": bool(result.get("fallback")),
+            "reused": False,
+            "fallback_reason": str(result.get("fallback_reason") or ""),
+            "planner_note": str(result.get("fallback_reason") or planner.get("note") or ""),
+        },
+    )
+    return
+
+
+def _post_wizard_render(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
+    """POST /api/wizard/render: CPU-only, offline draft → reviewed storyboard → final MP4/QA."""
+    try:
+        slug = _valid_slug(str(body.get("slug") or ""))
+    except ValueError as exc:
+        h._json(400, {"ok": False, "error": str(exc)})
+        return
+    deck_path = ctx.decks_dir / f"{slug}.json"
+    if not deck_path.is_file():
+        h._json(404, {"ok": False, "error": f"Колода не найдена: {slug}"})
+        return
+    cmd = [sys.executable, str(ctx.scripts / "wizard_build.py"), slug]
+    if not srv.JOBS.start("wizard-build", slug, cmd):
+        h._json(409, {"ok": False, "error": "Уже идёт другая сборка. Дождитесь её завершения."})
+        return
+    h._json(202, {"ok": True, "slug": slug, "step": "wizard-build", "quality": "standard", "hw_accel": "cpu", "offline_only": True})
+    return
+
+
 def _post_save_deck(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
     """POST /api/save-deck."""
     try:
@@ -515,6 +666,12 @@ def _post_save_deck(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) ->
                 if vt:
                     target["voice_text"] = vt
                     target["voice_ssml"] = voice_ssml(vt, rate=voice.get("rate", "95%"))
+            if "camera_variant" in ed:
+                camera_variant = str(ed["camera_variant"] or "").strip()
+                if camera_variant not in {"center_push", "left_orbit", "right_orbit", "low_drift"}:
+                    h._json(400, {"ok": False, "error": f"Slide {target.get('id')}: unsupported camera_variant"})
+                    return
+                target["camera_variant"] = camera_variant
             if isinstance(ed.get("bullets"), list) and "bullets" in target:
                 for i, b_ed in enumerate(ed["bullets"]):
                     if i < len(target["bullets"]):
@@ -990,6 +1147,29 @@ def _post_scorm_pack(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -
     return
 
 
+def _resolved_for_qa(ctx: ConsoleCtx, slug: str) -> dict | None:
+    """Load the resolved deck that belongs to this slug. A foreign last-build file is ignored."""
+    candidates = (
+        ctx.root / "src" / "generated" / "resolved" / f"{slug}.json",
+        ctx.root / "src" / "generated" / "deck_resolved.json",
+        ctx.root / "work" / slug / "resolved_deck.json",
+    )
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(loaded, dict):
+            continue
+        if isinstance(loaded.get("resolved"), dict) and "slides" not in loaded:
+            loaded = loaded["resolved"]
+        if str(loaded.get("slug") or "") == slug:
+            return loaded
+    return None
+
+
 def _post_qa(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
     """POST /api/qa."""
     try:
@@ -1001,21 +1181,13 @@ def _post_qa(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
     if not mp4.is_file():
         h._json(404, {"ok": False, "error": f"MP4 not found: out/{slug}.mp4"})
         return
-    from media_qa import run_media_qa  # noqa: E402
+    from media_qa import qa_report_path, run_media_qa  # noqa: E402
 
     qa_quality = str(body.get("quality") or "").strip().lower() or None
     if qa_quality is not None and qa_quality not in ("standard", "high", "uhd"):
         h._json(400, {"ok": False, "error": "quality must be 'standard', 'high', or 'uhd'"})
         return
-    resolved_path = ctx.root / "work" / "deck_resolved.json"
-    resolved = None
-    if resolved_path.is_file():
-        try:
-            resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
-            if str(resolved.get("slug") or "") != slug:
-                resolved = None
-        except (OSError, json.JSONDecodeError):
-            resolved = None
+    resolved = _resolved_for_qa(ctx, slug)
     try:
         rep = run_media_qa(
             mp4,
@@ -1026,6 +1198,8 @@ def _post_qa(ctx: ConsoleCtx, h: Any, srv: Any, path: str, body: dict) -> None:
     except Exception as exc:
         h._json(500, {"ok": False, "error": str(exc)})
         return
+    qa_path = qa_report_path(mp4)
+    qa_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     h._json(200 if rep["ok"] else 422, rep)
     return
 
@@ -1259,6 +1433,8 @@ ROUTES_JSON: dict[str, Callable[[Any, Any, str, dict], None]] = {
     "/api/import-md": _post_import_md,
     "/api/ideas": _post_ideas,
     "/api/ideas/to-deck": _post_ideas_to_deck,
+    "/api/wizard/draft": _post_wizard_draft,
+    "/api/wizard/render": _post_wizard_render,
     "/api/scorm/pack": _post_scorm_pack,
     "/api/doctor": _post_doctor,
     "/api/claim-audit": _post_claim_audit,

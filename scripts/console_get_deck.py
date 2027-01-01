@@ -49,18 +49,25 @@ def _get_preview_resolved(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, li
     """GET /api/preview/resolved"""
     # Live preview source: per-slug resolved deck when ?slug= is given, else Studio fallback.
     slug_q = (qs.get("slug", [""])[0] or "").strip()
-    per_slug = (
-        ctx.root / "src" / "generated" / "resolved" / f"{slug_q}.json"
-        if slug_q and all(c.isalnum() or c in ("-", "_") for c in slug_q) and len(slug_q) <= 64
-        else None
-    )
-    resolved = per_slug if (per_slug is not None and per_slug.is_file()) else (ctx.root / "src" / "generated" / "deck_resolved.json")
-    if not resolved.is_file():
-        h._json(404, {
-            "ok": False,
-            "error": "no resolved deck yet: run python scripts/build_deck.py <deck> --skip-tts first",
-        })
-        return
+    if slug_q:
+        if not (all(c.isalnum() or c in ("-", "_") for c in slug_q) and len(slug_q) <= 64):
+            h._json(400, {"ok": False, "error": "Некорректное имя колоды для превью."})
+            return
+        resolved = ctx.root / "src" / "generated" / "resolved" / f"{slug_q}.json"
+        if not resolved.is_file():
+            h._json(404, {
+                "ok": False,
+                "error": f"Для колоды {slug_q} ещё нет превью. Сначала соберите черновик этой колоды.",
+            })
+            return
+    else:
+        resolved = ctx.root / "src" / "generated" / "deck_resolved.json"
+        if not resolved.is_file():
+            h._json(404, {
+                "ok": False,
+                "error": "no resolved deck yet: run python scripts/build_deck.py <deck> --skip-tts first",
+            })
+            return
     try:
         resolved_deck = json.loads(resolved.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:

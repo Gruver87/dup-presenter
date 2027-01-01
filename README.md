@@ -28,7 +28,10 @@
 .\scripts\first_run.ps1
 python scripts/console_server.py --open
 # http://127.0.0.1:8790
+# Windows: START_STUDIO.bat
 ```
+
+The console opens in Simple Wizard. The ready-example button loads `decks/ru-quickstart.json`. **Pro / Engineer** opens the full studio. `ready=false` is normal and is not a PASS.
 
 ### Short cycle: brief to stills to draft to master
 

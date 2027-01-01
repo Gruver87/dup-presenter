@@ -137,7 +137,7 @@ class SilenceSpanHonestyTests(unittest.TestCase):
             "max_speech_band_silence_sec": None,
             "speech_band_detector": "failed",
         }
-        fake_video = {"black_defects": [], "max_freeze_sec": 0.0, "freezes": []}
+        fake_video = {"black_defects": [], "max_freeze_sec": 0.0, "freezes": [], "picture": {"picture_present": True}}
         mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
         resolved = {
             "width": 1920,
@@ -178,7 +178,7 @@ class RunMediaQaFreezeHardTests(unittest.TestCase):
             "speech_band_silences": [],
             "max_speech_band_silence_sec": 0.0,
         }
-        fake_video = {"black_defects": [], "max_freeze_sec": 4.5, "freezes": []}
+        fake_video = {"black_defects": [], "max_freeze_sec": 4.5, "freezes": [], "picture": {"picture_present": True}}
         mp4 = ROOT / "tests" / "_fixtures_do_not_create_me.mp4"
         resolved = {
             "width": 1920,

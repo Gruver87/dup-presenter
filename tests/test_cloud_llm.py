@@ -13,7 +13,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import cloud_llm  # noqa: E402
 
-KEYS = ("DUP_LLM_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY", "DUP_LLM_BASE_URL", "DEEPSEEK_BASE_URL", "DUP_LLM_MODEL", "DEEPSEEK_MODEL")
+KEYS = (
+    "DUP_LLM_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY", "DUP_LLM_BASE_URL",
+    "DEEPSEEK_BASE_URL", "DUP_LLM_MODEL", "DEEPSEEK_MODEL", "OPENAI_BASE_URL", "OPENAI_MODEL",
+)
 
 
 def _env(**over: str) -> dict[str, str]:
@@ -45,6 +48,18 @@ class CloudLlmConfigTests(unittest.TestCase):
             self.assertEqual(
                 cloud_llm.cloud_llm_config(),
                 ("test-marker-c", "https://api.openai.com/v1", "gpt-4o-mini"),
+            )
+
+    def test_openai_compatible_qwen_url_when_only_openai_key_is_set(self) -> None:
+        env = _env(
+            OPENAI_API_KEY="test-marker-qwen",
+            OPENAI_BASE_URL="https://token-plan.example.test/compatible-mode/v1",
+            OPENAI_MODEL="qwen4-max",
+        )
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(
+                cloud_llm.cloud_llm_config(),
+                ("test-marker-qwen", "https://token-plan.example.test/compatible-mode/v1", "qwen4-max"),
             )
 
 

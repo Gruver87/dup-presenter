@@ -317,8 +317,16 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
         slide.type === "animated_chart");
     const slideSfxCues = slide.sfx ?? [];
     const slideIndex = Math.max(0, DECK.slides.findIndex((item) => item.id === slide.id));
+    const cameraMoves = {
+      center_push: { scale: 1.035, x: "0%", y: "0%", rotate: "0deg" },
+      left_orbit: { scale: 1.07, x: "-1.6%", y: "0%", rotate: "-0.35deg" },
+      right_orbit: { scale: 1.07, x: "1.6%", y: "0%", rotate: "0.35deg" },
+      low_drift: { scale: 1.045, x: "0%", y: "1.3%", rotate: "0deg" },
+    } as const;
+    const composition = (slide.camera_variant && cameraMoves[slide.camera_variant]) || { scale: 1, x: "0%", y: "0%", rotate: "0deg" };
     return (
-      <>
+      <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      <div style={{ position: "absolute", inset: "-4%", transform: `translate(${composition.x}, ${composition.y}) scale(${composition.scale}) rotate(${composition.rotate})`, transformOrigin: "center center" }}>
         <IllustratedBackdrop slideIndex={slideIndex} />
         {slide.type === "cinema_clip" || slide.type === "radar_heart_3d" || slide.type === "model_3d" || slide.type === "cinema_stage" || slide.type === "universe_inside_3d" || slide.type === "brain_graph_3d" || slide.type === "silicon_inside_3d" ? (
           renderSlideBody(slide, durationInFrames)
@@ -379,112 +387,115 @@ export const DupPresenter: React.FC<DupPresenterProps> = ({ deck }) => {
             </Sequence>
           );
         })}
-      </>
+      </div>
+      </div>
     );
   };
 
   return (
-    <DeckProvider value={rt}>
-      <AbsoluteFill style={{ backgroundColor: BG }}>
-        <Audio
-          src={staticFile(DECK.ambient_file)}
-          volume={(f) => (DECK.voice?.ambient_volume ?? 0.16) * computeDuckFactor(f, Math.max(0.55, duckRatio))}
-        />
-        {DECK.music_file && (
+    <>
+      <DeckProvider value={rt}>
+        <AbsoluteFill style={{ backgroundColor: BG }}>
           <Audio
-            src={staticFile(DECK.music_file)}
-            volume={(f) => {
-              const v = DECK.music_volume ?? 0.12;
-              const fadeLen = Math.min(2 * FPS, Math.floor(DURATION / 3));
-              const env =
-                fadeLen > 0
-                  ? interpolate(f, [0, fadeLen, DURATION - fadeLen, DURATION], [0, v, v, 0], {
-                      extrapolateLeft: "clamp",
-                      extrapolateRight: "clamp",
-                    })
-                  : v;
-              return env * computeDuckFactor(f, duckRatio);
-            }}
+            src={staticFile(DECK.ambient_file)}
+            volume={(f) => (DECK.voice?.ambient_volume ?? 0.16) * computeDuckFactor(f, Math.max(0.55, duckRatio))}
           />
-        )}
-        {transitionSoundFrames.map((tf, idx) => (
-          <Sequence key={`sfx-tr-${idx}`} from={tf} durationInFrames={Math.max(12, TRANSITION_FRAMES + 6)}>
-            <Audio src={staticFile(DECK.sfx_transition_file!)} volume={sfxVolume} />
-          </Sequence>
-        ))}
-        {TRANSITION_FRAMES > 0 ? (
-          <TransitionSeries>
-            {DECK.slides.map((slide, idx) => {
-              const durationInFrames = Math.max(TRANSITION_FRAMES * 2 + 1, Math.round(slide.duration_sec * FPS));
-              return (
-                <React.Fragment key={slide.id}>
-                  <TransitionSeries.Sequence durationInFrames={durationInFrames}>
-                    {renderSlideContent(slide, durationInFrames, true)}
-                  </TransitionSeries.Sequence>
-                  {idx < DECK.slides.length - 1 &&
-                    renderSlideTransition(idx, `tr-${slide.id}`, slide.transition || TRANSITION_STYLE, TRANSITION_FRAMES)}
-                </React.Fragment>
-              );
-            })}
-          </TransitionSeries>
-        ) : (
-          (() => {
-            let offset = 0;
-            return DECK.slides.map((slide) => {
-              const from = offset;
-              const durationInFrames = Math.max(1, Math.round(slide.duration_sec * FPS));
-              offset += durationInFrames;
-              return (
-                <Sequence key={slide.id} from={from} durationInFrames={durationInFrames}>
-                  {renderSlideContent(slide, durationInFrames, false)}
-                </Sequence>
-              );
-            });
-          })()
-        )}
-        {DECK.slides.map((slide) => {
-          const voiceFrom = jlVoiceStartFrame(slide, FPS);
-          if (voiceFrom === null) return null;
-          return (
-            <Sequence key={`jl-voice-${slide.id}`} from={voiceFrom}>
-              <Audio src={staticFile(slide.voice_file)} startFrom={0} />
-            </Sequence>
-          );
-        })}
-        {DECK.credits_lines && DECK.credits_lines.length > 0 && DURATION > 0 && (
-          <Sequence
-            from={Math.max(0, DURATION - Math.min(DURATION, Math.round(4 * FPS)))}
-            durationInFrames={Math.min(DURATION, Math.round(4 * FPS))}
-          >
-            <div
-              style={{
-                position: "absolute",
-                right: IS_PORTRAIT ? 148 : IS_SQUARE ? 56 : 28,
-                bottom: IS_PORTRAIT ? 360 : IS_SQUARE ? 96 : 24,
-                maxWidth: IS_PORTRAIT ? WIDTH - 56 : Math.round(WIDTH * 0.48),
-                padding: "8px 14px",
-                borderRadius: 8,
-                backgroundColor: "rgba(6, 9, 22, 0.78)",
-                border: "1px solid rgba(148, 163, 184, 0.28)",
-                color: "rgba(226, 232, 240, 0.92)",
-                fontFamily: "Inter, sans-serif",
-                fontSize: IS_PORTRAIT ? 15 : 13,
-                lineHeight: 1.4,
-                pointerEvents: "none",
+          {DECK.music_file && (
+            <Audio
+              src={staticFile(DECK.music_file)}
+              volume={(f) => {
+                const v = DECK.music_volume ?? 0.12;
+                const fadeLen = Math.min(2 * FPS, Math.floor(DURATION / 3));
+                const env =
+                  fadeLen > 0
+                    ? interpolate(f, [0, fadeLen, DURATION - fadeLen, DURATION], [0, v, v, 0], {
+                        extrapolateLeft: "clamp",
+                        extrapolateRight: "clamp",
+                      })
+                    : v;
+                return env * computeDuckFactor(f, duckRatio);
               }}
+            />
+          )}
+          {transitionSoundFrames.map((tf, idx) => (
+            <Sequence key={`sfx-tr-${idx}`} from={tf} durationInFrames={Math.max(12, TRANSITION_FRAMES + 6)}>
+              <Audio src={staticFile(DECK.sfx_transition_file!)} volume={sfxVolume} />
+            </Sequence>
+          ))}
+          {TRANSITION_FRAMES > 0 ? (
+            <TransitionSeries>
+              {DECK.slides.map((slide, idx) => {
+                const durationInFrames = Math.max(TRANSITION_FRAMES * 2 + 1, Math.round(slide.duration_sec * FPS));
+                return (
+                  <React.Fragment key={slide.id}>
+                    <TransitionSeries.Sequence durationInFrames={durationInFrames}>
+                      {renderSlideContent(slide, durationInFrames, true)}
+                    </TransitionSeries.Sequence>
+                    {idx < DECK.slides.length - 1 &&
+                      renderSlideTransition(idx, `tr-${slide.id}`, slide.transition || TRANSITION_STYLE, TRANSITION_FRAMES)}
+                  </React.Fragment>
+                );
+              })}
+            </TransitionSeries>
+          ) : (
+            (() => {
+              let offset = 0;
+              return DECK.slides.map((slide) => {
+                const from = offset;
+                const durationInFrames = Math.max(1, Math.round(slide.duration_sec * FPS));
+                offset += durationInFrames;
+                return (
+                  <Sequence key={slide.id} from={from} durationInFrames={durationInFrames}>
+                    {renderSlideContent(slide, durationInFrames, false)}
+                  </Sequence>
+                );
+              });
+            })()
+          )}
+          {DECK.slides.map((slide) => {
+            const voiceFrom = jlVoiceStartFrame(slide, FPS);
+            if (voiceFrom === null) return null;
+            return (
+              <Sequence key={`jl-voice-${slide.id}`} from={voiceFrom}>
+                <Audio src={staticFile(slide.voice_file)} startFrom={0} />
+              </Sequence>
+            );
+          })}
+          {DECK.credits_lines && DECK.credits_lines.length > 0 && DURATION > 0 && (
+            <Sequence
+              from={Math.max(0, DURATION - Math.min(DURATION, Math.round(4 * FPS)))}
+              durationInFrames={Math.min(DURATION, Math.round(4 * FPS))}
             >
-              <div style={{ fontWeight: 600, marginBottom: 2, opacity: 0.85 }}>Credits / Attribution</div>
-              {DECK.credits_lines.slice(0, 6).map((line, i) => (
-                <div key={i} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {line}
-                </div>
-              ))}
-            </div>
-          </Sequence>
-        )}
-        <ProgressBar />
-      </AbsoluteFill>
-    </DeckProvider>
+              <div
+                style={{
+                  position: "absolute",
+                  right: IS_PORTRAIT ? 148 : IS_SQUARE ? 56 : 28,
+                  bottom: IS_PORTRAIT ? 360 : IS_SQUARE ? 96 : 24,
+                  maxWidth: IS_PORTRAIT ? WIDTH - 56 : Math.round(WIDTH * 0.48),
+                  padding: "8px 14px",
+                  borderRadius: 8,
+                  backgroundColor: "rgba(6, 9, 22, 0.78)",
+                  border: "1px solid rgba(148, 163, 184, 0.28)",
+                  color: "rgba(226, 232, 240, 0.92)",
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: IS_PORTRAIT ? 15 : 13,
+                  lineHeight: 1.4,
+                  pointerEvents: "none",
+                }}
+              >
+                <div style={{ fontWeight: 600, marginBottom: 2, opacity: 0.85 }}>Credits / Attribution</div>
+                {DECK.credits_lines.slice(0, 6).map((line, i) => (
+                  <div key={i} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {line}
+                  </div>
+                ))}
+              </div>
+            </Sequence>
+          )}
+          <ProgressBar />
+        </AbsoluteFill>
+      </DeckProvider>
+    </>
   );
 };
 

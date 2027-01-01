@@ -161,6 +161,17 @@ def _get_env_check(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]
     h._json(200, check_environment())
 
 
+def _get_env_doctor(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
+    """GET /api/env/doctor — required laptop nodes for Simple Wizard. ready stays false."""
+    from env_doctor import collect_report
+
+    smoke = (qs.get("smoke") or ["1"])[0] != "0"
+    try:
+        h._json(200, collect_report(smoke=smoke))
+    except Exception as exc:
+        h._json(500, {"ok": False, "ready": False, "error": f"{type(exc).__name__}: {exc}"})
+
+
 def _get_avatar_lab(ctx: ConsoleCtx, h: Any, parsed: Any, qs: dict[str, list[str]], srv: Any) -> None:
     """GET /api/avatar/lab"""
     try:
@@ -278,6 +289,7 @@ ROUTES: dict[str, Callable[[ConsoleCtx, Any, Any, dict, Any], None]] = {
     "/api/internet": _get_internet,
     "/api/power": _get_power,
     "/api/env/check": _get_env_check,
+    "/api/env/doctor": _get_env_doctor,
     "/api/avatar/lab": _get_avatar_lab,
     "/api/vendor/schema": _get_vendor_schema,
     "/api/cinema/budget": _get_cinema_budget,

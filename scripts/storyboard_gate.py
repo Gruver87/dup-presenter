@@ -217,6 +217,29 @@ def revoke(slug: str, *, root: Path = ROOT) -> dict[str, Any]:
 # --------------------------------------------------------------------------- storyboard build
 
 
+def assert_storyboard_frame(path: Path, *, slide_id: str = "") -> None:
+    """Refuse a missing, tiny, unreadable, or single-colour storyboard frame."""
+    label = slide_id or path.name
+    if not path.is_file():
+        raise StoryboardGateError(f"кадр слайда {label} не записан")
+    size = path.stat().st_size
+    if size < MIN_FRAME_BYTES:
+        raise StoryboardGateError(
+            f"кадр слайда {label} слишком маленький: {size} байт, нужно не меньше {MIN_FRAME_BYTES}"
+        )
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            extrema = image.convert("RGB").getextrema()
+    except Exception as exc:
+        raise StoryboardGateError(f"кадр слайда {label} не читается как изображение: {exc}") from exc
+    if all(low == high for low, high in extrema):
+        raise StoryboardGateError(
+            f"кадр слайда {label} однотонный: в черновике нет картинки, только ровный фон"
+        )
+
+
 def _default_extract_frame(mp4: Path, t_sec: float, out_jpg: Path) -> None:
     from audio_fx import find_ffmpeg  # lazy: keeps module import cheap for the gate
 
@@ -226,8 +249,10 @@ def _default_extract_frame(mp4: Path, t_sec: float, out_jpg: Path) -> None:
         "-vf", f"scale={FRAME_WIDTH}:-2", "-q:v", "4", str(out_jpg),
     ]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-    if proc.returncode != 0 or not out_jpg.is_file() or out_jpg.stat().st_size < MIN_FRAME_BYTES:
-        raise StoryboardGateError(f"frame extraction failed at {t_sec:.2f}s: {(proc.stderr or '').strip()[-300:]}")
+    if proc.returncode != 0 or not out_jpg.is_file():
+        detail = (proc.stderr or "").strip()[-300:] or f"код ffmpeg {proc.returncode}"
+        raise StoryboardGateError(f"не удалось снять кадр на {t_sec:.2f} с: {detail}")
+    assert_storyboard_frame(out_jpg)
 
 
 def _visual_for_slide(deck_slide: dict[str, Any], asset: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -277,8 +302,7 @@ def build_storyboard(slug: str, *, root: Path = ROOT, extract_frame: FrameExtrac
         t = start + min(FRAME_OFFSET_CAP_SEC, dur * FRAME_OFFSET_RATIO)
         frame = lay.sb_dir / f"{sid}.jpg"
         extractor(lay.draft_mp4, t, frame)
-        if not frame.is_file() or frame.stat().st_size < MIN_FRAME_BYTES:
-            raise StoryboardGateError(f"frame for slide {sid} was not written")
+        assert_storyboard_frame(frame, slide_id=sid)
         src = deck_by_id.get(sid) or {}
         slides_out.append({
             "id": sid,

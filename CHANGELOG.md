@@ -4,6 +4,13 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Simple Wizard.** The console opens on a three-step path: topic and director, storyboard review, then CPU draft → storyboard → master MP4. **Pro / Engineer** opens the full studio. The top bar keeps the local / free-internet / paid-after-price choice visible. `ready` stays false.
+- **First-run preset.** `decks/ru-quickstart.json` is a short Russian deck with music off. The wizard button **Открыть готовый пример** loads it. The build step shows elapsed seconds from the job clock. Windows can start the studio with `START_STUDIO.bat`.
+- **Russian word timings.** Offline Silero clips without Edge word boundaries use local faster-whisper `small`. If that model cannot load, captions stay on the labelled length estimate.
+- **Picture gate.** Media QA refuses a master whose sampled interior frames are all one flat colour. Storyboard frames that are missing, tiny, or single-colour are refused before approval.
+- **`deck_doctor` CLI.** `python scripts/deck_doctor.py decks/<slug>.json` prints the report and exits non-zero when the deck is not ready.
+- **llms.txt** names the current package tag.
+
 ## [0.1.69] - 2026-12-22
 
 Target release: v0.1.69

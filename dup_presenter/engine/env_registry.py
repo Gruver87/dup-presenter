@@ -72,8 +72,12 @@ REGISTRY: tuple[EnvVar, ...] = (
     EnvVar("DEEPSEEK_MODEL", "text", "llm", "DeepSeek model id (fallback name for DUP_LLM_MODEL)"),
     EnvVar("OLLAMA_HOST", "url", "llm", "Local Ollama base URL (default http://127.0.0.1:11434)"),
     EnvVar("OLLAMA_MODEL", "text", "llm", "Ollama model for translate_deck"),
-    EnvVar("DUP_IDEA_MODEL", "text", "llm", "Ollama model for the Idea Engine (default qwen2.5:14b)"),
-    EnvVar("DUP_IDEA_TIMEOUT_SEC", "number", "llm", "Idea Engine LLM timeout, seconds (1..3600, default 90)", lo=1, hi=3600),
+    EnvVar("DUP_IDEA_MODEL", "text", "llm", "Ollama model for the Idea Engine (default dup-presenter)"),
+    EnvVar("OPENAI_BASE_URL", "url", "llm", "OpenAI-compatible base URL for OPENAI_API_KEY (Qwen token-plan or api.openai.com)"),
+    EnvVar("OPENAI_MODEL", "text", "llm", "Model id for the OPENAI_API_KEY endpoint"),
+    EnvVar("DASHSCOPE_BASE_URL", "url", "llm", "Optional DashScope-compatible base URL override"),
+    EnvVar("DASHSCOPE_MODEL", "text", "llm", "Optional DashScope model id"),
+    EnvVar("DUP_IDEA_TIMEOUT_SEC", "number", "llm", "Idea Engine LLM timeout, seconds (1..3600, default 300)", lo=1, hi=3600),
     EnvVar("MULTI_AGENT_MODELS", "csv_choice", "llm", "Comma list of providers for --multi-agent",
            choices=("deepseek", "openai", "ollama")),
     EnvVar("MULTI_AGENT_JUDGE", "choice", "llm", "Judge provider for --multi-agent", choices=("deepseek", "openai", "ollama")),
@@ -162,6 +166,8 @@ REGISTRY: tuple[EnvVar, ...] = (
     EnvVar("LOCALAPPDATA", "system", "system", "Windows per-user data directory"),
     EnvVar("XDG_DATA_HOME", "system", "system", "XDG data directory (Linux/macOS)"),
     EnvVar("PYTHONIOENCODING", "system", "system", "Python stdio encoding"),
+    EnvVar("PLAYWRIGHT_BROWSERS_PATH", "dir", "system", "Playwright browser cache used by the console env doctor", on_invalid="ignore"),
+    EnvVar("LD_LIBRARY_PATH", "path_list", "system", "Linux library search path used by the Colab trainer to expose CUDA libs", on_invalid="ignore"),
 )
 
 BY_NAME: dict[str, EnvVar] = {v.name: v for v in REGISTRY}

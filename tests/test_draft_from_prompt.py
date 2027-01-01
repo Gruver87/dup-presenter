@@ -42,6 +42,19 @@ class DraftFromPromptTests(unittest.TestCase):
         with self.assertRaises(DraftFromPromptError):
             draft_from_prompt("")
 
+    def test_ollama_falls_back_to_template_when_api_is_down(self) -> None:
+        res = draft_from_prompt(
+            "Локальный черновик без запущенной Ollama",
+            lang="ru",
+            mode="ollama",
+            host="http://127.0.0.1:1",
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res.get("source"), "template")
+        self.assertTrue(res.get("fallback"))
+        self.assertIn("Ollama недоступна", res.get("fallback_reason") or "")
+        self.assertGreaterEqual(int(res["slides"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

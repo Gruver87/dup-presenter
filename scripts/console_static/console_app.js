@@ -254,6 +254,7 @@ try {
 } catch (e) { /* ignore */ }
 let STATE = null;
 let CURRENT_SLUG = "";
+try { CURRENT_SLUG = localStorage.getItem("dup_presenter_current_slug") || ""; } catch (e) { CURRENT_SLUG = ""; }
 let CURRENT_LANG = "ru";
 let MERGE_QUEUE = [];
 
@@ -377,13 +378,28 @@ function syncThemes(selectEl, preferred) {
   if (preferred && list.some((t) => t.id === preferred)) selectEl.value = preferred;
 }
 
+function rememberCurrentSlug(slug) {
+  const next = String(slug || "").trim();
+  if (!next) return;
+  CURRENT_SLUG = next;
+  try { localStorage.setItem("dup_presenter_current_slug", next); } catch (e) { /* storage may be disabled */ }
+  const sel = $("deckSelect");
+  if (sel && Array.from(sel.options || []).some((o) => o.value === next)) sel.value = next;
+}
+
 function syncModels() {
   const p = (STATE && STATE.provider) || {};
   const prov = $("providerSelect").value;
-  const list = prov === "cloud" ? (p.cloud_models || ["deepseek-chat"]) : (p.ollama_models || ["qwen2.5:14b"]);
+  const list = prov === "cloud" ? (p.cloud_models || ["deepseek-chat"]) : (p.ollama_models || []);
   const cur = $("modelSelect").value;
+  if (!list.length) {
+    $("modelSelect").innerHTML = `<option value="">${prov === "cloud" ? "Нет облачной модели" : "Ollama не запущена"}</option>`;
+    return;
+  }
   $("modelSelect").innerHTML = list.map((m) => `<option value="${m}">${m}</option>`).join("");
+  const preferred = prov === "cloud" ? (p.cloud_model || "") : (p.ollama_model || "");
   if (cur && list.includes(cur)) $("modelSelect").value = cur;
+  else if (preferred && list.includes(preferred)) $("modelSelect").value = preferred;
 }
 
 $("langSelect").onchange = () => syncVoices($("newSpeakerSelect"), $("langSelect").value, "");
@@ -397,6 +413,263 @@ document.querySelectorAll(".nav button").forEach((btn) => {
     $("tab-" + btn.dataset.tab).classList.remove("hidden");
   };
 });
+
+let WIZARD_DECK = null;
+let WIZARD_SLUG = "";
+let WIZARD_SOURCE_NOTE = "";
+let WIZARD_BUILD_TIMER = null;
+function setStudioMode(mode) {
+  const simple = mode !== "pro";
+  document.body.classList.toggle("simple-mode", simple);
+  document.body.classList.toggle("pro-mode", !simple);
+  $("simpleModeBtn").classList.toggle("on", simple);
+  $("proModeBtn").classList.toggle("on", !simple);
+  try { localStorage.setItem("dup_presenter_studio_mode", simple ? "simple" : "pro"); } catch (e) { /* storage may be disabled */ }
+  if (simple) {
+    wizardGoTo(1);
+    wizardCheckEnv();
+  } else if (WIZARD_SLUG) {
+    rememberCurrentSlug(WIZARD_SLUG);
+    loadDeck(WIZARD_SLUG);
+  } else if (CURRENT_SLUG) {
+    loadDeck(CURRENT_SLUG);
+  }
+}
+$("simpleModeBtn").onclick = () => setStudioMode("simple");
+$("proModeBtn").onclick = () => setStudioMode("pro");
+
+function wizardGoTo(step) {
+  let n = Math.max(1, Math.min(3, Number(step) || 1));
+  if (n > 1 && !WIZARD_DECK) {
+    n = 1;
+    $("wizardCreateMsg").textContent = "Сначала создайте раскадровку на шаге 1.";
+  }
+  if (n === 3 && !WIZARD_SLUG) {
+    n = WIZARD_DECK ? 2 : 1;
+    $("wizardReviewMsg").textContent = "Сначала сохраните раскадровку.";
+  }
+  for (let i = 1; i <= 3; i++) $("wizardStep" + i).hidden = i !== n;
+  document.querySelectorAll("[data-wizard-goto]").forEach((b) => {
+    b.classList.toggle("primary", Number(b.dataset.wizardGoto) === n);
+  });
+  const empty2 = $("wizardStep2Empty");
+  if (empty2) empty2.hidden = !!(WIZARD_DECK && (WIZARD_DECK.slides || []).length);
+  const empty3 = $("wizardStep3Empty");
+  if (empty3) empty3.hidden = !!WIZARD_SLUG;
+  if ($("wizardReviewBtn")) $("wizardReviewBtn").disabled = !WIZARD_DECK;
+  if ($("wizardBuildBtn") && !WIZARD_BUILD_TIMER) $("wizardBuildBtn").disabled = !WIZARD_SLUG;
+}
+document.querySelectorAll("[data-wizard-goto]").forEach((b) => { b.onclick = () => wizardGoTo(b.dataset.wizardGoto); });
+$("wizardLang").onchange = () => syncVoices($("wizardSpeaker"), $("wizardLang").value, "");
+
+function wizardRenderSlides() {
+  const host = $("wizardSlides");
+  const slides = (WIZARD_DECK && WIZARD_DECK.slides) || [];
+  host.replaceChildren();
+  slides.forEach((slide, index) => {
+    const card = document.createElement("article");
+    card.className = "wizard-card";
+    const variant = String(slide.camera_variant || "center_push");
+    const typeLabel = String(slide.template_id || slide.type || "3D").replaceAll("_", " ");
+    const preview = esc(slide.subtitle || slide.voice_text || "Текст слайда появится здесь");
+    card.innerHTML = `<div class="wizard-thumb"><div style="padding:12px;font-size:.82rem;line-height:1.4;color:var(--ink);">${preview}</div></div><div style="font-size:.73rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">Слайд ${index + 1} · ${esc(typeLabel)} · ${esc(variant)}</div><h3 style="margin:6px 0;">${esc(slide.title || `Слайд ${index + 1}`)}</h3><div style="font-size:.75rem;color:var(--muted);margin-bottom:8px;">Кадр появится после сборки. Сейчас можно править текст.</div><label for="wizardVoice${index}">Текст диктора</label><textarea id="wizardVoice${index}" data-wizard-voice="${esc(slide.id)}" style="min-height:84px;">${esc(slide.voice_text || "")}</textarea><button type="button" class="btn sm" data-wizard-camera="${esc(slide.id)}" style="margin-top:8px;">Сменить композицию кадра</button>`;
+    host.appendChild(card);
+  });
+  host.querySelectorAll("[data-wizard-camera]").forEach((button) => {
+    button.onclick = () => {
+      host.querySelectorAll("[data-wizard-voice]").forEach((input) => {
+        const slide = WIZARD_DECK.slides.find((s) => s.id === input.dataset.wizardVoice);
+        if (slide) slide.voice_text = input.value;
+      });
+      const idx = WIZARD_DECK.slides.findIndex((s) => s.id === button.dataset.wizardCamera);
+      if (idx < 0) return;
+      const options = ["center_push", "left_orbit", "right_orbit", "low_drift"];
+      const prev = idx > 0 ? WIZARD_DECK.slides[idx - 1].camera_variant : "";
+      const next = idx + 1 < WIZARD_DECK.slides.length ? WIZARD_DECK.slides[idx + 1].camera_variant : "";
+      const candidates = options.filter((x) => x !== prev && x !== next && x !== WIZARD_DECK.slides[idx].camera_variant);
+      const pool = candidates.length ? candidates : options.filter((x) => x !== prev && x !== next);
+      WIZARD_DECK.slides[idx].camera_variant = pool[Math.floor(Math.random() * pool.length)];
+      wizardRenderSlides();
+    };
+  });
+}
+
+async function wizardCreate(forceNew) {
+  const topic = $("wizardTopic").value.trim();
+  if (topic.length < 2) { $("wizardCreateMsg").textContent = "Введите тему длиной не менее двух символов."; return; }
+  const button = $("wizardCreateBtn");
+  const again = $("wizardCreateNewBtn");
+  button.disabled = true;
+  if (again) again.disabled = true;
+  $("wizardCreateMsg").textContent = forceNew
+    ? "Собираю новую раскадровку. Локальная модель на этом компьютере может думать несколько минут…"
+    : "Собираю раскадровку. Если тема уже была, открою сохранённую. Иначе локальная модель может думать несколько минут…";
+  try {
+    const r = await fetch("/api/wizard/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic, aspect: $("wizardAspect").value, lang: $("wizardLang").value, speaker: $("wizardSpeaker").value, archetype: $("wizardArchetype").value, force_new: !!forceNew }) });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    WIZARD_DECK = d.deck;
+    WIZARD_SLUG = d.slug;
+    rememberCurrentSlug(WIZARD_SLUG);
+    wizardRenderSlides();
+    const note = d.planner_note || d.fallback_reason || "";
+    WIZARD_SOURCE_NOTE = note;
+    const sourceLabel = d.reused ? "открыта сохранённая раскадровка" : (d.fallback ? "офлайн-шаблон" : ("локальная модель " + (d.model || d.source || "")));
+    $("wizardCreateMsg").textContent = `Готово: ${d.deck.slides.length} слайдов · ${sourceLabel}`;
+    $("wizardSourceMsg").textContent = note;
+    $("wizardReviewMsg").textContent = `Колода ${WIZARD_SLUG} сохранена. Проверьте текст и порядок кадров.`;
+    wizardGoTo(2);
+  } catch (err) {
+    $("wizardCreateMsg").textContent = `Не удалось создать раскадровку: ${err.message || err}`;
+  } finally {
+    button.disabled = false;
+    if (again) again.disabled = false;
+  }
+}
+$("wizardCreateBtn").onclick = () => wizardCreate(false);
+if ($("wizardCreateNewBtn")) $("wizardCreateNewBtn").onclick = () => wizardCreate(true);
+
+$("wizardReviewBtn").onclick = async () => {
+  if (!WIZARD_DECK || !WIZARD_SLUG) {
+    $("wizardReviewMsg").textContent = "Сначала создайте раскадровку на шаге 1.";
+    wizardGoTo(1);
+    return;
+  }
+  const slides = Array.from(document.querySelectorAll("[data-wizard-voice]")).map((el) => ({ id: el.dataset.wizardVoice, voice_text: el.value, camera_variant: WIZARD_DECK.slides.find((s) => s.id === el.dataset.wizardVoice)?.camera_variant }));
+  const r = await fetch("/api/save-deck", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: WIZARD_SLUG, aspect: $("wizardAspect").value, speaker: $("wizardSpeaker").value, slides, render: false }) });
+  const d = await r.json();
+  if (!r.ok || !d.ok) { $("wizardReviewMsg").textContent = `Не удалось сохранить: ${d.error || r.status}`; return; }
+  slides.forEach((edit) => { const target = WIZARD_DECK.slides.find((s) => s.id === edit.id); if (target) { target.voice_text = edit.voice_text; target.camera_variant = edit.camera_variant; } });
+  WIZARD_DECK.voice.speaker = $("wizardSpeaker").value;
+  $("wizardReviewMsg").textContent = "Раскадровка сохранена и готова к сборке.";
+  wizardGoTo(3);
+};
+
+function wizardErrorDetail(log) {
+  const lines = String(log || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const interesting = lines.filter((line) => /error|остановлено|однотон|слишком маленький|не удалось|failed/i.test(line));
+  return (interesting.length ? interesting : lines).slice(-4).join("\n");
+}
+
+function wizardElapsedSec(job) {
+  const start = Number(job && job.started_at);
+  if (!start) return null;
+  const end = job.status === "running" ? (Date.now() / 1000) : Number(job.finished_at || 0);
+  if (!end) return null;
+  return Math.max(0, Math.round(end - start));
+}
+
+function wizardUpdateBuild(job) {
+  const rawLog = String(job.log || "");
+  const log = rawLog.toLowerCase();
+  const elapsed = wizardElapsedSec(job);
+  const elapsedText = elapsed === null ? "" : ` · ${elapsed} с`;
+  let pct = 8, label = "Озвучка · подготовка сцен";
+  if (log.includes("[render]") || log.includes("remotion") || log.includes("3d-рендер")) { pct = 48; label = "3D-рендер · собираю кадры"; }
+  if (log.includes("фиксация") || log.includes("storyboard")) { pct = 72; label = "Раскадровка · снимаю кадры черновика"; }
+  if (log.includes("[qa]") || log.includes("media qa") || log.includes("финальная проверка")) { pct = 88; label = "Финальная проверка · Media QA"; }
+  if (job.status === "ok") { pct = 100; label = "Готово · MP4 прошёл встроенную проверку"; }
+  if (job.status === "error") { pct = 100; label = "Сборка остановлена"; }
+  $("wizardProgressBar").style.width = `${pct}%`;
+  $("wizardProgressText").textContent = label + elapsedText;
+  $("wizardBuildMsg").textContent = job.status === "running" ? `Сборка выполняется на CPU…${elapsedText}` : job.status === "error" ? `Есть ошибка${elapsedText}` : (job.status === "ok" ? `Готово${elapsedText}` : "");
+  $("wizardBuildDetail").textContent = job.status === "error" ? wizardErrorDetail(rawLog) : "";
+  $("wizardBuildBtn").disabled = job.status === "running";
+  if (job.status === "ok") {
+    $("wizardPlayerWrap").innerHTML = `<video controls playsinline src="/video/${encodeURIComponent(WIZARD_SLUG)}.mp4?t=${Date.now()}"></video><div class="row" style="margin-top:8px;"><a class="btn primary" href="/video/${encodeURIComponent(WIZARD_SLUG)}.mp4" download="${esc(WIZARD_SLUG)}.mp4">Скачать MP4</a><a class="btn" href="/out/${encodeURIComponent(WIZARD_SLUG)}_qa.json" download>Отчёт проверки</a></div>`;
+  } else if (job.status === "error") {
+    $("wizardPlayerWrap").innerHTML = `<p style="font-size:.82rem;color:var(--muted);margin:0 0 8px;">Мастер не собран. Ниже черновик, если он успел записаться — по нему видно, есть ли картинка.</p><video controls playsinline src="/video/${encodeURIComponent(WIZARD_SLUG)}_draft.mp4?t=${Date.now()}"></video>`;
+  }
+}
+
+$("wizardPresetBtn").onclick = async () => {
+  $("wizardCreateMsg").textContent = "Открываю готовый пример ru-quickstart…";
+  try {
+    const r = await fetch("/api/deck?slug=ru-quickstart");
+    const d = await r.json();
+    if (!r.ok || d.ok === false) throw new Error(d.error || `HTTP ${r.status}`);
+    const deck = d.deck || d;
+    if (!deck || !Array.isArray(deck.slides) || !deck.slides.length) throw new Error("В примере нет слайдов.");
+    WIZARD_DECK = deck;
+    WIZARD_SLUG = deck.slug || "ru-quickstart";
+    rememberCurrentSlug(WIZARD_SLUG);
+    $("wizardLang").value = "ru";
+    $("wizardAspect").value = deck.aspect || "16:9";
+    const speaker = (deck.voice && deck.voice.speaker) || "eugene";
+    const ruVoices = (((STATE && STATE.provider) || {}).voices || {}).ru || [];
+    if (ruVoices.length) syncVoices($("wizardSpeaker"), "ru", speaker);
+    else {
+      $("wizardSpeaker").innerHTML = `<option value="${esc(speaker)}">${esc(speaker)}</option>`;
+      $("wizardSpeaker").value = speaker;
+    }
+    wizardRenderSlides();
+    $("wizardCreateMsg").textContent = `Готовый пример открыт: ${deck.slides.length} слайда. Проверьте текст и сохраните раскадровку.`;
+    $("wizardSourceMsg").textContent = "Источник: decks/ru-quickstart.json · музыка выключена · локальный Eugene";
+    wizardGoTo(2);
+  } catch (err) {
+    $("wizardCreateMsg").textContent = `Пример не открылся: ${err.message || err}`;
+  }
+};
+
+$("wizardBuildBtn").onclick = async () => {
+  if (!WIZARD_SLUG) {
+    $("wizardBuildMsg").textContent = "Сначала создайте и сохраните раскадровку.";
+    wizardGoTo(WIZARD_DECK ? 2 : 1);
+    return;
+  }
+  $("wizardBuildBtn").disabled = true;
+  $("wizardBuildDetail").textContent = "";
+  $("wizardPlayerWrap").replaceChildren();
+  const r = await fetch("/api/wizard/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: WIZARD_SLUG }) });
+  const d = await r.json();
+  if (!r.ok || !d.ok) { $("wizardBuildMsg").textContent = d.error || `HTTP ${r.status}`; $("wizardBuildBtn").disabled = false; return; }
+  wizardUpdateBuild({ status: "running", log: "" });
+  if (WIZARD_BUILD_TIMER) clearInterval(WIZARD_BUILD_TIMER);
+  WIZARD_BUILD_TIMER = setInterval(async () => {
+    try {
+      const state = await (await fetch("/api/state")).json();
+      const job = state.job || {};
+      if (job.slug === WIZARD_SLUG && job.step === "wizard-build") wizardUpdateBuild(job);
+      if (job.slug === WIZARD_SLUG && job.step === "wizard-build" && ["ok", "error"].includes(job.status)) { clearInterval(WIZARD_BUILD_TIMER); WIZARD_BUILD_TIMER = null; }
+    } catch (err) { $("wizardBuildMsg").textContent = `Статус недоступен: ${err.message || err}`; }
+  }, 1800);
+};
+
+async function wizardCheckEnv() {
+  const status = $("wizardEnvStatus");
+  const host = $("wizardEnvNodes");
+  const button = $("wizardEnvBtn");
+  if (!status || !host || !button) return;
+  button.disabled = true;
+  status.textContent = "Среда: проверяю Ollama, Remotion, FFmpeg, TTS и Chromium…";
+  host.replaceChildren();
+  try {
+    const response = await fetch("/api/env/doctor?smoke=1");
+    const report = await response.json();
+    if (!response.ok) throw new Error(report.error || `HTTP ${response.status}`);
+    const nodes = report.nodes || [];
+    nodes.forEach((node) => {
+      const row = document.createElement("div");
+      row.style.fontSize = ".8rem";
+      row.style.color = node.ok ? "var(--ok)" : (node.optional ? "var(--warn)" : "var(--bad)");
+      row.textContent = `[${node.status}] ${node.title}: ${node.detail}${node.fix ? " · " + node.fix : ""}`;
+      host.appendChild(row);
+    });
+    const missing = nodes.filter((node) => !node.ok && !node.optional).map((node) => node.title);
+    status.textContent = missing.length ? `Среда: не хватает ${missing.join(", ")}` : "Среда: обязательные узлы на месте. ready=false";
+    const planner = nodes.find((node) => node.id === "ollama_model");
+    if ($("studioPlanLine") && planner) $("studioPlanLine").textContent = "План ролика: " + planner.detail;
+  } catch (err) {
+    status.textContent = `Среда: проверка не удалась: ${err.message || err}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+if ($("wizardEnvBtn")) $("wizardEnvBtn").onclick = () => wizardCheckEnv();
+
+try {
+  setStudioMode("simple");
+} catch (e) { setStudioMode("simple"); }
 
 /* theme/density controlled by sidebar segs (setUiTheme / setUiDensity) */
 
@@ -545,8 +818,11 @@ $("genBtn").onclick = async () => {
     });
     let d = {};
     try { d = await r.json(); } catch (_) { d = { ok: false, error: "HTTP " + r.status }; }
-    $("genMsg").textContent = d.ok ? `OK (${d.slug})` : `Error: ${d.error || r.status}`;
-    if (d.ok) { CURRENT_SLUG = d.slug; document.querySelector('[data-tab="logs"]').click(); }
+    $("genMsg").textContent = d.ok
+      ? `Сборка запущена: ${d.slug}. Ход работы виден в верхней полосе и во вкладке 04.`
+      : `Не удалось начать сборку: ${d.error || r.status}`;
+    if (d.ok && d.slug) rememberCurrentSlug(d.slug);
+    if (d.ok) rememberCurrentSlug(d.slug);
     poll();
   } catch (err) {
     $("genMsg").textContent = "Error: " + (err && err.message ? err.message : String(err));
@@ -959,7 +1235,7 @@ if ($("translateDeckBtn")) $("translateDeckBtn").onclick = async () => {
     (d.written ? `\nwritten: ${d.path}` : "\ndry-run (галочка write — чтобы сохранить)"),
   );
   if (d.written && d.slug) {
-    CURRENT_SLUG = d.slug;
+    rememberCurrentSlug(d.slug);
     loadDeck(CURRENT_SLUG);
   }
 };
@@ -1040,7 +1316,7 @@ $("makeShortBtn").onclick = async () => {
   const d = await r.json();
   showStudioOut(d.ok ? `OK: создана дека ${d.slug}.json (${d.slides} слайдов, ${d.aspect})` : `Ошибка: ${d.error}`);
   if (d.ok) {
-    CURRENT_SLUG = d.slug;
+    rememberCurrentSlug(d.slug);
     await poll();
     $("deckSelect").value = d.slug;
     loadDeck(d.slug);
@@ -1120,7 +1396,7 @@ window.createDeckFromIdea = async (idx) => {
   const d = await r.json();
   if (!d.ok) { $("ideaMsg").textContent = `Ошибка: ${d.error}`; return; }
   $("ideaMsg").textContent = `Дек создан: ${d.slug}.json — открываю в редакторе.`;
-  CURRENT_SLUG = d.slug;
+  rememberCurrentSlug(d.slug);
   await poll();
   $("deckSelect").value = d.slug;
   loadDeck(d.slug);
@@ -1140,7 +1416,7 @@ $("mdImportBtn").onclick = async () => {
   const d = await r.json();
   $("mdImportMsg").textContent = d.ok ? `OK (${d.slug})` : `Error: ${d.error}`;
   if (d.ok) {
-    CURRENT_SLUG = d.slug;
+    rememberCurrentSlug(d.slug);
     await poll();
     $("deckSelect").value = d.slug;
     loadDeck(d.slug);
@@ -1167,7 +1443,7 @@ if ($("officeImportBtn")) $("officeImportBtn").onclick = async () => {
   const d = await r.json();
   if (msg) msg.textContent = d.ok ? `OK · ${d.slug} · slides=${d.slides}` : `Отказ: ${d.error || r.status}`;
   if (d.ok) {
-    CURRENT_SLUG = d.slug;
+    rememberCurrentSlug(d.slug);
     await poll();
     if ($("deckSelect")) $("deckSelect").value = d.slug;
     loadDeck(d.slug);
@@ -1264,7 +1540,8 @@ window.openLivePreview = async () => {
   const msg = $("livePreviewMsg");
   msg.textContent = "...";
   try {
-    const r = await fetch("/api/preview/resolved");
+    const slug = (CURRENT_SLUG || ($("deckSelect") && $("deckSelect").value) || "").trim();
+    const r = await fetch("/api/preview/resolved" + (slug ? ("?slug=" + encodeURIComponent(slug)) : ""));
     const d = await r.json();
     if (!d.ok) {
       msg.textContent = d.error;
@@ -1326,7 +1603,7 @@ function esc(s) {
 
 async function loadDeck(slug) {
   if (!slug) return;
-  CURRENT_SLUG = slug;
+  rememberCurrentSlug(slug);
   loadStoryboard(slug);
   const r = await fetch("/api/deck?slug=" + encodeURIComponent(slug));
   const d = await r.json();
@@ -1748,9 +2025,20 @@ async function poll() {
   } catch { return; }
   const p = STATE.provider || {};
   const sys = p.system || {};
-  $("providerBadge").textContent = p.cloud_configured
-    ? `${T("prov_lbl")}: cloud (${p.cloud_model || "API"})`
-    : `${T("prov_lbl")}: ollama (${p.ollama_model})`;
+  const chosenProv = $("providerSelect") ? $("providerSelect").value : (p.default_provider || "ollama");
+  const chosenModel = $("modelSelect") ? $("modelSelect").value : "";
+  $("providerBadge").textContent = chosenProv === "cloud"
+    ? `${T("prov_lbl")} в форме: cloud (${chosenModel || p.cloud_model || "API"})`
+    : `${T("prov_lbl")} в форме: local (${chosenModel || p.ollama_model || "ollama"})`;
+  if ($("studioWhereLine")) {
+    const inet = INTERNET_STATE || {};
+    const mode = window.dupPower && window.dupPower.state ? (window.dupPower.state() || {}).mode : "";
+    $("studioWhereLine").textContent = (!inet.enabled || mode === "local")
+      ? "Где считать: этот компьютер, без интернета"
+      : inet.online
+        ? "Где считать: интернет включён"
+        : "Где считать: интернет включён, но сети сейчас нет";
+  }
   const badge = (label, ok, warn, tip) => `<span class="pill ${ok ? "ok" : warn ? "run" : "err"}" style="font-size:0.68rem;" title="${esc(tip || label)}">${esc(label)}</span>`;
   const tt = sys.tiktok || {};
   const ttLabel = tt.can_auto_refresh ? "TikTok:AUTO" : (tt.access_token_set ? "TikTok:OK" : "TikTok:OFF");
@@ -1891,7 +2179,7 @@ async function poll() {
       // 202 Accepted — JobRunner owns the long run; poll() refreshes STATE.job.
       $("cinemaOneshotMsg").textContent =
         `Запущено async · slug=${d.slug || slug} · step=${d.step || "cinema_oneshot"} · смотри Live Log`;
-      CURRENT_SLUG = d.slug || slug;
+      rememberCurrentSlug(d.slug || slug);
       try { document.querySelector('[data-tab="logs"]').click(); } catch (_) { /* optional tab */ }
       poll();
     };
@@ -2138,10 +2426,23 @@ async function poll() {
     syncVoices($("newSpeakerSelect"), $("langSelect").value, "");
     syncThemes($("newThemeSelect"), "neon_cyber");
   }
+  if ($("wizardSpeaker") && !$("wizardSpeaker").dataset.init) {
+    syncVoices($("wizardSpeaker"), $("wizardLang").value, $("wizardLang").value === "en" ? "am_michael" : "eugene");
+    $("wizardSpeaker").dataset.init = "1";
+  }
 
   const job = STATE.job || {};
   const cls = job.status === "running" ? "run" : job.status === "ok" ? "ok" : job.status === "error" ? "err" : job.status === "pending" ? "run" : "";
   $("jobBadge").innerHTML = `${T("stat_lbl")}: <span class="pill ${cls}">${job.status || "idle"}${job.slug ? " · " + job.slug : ""}</span>`;
+  if ($("studioJobLine")) {
+    $("studioJobLine").textContent = job.status === "running"
+      ? `Сейчас собирается: ${job.slug || "задача"} · ${job.step || "работа"}`
+      : job.status === "error"
+        ? `Последняя сборка остановилась: ${job.slug || "задача"}`
+        : job.status === "ok"
+          ? `Последняя сборка готова: ${job.slug || "задача"}`
+          : "Сейчас ничего не собирается.";
+  }
   if (job.log) {
     $("liveLog").textContent = job.log;
     $("liveLog").scrollTop = $("liveLog").scrollHeight;
@@ -2195,14 +2496,22 @@ async function poll() {
 $("bootstrapBtn").onclick = async () => {
   const btn = $("bootstrapBtn");
   btn.disabled = true;
-  btn.textContent = "...";
+  btn.textContent = "Проверяю Ollama…";
   try {
-    await fetch("/api/bootstrap", { method: "POST", body: "{}" });
+    const r = await fetch("/api/bootstrap", { method: "POST", body: "{}" });
+    const d = await r.json();
     await poll();
     syncModels();
+    const sys = (d && d.system) || {};
+    const models = (sys.ollama_models || []).join(", ") || "моделей нет";
+    btn.textContent = d && d.ok
+      ? (sys.ollama_online ? `Ollama онлайн: ${models}` : "Ollama не ответила")
+      : `Настройка не удалась: ${(d && d.error) || r.status}`;
+  } catch (err) {
+    btn.textContent = "Настройка не удалась: " + (err && err.message ? err.message : err);
   } finally {
     btn.disabled = false;
-    btn.textContent = T("btn_bootstrap");
+    setTimeout(() => { btn.textContent = T("btn_bootstrap"); }, 6000);
   }
 };
 
@@ -4274,6 +4583,13 @@ function renderInternetButton() {
     btn.style.color = "#fbbf24";
     btn.style.background = "rgba(251,191,36,0.1)";
   }
+  if ($("studioWhereLine")) {
+    $("studioWhereLine").textContent = !s.enabled
+      ? "Где считать: этот компьютер, без интернета"
+      : s.online
+        ? "Где считать: интернет включён"
+        : "Где считать: интернет включён, но сети сейчас нет";
+  }
   const badge = $("aiStudioModelBadge");
   if (badge) {
     if (s.enabled && s.effective_mode === "online") {
@@ -4286,16 +4602,21 @@ function renderInternetButton() {
   try { syncImgStudioNetPill(); } catch (_) { /* Image Studio optional */ }
 }
 
+function applyInternetState(state) {
+  if (!state || state.ok === false) return;
+  INTERNET_STATE = state;
+  renderInternetButton();
+}
+window.applyInternetState = applyInternetState;
+
 async function refreshInternetState(force) {
   try {
     const r = await fetch(force ? "/api/internet?force=1" : "/api/internet");
     const d = await r.json();
-    if (d && d.ok) {
-      INTERNET_STATE = d;
-      renderInternetButton();
-    }
+    applyInternetState(d);
   } catch (_) {}
 }
+window.refreshInternetState = refreshInternetState;
 
 $("internetToggleBtn").onclick = async () => {
   const next = !INTERNET_STATE.enabled;
@@ -4308,8 +4629,8 @@ $("internetToggleBtn").onclick = async () => {
     });
     const d = await r.json();
     if (d && d.ok) {
-      INTERNET_STATE = d;
-      renderInternetButton();
+      applyInternetState(d);
+      if (window.dupPower && window.dupPower.refresh) await window.dupPower.refresh(true);
     }
   } finally {
     $("internetToggleBtn").disabled = false;
@@ -4418,8 +4739,8 @@ async function loadQaVideos() {
     }
     const prev = sel.value;
     sel.innerHTML = list.map((v) => `<option value="${esc(v)}">${esc(v)}.mp4</option>`).join("");
-    if (prev && list.includes(prev)) sel.value = prev;
-    else if (list.includes("dup-presenter-director-cut")) sel.value = "dup-presenter-director-cut";
+    if (CURRENT_SLUG && list.includes(CURRENT_SLUG)) sel.value = CURRENT_SLUG;
+    else if (prev && list.includes(prev)) sel.value = prev;
     const cmp = $("qaCompareSel");
     if (cmp) {
       const prevCmp = cmp.value;
@@ -4892,6 +5213,12 @@ function helpMsg(text) {
   if ($("helpActionMsg")) $("helpActionMsg").textContent = text || "";
 }
 
+if ($("helpOpenWizardBtn")) {
+  $("helpOpenWizardBtn").onclick = () => {
+    setStudioMode("simple");
+    helpMsg("Открыт простой мастер: тема → раскадровка → MP4.");
+  };
+}
 if ($("helpOpenDemoBtn")) {
   $("helpOpenDemoBtn").onclick = async () => {
     const demo = "studio-universal-demo-v2";
@@ -4905,7 +5232,7 @@ if ($("helpOpenDemoBtn")) {
           sel.value = demo;
         }
       }
-      CURRENT_SLUG = (sel && sel.value) || demo;
+      rememberCurrentSlug((sel && sel.value) || demo);
       if (typeof loadDeck === "function") loadDeck(CURRENT_SLUG);
       document.querySelector('[data-tab="edit"]').click();
       helpMsg(`Demo открыт: ${CURRENT_SLUG}. Дальше — Deck Doctor, затем сборка.`);
@@ -4932,9 +5259,11 @@ if ($("helpRenderBtn")) {
       return;
     }
     document.querySelector('[data-tab="edit"]').click();
-    if ($("sbMasterBtn")) {
+    if ($("sbMasterBtn") && !$("sbMasterBtn").disabled) {
       $("sbMasterBtn").click();
-      helpMsg(`Сборка MP4 запущена для ${CURRENT_SLUG} — смотри вкладку Логи. После — Media QA.`);
+      helpMsg(`Сборка MP4 запущена для ${CURRENT_SLUG}. Ход работы виден в верхней полосе и во вкладке 04.`);
+    } else if ($("sbMasterBtn")) {
+      helpMsg("Мастер MP4 пока нельзя собрать: сначала нужен черновик и одобренная раскадровка этой колоды.");
     } else {
       helpMsg("Кнопка мастер-сборки недоступна — открой редактор / storyboard.");
     }

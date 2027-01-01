@@ -297,33 +297,46 @@ def build_word_captions(
 WORD_ALIGN_MIN_RATIO = 0.75
 _NON_WORD_RE = re.compile(r"[\W_]+")
 ASR_MODEL = "base.en"
-_ASR_MODEL_OBJ: object | None = None
+ASR_MODEL_RU = "small"
+_ASR_MODELS: dict[str, object] = {}
 
 
 class WordTimingUnavailable(AudioFXError):
     """Word timing from local ASR is not available (package missing or model failed). Caller labels the estimate."""
 
 
-def transcribe_word_events(audio: np.ndarray, sr: int) -> list[dict]:
-    """Word timestamps for a clip via faster-whisper (local CPU, English model). Same event shape as Edge.
+def asr_model_for_language(language: str) -> str:
+    """Local faster-whisper model name for word timing. English stays on base.en; Russian uses multilingual small."""
+    if language == "en":
+        return ASR_MODEL
+    if language == "ru":
+        return ASR_MODEL_RU
+    raise WordTimingUnavailable(f"no local ASR word-timing model for language {language!r}")
+
+
+def transcribe_word_events(audio: np.ndarray, sr: int, language: str = "en") -> list[dict]:
+    """Word timestamps for a clip via faster-whisper (local CPU). Same event shape as Edge.
 
     The clip must be the exact audio written to the voice file, so timings match playback.
+    English uses ``base.en``. Russian uses multilingual ``small``.
     Raises WordTimingUnavailable when faster-whisper or its model cannot be loaded.
     """
-    global _ASR_MODEL_OBJ
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
         raise WordTimingUnavailable("faster-whisper is not installed (pip install faster-whisper)") from exc
     from scipy.signal import resample_poly
 
-    if _ASR_MODEL_OBJ is None:
+    model_name = asr_model_for_language(language)
+    model = _ASR_MODELS.get(model_name)
+    if model is None:
         try:
-            _ASR_MODEL_OBJ = WhisperModel(ASR_MODEL, device="cpu", compute_type="int8")
+            model = WhisperModel(model_name, device="cpu", compute_type="int8")
         except Exception as exc:  # model download/load failure: report, never guess timings
-            raise WordTimingUnavailable(f"faster-whisper model {ASR_MODEL!r} failed to load: {exc}") from exc
+            raise WordTimingUnavailable(f"faster-whisper model {model_name!r} failed to load: {exc}") from exc
+        _ASR_MODELS[model_name] = model
     audio16 = resample_poly(audio.astype(np.float32), 16000, sr).astype(np.float32)
-    segments, _info = _ASR_MODEL_OBJ.transcribe(audio16, language="en", word_timestamps=True, vad_filter=False)
+    segments, _info = model.transcribe(audio16, language=language, word_timestamps=True, vad_filter=False)
     events: list[dict] = []
     for seg in segments:
         for w in seg.words or []:

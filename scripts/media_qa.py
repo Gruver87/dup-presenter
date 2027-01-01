@@ -6,8 +6,9 @@ Checks every rendered video before declaring success:
 3. Integrated loudness (LUFS) and True Peak (dBTP) within broadcast bounds (no clipping).
 4. No unexpected long dead-air silence (> 4.5s) in the middle of the video.
 5. No black frames inside the film (blackdetect; a fade-in at t=0 is allowed). Hard gate.
-6. Pixel format yuv420p, video bitrate <= 16 Mbps, frame rate 30 fps. Hard gates.
-7. Frozen picture > 6s (freezedetect) is a soft warning, since static end cards can hold.
+6. The film must contain a picture: sampled interior frames cannot all be one flat colour. Hard gate.
+7. Pixel format yuv420p, video bitrate <= 16 Mbps, frame rate 30 fps. Hard gates.
+8. Frozen picture > 6s (freezedetect) is a soft warning, since static end cards can hold.
 
 Usage:
     python scripts/media_qa.py out/radar-pro.mp4 --resolved src/generated/deck_resolved.json
@@ -305,12 +306,60 @@ def _measure_video_qa(mp4_path: Path, duration_sec: float) -> dict:
 
     bad_black = [b for b in blacks if not _is_opening_fade(b) and b["dur"] > BLACK_MAX_SEC]
     max_freeze = max((f["dur"] for f in freezes), default=0.0)
+    picture = _measure_picture_presence(ffmpeg, mp4_path, duration_sec)
     return {
         "black_spans": blacks,
         "black_defects": bad_black,
         "freeze_spans": freezes,
         "max_freeze_sec": round(max_freeze, 2),
         "duration_sec": round(duration_sec, 2),
+        "picture": picture,
+    }
+
+
+FLAT_FRAME_SPAN = 3  # per-channel max-min at or below this is a flat colour after encode
+PICTURE_SAMPLE_FRACTIONS = (0.18, 0.50, 0.82)
+
+
+def _frame_channel_span(ffmpeg: Path, mp4_path: Path, t_sec: float) -> int:
+    """Return the largest per-channel span of one decoded frame. Fail closed if the frame cannot be read."""
+    width, height = 64, 36
+    res = subprocess.run(
+        [
+            str(ffmpeg), "-hide_banner", "-loglevel", "error",
+            "-ss", f"{max(0.0, t_sec):.3f}", "-i", str(mp4_path),
+            "-frames:v", "1", "-vf", f"scale={width}:{height}",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    expected = width * height * 3
+    if res.returncode != 0 or len(res.stdout) < expected:
+        detail = (res.stderr or b"").decode("utf-8", "replace").strip()[-240:]
+        raise MediaQAError(f"не удалось снять кадр для проверки картинки на {t_sec:.2f} с: {detail or 'пустой кадр'}")
+    raw = res.stdout[:expected]
+    span = 0
+    for channel in range(3):
+        values = raw[channel::3]
+        span = max(span, max(values) - min(values))
+    return span
+
+
+def _measure_picture_presence(ffmpeg: Path, mp4_path: Path, duration_sec: float) -> dict:
+    """Sample interior frames and report whether any of them contains a non-flat picture."""
+    if duration_sec <= 0:
+        raise MediaQAError("длительность ролика неизвестна, проверку картинки выполнить нельзя")
+    samples: list[dict] = []
+    for fraction in PICTURE_SAMPLE_FRACTIONS:
+        t_sec = min(max(0.4, duration_sec * fraction), max(0.0, duration_sec - 0.05))
+        span = _frame_channel_span(ffmpeg, mp4_path, t_sec)
+        samples.append({"t_sec": round(t_sec, 2), "span": span, "flat": span <= FLAT_FRAME_SPAN})
+    flat_count = sum(1 for sample in samples if sample["flat"])
+    return {
+        "samples": samples,
+        "flat_frames": flat_count,
+        "picture_present": flat_count < len(samples),
     }
 
 
@@ -332,8 +381,9 @@ def qa_binding_error(mp4_path: Path) -> str | None:
     """Return why the QA report does not vouch for this exact MP4, or None when it does.
 
     The report vouches for a file only when it records the file's byte size and SHA-256, both match the
-    file on disk, and it has no hard failures. A missing or unreadable report, a report written before
-    hashes were recorded, and a report for an earlier version of the file are all refused.
+    file on disk, it has no hard failures, and it includes a passing picture_present check. A missing or
+    unreadable report, a report written before hashes or the picture gate, and a report for an earlier
+    version of the file are all refused.
     """
     if not mp4_path.is_file():
         return f"MP4 not found: {mp4_path}"
@@ -356,6 +406,20 @@ def qa_binding_error(mp4_path: Path) -> str | None:
         return f"media QA report {qa_path.name} is for a different file (sha256 mismatch); re-run media QA"
     if not qa.get("ok") or int(qa.get("hard_fails") or 0) != 0:
         return f"media QA failed for {mp4_path.name} (hard_fails={qa.get('hard_fails')})"
+    checks = qa.get("checks")
+    picture = None
+    if isinstance(checks, list):
+        for item in checks:
+            if isinstance(item, dict) and item.get("name") == "picture_present":
+                picture = item
+                break
+    if picture is None:
+        return (
+            f"media QA report {qa_path.name} has no picture_present check; "
+            "re-run media QA"
+        )
+    if not picture.get("ok"):
+        return f"media QA report {qa_path.name} has no picture (picture_present failed); re-run media QA"
     return None
 
 
@@ -508,6 +572,16 @@ def run_media_qa(
         "no black span > %.1fs inside the film" % BLACK_MAX_SEC
         + ("" if not bad_black else f"; found {bad_black}"),
     )
+
+    if v_stream:
+        picture = video_qa.get("picture") or {}
+        add(
+            "picture_present",
+            bool(picture.get("picture_present")),
+            "interior frames contain a picture"
+            if picture.get("picture_present")
+            else f"все проверенные кадры однотонные, картинки слайда нет: {picture.get('samples')}",
+        )
 
     max_freeze = float(video_qa.get("max_freeze_sec", 0.0))
     add(
@@ -744,7 +818,14 @@ def main() -> int:
         if not rp.is_absolute():
             rp = ROOT / rp
         if rp.is_file():
-            resolved = json.loads(rp.read_text(encoding="utf-8"))
+            loaded = json.loads(rp.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("resolved"), dict) and "slides" not in loaded:
+                resolved = loaded["resolved"]
+            elif isinstance(loaded, dict):
+                resolved = loaded
+            else:
+                print(f"[QA FAIL] --resolved must be a JSON object: {rp}", file=sys.stderr)
+                return 1
 
     try:
         report = run_media_qa(mp4, resolved=resolved, expect_loudnorm=not args.no_loudnorm_bounds, quality=args.quality)

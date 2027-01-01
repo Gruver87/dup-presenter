@@ -592,16 +592,16 @@ def _paced_synth(
 def _word_events_for_clip(audio: np.ndarray, lang: str, tag: str, engine_events: list[dict]) -> list[dict]:
     """Word timing events for one voiced clip.
 
-    Engine events win (Edge WordBoundary). English clips without engine events get local ASR word timestamps
-    (faster-whisper) on the exact audio written to disk. If ASR is unavailable, returns [] and the caption
-    builder uses the length-based estimate; the build log says which source was used.
+    Engine events win (Edge WordBoundary). English and Russian clips without engine events get local ASR
+    word timestamps (faster-whisper) on the exact audio written to disk. If ASR is unavailable, returns []
+    and the caption builder uses the length-based estimate; the build log says which source was used.
     """
     if engine_events:
         return engine_events
-    if lang != "en":
+    if lang not in ("en", "ru"):
         return []
     try:
-        events = transcribe_word_events(audio, SR)
+        events = transcribe_word_events(audio, SR, language=lang)
     except WordTimingUnavailable as exc:
         print(f"[captions] {tag}: ASR word timing unavailable ({exc}); estimated timing used")
         return []

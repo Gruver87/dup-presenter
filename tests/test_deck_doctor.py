@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -102,6 +103,35 @@ class DeckDoctorTests(unittest.TestCase):
         report = deck_doctor.load_and_diagnose(path)
         self.assertTrue(report["ok"], report["errors"])
         self.assertEqual(report["errors"], [])
+
+    def test_ru_quickstart_deck_is_ok_without_stock_music(self) -> None:
+        """Russian first-run path: Silero Eugene, music off, no gitignored soundtrack."""
+        path = ROOT / "decks" / "ru-quickstart.json"
+        self.assertTrue(path.is_file(), path)
+        report = deck_doctor.load_and_diagnose(path)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertEqual(report["errors"], [])
+        deck = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(deck["lang"], "ru")
+        self.assertEqual(deck["voice"]["engine"], "silero_v5_ru")
+        self.assertEqual(deck["voice"]["speaker"], "eugene")
+        self.assertFalse(deck["music"]["enabled"])
+
+    def test_cli_prints_ok_for_ru_quickstart(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "deck_doctor.py"),
+                str(ROOT / "decks" / "ru-quickstart.json"),
+                "--overwrite",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(proc.stdout.startswith("ok"), proc.stdout)
 
     def test_load_and_diagnose_accepts_str_and_reports_missing_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

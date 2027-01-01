@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import unittest
@@ -83,6 +84,8 @@ class TestDocsHubDrift(unittest.TestCase):
         self.assertIn("docs/README.md", text)
         self.assertIn("docs/MCP_TOOL_MAP.md", text)
         self.assertIn("docs/GETTING_STARTED.md", text)
+        version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"Tag: v{version}", text)
 
     def test_getting_started_names_demo_deck(self) -> None:
         for rel in ("docs/GETTING_STARTED.md", "docs/GETTING_STARTED.ru.md"):

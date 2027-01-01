@@ -91,6 +91,11 @@ class IdeaEngineTests(unittest.TestCase):
         with self.assertRaises(IdeaEngineError):
             generate_ideas("Valid Topic", mode="ollama", host="http://127.0.0.1:1")
 
+    def test_default_local_model_is_dup_presenter(self) -> None:
+        from idea_engine import DEFAULT_OLLAMA_MODEL
+
+        self.assertEqual(DEFAULT_OLLAMA_MODEL, "dup-presenter")
+
     def test_slugify_transliterates_cyrillic(self) -> None:
         self.assertEqual(slugify_topic("Как работает блокчейн!"), "kak-rabotaet-blokcheyn")
 

@@ -185,11 +185,22 @@ def search_nasa(query: str, kind: str, limit: int) -> list[dict[str, Any]]:
     return out
 
 
+def _nasa_https_href(href: str) -> str:
+    """NASA manifests still list image and video files as http. Upgrade only NASA asset hosts."""
+    raw = str(href or "").strip()
+    for host in ("images-assets.nasa.gov", "images-api.nasa.gov"):
+        prefix = "http://" + host + "/"
+        if raw.startswith(prefix):
+            return "https://" + raw[len("http://") :]
+    return raw
+
+
 def _pick_nasa_asset(hrefs: list[str], kind: str) -> str | None:
     """Prefer ~large, then ~medium, then ~orig (size-capped later). Only the right extension family."""
     exts = (".mp4",) if kind == "video" else (".jpg", ".jpeg", ".png")
+    normalized = [_nasa_https_href(href) for href in hrefs]
     for tag in ("~large", "~medium", "~orig"):
-        for href in hrefs:
+        for href in normalized:
             low = href.lower()
             if tag in low and low.endswith(exts) and href.startswith("https://"):
                 return href

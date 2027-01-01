@@ -193,6 +193,7 @@
   const W_STATE_RU = {
     READY: "готов", BUSY: "занят", NOT_READY: "не готов", DISCONNECTED: "выкл", UNREACHABLE: "не отвечает",
     UNAUTHORIZED: "токен не подошёл", EGRESS_BLOCKED: "интернет выключен", LOCAL_MODE: "режим «Локально»", NO_TOKEN: "нет токена",
+    HTTP_404: "адрес не отвечает",
   };
   function renderWorkers(st) {
     if (!st) return;

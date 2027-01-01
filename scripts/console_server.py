@@ -147,6 +147,16 @@ def _internet_managed_hosts() -> list[str]:
         hosts.append("fal.media")
     if os.environ.get("OPENAI_API_KEY", "").strip():
         hosts.append("api.openai.com")
+        openai_host = (urlparse(os.environ.get("OPENAI_BASE_URL", "").strip()).hostname or "").lower()
+        if openai_host and openai_host not in hosts:
+            hosts.append(openai_host)
+    if os.environ.get("DASHSCOPE_API_KEY", "").strip():
+        for dash_host in ("dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"):
+            if dash_host not in hosts:
+                hosts.append(dash_host)
+        dash_base = (urlparse(os.environ.get("DASHSCOPE_BASE_URL", "").strip()).hostname or "").lower()
+        if dash_base and dash_base not in hosts:
+            hosts.append(dash_base)
     # Free image edit / T2I (always useful when Internet ON)
     hosts.append("image.pollinations.ai")
     hosts.append("gen.pollinations.ai")

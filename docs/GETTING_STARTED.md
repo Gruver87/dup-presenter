@@ -33,7 +33,7 @@ Stock decks (including `studio-universal-demo-v2`) may reference a file under `a
 
 Ways forward:
 
-1. Prefer **`decks/windows-quickstart.json`** (music off — clean clone friendly) via `-OfflineDemo` below, or  
+1. Prefer **`decks/windows-quickstart.json`** (music off — clean clone friendly) via `-OfflineDemo` below, or the Russian twin **`decks/ru-quickstart.json`** (Silero Eugene, music off, karaoke), or  
 2. Disable deck music in JSON (`music.enabled: false`) and use local narration only, or  
 3. Place the expected track under `assets/music/` and re-run doctor (needed for `studio-universal-demo-v2`).
 
@@ -64,6 +64,7 @@ Host (default port **8790**):
 
 ```powershell
 python scripts/console_server.py --open
+# Windows: double-click START_STUDIO.bat
 ```
 
 Docker (port **8787**): `.\scripts\docker_console.ps1` — binds published as `127.0.0.1:8787` only.
@@ -76,7 +77,7 @@ Docker (port **8787**): `.\scripts\docker_console.ps1` — binds published as `1
 |------------------|------------------|
 | ![editor RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
 
-[CONSOLE.md](CONSOLE.md). In the console: open `windows-quickstart` → Deck Doctor → render. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
+[CONSOLE.md](CONSOLE.md). The console opens in **Simple Wizard**. **Открыть готовый пример** loads `ru-quickstart`. **Pro / Engineer** opens the full studio, where `windows-quickstart` → Deck Doctor → render still works. Cinema Oneshot / Coverr need keys + egress — see [guides/CINEMA_ONESHOT.md](guides/CINEMA_ONESHOT.md).
 
 ### 3) Render the Windows quickstart (recommended first MP4)
 

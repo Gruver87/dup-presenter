@@ -23,6 +23,7 @@ def _write_report(mp4: Path, **overrides) -> None:
         "mp4": mp4.name,
         "bytes": mp4.stat().st_size,
         "sha256": mq.file_sha256(mp4),
+        "checks": [{"name": "picture_present", "ok": True, "severity": "hard", "detail": "interior frames contain a picture"}],
     }
     report.update(overrides)
     mq.qa_report_path(mp4).write_text(json.dumps(report), encoding="utf-8")
@@ -66,6 +67,17 @@ class QaBindingTests(unittest.TestCase):
     def test_failed_qa_is_refused_even_when_bound(self) -> None:
         _write_report(self.mp4, ok=False, hard_fails=1)
         self.assertIn("media QA failed", mq.qa_binding_error(self.mp4))
+
+    def test_report_without_picture_present_is_refused(self) -> None:
+        _write_report(self.mp4, checks=[{"name": "no_black_frames", "ok": True}])
+        self.assertIn("no picture_present check", mq.qa_binding_error(self.mp4))
+
+    def test_flat_picture_report_is_refused(self) -> None:
+        _write_report(
+            self.mp4,
+            checks=[{"name": "picture_present", "ok": False, "severity": "hard", "detail": "flat"}],
+        )
+        self.assertIn("picture_present failed", mq.qa_binding_error(self.mp4))
 
 
 class TikTokGateTests(unittest.TestCase):

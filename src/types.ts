@@ -550,6 +550,8 @@ export interface UniverseInside3DData {
 
 export interface ResolvedSlide {
   id: string;
+  template_id?: string;
+  camera_variant?: "center_push" | "left_orbit" | "right_orbit" | "low_drift";
   num: string;
   tag: string;
   type:

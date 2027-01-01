@@ -368,3 +368,34 @@ def load_and_diagnose(path: "Path | str", *, overwrite: bool = False) -> dict:
         return {"ok": False, "errors": [f"cannot read deck {deck_path}: {exc}"], "warnings": [], "estimates": {}}
     return diagnose_deck(deck, overwrite=overwrite)
 
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI used by GETTING_STARTED: print the doctor report and exit 1 when the deck is not ready."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Fail-closed pre-render diagnostics for a DUP Presenter deck")
+    parser.add_argument("deck", help="Path to deck JSON, e.g. decks/ru-quickstart.json")
+    parser.add_argument("--overwrite", action="store_true", help="Allow an existing master MP4")
+    parser.add_argument("--json", action="store_true", help="Print the full report as JSON")
+    args = parser.parse_args(argv)
+    report = load_and_diagnose(args.deck, overwrite=args.overwrite)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print("ok" if report.get("ok") else "FAIL")
+        for err in report.get("errors") or []:
+            print(f"error: {err}")
+        for warn in report.get("warnings") or []:
+            print(f"warning: {warn}")
+        est = report.get("estimates") or {}
+        if est:
+            print(
+                f"estimate: {est.get('slides')} slides, ~{est.get('estimated_length_sec')}s video, "
+                f"~{est.get('estimated_render_sec')}s render (heuristic)"
+            )
+    return 0 if report.get("ok") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

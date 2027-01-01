@@ -28,6 +28,8 @@ _LLM_ENV_KEYS = (
     "DUP_LLM_BASE_URL",
     "DUP_LLM_MODEL",
     "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_MODEL",
 )
 
 
@@ -155,6 +157,28 @@ class DeepSeekModeTests(unittest.TestCase):
 
         self.assertEqual(captured["url"], "https://api.openai.com/v1/chat/completions")
         self.assertEqual(captured["model"], "gpt-4o-mini")
+
+    def test_cloud_mode_with_openai_key_uses_configured_qwen_url(self) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_urlopen(req: Any, timeout: float = 0) -> _FakeResponse:
+            captured["url"] = req.full_url
+            captured["model"] = json.loads(req.data.decode("utf-8"))["model"]
+            return _chat_response(_ideas_json(1))
+
+        env = _clean_env(
+            OPENAI_API_KEY="TEST_PLACEHOLDER_NOT_A_KEY",
+            OPENAI_BASE_URL="https://token-plan.example.test/compatible-mode/v1",
+            OPENAI_MODEL="qwen4-max",
+            DUP_LLM_BASE_URL="https://api.deepseek.com/v1",
+        )
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch(
+            "idea_engine.urllib.request.urlopen", side_effect=fake_urlopen
+        ):
+            generate_ideas("Тема", lang="ru", count=1, mode="cloud")
+
+        self.assertEqual(captured["url"], "https://token-plan.example.test/compatible-mode/v1/chat/completions")
+        self.assertEqual(captured["model"], "qwen4-max")
 
     def test_unknown_mode_is_rejected(self) -> None:
         with self.assertRaisesRegex(IdeaEngineError, "deepseek"):

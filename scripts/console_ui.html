@@ -222,6 +222,34 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
 .bullet-edit { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 8px; margin-top: 6px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; cursor: pointer; margin-top: 8px; }
 .hidden { display: none; }
+.mode-switch { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.studio-status { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; margin:0 0 16px; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:var(--panel); }
+.studio-status-copy { display:grid; gap:4px; min-width:240px; flex:1; }
+.studio-status-copy b { font-size:.92rem; }
+.studio-status-copy span { font-size:.8rem; color:var(--muted); line-height:1.4; }
+.studio-status .power-seg { min-width:280px; }
+.wizard-stepbar { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0 18px; }
+.wizard-stepbar button { text-align:left; }
+.wizard-card { border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--panel-solid); }
+.wizard-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+.wizard-thumb { height:110px; border-radius:10px; background:linear-gradient(135deg,#102235,#0a1020); border:1px solid var(--line-strong); display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:10px; }
+.wizard-thumb .cube { width:48px;height:48px;border:2px solid var(--accent);transform:rotate(30deg) skew(-7deg);box-shadow:0 0 22px #00e0c655; }
+.wizard-thumb .bars { display:flex;gap:6px;align-items:end;height:52px; }
+.wizard-thumb .bars i { width:15px;background:linear-gradient(0deg,var(--accent),var(--accent2));border-radius:4px 4px 0 0; }
+.wizard-thumb .bars i:nth-child(1){height:28px}.wizard-thumb .bars i:nth-child(2){height:48px}.wizard-thumb .bars i:nth-child(3){height:36px}
+.wizard-thumb .orb { width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#b5fff6,var(--accent) 23%,#11304c 68%);box-shadow:0 0 24px #38bdf899; }
+.wizard-thumb .quote-lines { width:62%;height:50px;border-left:3px solid var(--accent);padding-left:12px;display:flex;flex-direction:column;justify-content:center;gap:7px; }
+.wizard-thumb .quote-lines i { display:block;height:4px;border-radius:4px;background:#a6bad2;width:88%; }.wizard-thumb .quote-lines i:last-child{width:62%}
+.wizard-thumb .burst { width:64px;height:64px;display:grid;place-items:center;border-radius:18px;background:linear-gradient(145deg,#38bdf8,#805ad5);color:white;font-weight:900;font-size:1.2rem;transform:rotate(-8deg);box-shadow:0 8px 22px #38bdf855; }
+.wizard-progress { height:9px; border-radius:99px; overflow:hidden; background:var(--line); margin:12px 0; }
+.wizard-progress > div { height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .25s; }
+body.simple-mode .app { display:block; }
+body.simple-mode .side, body.simple-mode #studioHeaderBar { display:none !important; }
+body.simple-mode .main { max-width:1100px; margin:auto; padding-top:24px; }
+body.simple-mode .tab:not(#tab-wizard) { display:none !important; }
+body.pro-mode #tab-wizard { display:none !important; }
+body.simple-mode #tab-wizard { display:block !important; }
+@media (max-width:680px) { .mode-switch { align-items:flex-start; flex-direction:column; } .wizard-stepbar { grid-template-columns:1fr; } }
   .sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
   .sb-card { border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); padding: 8px; font-size: 0.78rem; }
   .sb-card img { width: 100%; border-radius: 6px; display: block; }
@@ -264,7 +292,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
 </style>
 <link rel="stylesheet" href="/static/power_ui.css"/>
 </head>
-<body>
+<body class="simple-mode">
 <div class="app">
   <aside class="side">
     <div class="brand">
@@ -286,7 +314,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <div id="sysStatus" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
       <div id="jobBadge">...</div>
       <div class="power-box">
-        <div class="power-title">Где считать</div>
+        <div class="power-title">Где считать · то же, что на верхней полосе</div>
         <div class="seg power-seg" id="powerSeg" role="group" aria-label="Power mode">
           <button type="button" data-pm="local">Локально</button>
           <button type="button" data-pm="free_cloud">Бесплатно</button>
@@ -294,7 +322,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         </div>
         <div class="power-line" id="powerLine">…</div>
       </div>
-      <button class="btn sm" id="internetToggleBtn" style="width:100%;justify-content:center;font-weight:600;">Интернет: ON</button>
+      <button class="btn sm" id="internetToggleBtn" style="width:100%;justify-content:center;font-weight:600;" title="Тот же переключатель, что три кнопки «Где считать». Выкл. = этот компьютер.">Интернет: ON</button>
       <button class="btn sm" id="bootstrapBtn" style="width:100%;justify-content:center;" data-i18n="btn_bootstrap">Авто-настройка / Ollama</button>
       <div class="seg" role="group" aria-label="Language" style="width:100%;">
         <button type="button" data-lang="ru">RU</button>
@@ -317,6 +345,77 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
   </aside>
 
   <main class="main">
+    <div class="mode-switch">
+      <div><b style="font-size:1.04rem;">DUP Presenter Studio</b><div style="font-size:.77rem;color:var(--muted);">Простой мастер или полный набор инженерных инструментов</div></div>
+      <div class="seg" role="group" aria-label="Режим студии">
+        <button type="button" id="simpleModeBtn" class="on">Simple Wizard · 3 шага</button>
+        <button type="button" id="proModeBtn">Pro / Engineer</button>
+      </div>
+    </div>
+    <div class="studio-status" id="studioStatusBar">
+      <div class="studio-status-copy">
+        <b id="studioWhereLine">Где считать: проверяю…</b>
+        <span id="studioPlanLine">План ролика: проверяю локальную модель…</span>
+        <span id="studioJobLine">Сейчас ничего не собирается.</span>
+        <span id="studioPowerLine">Сейчас: проверяю режим…</span>
+      </div>
+      <div class="seg power-seg" id="studioPowerSeg" role="group" aria-label="Где считать">
+        <button type="button" data-pm="local">Этот компьютер</button>
+        <button type="button" data-pm="free_cloud">Интернет бесплатно</button>
+        <button type="button" data-pm="paid_confirm">Платно после цены</button>
+      </div>
+    </div>
+    <section id="tab-wizard" class="tab">
+      <div class="wizard-stepbar" aria-label="Этапы создания видео">
+        <button class="btn primary" type="button" data-wizard-goto="1">1 · Идея и режиссура</button>
+        <button class="btn" type="button" data-wizard-goto="2">2 · Визуальная раскадровка</button>
+        <button class="btn" type="button" data-wizard-goto="3">3 · Сборка видео</button>
+      </div>
+      <div id="wizardStep1" class="panel wizard-panel">
+        <h2>Шаг 1 · Идея и режиссура</h2>
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <div id="wizardEnvStatus" style="font-size:.8rem;color:var(--muted);">Среда: проверка ещё не запускалась</div>
+          <button class="btn sm" id="wizardEnvBtn" type="button">Проверить среду</button>
+        </div>
+        <div id="wizardEnvNodes" style="display:grid;gap:4px;margin-bottom:12px;"></div>
+        <label for="wizardTopic">О чём будет ролик?</label>
+        <textarea id="wizardTopic" maxlength="12000" placeholder="Опишите тему, продукт или историю простыми словами" style="min-height:110px;"></textarea>
+        <div class="grid3" style="margin-top:8px;">
+          <div><label for="wizardAspect">Формат</label><select id="wizardAspect"><option value="16:9">16:9 · Видео и презентация</option><option value="9:16">9:16 · Shorts и Reels</option><option value="1:1">1:1 · Квадрат</option></select></div>
+          <div><label for="wizardLang">Язык</label><select id="wizardLang"><option value="ru">Русский</option><option value="en">English</option></select></div>
+          <div><label for="wizardSpeaker">Голос диктора</label><select id="wizardSpeaker"><option value="eugene">Eugene — офлайн</option></select></div>
+        </div>
+        <label for="wizardArchetype">Режиссёрский архетип</label>
+        <select id="wizardArchetype"><option value="shorts_hook">Shorts hook · быстрый хук</option><option value="analytical_doc">Analytical doc · спокойный разбор</option><option value="product_keynote">Product keynote · презентация продукта</option><option value="storytelling" selected>Storytelling · история с кульминацией</option></select>
+        <div class="row" style="margin-top:16px;flex-wrap:wrap;">
+          <button class="btn primary" id="wizardCreateBtn" type="button">Создать раскадровку →</button>
+          <button class="btn" id="wizardPresetBtn" type="button">Открыть готовый пример</button>
+          <button class="btn" id="wizardCreateNewBtn" type="button">Сделать новую раскадровку</button>
+          <span style="font-size:.8rem;color:var(--muted);">Готовый пример: decks/ru-quickstart.json</span>
+          <span id="wizardCreateMsg" style="font-size:.84rem;color:var(--muted);"></span>
+        </div>
+      </div>
+      <div id="wizardStep2" class="panel wizard-panel" hidden>
+        <h2>Шаг 2 · Визуальная раскадровка</h2>
+        <p style="color:var(--muted);font-size:.84rem;margin-top:0;">Проверьте порядок сцен и текст диктора. Композиции чередуются автоматически; вариацию можно сменить на каждой карточке.</p>
+        <div id="wizardSlides" class="wizard-card-grid"></div>
+        <div id="wizardStep2Empty" style="font-size:.86rem;color:var(--muted);">Сначала создайте раскадровку на шаге 1. Пока слайдов нет.</div>
+        <div class="row" style="margin-top:16px;justify-content:space-between;"><button class="btn" type="button" data-wizard-goto="1">← Назад</button><button class="btn primary" id="wizardReviewBtn" type="button">Сохранить раскадровку →</button></div>
+        <div id="wizardSourceMsg" style="font-size:.82rem;color:var(--warn);margin-top:8px;"></div>
+        <div id="wizardReviewMsg" style="font-size:.82rem;color:var(--muted);margin-top:8px;"></div>
+      </div>
+      <div id="wizardStep3" class="panel wizard-panel" hidden>
+        <h2>Шаг 3 · Сборка видео</h2>
+        <p style="color:var(--muted);font-size:.84rem;margin-top:0;">Сборка работает локально на CPU. В конце приложение выполняет автоматическую проверку готового MP4.</p>
+        <div id="wizardStep3Empty" style="font-size:.86rem;color:var(--muted);margin-bottom:10px;">Сначала сохраните раскадровку. Без неё собирать нечего.</div>
+        <div class="row"><button class="btn primary" id="wizardBuildBtn" type="button" style="font-size:1rem;padding:13px 22px;">Собрать MP4</button><span id="wizardBuildMsg" style="font-size:.84rem;color:var(--muted);"></span></div>
+        <div class="wizard-progress"><div id="wizardProgressBar"></div></div>
+        <div id="wizardProgressText" style="font-size:.82rem;color:var(--muted);">Озвучка → 3D-рендер → Финальная проверка</div>
+        <div id="wizardBuildDetail" style="font-size:.8rem;color:var(--bad);margin-top:8px;white-space:pre-wrap;"></div>
+        <div id="wizardPlayerWrap" style="margin-top:18px;"></div>
+        <div class="row" style="margin-top:14px;"><button class="btn" type="button" data-wizard-goto="2">← К раскадровке</button></div>
+      </div>
+    </section>
     <div id="studioHeaderBar" class="studio-bar">
       <div>
         <div class="studio-bar-title">DUP Studio Control · Broadcast &amp; Cinema Engine</div>
@@ -336,11 +435,11 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       </div>
     </div>
     <section id="tab-new" class="tab">
-      <div class="panel" id="productStatusPanel">
-        <h2 style="margin-top:0;">Состояние продукта</h2>
-        <p style="font-size:0.8rem;color:var(--muted);margin:0 0 8px;">Инвентарь этой копии. Это не оценка качества и не PASS.</p>
+      <details class="panel" id="productStatusPanel">
+        <summary style="cursor:pointer;font-weight:600;">Служебный инвентарь этой копии · ready=false</summary>
+        <p style="font-size:0.8rem;color:var(--muted);margin:8px 0;">Это список файлов и форматов, не оценка качества и не PASS.</p>
         <div id="productStatusBody" style="font-size:0.84rem;line-height:1.5;color:var(--muted);">Загрузка…</div>
-      </div>
+      </details>
       <div class="panel">
         <h2 data-i18n="new_h2">Собрать ролик из папки на ПК или ссылки GitHub</h2>
         <label data-i18n="new_source_lbl">Источник проекта (папка на ПК, https://github.com/owner/repo или owner/repo)</label>
@@ -488,8 +587,9 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
         <div id="ideaCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px;"></div>
       </div>
 
-      <div class="panel" id="cinemaApiPanel" style="margin-top:12px;">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <details class="panel" id="cinemaApiPanel" style="margin-top:12px;">
+        <summary style="cursor:pointer;font-weight:600;">Кино и Runway · открывать только если нужны клипы</summary>
+        <div class="row" style="justify-content:space-between;margin:8px 0;">
           <h2 style="margin:0;">Кинематографический генератор (Runway Dev API + Промпты)</h2>
           <span id="cinemaApiStatusPill" style="font-size:0.8rem;color:var(--muted);">проверка...</span>
         </div>
@@ -599,10 +699,10 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
             <p style="margin:0 0 8px;"><b>4. Cinema Oneshot (async JobRunner):</b><br/>
             Кнопка <b>«Собрать Oneshot»</b> → HTTP <b>202</b>, долгий job в Live Log (вкладка 04). Нужны cloud-ключи + <b>budget ≥ 1</b> (дневной cap по умолчанию 150). Выбери <code>plan_source</code> (template/script/llm); для script — путь <code>plan_script</code>. Privacy Lock / <code>offline_only</code> отказывает cloud. Не путать с обычным Remotion-рендером в редакторе. Гайд: <code>docs/guides/CINEMA_ONESHOT.md</code>.</p>
             <p style="margin:0;"><b>5. Сборка и проверка качества (QA):</b><br/>
-            В редакторе колоды проверьте слайды и озвучку → сборка. Итоговый MP4 — Media QA (−16 LUFS). Новичок: вкладка <b>06 · Справка</b> или <code>docs/GETTING_STARTED.md</code> / <code>scripts/first_run.ps1</code>.</p>
+            В редакторе колоды проверьте слайды и озвучку → сборка. Итоговый MP4 — Media QA (−16 LUFS). Новичок: вкладка <b>08 · Справка</b> или простой мастер из трёх шагов.</p>
           </div>
         </details>
-      </div>
+      </details>
     </section>
 
     <section id="tab-edit" class="tab hidden">
@@ -2017,10 +2117,15 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <code>http://127.0.0.1:8790</code> (host) или <code>:8787</code> (Docker).
           <b>ready=false</b> всегда — это не PASS / soak.
         </p>
+        <p style="font-size:0.9rem;line-height:1.55;margin:0 0 12px;color:var(--ink);">
+          Первый ролик делается в режиме <b>Простой мастер</b>: тема → проверка текста → сборка MP4.
+          Верхняя полоса всегда показывает, считает ли работа этот компьютер или интернет.
+        </p>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button class="btn sm primary" id="helpOpenDemoBtn" type="button">1 · Открыть demo</button>
-          <button class="btn sm" id="helpDoctorBtn" type="button">2 · Deck Doctor</button>
-          <button class="btn sm" id="helpRenderBtn" type="button">3 · Собрать MP4</button>
+          <button class="btn sm primary" id="helpOpenWizardBtn" type="button">1 · Открыть простой мастер</button>
+          <button class="btn sm" id="helpOpenDemoBtn" type="button">2 · Открыть demo в редакторе</button>
+          <button class="btn sm" id="helpDoctorBtn" type="button">3 · Проверить demo</button>
+          <button class="btn sm" id="helpRenderBtn" type="button">4 · Собрать demo MP4</button>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px;">
           <span style="font-size:0.78rem;color:var(--muted);align-self:center;">Перейти:</span>
@@ -2031,6 +2136,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
           <button class="btn sm" type="button" data-help-goto="3d">05</button>
           <button class="btn sm" type="button" data-help-goto="images">06</button>
           <button class="btn sm" type="button" data-help-goto="sequence">07</button>
+          <button class="btn sm" type="button" data-help-goto="help">08</button>
         </div>
         <p style="font-size:0.82rem;color:var(--muted);margin:0 0 10px;">
           Запуск с рабочего стола: <code>33_DUP_Presenter_FULL_Start.bat</code> / <code>10_DUP_Presenter_Console.bat</code>.
@@ -2043,7 +2149,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <div class="panel" style="margin-top:12px;">
         <h3 style="margin-top:0;">Сайдбар · что крутить до работы</h3>
         <ul style="margin:0;padding-left:1.2rem;font-size:0.86rem;line-height:1.65;color:var(--muted);">
-          <li><b>Интернет ON/OFF</b> — cloud LLM, stock, Pollinations, HF. OFF = Privacy Lock (fail-closed).</li>
+          <li><b>Где считать</b> — три кнопки сверху и в сайдбаре: «Этот компьютер», «Интернет бесплатно», «Платно после цены». Кнопка «Интернет» показывает то же состояние. Выкл. = Privacy Lock (fail-closed).</li>
           <li><b>Авто-настройка / Ollama</b> — поднять локальные модели, проверить FFmpeg/Remotion.</li>
           <li>Пилюли сверху: <code>Cloud</code>, <code>Real-ESRGAN</code>, <code>Blender</code>, <code>ComfyUI</code>, <code>Whisper</code> — статус железа/бинарников, не «всё зелёное = готово к продакшену».</li>
           <li>Ключи: <code>DUP_LLM_API_KEY</code> (DeepSeek), Pixabay/Pexels в CredMan или <code>secrets/media_keys.env</code>. Значения в чат не копировать.</li>
@@ -2053,7 +2159,7 @@ video { width: 100%; max-height: 460px; border-radius: 12px; background: #000; b
       <div class="panel" style="margin-top:12px;">
         <h3 style="margin-top:0;">01 · Новый ролик</h3>
         <p style="font-size:0.86rem;line-height:1.55;color:var(--muted);margin:0 0 8px;">
-          Главный путь: папка проекта на ПК или GitHub → план LLM → озвучка → MP4.
+          Для новичка главный путь — простой мастер. В Pro эта вкладка собирает ролик из папки проекта или GitHub.
         </p>
         <ol style="margin:0;padding-left:1.2rem;font-size:0.86rem;line-height:1.65;color:var(--muted);">
           <li><b>Выбрать папку…</b> (модалка в дашборде) или вставь <code>owner/repo</code> / URL GitHub.</li>

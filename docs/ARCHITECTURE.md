@@ -15,7 +15,7 @@ decks/<slug>.json  (or examples/*.md via scripts/md_deck.py)
    │
    ▼  2. Voice Synthesis, Per-Slide Content Cache & Word Alignment
       scripts/tts_engines.py · scripts/edge_engine.py · scripts/tts_cache.py · scripts/ru_speech.py · scripts/audio_fx.py
-      - RU: Edge Neural TTS (dmitry / svetlana) with real WordBoundary events; offline Silero v5 fallback
+      - RU: Edge Neural TTS (dmitry / svetlana) with real WordBoundary events; offline Silero v5 fallback; Russian clips without engine events use local faster-whisper (`small`) word alignment
       - EN: Kokoro-82M v1.0 ONNX (am_michael / af_bella / ...) + local faster-whisper (base.en) ASR word alignment
       - Content-addressed per-slide cache (work/tts_cache/, SHA-256 verified, bypass with --no-tts-cache)
       - Audio conditioning: STFT de-esser, silence trimming, speech-activity envelope for dynamic music ducking

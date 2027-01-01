@@ -1477,6 +1477,15 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True, ctx: Valida
             )
 
     seen_ids: set[str] = set()
+    archetype = deck.get("director_archetype")
+    if archetype is not None:
+        from director_engine import ARCHETYPES, CAMERA_VARIANTS
+
+        if archetype not in ARCHETYPES:
+            raise DeckValidationError(f"Unsupported director_archetype {archetype!r}; allowed: {sorted(ARCHETYPES)}")
+    previous_template = ""
+    previous_camera = ""
+    previous_dense = False
     for idx, slide in enumerate(slides):
         sid = slide.get("id")
         stype = slide.get("type")
@@ -1500,6 +1509,23 @@ def _validate_and_annotate(deck: dict, *, check_assets: bool = True, ctx: Valida
                 raise DeckValidationError(f"Slide {sid}: {exc}") from exc
         if stype not in ALLOWED_TYPES:
             raise DeckValidationError(f"Slide {sid}: unsupported type {stype!r}")
+        if archetype is not None:
+            template_id = str(slide.get("template_id") or stype)
+            camera_variant = str(slide.get("camera_variant") or "")
+            dense = stype in {"timeline", "kpi"}
+            if not template_id:
+                raise DeckValidationError(f"Slide {sid}: template_id must be non-empty")
+            if idx and template_id == previous_template:
+                raise DeckValidationError(f"Slide {sid}: consecutive template_id repetition is forbidden")
+            if camera_variant not in CAMERA_VARIANTS:
+                raise DeckValidationError(f"Slide {sid}: camera_variant must be one of {sorted(CAMERA_VARIANTS)}")
+            if idx and camera_variant == previous_camera:
+                raise DeckValidationError(f"Slide {sid}: consecutive camera composition repetition is forbidden")
+            if idx and dense and previous_dense:
+                raise DeckValidationError(f"Slide {sid}: dense slides must alternate with a visual accent frame")
+            previous_template = template_id
+            previous_camera = camera_variant
+            previous_dense = dense
         has_stage_turns = (
             stype == "cinema_stage"
             and isinstance(slide.get("cinema_stage"), dict)

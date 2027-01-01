@@ -33,7 +33,7 @@
 
 Что делать:
 
-1. Предпочесть **`decks/windows-quickstart.json`** (музыка выкл.) через `-OfflineDemo` ниже, или  
+1. Предпочесть **`decks/windows-quickstart.json`** (музыка выкл.) через `-OfflineDemo` ниже, или русский близнец **`decks/ru-quickstart.json`** (Silero Eugene, музыка выкл., karaoke), или  
 2. Выключить музыку в JSON (`music.enabled: false`) и сделать первый win на локальной narration, или  
 3. Положить трек в `assets/music/` и снова doctor (нужно для `studio-universal-demo-v2`).
 
@@ -61,6 +61,7 @@ Fail-closed: Node/Python → `npm ci` → `pip` → `deck_doctor` на `windows-
 ### 2) Консоль
 
 Host (порт **8790**): `python scripts/console_server.py --open`  
+Windows: двойной щелчок по `START_STUDIO.bat`  
 Docker (порт **8787**): `.\scripts\docker_console.ps1`
 
 | Русский | English |
@@ -71,7 +72,7 @@ Docker (порт **8787**): `.\scripts\docker_console.ps1`
 |--------------------|------------------|
 | ![редактор RU](console/console-editor-ru.png) | ![editor EN](console/console-editor-en.png) |
 
-[CONSOLE.md](CONSOLE.md). Открой `windows-quickstart` → Deck Doctor → сборка. Cinema/Coverr — только с ключами + egress.
+[CONSOLE.md](CONSOLE.md). Консоль открывается в **простом мастере**. **Открыть готовый пример** загружает `ru-quickstart`. **Pro / Engineer** открывает полную студию, где путь `windows-quickstart` → Deck Doctor → сборка остаётся. Cinema/Coverr — только с ключами + egress.
 
 ### 3) Рендер Windows quickstart (рекомендуемый первый MP4)
 

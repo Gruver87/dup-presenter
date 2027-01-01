@@ -82,6 +82,10 @@
         "tech_pitch"
       ]
     },
+    "director_archetype": {
+      "type": "string",
+      "enum": ["shorts_hook", "analytical_doc", "product_keynote", "storytelling"]
+    },
     "burn_captions": {
       "type": "boolean"
     },
@@ -225,6 +229,14 @@
           },
           "tag": {
             "type": "string"
+          },
+          "template_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "camera_variant": {
+            "type": "string",
+            "enum": ["center_push", "left_orbit", "right_orbit", "low_drift"]
           },
           "subtitle": {
             "type": "string"

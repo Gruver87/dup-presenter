@@ -341,6 +341,17 @@ def _llm_host() -> str:
     return (urllib.parse.urlparse(raw).hostname or "").lower()
 
 
+def _https_env_host(name: str) -> str:
+    """Hostname of an https URL env var, or empty if unset / not https."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return ""
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme != "https":
+        return ""
+    return (parsed.hostname or "").lower().rstrip(".")
+
+
 def _secret_bindings() -> dict[str, frozenset[str]]:
     """Exact host(s) each secret env name may be transmitted to. Unlisted names are never transmitted."""
     bindings = dict(SECRET_HOST_ALLOWLIST)
@@ -348,6 +359,12 @@ def _secret_bindings() -> dict[str, frozenset[str]]:
     if llm:
         for name in ("DUP_LLM_API_KEY", "LLM_API_KEY"):
             bindings[name] = frozenset({llm})
+    openai_host = _https_env_host("OPENAI_BASE_URL")
+    if openai_host:
+        bindings["OPENAI_API_KEY"] = frozenset(bindings.get("OPENAI_API_KEY") or ()) | {openai_host}
+    dash_host = _https_env_host("DASHSCOPE_BASE_URL")
+    if dash_host:
+        bindings["DASHSCOPE_API_KEY"] = frozenset(bindings.get("DASHSCOPE_API_KEY") or ()) | {dash_host}
     worker = (urllib.parse.urlparse(os.environ.get("DUP_WORKER_URL", "").strip()).hostname or "").lower().rstrip(".")
     if worker:
         bindings["DUP_WORKER_TOKEN"] = frozenset({worker})
