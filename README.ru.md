@@ -42,6 +42,21 @@ python scripts/build_deck.py decks/<slug>.json --render --draft --offline-only
 python scripts/build_deck.py decks/<slug>.json --render --offline-only --overwrite
 ```
 
+### Железо и режимы работы
+
+Локальный MP4 требует **Node.js 22**, **Python 3.12+** и **FFmpeg** в `PATH` ([`docs/GETTING_STARTED.ru.md`](docs/GETTING_STARTED.ru.md)). Сборка по умолчанию идёт **на этом компьютере**. Платные API-ключи не обязательны. Флаг `--offline-only` оставляет TTS и сток на диске.
+
+| Режим | Что происходит | Уже существующие флаги |
+|-------|----------------|------------------------|
+| Первый взгляд | Кадры, затем черновик 0.5×, мастер не перезаписывается | `--preview-stills`, `--render --draft` |
+| Ноутбук / встроенная графика | Тот же Remotion; число воркеров режется по свободной RAM и отсутствию дискретной GPU | `--concurrency auto` (значение CLI по умолчанию). При свопе — `--concurrency 1` |
+| Локальный мастер | Полный 1080p Remotion на хосте | `--render --offline-only --overwrite` |
+| Docker `full` | Node + Chromium внутри образа, всё ещё локально | [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) |
+
+`--hw-accel auto` берёт Intel Quick Sync для ffmpeg-прохода, если однокадровый тест проходит; иначе libx264. Сетевой TTS, сток и платные сервисы опциональны и остаются за режимами питания консоли. Отдельного облачного рендера MP4 в репозитории нет.
+
+Portable `.exe` — лаунчер. В нём **нет** Chromium, Node.js и Remotion; они остаются на хосте (или в Docker `full`). Doctor проверяет Node / FFmpeg / `node_modules` на хосте. Подробности: [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E.
+
 **Установка:** `pip install dup-presenter` / `uvx dup-presenter` · Docker `ghcr.io/gruver87/dup-presenter` · Windows portable (`.\scripts\build_zip.ps1`, без Chromium в `.exe`) — [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md).
 
 ---

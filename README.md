@@ -64,6 +64,21 @@ python scripts/build_deck.py decks/studio-universal-demo-v2.json --render --offl
 
 New here: [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · UI: [`docs/CONSOLE.md`](docs/CONSOLE.md).
 
+### Hardware and run modes
+
+Local MP4 needs **Node.js 22**, **Python 3.12+**, and **FFmpeg** on `PATH` ([`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md)). The default path is **this computer**. Paid API keys are optional. Pass `--offline-only` to keep TTS and stock on disk.
+
+| Mode | What runs | Flags that already exist |
+|------|-----------|--------------------------|
+| First look | Stills, then a 0.5× draft that does not replace the master | `--preview-stills`, `--render --draft` |
+| Laptop / iGPU | Same Remotion path; worker count is capped from free RAM and from the absence of a discrete GPU | `--concurrency auto` (CLI default). Use `--concurrency 1` if the machine swaps |
+| Local master | Full 1080p Remotion render on the host | `--render --offline-only --overwrite` |
+| Docker `full` | Node + Chromium inside the image, still local | [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) |
+
+`--hw-accel auto` uses Intel Quick Sync for the ffmpeg pass when a one-frame test succeeds; otherwise libx264. Network TTS, stock, and paid vendors are optional and stay behind console power modes. This repository has no hosted cloud MP4 renderer.
+
+Windows portable `.exe` is a launcher. It does **not** contain Chromium, Node.js, or Remotion; those stay on the host (or Docker `full`). Doctor probes host Node / FFmpeg / `node_modules`. Details: [`docs/ONE_CLICK.md`](docs/ONE_CLICK.md) § E.
+
 ### Install
 
 | Method | Command / artifact |

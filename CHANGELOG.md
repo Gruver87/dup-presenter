@@ -4,6 +4,8 @@ All notable changes to **DUP Presenter** are documented in this file. Dates and 
 
 ## [Unreleased]
 
+- **Docs.** `README.md` and `README.ru.md` now name the existing host tools, `--draft` / `--concurrency auto` / `--offline-only` path, and that the portable `.exe` does not ship Chromium, Node.js, or Remotion. No new render flags.
+
 ## [0.1.70] - 2027-01-02
 
 Target release: v0.1.70
